@@ -12,12 +12,15 @@ import {
   CHOP_MOVE,
   CHOP_STREAK,
   CHOP_THRESHOLD,
+  DEFAULT_CHOP_RANGE,
   bearSpans,
   chopCounts,
+  chopRangeParam,
   chopWeeks,
   currentStreak,
   isBigMove,
   moveLabel,
+  parseChopRange,
   weeklyReturns,
   weeksInRange,
   type ChopWeek,
@@ -250,4 +253,26 @@ describe("chopSpec shading stays inside the range (metric 3)", () => {
       }
     }
   );
+});
+
+describe("US-369: the panel's ?chop= range", () => {
+  test("1y, 5y and all map to their ranges; the default is All", () => {
+    expect(DEFAULT_CHOP_RANGE).toBe("All");
+    expect(parseChopRange("1y")).toBe("1Y");
+    expect(parseChopRange("5y")).toBe("5Y");
+    expect(parseChopRange("all")).toBe("All");
+  });
+
+  test.each([null, "", "10y", "1Y", "bogus", "constructor"])(
+    "%j falls back to All",
+    (raw) => {
+      expect(parseChopRange(raw)).toBe("All");
+    }
+  );
+
+  test("each range round-trips through its parameter", () => {
+    for (const r of ["1Y", "5Y", "All"] as const) {
+      expect(parseChopRange(chopRangeParam(r))).toBe(r);
+    }
+  });
 });

@@ -201,6 +201,21 @@ export function weeksInRange(weeks: ChopWeek[], range: SigmaRange): ChopWeek[] {
   return from === null ? weeks : weeks.filter(([d]) => d > from);
 }
 
+/** US-369: the panel's own range opens on All, to compare with 2018-2022. */
+export const DEFAULT_CHOP_RANGE: SigmaRange = "All";
+
+/** `?chop=1y` / `5y` / `all` to a range; anything else is the default. */
+export function parseChopRange(raw: string | null): SigmaRange {
+  if (raw === "1y") return "1Y";
+  if (raw === "5y") return "5Y";
+  return DEFAULT_CHOP_RANGE;
+}
+
+/** A range as its `?chop=` value: 1Y to 1y. */
+export function chopRangeParam(range: SigmaRange): string {
+  return range.toLowerCase();
+}
+
 /**
  * The Latest line's and the cards' values, from the full series so they
  * stay the same in every range. The 2022 peak is the highest count in a
