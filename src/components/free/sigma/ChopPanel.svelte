@@ -2,14 +2,18 @@
      how many of the trailing 13 had an SPY move of 2.5% or more, drawn by
      Plotly (PlotlyChart, US-337) as bars with bear markets shaded and the
      current streak highlighted. The server sends the per-week values
-     ($lib/server/free-chop); the page's 1Y / 5Y / All switch only picks the
-     weeks drawn. The Latest line and the three cards read the full series,
-     so they stay the same in every range. No chop maths here. -->
+     ($lib/server/free-chop). US-369: the panel's own 1Y / 5Y / All switch
+     (default All, kept in ?chop=) only picks the weeks drawn; the sigma
+     chart's range does not drive it. The Latest line and the three cards
+     read the full series, so they stay the same in every range. No chop
+     maths here. -->
 <script lang="ts">
+  import { goto } from "$app/navigation";
+  import { page } from "$app/stores";
   import PlotlyChart from "../PlotlyChart.svelte";
   import { chopSpec } from "$lib/free/charts";
   import { dateLabel } from "$lib/free/etf";
-  import { SIGMA_BASIS, type SigmaRange } from "$lib/free/sigma";
+  import { SIGMA_BASIS, SIGMA_RANGES, type SigmaRange } from "$lib/free/sigma";
   import {
     BEAR_FALL,
     BEAR_FALL_LABEL,
@@ -22,16 +26,20 @@
     CHOP_THRESHOLD_LABEL,
     CHOP_TITLE,
     CHOP_WINDOW,
+    DEFAULT_CHOP_RANGE,
+    chopRangeParam,
     chopSummary,
     latestLabel,
     moveLabel,
+    parseChopRange,
     weeksInRange,
     weeksLabel,
     type ChopSection,
   } from "$lib/free/chop";
 
   export let chop: ChopSection;
-  export let range: SigmaRange;
+
+  $: range = parseChopRange($page.url.searchParams.get("chop"));
 
   $: all = chop.ok ? chop.data.weeks : [];
   $: weeks = weeksInRange(all, range);
@@ -47,10 +55,34 @@
   $: now = chop.ok ? chop.data.now : null;
   $: fallLabel = now ? `${(now.fall * 100).toFixed(1)}%` : "";
   $: inBear = now ? now.fall >= BEAR_FALL - CHOP_EPS : false;
+
+  /** The default range drops the parameter; 1Y and 5Y set it. */
+  function chooseRange(next: SigmaRange): void {
+    const url = new URL($page.url);
+    if (next === DEFAULT_CHOP_RANGE) url.searchParams.delete("chop");
+    else url.searchParams.set("chop", chopRangeParam(next));
+    goto(`${url.pathname}${url.search}`, {
+      keepFocus: true,
+      noScroll: true,
+      replaceState: true,
+    });
+  }
 </script>
 
 <section aria-labelledby="chop-title" class="panel" data-testid="chop-panel">
-  <h2 id="chop-title" class="panel-title">{CHOP_TITLE}</h2>
+  <div class="head">
+    <h2 id="chop-title" class="panel-title">{CHOP_TITLE}</h2>
+    <div class="group" role="group" aria-label="Chop range">
+      {#each SIGMA_RANGES as r}
+        <button
+          type="button"
+          class="toggle"
+          aria-pressed={r === range}
+          on:click={() => chooseRange(r)}>{r}</button
+        >
+      {/each}
+    </div>
+  </div>
   <p class="intro">{CHOP_INTRO}</p>
   {#if !chop.ok}
     <p class="status">{chop.message}</p>
@@ -139,6 +171,44 @@
     flex-direction: column;
     gap: 16px;
     min-width: 0;
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+  }
+  /* The sigma chart's range buttons (+page.svelte .group / .toggle) */
+  .group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .toggle {
+    min-width: 56px;
+    padding: 8px 14px;
+    border: 0;
+    border-right: 1px solid var(--line);
+    background: #f0f2f5;
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .toggle:last-child {
+    border-right: 0;
+  }
+  .toggle[aria-pressed="true"] {
+    background: #ffffff;
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  .toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
   .panel-title {
     margin: 0;

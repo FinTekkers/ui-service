@@ -1,8 +1,9 @@
 /**
  * US-367 metrics 3 and 4: /free/sigma-moves's "How choppy is the market?"
  * panel. The real route load reads SPY once for both the sigma chart and
- * the panel and sends per-week values only; the page's 1Y / 5Y / All
- * switch draws only that range's weeks; the Latest line and the three
+ * the panel and sends per-week values only; the panel's own 1Y / 5Y / All
+ * switch (US-369: default All, kept in ?chop=, independent of the sigma
+ * chart's range) draws only that range's weeks; the Latest line and the three
  * cards show values from the series; a failed SPY read makes the panel
  * unavailable while the sigma chart still draws (TQQQ); the note renders
  * US-359's price-basis constant.
@@ -52,6 +53,7 @@ import type { Writable } from "svelte/store";
 import { page as appPage } from "$app/stores";
 import { load } from "../routes/free/sigma-moves/+page.server";
 import Page from "../routes/free/sigma-moves/+page.svelte";
+import { dateLabel } from "$lib/free/etf";
 import { SIGMA_BASIS, type Close, type SigmaPageData } from "$lib/free/sigma";
 import {
   CHOP_BEAR,
@@ -132,6 +134,10 @@ const ms = (v: string) => Date.parse(`${v.replace(" ", "T")}Z`);
 beforeEach(() => {
   vi.clearAllMocks();
   page.set({ url: new URL("http://localhost/free/sigma-moves") });
+  // goto moves the page store, as SvelteKit's does.
+  mocks.goto.mockImplementation(async (href: string) => {
+    page.set({ url: new URL(href, "http://localhost") });
+  });
   mocks.react.mockImplementation(async (el: { on?: unknown }) => {
     el.on = vi.fn();
   });
@@ -243,6 +249,15 @@ describe("metric 3: a failed SPY read", () => {
   });
 });
 
+/** The panel's own range buttons (US-369). */
+const chopGroup = () => screen.getByRole("group", { name: "Chop range" });
+const chopButton = (name: string) =>
+  within(chopGroup()).getByRole("button", { name });
+const sigmaButton = (name: string) =>
+  within(screen.getByRole("group", { name: "Range" })).getByRole("button", {
+    name,
+  });
+
 describe("metric 3: the 1Y / 5Y / All switch", () => {
   test("each range draws only its weeks, with the shading inside them", async () => {
     const weeks = handWeeks();
@@ -256,7 +271,7 @@ describe("metric 3: the 1Y / 5Y / All switch", () => {
     expect(expected["1Y"]).toHaveLength(53);
 
     for (const range of ["5Y", "All", "1Y"] as const) {
-      await fireEvent.click(screen.getByRole("button", { name: range }));
+      await fireEvent.click(chopButton(range));
       await waitFor(() =>
         expect(chopPlot().traces[0].x).toEqual(expected[range].map(([d]) => d))
       );
@@ -286,11 +301,173 @@ describe("metric 3: the 1Y / 5Y / All switch", () => {
   });
 });
 
+describe("US-369 metric 1: the panel's own 1Y / 5Y / All buttons", () => {
+  test("sit in the panel's header, default to All, and each shows its weeks", async () => {
+    process.env.FT_HOMEPAGE_API_KEY = SENTINEL;
+    mocks.fetchClosesByTicker.mockImplementation(async (t: string) =>
+      t === "SPY" ? SPY : TQQQ
+    );
+    const { chop } = await load();
+    if (!chop.ok) throw new Error(chop.message);
+    const weeks = chop.data.weeks;
+    // The panel alone: with the sigma chart too, Vitest hands the second
+    // PlotlyChart's import() the real plotly.js-dist. Metric 2 covers both.
+    renderPage({ funds: [], chop });
+
+    const panel = screen.getByRole("region", { name: CHOP_TITLE });
+    expect(panel.contains(chopGroup())).toBe(true);
+    const buttons = within(chopGroup()).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["1Y", "5Y", "All"]);
+    expect(chopButton("All")).toHaveAttribute("aria-pressed", "true");
+    expect(chopButton("1Y")).toHaveAttribute("aria-pressed", "false");
+    expect(chopButton("5Y")).toHaveAttribute("aria-pressed", "false");
+    // Styled like the sigma chart's range buttons.
+    for (const b of buttons) expect(b).toHaveClass("toggle");
+    expect(chopGroup()).toHaveClass("group");
+
+    // All: every week since the first full 13-week window.
+    await waitFor(() =>
+      expect(chopPlot().traces[0].x).toEqual(weeks.map(([d]) => d))
+    );
+    const last = weeks[weeks.length - 1][0];
+    expect(last).toBe("2026-11-27");
+    expect(screen.getByText(/^Weekly, /)).toHaveTextContent(
+      `Weekly, ${dateLabel(weeks[0][0])} to Nov 27, 2026.`
+    );
+
+    const counts: Record<string, number> = {};
+    for (const range of ["1Y", "5Y", "All"] as const) {
+      await fireEvent.click(chopButton(range));
+      await waitFor(() =>
+        expect(chopButton(range)).toHaveAttribute("aria-pressed", "true")
+      );
+      const x: string[] = chopPlot().traces[0].x;
+      counts[range] = x.length;
+      expect(x.at(-1)).toBe(last);
+    }
+    // About 52 and 261 weeks; All is the whole series.
+    expect(counts["1Y"]).toBeGreaterThanOrEqual(52);
+    expect(counts["1Y"]).toBeLessThanOrEqual(53);
+    expect(counts["5Y"]).toBeGreaterThanOrEqual(260);
+    expect(counts["5Y"]).toBeLessThanOrEqual(262);
+    expect(counts.All).toBe(weeks.length);
+  });
+
+  test("choosing a range keeps it in ?chop=, and All drops the parameter", async () => {
+    page.set({ url: new URL("http://localhost/free/sigma-moves?method=100d") });
+    renderPage({ funds: [], chop: okChop() });
+    await fireEvent.click(chopButton("5Y"));
+    expect(mocks.goto).toHaveBeenLastCalledWith(
+      "/free/sigma-moves?method=100d&chop=5y",
+      { keepFocus: true, noScroll: true, replaceState: true }
+    );
+    await fireEvent.click(chopButton("All"));
+    expect(mocks.goto).toHaveBeenLastCalledWith(
+      "/free/sigma-moves?method=100d",
+      { keepFocus: true, noScroll: true, replaceState: true }
+    );
+  });
+});
+
+describe("US-369 metric 2: the two range switches are independent", () => {
+  // With both charts on the page, Vitest gives the second PlotlyChart the
+  // real plotly.js-dist, so the panel is read from its caption, Latest line
+  // and buttons; the sigma chart from its Plotly.react calls.
+  test("the sigma range leaves the panel unchanged, and the panel's range leaves the sigma chart unchanged", async () => {
+    process.env.FT_HOMEPAGE_API_KEY = SENTINEL;
+    mocks.fetchClosesByTicker.mockImplementation(async (t: string) =>
+      t === "SPY" ? SPY : TQQQ
+    );
+    const data = await load();
+    if (!data.chop.ok) throw new Error(data.chop.message);
+    const weeks = data.chop.data.weeks;
+    renderPage(data);
+    const sigmaCalls = () =>
+      mocks.react.mock.calls.filter(
+        ([el]) => el?.dataset?.testid === "sigma-spy-plot"
+      );
+    const sigmaX = (): string[] => sigmaCalls().at(-1)?.[1][0].x ?? [];
+    const caption = () =>
+      screen.getByText(/^Weekly, /).textContent?.match(/^Weekly, [^.]*\./)?.[0];
+    const latest = () => screen.getByTestId("chop-latest").textContent;
+    await waitFor(() => expect(sigmaX().length).toBeGreaterThan(0));
+    const allCaption = `Weekly, ${dateLabel(weeks[0][0])} to Nov 27, 2026.`;
+    expect(caption()).toBe(allCaption);
+    const chopLatest = latest();
+
+    // The sigma chart's 5Y moves the sigma chart only.
+    const sigma1Y = sigmaX();
+    await fireEvent.click(sigmaButton("5Y"));
+    await waitFor(() =>
+      expect(sigmaX().length).toBeGreaterThan(sigma1Y.length)
+    );
+    expect(sigmaButton("5Y")).toHaveAttribute("aria-pressed", "true");
+    expect(chopButton("All")).toHaveAttribute("aria-pressed", "true");
+    expect(chopButton("5Y")).toHaveAttribute("aria-pressed", "false");
+    expect(caption()).toBe(allCaption);
+    expect(latest()).toBe(chopLatest);
+    expect(mocks.goto).not.toHaveBeenCalled();
+
+    // The panel's 1Y moves the panel only.
+    const sigma5Y = sigmaX();
+    const drawn = sigmaCalls().length;
+    const summary = screen.getByTestId("sigma-summary").textContent;
+    await fireEvent.click(chopButton("1Y"));
+    await waitFor(() =>
+      expect(chopButton("1Y")).toHaveAttribute("aria-pressed", "true")
+    );
+    const year = weeks.filter(([d]) => d > "2025-11-27");
+    expect(caption()).toBe(`Weekly, ${dateLabel(year[0][0])} to Nov 27, 2026.`);
+    expect(latest()).toBe(chopLatest);
+    expect(sigmaCalls()).toHaveLength(drawn);
+    expect(sigmaX()).toEqual(sigma5Y);
+    expect(sigmaButton("5Y")).toHaveAttribute("aria-pressed", "true");
+    expect(sigmaButton("1Y")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByTestId("sigma-summary").textContent).toBe(summary);
+  });
+});
+
+describe("US-369 metric 3: ?chop= opens the panel's range", () => {
+  test("?chop=1y opens on 1Y", async () => {
+    page.set({ url: new URL("http://localhost/free/sigma-moves?chop=1y") });
+    const weeks = handWeeks();
+    renderPage({ funds: [], chop: okChop(weeks) });
+    expect(chopButton("1Y")).toHaveAttribute("aria-pressed", "true");
+    expect(chopButton("All")).toHaveAttribute("aria-pressed", "false");
+    await waitFor(() =>
+      expect(chopPlot().traces[0].x).toEqual(
+        weeks.filter(([d]) => d > "2025-11-27").map(([d]) => d)
+      )
+    );
+  });
+
+  test("?chop=5y opens on 5Y", () => {
+    page.set({ url: new URL("http://localhost/free/sigma-moves?chop=5y") });
+    renderPage({ funds: [], chop: okChop() });
+    expect(chopButton("5Y")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test.each(["bogus", "", "10y", "1Y", "ALL"])(
+    "?chop=%s falls back to All",
+    async (raw) => {
+      page.set({
+        url: new URL(`http://localhost/free/sigma-moves?chop=${raw}`),
+      });
+      const weeks = handWeeks();
+      renderPage({ funds: [], chop: okChop(weeks) });
+      expect(chopButton("All")).toHaveAttribute("aria-pressed", "true");
+      await waitFor(() =>
+        expect(chopPlot().traces[0].x).toEqual(weeks.map(([d]) => d))
+      );
+    }
+  );
+});
+
 describe("metric 4: the Latest line and the three cards", () => {
   test("show the computed values, the same in every range", async () => {
     renderPage({ funds: [], chop: okChop() });
     for (const range of ["1Y", "5Y", "All"]) {
-      await fireEvent.click(screen.getByRole("button", { name: range }));
+      await fireEvent.click(chopButton(range));
       expect(screen.getByTestId("chop-latest")).toHaveTextContent(
         "Latest: 5 of the last 13 weeks moved 2.5% or more (week ending Nov 27, 2026)."
       );

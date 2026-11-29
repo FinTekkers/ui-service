@@ -1586,7 +1586,7 @@ test.describe("US-341 /free/sigma-moves", () => {
       await fund.click();
       await expect(fund).toHaveAttribute("aria-pressed", "true");
       const all = page
-        .getByRole("group", { name: "Range" })
+        .getByRole("group", { name: "Range", exact: true })
         .getByRole("button", { name: "All", exact: true });
       await all.click();
       await expect(all).toHaveAttribute("aria-pressed", "true");
@@ -1644,7 +1644,7 @@ test.describe("US-341 /free/sigma-moves", () => {
     const ewma = method.getByRole("button", { name: "EWMA (λ 0.94)" });
     const window100 = method.getByRole("button", { name: "Last 100 days" });
     const all = page
-      .getByRole("group", { name: "Range" })
+      .getByRole("group", { name: "Range", exact: true })
       .getByRole("button", { name: "All", exact: true });
     const note = page.getByRole("region", { name: "Method" });
     const name = FUNDS[0].name;
@@ -1689,89 +1689,127 @@ test.describe("US-341 /free/sigma-moves", () => {
   });
 
   // US-367: the "How choppy is the market?" panel below the sigma chart, by
-  // real clicks: the Latest line, three cards, the page's 1Y → 5Y → All
-  // switch (the Latest line and cards stay put), and a reload back to 1Y.
-  // The host may not hold SPY, so the panel's plot or "Unavailable" is
-  // accepted and recorded.
-  test("US-367 /free/sigma-moves: the chop panel below the sigma chart follows the range, and on reload", async ({
+  // real clicks: the Latest line, three cards, and (US-369) the panel's own
+  // 1Y → 5Y → All switch (the Latest line and cards stay put). All is the
+  // default; ?chop=5y survives a reload; the sigma chart's Range buttons
+  // leave the panel alone. The host may not hold SPY, so the panel's plot or
+  // "Unavailable" is accepted and recorded.
+  test("US-369 /free/sigma-moves: the chop panel's own range, kept in ?chop= and on reload", async ({
     page,
   }) => {
     test.setTimeout(90_000);
     const CHOP = "How choppy is the market?";
     const response = await page.goto(ROUTE);
     expect(response?.status()).toBe(200);
+    // The range buttons work only once the page has hydrated.
+    await page.waitForLoadState("networkidle");
+    const panel = page.getByRole("region", { name: CHOP });
+    const sigma = page.getByRole("region", { name: FUNDS[0].name });
+    const chopRanges = panel.getByRole("group", { name: "Chop range" });
+    const chopButton = (range: string) =>
+      chopRanges.getByRole("button", { name: range, exact: true });
+    const sigmaButton = (range: string) =>
+      page
+        .getByRole("group", { name: "Range", exact: true })
+        .getByRole("button", { name: range, exact: true });
+    const branch = await plotBranch(panel);
+    test.info().annotations.push({ type: "branch", description: branch });
+    const [chopBox, sigmaBox] = [
+      await panel.boundingBox(),
+      await sigma.boundingBox(),
+    ];
+    expect(chopBox?.y ?? 0, "below sigma").toBeGreaterThan(
+      sigmaBox?.y ?? Infinity
+    );
+    // The switch sits in the panel's header, with the title.
+    await expect(chopRanges.getByRole("button")).toHaveText([
+      "1Y",
+      "5Y",
+      "All",
+    ]);
+    await expect(chopButton("All"), "All is the default").toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    await expect(sigmaButton("1Y")).toHaveAttribute("aria-pressed", "true");
+    const latest = panel.getByTestId("chop-latest");
+    const cards = panel.getByTestId("chop-cards");
+    if (branch === "unavailable") {
+      await expect(latest).toHaveCount(0);
+      await expect(cards).toHaveCount(0);
+      return;
+    }
+    await expect(latest).toHaveText(
+      /^Latest: \d+ of the last 13 weeks moved 2\.5% or more \(week ending [A-Z][a-z]{2} \d{1,2}, \d{4}\)\.$/
+    );
+    await expect(cards.getByRole("listitem")).toHaveCount(3);
+    for (const heading of [
+      "Current streak",
+      "2022 peak",
+      "Now vs the 20% bear threshold",
+    ]) {
+      await expect(cards.getByRole("heading", { name: heading })).toBeVisible();
+    }
+    const latestText = await latest.textContent();
+    const cardsText = await cards.textContent();
+    const plot = panel.locator(".js-plotly-plot");
+    await expect(plot).toHaveAccessibleName(/, All: /);
+    const allWeeks = (await plotState(plot)).xs;
+
+    // The sigma chart's range leaves the panel unchanged.
+    await sigmaButton("5Y").click();
+    await expect(sigmaButton("5Y")).toHaveAttribute("aria-pressed", "true");
+    await expect(chopButton("All")).toHaveAttribute("aria-pressed", "true");
+    await expect(plot).toHaveAccessibleName(/, All: /);
+    expect((await plotState(plot)).xs).toEqual(allWeeks);
+    await expect(page).toHaveURL((url) => !url.searchParams.has("chop"));
+
+    let previous = 0;
+    for (const [range, years] of [
+      ["1Y", 1],
+      ["5Y", 5],
+      ["All", 0],
+    ] as const) {
+      await chopButton(range).click();
+      await expect(chopButton(range)).toHaveAttribute("aria-pressed", "true");
+      await expect(plot).toHaveAccessibleName(new RegExp(`, ${range}: `));
+      const { xs } = await plotState(plot);
+      expect(xs.length, `${range}: more weeks`).toBeGreaterThan(previous);
+      previous = xs.length;
+      if (range === "1Y") expect([52, 53]).toContain(xs.length);
+      if (range === "All") expect(xs).toEqual(allWeeks);
+      if (years) {
+        const last = new Date(`${xs[xs.length - 1]}T00:00:00Z`);
+        last.setUTCFullYear(last.getUTCFullYear() - years);
+        expect(xs[0] > last.toISOString().slice(0, 10)).toBe(true);
+        await expect(page).toHaveURL(
+          new RegExp(`[?&]chop=${range.toLowerCase()}(&|$)`)
+        );
+      } else {
+        await expect(page).toHaveURL((url) => !url.searchParams.has("chop"));
+      }
+      // The panel's range leaves the sigma chart's alone.
+      await expect(sigmaButton("5Y")).toHaveAttribute("aria-pressed", "true");
+      await expect(latest).toHaveText(latestText ?? "");
+      await expect(cards).toHaveText(cardsText ?? "");
+    }
+
+    // ?chop=5y opens the panel on 5Y, and survives a reload.
+    expect((await page.goto(`${ROUTE}?chop=5y`))?.status()).toBe(200);
     for (const pass of ["load", "reload"]) {
       if (pass === "reload") {
         expect((await page.reload())?.status()).toBe(200);
       }
-      // The range buttons work only once the page has hydrated.
       await page.waitForLoadState("networkidle");
-      const panel = page.getByRole("region", { name: CHOP });
-      const sigma = page.getByRole("region", { name: FUNDS[0].name });
-      const branch = await plotBranch(panel);
-      test.info().annotations.push({
-        type: "branch",
-        description: `${pass}: ${branch}`,
-      });
-      const [chopBox, sigmaBox] = [
-        await panel.boundingBox(),
-        await sigma.boundingBox(),
-      ];
-      expect(chopBox?.y ?? 0, `${pass}: below sigma`).toBeGreaterThan(
-        sigmaBox?.y ?? Infinity
+      await expect(chopButton("5Y"), pass).toHaveAttribute(
+        "aria-pressed",
+        "true"
       );
-      const latest = panel.getByTestId("chop-latest");
-      const cards = panel.getByTestId("chop-cards");
-      const ranges = page.getByRole("group", { name: "Range" });
-      await expect(
-        ranges.getByRole("button", { name: "1Y", exact: true }),
-        `${pass}: 1Y is the default`
-      ).toHaveAttribute("aria-pressed", "true");
-      if (branch === "unavailable") {
-        await expect(latest).toHaveCount(0);
-        await expect(cards).toHaveCount(0);
-        continue;
-      }
-      await expect(latest).toHaveText(
-        /^Latest: \d+ of the last 13 weeks moved 2\.5% or more \(week ending [A-Z][a-z]{2} \d{1,2}, \d{4}\)\.$/
+      await expect(plot, pass).toHaveAccessibleName(/, 5Y: /);
+      await expect(sigmaButton("1Y"), pass).toHaveAttribute(
+        "aria-pressed",
+        "true"
       );
-      await expect(cards.getByRole("listitem")).toHaveCount(3);
-      for (const heading of [
-        "Current streak",
-        "2022 peak",
-        "Now vs the 20% bear threshold",
-      ]) {
-        await expect(
-          cards.getByRole("heading", { name: heading })
-        ).toBeVisible();
-      }
-      const latestText = await latest.textContent();
-      const cardsText = await cards.textContent();
-      const plot = panel.locator(".js-plotly-plot");
-      let previous = 0;
-      for (const [range, years] of [
-        ["1Y", 1],
-        ["5Y", 5],
-        ["All", 0],
-      ] as const) {
-        const button = ranges.getByRole("button", { name: range, exact: true });
-        await button.click();
-        await expect(button).toHaveAttribute("aria-pressed", "true");
-        await expect(plot).toHaveAccessibleName(new RegExp(`, ${range}: `));
-        const { xs } = await plotState(plot);
-        expect(xs.length, `${pass} ${range}: more weeks`).toBeGreaterThan(
-          previous
-        );
-        previous = xs.length;
-        if (range === "1Y") expect([52, 53]).toContain(xs.length);
-        if (years) {
-          const last = new Date(`${xs[xs.length - 1]}T00:00:00Z`);
-          last.setUTCFullYear(last.getUTCFullYear() - years);
-          expect(xs[0] > last.toISOString().slice(0, 10)).toBe(true);
-        }
-        await expect(latest).toHaveText(latestText ?? "");
-        await expect(cards).toHaveText(cardsText ?? "");
-      }
     }
   });
 
@@ -1788,8 +1826,8 @@ test.describe("US-341 /free/sigma-moves", () => {
       name: "How choppy is the market?",
     });
     for (const range of ["1Y", "5Y", "All"]) {
-      await page
-        .getByRole("group", { name: "Range" })
+      await panel
+        .getByRole("group", { name: "Chop range" })
         .getByRole("button", { name: range, exact: true })
         .click();
       await plotBranch(panel);
@@ -1844,7 +1882,7 @@ test.describe("US-341 /free/sigma-moves", () => {
       await page.waitForLoadState("networkidle");
       await page.getByRole("button", { name: "SPY", exact: true }).click();
       await page
-        .getByRole("group", { name: "Range" })
+        .getByRole("group", { name: "Range", exact: true })
         .getByRole("button", { name: "All", exact: true })
         .click();
       await expectSigmaPanel(page, FUNDS[0].name);

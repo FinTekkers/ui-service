@@ -132,9 +132,9 @@
   <SigmaPanel {fund} {series} {range} {points} {outliers} />
 {/if}
 
-<!-- US-367: how choppy the market is, SPY only; follows the range buttons -->
+<!-- US-367: how choppy the market is, SPY only; US-369: its own range -->
 {#if data.chop}
-  <ChopPanel chop={data.chop} {range} />
+  <ChopPanel chop={data.chop} />
 {/if}
 
 <!-- 3. Method note -->
