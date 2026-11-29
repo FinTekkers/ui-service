@@ -177,15 +177,21 @@ function yearsBefore(iso: string, years: number): string {
 }
 
 /**
+ * US-367: the date `range` reaches back to from `latest`, exclusive: the
+ * latest minus one calendar year for 1Y, five for 5Y; null for All. Shared
+ * by the sigma chart and the chop panel, so both apply one 1Y / 5Y rule.
+ */
+export function rangeStart(latest: string, range: SigmaRange): string | null {
+  return range === "All" ? null : yearsBefore(latest, range === "1Y" ? 1 : 5);
+}
+
+/**
  * The points in `range`, back from the latest one: 1Y keeps dates after
  * the latest minus one calendar year, 5Y minus five; All keeps every point.
  */
 export function inRange(points: SigmaPoint[], range: SigmaRange): SigmaPoint[] {
   if (range === "All" || !points.length) return points;
-  const from = yearsBefore(
-    points[points.length - 1].date,
-    range === "1Y" ? 1 : 5
-  );
+  const from = rangeStart(points[points.length - 1].date, range) as string;
   return points.filter((p) => p.date > from);
 }
 

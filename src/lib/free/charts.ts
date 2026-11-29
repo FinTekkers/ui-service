@@ -28,6 +28,15 @@ import {
 } from "./soma";
 import { percentLabel, type DrawdownPoint } from "./techVsSp500";
 import { sigmaLabel, type SigmaPoint } from "./sigma";
+import {
+  CHOP_STREAK,
+  CHOP_THRESHOLD_LABEL,
+  CHOP_WINDOW,
+  CHOP_Y_MAX,
+  bearBands,
+  moveLabel,
+  type ChopWeek,
+} from "./chop";
 
 /** One date's extent on a fitted axis. `x` is an ISO date. */
 export interface FitRow {
@@ -81,6 +90,9 @@ export const DRAWDOWN_COLOR = "#2f5bb7";
 const DRAWDOWN_FILL = "rgba(47, 91, 183, 0.25)";
 export const SIGMA_COLOR = "#2f5bb7";
 const SIGMA_BAND_FILL = "rgba(47, 91, 183, 0.12)";
+export const CHOP_BAR_COLOR = "#2f5bb7";
+export const CHOP_STREAK_COLOR = "#e8a33d";
+export const BEAR_FILL = "rgba(74, 85, 101, 0.14)";
 
 const DAY_FORMAT = "%b %-d, %Y";
 const MONTH_FORMAT = "%b %Y";
@@ -789,5 +801,75 @@ export function sigmaSpec(
     layout: { ...layout, xaxis },
     config: CONFIG,
     fit,
+  };
+}
+
+/** `iso` moved by `days` (fractions too), as a Plotly date-axis value. */
+function shiftDays(iso: string, days: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000)
+    .toISOString()
+    .slice(0, 19)
+    .replace("T", " ");
+}
+
+/**
+ * US-367 /free/sigma-moves's chop panel: one bar per week, its count of big
+ * weeks among the trailing CHOP_WINDOW, with the current streak's bars in
+ * CHOP_STREAK_COLOR and each bear-market run shaded behind the bars. The
+ * shading is built from `weeks` only, so it never reaches past the range
+ * shown; its edges sit half a week either side, between bars. The y-axis
+ * is 0 to CHOP_Y_MAX, and grows only for a week above it.
+ */
+export function chopSpec(weeks: ChopWeek[]): PlotSpec {
+  const yMax = weeks.reduce((m, [, count]) => Math.max(m, count), CHOP_Y_MAX);
+  const layout = layoutFor(
+    "",
+    DAY_FORMAT,
+    {
+      yaxis: yAxis("", [0, yMax], {
+        tickformat: "d",
+        dtick: 2,
+        zerolinecolor: MUTED,
+      }),
+    },
+    {
+      margin: { l: 8, r: 8, t: 16, b: 8 },
+      hovermode: "closest",
+      bargap: 0.15,
+      shapes: bearBands(weeks).map(([first, last]) => ({
+        type: "rect",
+        xref: "x",
+        x0: shiftDays(first, -3.5),
+        x1: shiftDays(last, 3.5),
+        yref: "paper",
+        y0: 0,
+        y1: 1,
+        fillcolor: BEAR_FILL,
+        line: { width: 0 },
+        layer: "below",
+      })),
+    }
+  );
+  const xaxis = { ...layout.xaxis };
+  delete xaxis.rangeselector;
+  return {
+    data: [
+      {
+        type: "bar",
+        name: "Big weeks",
+        x: weeks.map(([d]) => d),
+        y: weeks.map(([, count]) => count),
+        customdata: weeks.map(([, , , ret]) => [moveLabel(ret)]),
+        marker: {
+          color: weeks.map(([, , flag]) =>
+            flag & CHOP_STREAK ? CHOP_STREAK_COLOR : CHOP_BAR_COLOR
+          ),
+        },
+        hovertemplate: `Week ending %{x|${DAY_FORMAT}}<br>Return: %{customdata[0]}<br>%{y} of ${CHOP_WINDOW} weeks moved ${CHOP_THRESHOLD_LABEL}+<extra></extra>`,
+      },
+    ],
+    layout: { ...layout, xaxis },
+    config: CONFIG,
+    fit: [],
   };
 }
