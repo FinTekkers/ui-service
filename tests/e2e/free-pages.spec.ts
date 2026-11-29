@@ -1688,6 +1688,123 @@ test.describe("US-341 /free/sigma-moves", () => {
     await expect(note).toContainText("each day back counts 6% less");
   });
 
+  // US-367: the "How choppy is the market?" panel below the sigma chart, by
+  // real clicks: the Latest line, three cards, the page's 1Y → 5Y → All
+  // switch (the Latest line and cards stay put), and a reload back to 1Y.
+  // The host may not hold SPY, so the panel's plot or "Unavailable" is
+  // accepted and recorded.
+  test("US-367 /free/sigma-moves: the chop panel below the sigma chart follows the range, and on reload", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const CHOP = "How choppy is the market?";
+    const response = await page.goto(ROUTE);
+    expect(response?.status()).toBe(200);
+    for (const pass of ["load", "reload"]) {
+      if (pass === "reload") {
+        expect((await page.reload())?.status()).toBe(200);
+      }
+      // The range buttons work only once the page has hydrated.
+      await page.waitForLoadState("networkidle");
+      const panel = page.getByRole("region", { name: CHOP });
+      const sigma = page.getByRole("region", { name: FUNDS[0].name });
+      const branch = await plotBranch(panel);
+      test.info().annotations.push({
+        type: "branch",
+        description: `${pass}: ${branch}`,
+      });
+      const [chopBox, sigmaBox] = [
+        await panel.boundingBox(),
+        await sigma.boundingBox(),
+      ];
+      expect(chopBox?.y ?? 0, `${pass}: below sigma`).toBeGreaterThan(
+        sigmaBox?.y ?? Infinity
+      );
+      const latest = panel.getByTestId("chop-latest");
+      const cards = panel.getByTestId("chop-cards");
+      const ranges = page.getByRole("group", { name: "Range" });
+      await expect(
+        ranges.getByRole("button", { name: "1Y", exact: true }),
+        `${pass}: 1Y is the default`
+      ).toHaveAttribute("aria-pressed", "true");
+      if (branch === "unavailable") {
+        await expect(latest).toHaveCount(0);
+        await expect(cards).toHaveCount(0);
+        continue;
+      }
+      await expect(latest).toHaveText(
+        /^Latest: \d+ of the last 13 weeks moved 2\.5% or more \(week ending [A-Z][a-z]{2} \d{1,2}, \d{4}\)\.$/
+      );
+      await expect(cards.getByRole("listitem")).toHaveCount(3);
+      for (const heading of [
+        "Current streak",
+        "2022 peak",
+        "Now vs the 20% bear threshold",
+      ]) {
+        await expect(
+          cards.getByRole("heading", { name: heading })
+        ).toBeVisible();
+      }
+      const latestText = await latest.textContent();
+      const cardsText = await cards.textContent();
+      const plot = panel.locator(".js-plotly-plot");
+      let previous = 0;
+      for (const [range, years] of [
+        ["1Y", 1],
+        ["5Y", 5],
+        ["All", 0],
+      ] as const) {
+        const button = ranges.getByRole("button", { name: range, exact: true });
+        await button.click();
+        await expect(button).toHaveAttribute("aria-pressed", "true");
+        await expect(plot).toHaveAccessibleName(new RegExp(`, ${range}: `));
+        const { xs } = await plotState(plot);
+        expect(xs.length, `${pass} ${range}: more weeks`).toBeGreaterThan(
+          previous
+        );
+        previous = xs.length;
+        if (range === "1Y") expect([52, 53]).toContain(xs.length);
+        if (years) {
+          const last = new Date(`${xs[xs.length - 1]}T00:00:00Z`);
+          last.setUTCFullYear(last.getUTCFullYear() - years);
+          expect(xs[0] > last.toISOString().slice(0, 10)).toBe(true);
+        }
+        await expect(latest).toHaveText(latestText ?? "");
+        await expect(cards).toHaveText(cardsText ?? "");
+      }
+    }
+  });
+
+  // US-367 metric 5's screenshots of the chop panel, on request only, e.g.
+  // against prod after deploy (PLAYWRIGHT_BASE_URL as the deploy smoke uses):
+  // CHOP_SHOTS=<dir> npx playwright test free-pages -g "chop panel screenshots"
+  test("chop panel screenshots at 1Y, 5Y and All", async ({ page }) => {
+    const dir = process.env.CHOP_SHOTS;
+    test.skip(!dir, "CHOP_SHOTS not set: PR screenshots only");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(ROUTE);
+    await page.waitForLoadState("networkidle");
+    const panel = page.getByRole("region", {
+      name: "How choppy is the market?",
+    });
+    for (const range of ["1Y", "5Y", "All"]) {
+      await page
+        .getByRole("group", { name: "Range" })
+        .getByRole("button", { name: range, exact: true })
+        .click();
+      await plotBranch(panel);
+      // The app shell scrolls inside its own container: make the viewport
+      // the page's height so the whole panel is in view.
+      const height = await page
+        .locator(".ft-free")
+        .evaluate((el) => Math.ceil(el.getBoundingClientRect().height) + 200);
+      await page.setViewportSize({ width: 1280, height });
+      await panel.screenshot({
+        path: path.join(dir as string, `sigma-moves-chop-${range}.png`),
+      });
+    }
+  });
+
   // Metric 5's PR screenshots, on request only:
   // SIGMA_SHOTS=<dir> npx playwright test free-pages -g "sigma moves screenshots"
   test("sigma moves screenshots at 1Y for each fund", async ({ page }) => {

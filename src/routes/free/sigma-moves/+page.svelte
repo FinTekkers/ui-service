@@ -10,6 +10,8 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/stores";
   import SigmaPanel from "../../../components/free/sigma/SigmaPanel.svelte";
+  import ChopPanel from "../../../components/free/sigma/ChopPanel.svelte";
+  import type { ChopSection } from "$lib/free/chop";
   import { dateLabel } from "$lib/free/etf";
   import {
     DEFAULT_METHOD,
@@ -37,7 +39,8 @@
     type SigmaRange,
   } from "$lib/free/sigma";
 
-  export let data: SigmaPageData;
+  // US-367: the chop panel's section; the route's load always sets it.
+  export let data: SigmaPageData & { chop?: ChopSection };
 
   let ticker = data.funds[0]?.ticker ?? "";
   let range: SigmaRange = DEFAULT_RANGE;
@@ -127,6 +130,11 @@
 <!-- 2. The selected fund's chart and its largest moves -->
 {#if fund && series}
   <SigmaPanel {fund} {series} {range} {points} {outliers} />
+{/if}
+
+<!-- US-367: how choppy the market is, SPY only; follows the range buttons -->
+{#if data.chop}
+  <ChopPanel chop={data.chop} {range} />
 {/if}
 
 <!-- 3. Method note -->
