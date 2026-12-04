@@ -2,6 +2,11 @@
  * US-242: on the positions page an ADJUSTED_COST_BASIS request shows the
  * "not supported yet" error, never a blank cell. UNADJUSTED_COST_BASIS and
  * PROFIT_LOSS behave as before, and other errors keep their prefix.
+ *
+ * VS-121/122/123/128 and later items made ADJUSTED_COST_BASIS supported for
+ * more products, but the backend still replies UNIMPLEMENTED (code 12) for a
+ * product or measure it can't value. These tests cover the page's path for
+ * any such reply; ADJUSTED_COST_BASIS is only the example measure.
  */
 import { render, screen } from "@testing-library/svelte";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -14,7 +19,8 @@ vi.mock("$lib/portfolios", () => ({
 }));
 // The page reads `implemented` from the published catalog, and the checks
 // install the newest ledger-models, where these measures have since shipped
-// (1.1.27, 1.1.28). Pin them unimplemented so US-242's path stays covered.
+// (1.1.27, 1.1.28). Force them unimplemented on purpose so US-242's
+// unsupported path stays covered.
 vi.mock("$lib/measureCatalog", async (importOriginal) => {
   const actual = await importOriginal<typeof import("$lib/measureCatalog")>();
   const UNIMPLEMENTED = ["ADJUSTED_COST_BASIS", "INDEX_RATIO", "REFERENCE_CPI"];

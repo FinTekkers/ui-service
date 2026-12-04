@@ -19,9 +19,17 @@ const MONTHS = [
   "Dec",
 ];
 
-/** The golden portfolio the ValuationTest golden test seeds: 4 buys
- * (91282CJG7, 912810RL4, 2 × 91282CQM6, 100,000 each) and their 4
- * future-dated MATURATION transactions. */
+/** The golden portfolio the ValuationTest golden test seeds: 7 buys, each
+ * with a USD cash leg.
+ * - 91282CJG7, 912810RL4, 2 × 91282CQM6: 100,000 each, maturing 2028–2045.
+ * - ledger-service's `scripts/valuationtest-acb.sh --seed` (LS-253, terms in
+ *   `scripts/valuationtest-acb-terms.json`) adds four more:
+ *   - T-bill LS253TB01 (CUSIP): 1,000,000, matured 3 Dec 2026.
+ *   - STRIPS LS253ST01 (CUSIP): 1,000,000, maturing 15 Jan 2031.
+ *   - SOFR FRN LS253FR01 (CUSIP): 1,000, maturing 15 Jan 2027.
+ *   - Equity LS253EQ (EXCH_TICKER): 100 shares, no maturity.
+ * The ledger writes a MATURATION for each bond buy, so 6 in all; the equity
+ * has none. */
 export const VALUATION_TEST = "ValuationTest";
 
 /** "2026-10-27" → "27 Oct 2026", as the page renders it. */
