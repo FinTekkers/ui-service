@@ -65,7 +65,7 @@ vi.mock(
                           getSeconds: () => Date.parse(r.at) / 1000,
                         }),
                       }),
-                      getMid: () => toDecimalProto(r.value),
+                      getPrice: () => toDecimalProto(r.value),
                     })),
                 });
                 stream.emit("end");

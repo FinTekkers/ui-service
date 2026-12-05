@@ -125,6 +125,8 @@ describe("saveElections", () => {
       bondPremium: 0,
       marketDiscountInclusion: 0,
       marketDiscountAccrual: MarketDiscountAccrualMethodProto.RATABLE,
+      // ledger-models 1.1.77 (LM-536) added the T-bill election; unset is 0.
+      shortTermDiscountAccrual: 0,
     });
   });
 

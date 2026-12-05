@@ -404,7 +404,7 @@ async function priceSecurity(
   }
   const productInput = forSecurity(
     security,
-    new PriceProto().setMid(toDecimalProto(price)),
+    new PriceProto().setPrice(toDecimalProto(price)),
     marketData
   );
   // US-328: set on the built TIPS arm, before validation. Its home is

@@ -196,7 +196,7 @@ describe("runValuationCore", () => {
     await runValuationCore(
       productInput.forSecurity(
         crwvSecurityProto(),
-        new PriceProto().setMid(toDecimalProto("81.375")),
+        new PriceProto().setPrice(toDecimalProto("81.375")),
         {}
       ),
       [MeasureProto.YIELD_TO_MATURITY],

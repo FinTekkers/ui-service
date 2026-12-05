@@ -74,7 +74,7 @@ async function buildPriceProto(security: any, priceStr: string) {
   const price = new (PriceProto as any)();
   stampOwn(price);
   price.setAsOf(ZonedDateTime.now().toProto());
-  price.setMid(toDecimalProto(priceStr));
+  price.setPrice(toDecimalProto(priceStr));
   if (security) price.setSecurity(security);
   return price;
 }

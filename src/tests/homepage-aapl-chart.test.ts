@@ -73,7 +73,7 @@ function price(date: string, close: number) {
     getAsOf: () => ({
       getTimestamp: () => ({ getSeconds: () => seconds, getNanos: () => 0 }),
     }),
-    getMid: () => toDecimalProto(String(close)),
+    getPrice: () => toDecimalProto(String(close)),
   };
 }
 

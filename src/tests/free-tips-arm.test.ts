@@ -112,7 +112,7 @@ beforeEach(() => {
               new Timestamp().setSeconds(seconds)
             )
           )
-          .setMid(toDecimalProto("98.4375")),
+          .setPrice(toDecimalProto("98.4375")),
       ]),
     ]);
   mocks.runValuation
