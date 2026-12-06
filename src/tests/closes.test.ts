@@ -30,6 +30,7 @@ import {
   MAX_SEARCH_RESULTS,
   fetchClosesByTicker,
   readAllPrices,
+  type PriceSearch,
 } from "$lib/server/closes";
 import {
   DAY_S,
@@ -66,6 +67,24 @@ function expectExactly(protos: PriceProto[], rows: Row[]) {
 }
 
 const FILTER = new PositionFilterProto();
+
+/** Each request's date_range as [start, end] seconds, or null when unset. */
+function recordRanges(search: PriceSearch) {
+  const ranges: ([number, number] | null)[] = [];
+  const recorded: PriceSearch = (request) => {
+    const range = request.getDateRange();
+    ranges.push(
+      range
+        ? [
+            range.getStart()!.getTimestamp()!.getSeconds(),
+            range.getEnd()!.getTimestamp()!.getSeconds(),
+          ]
+        : null
+    );
+    return search(request);
+  };
+  return { ranges, search: recorded };
+}
 
 describe("fetchClosesByTicker, through the broker PriceClient", () => {
   let fake: ReturnType<typeof fakeSearch>;
@@ -150,6 +169,27 @@ describe("fetchClosesByTicker, through the broker PriceClient", () => {
     );
   });
 
+  test("US-373: a date range bounds every request and the closes returned", async () => {
+    fake = fakeSearch(spyRows());
+    const recorded = recordRanges(fake.search);
+    fake = { ...fake, search: recorded.search };
+
+    const closes = await fetchClosesByTicker("SPY", "key-123", {
+      start: "2016-11-25",
+      end: "2026-11-25",
+    });
+
+    const floor = Date.parse("2016-11-25T00:00:00Z") / 1000;
+    expect(recorded.ranges.length).toBeGreaterThanOrEqual(1);
+    for (const r of recorded.ranges) {
+      expect(r, "every request has a date_range").not.toBeNull();
+      expect(r![0]).toBeGreaterThanOrEqual(floor);
+    }
+    expect(closes.length).toBeGreaterThan(2_000);
+    expect(closes[0].date >= "2016-11-25").toBe(true);
+    expect(closes.at(-1)!.date <= "2026-11-25").toBe(true);
+  });
+
   test("an unknown ticker gives [] and no price search", async () => {
     mocks.FetchSecurity.mockResolvedValue([]);
     fake = fakeSearch([]);
@@ -223,6 +263,47 @@ describe("readAllPrices", () => {
     const fake = fakeSearch(rows, { oldestFirst: true });
 
     expectExactly(await readAllPrices(fake.search, FILTER, NOW, 1_000), rows);
+  });
+
+  test("US-373: no floor sends no date_range on the open read, as before", async () => {
+    const rows = dailyRows("2023-01-03", 1_000);
+    const fake = fakeSearch(rows);
+    const recorded = recordRanges(fake.search);
+
+    expectExactly(
+      await readAllPrices(recorded.search, FILTER, NOW, 1_000),
+      rows
+    );
+    expect(recorded.ranges[0]).toBeNull();
+    // Each window that follows a full open read is [upper − span, upper].
+    expect(recorded.ranges.filter((r) => r === null).length).toBeGreaterThan(1);
+  });
+
+  test("US-373: a floor inside a full batch still ends, with nothing before it", async () => {
+    const rows = dailyRows("2010-01-04", 6_000);
+    const floor = new Date("2016-12-06T00:00:00Z");
+    const floorS = floor.getTime() / 1000;
+    const fake = fakeSearch(rows);
+    const recorded = recordRanges(fake.search);
+
+    const prices = await readAllPrices(
+      recorded.search,
+      FILTER,
+      NOW,
+      1_000,
+      floor
+    );
+
+    expectExactly(
+      prices,
+      rows.filter((r) => r.seconds >= floorS)
+    );
+    expect(recorded.ranges.length).toBeGreaterThan(1);
+    expect(recorded.ranges.length).toBeLessThan(100);
+    for (const r of recorded.ranges) {
+      expect(r, "every request has a date_range").not.toBeNull();
+      expect(r![0]).toBeGreaterThanOrEqual(floorS);
+    }
   });
 
   test("more rows on one timestamp than a request can hold rejects", async () => {

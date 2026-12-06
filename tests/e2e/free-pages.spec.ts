@@ -38,6 +38,10 @@
  * over time: quarterly bars by remaining maturity, whose 1Y / 5Y / All
  * switch shows 5, 21 or every quarter from 2004Q2, following the Business
  * date through a client navigation and a reload.
+ *
+ * US-373: /free/btc-vs-spy, reached from the dataset picker, draws BTCUSD's
+ * and SPY's cumulative price return or says "Unavailable:"; its range and
+ * scale buttons make no request.
  */
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { spawn } from "child_process";
@@ -1615,7 +1619,7 @@ test.describe("US-341 /free/sigma-moves", () => {
       }
       const note = page.getByRole("region", { name: "Method" });
       await expect(note, `${pass}: price basis`).toContainText(
-        "Daily closes adjusted for dividends and splits (Yahoo Finance adjusted closes, as stored by the Fintekkers price service), so each return includes dividends."
+        "Price basis: price return. Daily closes as the Fintekkers price service stores them, sourced from Yahoo Finance. Whether they include dividends is open in LM-493."
       );
       await expect(note, `${pass}: not a probability`).toContainText(
         "σ compares a day with the previous 100 trading days. It is not a probability: market returns have fat tails, so moves beyond ±3σ happen far more often than a normal distribution predicts."
@@ -1894,6 +1898,108 @@ test.describe("US-341 /free/sigma-moves", () => {
         path: path.join(dir as string, `sigma-moves-SPY-All-${method}.png`),
       });
     }
+  });
+});
+
+// US-373: /free/btc-vs-spy. The host may not hold BTCUSD (as with XLK), so
+// each check accepts the chart or "Unavailable:" and records which ran.
+test.describe("US-373 /free/btc-vs-spy", () => {
+  const ROUTE = "/free/btc-vs-spy";
+
+  async function expectBtcPage(page: Page): Promise<string> {
+    await expect(
+      page.getByRole("heading", { name: "Bitcoin vs the S&P 500" })
+    ).toBeVisible();
+    return plotBranch(page.locator(".ft-free"));
+  }
+
+  test("journey: /free → dataset picker → Bitcoin vs the S&P 500 → chart or Unavailable, and on reload", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.goto("/free");
+    // The picker opens only once the page has hydrated.
+    await page.waitForLoadState("networkidle");
+    const picker = page.getByRole("button", { name: /Public dataset/ });
+    await picker.click();
+    await expect(picker).toHaveAttribute("aria-expanded", "true");
+    await page.getByRole("link", { name: /Bitcoin vs the S&P 500/ }).click();
+    await expect(page).toHaveURL(/\/free\/btc-vs-spy$/);
+    const branch = await expectBtcPage(page);
+    test.info().annotations.push({ type: "branch", description: branch });
+    const response = await page.reload();
+    expect(response?.status()).toBe(200);
+    expect(await expectBtcPage(page)).toBe(branch);
+  });
+
+  test("/free/btc-vs-spy: range and scale buttons make no request", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const response = await page.goto(ROUTE);
+    expect(response?.status()).toBe(200);
+    await expectBtcPage(page);
+    // The buttons work only once the page has hydrated.
+    await page.waitForLoadState("networkidle");
+    const ranges = page.getByRole("group", { name: "Range", exact: true });
+    test.skip(
+      (await ranges.count()) === 0,
+      "the page is Unavailable: no BTCUSD or SPY closes on this host (Vitest covers the buttons)"
+    );
+    const scales = page.getByRole("group", { name: "Scale", exact: true });
+    const requests: string[] = [];
+    page.on("request", (req) => {
+      if (req.url().includes("__data.json")) requests.push(req.url());
+    });
+    for (const r of ["1Y", "3Y", "5Y", "10Y"]) {
+      const button = ranges.getByRole("button", { name: r, exact: true });
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      for (const s of ["Linear", "Log"]) {
+        const scale = scales.getByRole("button", { name: s, exact: true });
+        await scale.click();
+        await expect(scale).toHaveAttribute("aria-pressed", "true");
+      }
+    }
+    expect(requests).toEqual([]);
+  });
+
+  test("/free/btc-vs-spy at 375 px: no horizontal scroll once the chart has drawn", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 375, height: 812 });
+    const response = await page.goto(ROUTE);
+    expect(response?.status()).toBe(200);
+    const branch = await expectBtcPage(page);
+    test.info().annotations.push({ type: "branch", description: branch });
+    const widths = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(widths.scroll).toBeLessThanOrEqual(widths.client);
+  });
+
+  test("/free/btc-vs-spy: FT_HOMEPAGE_API_KEY never reaches the browser", async ({
+    page,
+    request,
+  }) => {
+    const key = process.env.FT_HOMEPAGE_API_KEY?.trim() ?? "";
+    test.skip(
+      !key,
+      "FT_HOMEPAGE_API_KEY not set for this run (scripts/checks/e2e.sh exports it)"
+    );
+    for (const url of [ROUTE, `${ROUTE}/__data.json`]) {
+      const response = await request.get(url);
+      expect(response.status(), `GET ${url}`).toBe(200);
+      expect(await response.text(), `GET ${url} body`).not.toContain(key);
+    }
+    const headers: string[] = [];
+    page.on("request", (req) => headers.push(JSON.stringify(req.headers())));
+    await page.goto(ROUTE);
+    await page.waitForLoadState("networkidle");
+    expect(await page.content()).not.toContain(key);
+    expect(headers.filter((h) => h.includes(key))).toEqual([]);
   });
 });
 

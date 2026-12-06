@@ -10,6 +10,7 @@ export interface FreeDataset {
     | `etf-${string}`
     | "tech-vs-sp500"
     | "sigma-moves"
+    | "btc-vs-spy"
     | "corporate-bond-crwv-2030";
   label: string;
   href: string;
@@ -39,6 +40,12 @@ export const FREE_DATASETS: readonly FreeDataset[] = [
     id: "sigma-moves",
     label: "Sigma moves: daily returns in standard deviations",
     href: "/free/sigma-moves",
+  },
+  // US-373: no "SPY" in the label; the picker links are found by name.
+  {
+    id: "btc-vs-spy",
+    label: "Bitcoin vs the S&P 500: cumulative price return",
+    href: "/free/btc-vs-spy",
   },
   // US-354: one corporate bond, valued live by valuation-service.
   {
