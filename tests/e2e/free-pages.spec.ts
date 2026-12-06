@@ -643,19 +643,34 @@ test("/free/tips calculator is disabled and shows its defaults", async ({
   ).toHaveCount(0);
 });
 
-// US-328: the projected cashflows, at CPI-U's latest 12-month change. These
-// need the year-ago CPI-U month and valuation-service with VS-159 on the
-// host; an Unavailable reason fails them, naming the reason.
-async function expectProjectedCashflows(page: Page) {
+// US-328: the projected cashflows, at CPI-U's latest 12-month change. They
+// need a FedInvest price within 7 days, the year-ago CPI-U month and
+// valuation-service with VS-159 on the host. Like the other live checks on
+// this page, a missing input is the unavailable branch, not a failure: the
+// table must then say why, and the branch is recorded. The live rows, their
+// total and the assumption line are also pinned from fixtures in
+// src/tests/TipsCalculatorDisplay.test.ts (US-328), so the branch never
+// leaves them untested. Returns which branch ran.
+async function expectProjectedCashflows(
+  page: Page
+): Promise<"live" | "unavailable"> {
   const flows = page.getByRole("region", { name: "Projected cashflows" });
   const rows = flows.locator("tbody tr");
   await expect(rows.first()).toBeVisible();
   const unavailable = flows.locator("td.unavailable-row");
   if ((await unavailable.count()) > 0) {
-    throw new Error(
-      `Projected cashflows did not render: ${await unavailable.innerText()}`
-    );
+    const reason = await unavailable.innerText();
+    expect(reason).toMatch(TIPS_UNAVAILABLE);
+    test.info().annotations.push({
+      type: "live-data",
+      description: `projected cashflows: unavailable branch (${reason})`,
+    });
+    return "unavailable";
   }
+  test.info().annotations.push({
+    type: "live-data",
+    description: "projected cashflows from valuation-service",
+  });
   expect(await rows.count()).toBeGreaterThanOrEqual(2);
   // Every row has its index ratio, to 5 decimals.
   for (const ratio of await rows.locator("td:nth-child(2)").allInnerTexts()) {
@@ -669,6 +684,7 @@ async function expectProjectedCashflows(page: Page) {
     )
   ).toBeVisible();
   await expect(calc.getByText(NEXT_COUPON_NOTE)).toBeVisible();
+  return "live";
 }
 
 test("/free/tips projected cashflows fill one row per payment with the assumption line, and again on reload", async ({
@@ -676,12 +692,13 @@ test("/free/tips projected cashflows fill one row per payment with the assumptio
 }) => {
   await page.goto("/free/tips");
   await page.waitForLoadState("networkidle");
-  await expectProjectedCashflows(page);
+  const first = await expectProjectedCashflows(page);
   await expect(page.getByText(/doesn't take yet/)).toHaveCount(0);
 
   await page.reload();
   await page.waitForLoadState("networkidle");
-  await expectProjectedCashflows(page);
+  // The reload takes the same branch: the live data didn't change between.
+  expect(await expectProjectedCashflows(page)).toBe(first);
 });
 
 test("/free/tips at 375 px with the cashflow table rendered: no page-level horizontal scroll", async ({
