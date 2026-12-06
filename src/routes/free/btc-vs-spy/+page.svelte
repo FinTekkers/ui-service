@@ -128,8 +128,9 @@
   </section>
 {/if}
 
-<!-- 3. US-374: buy-to-today return histogram, from the same payload -->
-<ReturnHistogram {data} />
+<!-- 3. US-374: buy-to-today return histogram, from the same payload and
+     (US-379) over the same range as the chart -->
+<ReturnHistogram {data} {range} />
 
 <!-- 4. Method note -->
 <section aria-labelledby="btc-note-title" class="card block">

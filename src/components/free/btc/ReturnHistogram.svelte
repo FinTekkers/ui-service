@@ -1,8 +1,9 @@
 <!-- /free/btc-vs-spy (US-374): "If you had bought on any day", a histogram
      of buy-to-today price returns for SPY and BTCUSD, drawn by Plotly
      (PlotlyChart, US-337) on shared log-spaced buckets with losses shaded.
-     It reads only the aligned rows US-373's server load sends; an
-     unavailable load shows the same message as the chart above. No return
+     It reads only the aligned rows US-373's server load sends, over the
+     page's selected range (US-379): the chart's window, so an unavailable
+     load or range shows the same message as the chart above. No return
      maths here: see $lib/free/returns. -->
 <script lang="ts">
   import PlotlyChart from "../PlotlyChart.svelte";
@@ -19,38 +20,57 @@
     returnLabel,
     type AlignedClose,
     type BtcVsSpyPageData,
+    type BtcVsSpyRange,
   } from "$lib/free/btcVsSpy";
   import {
     DOWN_TODAY,
-    HISTOGRAM_INTRO,
     HISTOGRAM_TITLE,
     buyToTodayReturns,
     histogramBuckets,
     histogramCaption,
+    histogramIntro,
     returnSummary,
   } from "$lib/free/returns";
 
   export let data: BtcVsSpyPageData;
+  /** The page's selected range: the histogram counts the chart's window. */
+  export let range: BtcVsSpyRange;
 
   $: aligned = data.ok
     ? data.data.rows.map(
         ([date, btc, spy]): AlignedClose => ({ date, btc, spy })
       )
     : [];
-  $: readings = buyToTodayReturns(aligned);
-  $: hist = readings.dates.length ? histogramBuckets(readings) : null;
+  $: result = data.ok
+    ? buyToTodayReturns(aligned, range, data.data.asOf)
+    : data;
+  $: readings = result.ok ? result.data : null;
+  $: hist = readings ? histogramBuckets(readings) : null;
   $: spec = hist ? histogramSpec(hist) : null;
-  $: panels = [
-    { ticker: SPY_TICKER, color: SPY_COLOR, s: returnSummary(readings.spy) },
-    { ticker: BTC_TICKER, color: BTC_COLOR, s: returnSummary(readings.btc) },
-  ];
-  $: label = hist
-    ? `Buy-to-today price returns of ${SPY_TICKER} and ${BTC_TICKER}: ${
-        readings.dates.length
-      } US business days, ${dateLabel(readings.dates[0])} to ${dateLabel(
-        readings.latest
-      )}, counted in ${hist.edges.length - 1} buckets.`
-    : "";
+  $: panels = readings
+    ? [
+        {
+          ticker: SPY_TICKER,
+          color: SPY_COLOR,
+          s: returnSummary(readings.spy),
+        },
+        {
+          ticker: BTC_TICKER,
+          color: BTC_COLOR,
+          s: returnSummary(readings.btc),
+        },
+      ]
+    : [];
+  $: label =
+    readings && hist
+      ? `Buy-to-today price returns of ${SPY_TICKER} and ${BTC_TICKER}: ${
+          readings.dates.length
+        } US business days in the ${range} range, ${dateLabel(
+          readings.dates[0]
+        )} to ${dateLabel(readings.latest)}, counted in ${
+          hist.edges.length - 1
+        } buckets.`
+      : "";
 
   const share = (n: number, of: number) => `${Math.round((n / of) * 100)}%`;
 </script>
@@ -61,14 +81,10 @@
   data-testid="btc-hist-card"
 >
   <h2 id="btc-hist-title" class="panel-title">{HISTOGRAM_TITLE}</h2>
-  <p class="intro">{HISTOGRAM_INTRO}</p>
-  {#if !data.ok}
-    <p class="status" data-testid="btc-hist-unavailable">{data.message}</p>
-  {:else if !spec}
-    <p class="status" data-testid="btc-hist-unavailable">
-      Unavailable: no shared {BTC_TICKER} and {SPY_TICKER} close to count.
-    </p>
-  {:else}
+  <p class="intro">{histogramIntro(range)}</p>
+  {#if !result.ok}
+    <p class="status" data-testid="btc-hist-unavailable">{result.message}</p>
+  {:else if readings && spec}
     <ul class="legend" aria-label="Histogram legend">
       <li>
         <span class="swatch" style="background: {SPY_COLOR}" />{SPY_TICKER}
@@ -85,7 +101,7 @@
     </ul>
     <PlotlyChart {spec} {label} testid="btc-spy-hist-plot" />
     <p class="caption" data-testid="btc-hist-caption">
-      {histogramCaption(dateLabel(readings.latest))}
+      {histogramCaption(dateLabel(readings.latest), range)}
     </p>
 
     <ul class="cards">
