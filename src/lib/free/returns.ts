@@ -1,21 +1,19 @@
 // US-374: /free/btc-vs-spy's second chart, a histogram of buy-to-today
-// price returns. One reading per US business day in the 10 years before
-// the latest shared close: buy BTCUSD (or SPY) at that day's close, hold to
-// the latest close. Both assets share one set of log-spaced buckets, each
-// ×√2 (half a doubling) wider than the last, so a −29% loss and a +41% gain
-// are the same width. Pure functions only: they read the aligned rows
-// US-373's server load already sends (alignBtcSpy), with no request.
+// price returns. One reading per US business day in the page's selected
+// range (US-379): the same window the chart rebases on (rangeWindow). Buy
+// BTCUSD (or SPY) at that day's close, hold to the latest close. Both
+// assets share one set of log-spaced buckets, each ×√2 (half a doubling)
+// wider than the last, so a −29% loss and a +41% gain are the same width.
+// Pure functions only: they read the aligned rows US-373's server load
+// already sends (alignBtcSpy), with no request.
 import {
   BTC_TICKER,
   SPY_TICKER,
-  windowStart,
+  rangeWindow,
   type AlignedClose,
   type BtcVsSpyRange,
+  type Section,
 } from "./btcVsSpy";
-
-/** How far back a reading's buy day may be, from the latest close. */
-export const RETURN_WINDOW: BtcVsSpyRange = "10Y";
-export const RETURN_WINDOW_YEARS = 10;
 
 /** Buckets per doubling of the price: 2, so each is ×√2 ≈ ×1.41 wide. */
 export const BUCKETS_PER_DOUBLING = 2;
@@ -31,20 +29,27 @@ export interface BuyToToday {
 
 /**
  * One reading per aligned BTCUSD/SPY day (alignBtcSpy's output, oldest
- * first) on or after `latest` minus RETURN_WINDOW_YEARS calendar years,
- * that day included: latest close ÷ that day's close − 1. The latest day
- * reads exactly 0 and counts. No aligned day gives no readings.
+ * first) in rangeWindow(points, range, asOf), the chart's window: the
+ * window's last close ÷ that day's close − 1. The latest day reads exactly
+ * 0 and counts. Unavailable, with the chart's message, when the window is.
  */
-export function buyToTodayReturns(points: AlignedClose[]): BuyToToday {
-  if (!points.length) return { latest: "", dates: [], btc: [], spy: [] };
-  const last = points[points.length - 1];
-  const start = windowStart(last.date, RETURN_WINDOW);
-  const window = points.filter((p) => p.date >= start);
+export function buyToTodayReturns(
+  points: AlignedClose[],
+  range: BtcVsSpyRange,
+  asOf: string
+): Section<BuyToToday> {
+  const window = rangeWindow(points, range, asOf);
+  if (!window.ok) return window;
+  const days = window.data;
+  const last = days[days.length - 1];
   return {
-    latest: last.date,
-    dates: window.map((p) => p.date),
-    btc: window.map((p) => (p === last ? 0 : last.btc / p.btc - 1)),
-    spy: window.map((p) => (p === last ? 0 : last.spy / p.spy - 1)),
+    ok: true,
+    data: {
+      latest: last.date,
+      dates: days.map((p) => p.date),
+      btc: days.map((p) => (p === last ? 0 : last.btc / p.btc - 1)),
+      spy: days.map((p) => (p === last ? 0 : last.spy / p.spy - 1)),
+    },
   };
 }
 
@@ -156,10 +161,12 @@ export const HISTOGRAM_TITLE = "If you had bought on any day: return to today";
 export const HISTOGRAM_Y_TITLE = "Readings (business days)";
 export const DOWN_TODAY = "Down today";
 
-/** The card's intro, above the chart. */
-export const HISTOGRAM_INTRO = `How often would a buyer be up or down today? Each bar counts the US business days in the last ${RETURN_WINDOW_YEARS} years whose buy-to-today return falls in that bucket, for ${SPY_TICKER} and ${BTC_TICKER} on the same buckets. Each bucket is ×1.41 wider than the last (half a doubling), so wide and narrow spreads both fit.`;
+/** The card's intro, above the chart, naming the selected range. */
+export function histogramIntro(range: BtcVsSpyRange): string {
+  return `How often would a buyer be up or down today? Each bar counts the US business days in the selected range (${range}) whose buy-to-today return falls in that bucket, for ${SPY_TICKER} and ${BTC_TICKER} on the same buckets. Each bucket is ×1.41 wider than the last (half a doubling), so wide and narrow spreads both fit.`;
+}
 
 /** What one reading means. `latest` is the aligned latest date, as shown. */
-export function histogramCaption(latest: string): string {
-  return `One reading = buying at one US business day's close and holding to the latest close, ${latest}.`;
+export function histogramCaption(latest: string, range: BtcVsSpyRange): string {
+  return `One reading = buying at one US business day's close in the selected range (${range}) and holding to the latest close, ${latest}.`;
 }

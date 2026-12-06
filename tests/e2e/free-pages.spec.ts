@@ -1978,10 +1978,17 @@ test.describe("US-373 /free/btc-vs-spy", () => {
     page.on("request", (req) => {
       if (req.url().includes("__data.json")) requests.push(req.url());
     });
+    // US-379: the histogram below follows the range, when it draws.
+    const hist = page.getByRole("region", { name: HISTOGRAM_TITLE });
     for (const r of ["1Y", "3Y", "5Y", "10Y"]) {
       const button = ranges.getByRole("button", { name: r, exact: true });
       await button.click();
       await expect(button).toHaveAttribute("aria-pressed", "true");
+      if ((await plotBranch(hist)) === "plot") {
+        await expect(hist.getByTestId("btc-hist-caption")).toContainText(
+          `in the selected range (${r})`
+        );
+      }
       for (const s of ["Linear", "Log"]) {
         const scale = scales.getByRole("button", { name: s, exact: true });
         await scale.click();
@@ -2053,6 +2060,8 @@ test.describe("US-374 /free/btc-vs-spy", () => {
         await expect(card.getByTestId("btc-hist-caption")).toHaveText(
           /buying at one .*close.*latest close/i
         );
+        // US-379: the histogram opens on the chart's default range.
+        await expect(card).toContainText("in the selected range (10Y)");
       } else {
         await expect(page.getByTestId("btc-vs-spy-status")).toHaveText(
           (await card.getByTestId("btc-hist-unavailable").textContent()) ?? ""

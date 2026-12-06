@@ -128,19 +128,19 @@ function daysBetween(from: string, to: string): number {
 }
 
 /**
- * Each aligned date's return since the range's first US business day: the
- * first date on or after windowStart(asOf, range). close ÷ that day's
- * close − 1, and exactly 0 on that day. Unavailable when no date is in the
- * range, when that day is more than MAX_START_GAP_DAYS after the start,
- * or when fewer than 2 dates are.
+ * The aligned dates in `range`, oldest first: the first date on or after
+ * windowStart(asOf, range) up to `asOf`. The one window rule: the chart
+ * (rebaseReturns) and the histogram (returns.ts) both read it. Unavailable
+ * when no date is in the range, when its first date is more than
+ * MAX_START_GAP_DAYS after the start, or when fewer than 2 dates are.
  */
-export function rebaseReturns(
+export function rangeWindow(
   points: AlignedClose[],
   range: BtcVsSpyRange,
   asOf: string
-): Section<ReturnPoint[]> {
+): Section<AlignedClose[]> {
   const start = windowStart(asOf, range);
-  const unavailable = (message: string): Section<ReturnPoint[]> => ({
+  const unavailable = (message: string): Section<AlignedClose[]> => ({
     ok: false,
     message: `Unavailable: ${message}`,
   });
@@ -162,9 +162,25 @@ export function rebaseReturns(
       `fewer than 2 shared ${BTC_TICKER} and ${SPY_TICKER} closes since ${start}.`
     );
   }
+  return { ok: true, data: window };
+}
+
+/**
+ * Each aligned date's return since the range's first US business day
+ * (rangeWindow's first date): close ÷ that day's close − 1, and exactly 0
+ * on that day. Unavailable when rangeWindow is.
+ */
+export function rebaseReturns(
+  points: AlignedClose[],
+  range: BtcVsSpyRange,
+  asOf: string
+): Section<ReturnPoint[]> {
+  const window = rangeWindow(points, range, asOf);
+  if (!window.ok) return window;
+  const base = window.data[0];
   return {
     ok: true,
-    data: window.map((p, i) =>
+    data: window.data.map((p, i) =>
       i === 0
         ? { date: p.date, btc: 0, spy: 0 }
         : { date: p.date, btc: p.btc / base.btc - 1, spy: p.spy / base.spy - 1 }

@@ -49,11 +49,14 @@ import { load } from "../routes/free/btc-vs-spy/+page.server";
 import Page from "../routes/free/btc-vs-spy/+page.svelte";
 import {
   BTC_LEGEND,
+  BTC_VS_SPY_RANGES,
+  DEFAULT_RANGE,
   LM_493_URL,
   SPY_LEGEND,
   type BtcVsSpyPageData,
   type Close,
 } from "$lib/free/btcVsSpy";
+import { HISTOGRAM_TITLE } from "$lib/free/returns";
 
 const SENTINEL = "sentinel-btc-vs-spy-key";
 const TODAY = "2026-12-04";
@@ -209,22 +212,36 @@ describe("unavailable (metric 4)", () => {
     const chart = () =>
       container.querySelector('[data-testid="btc-vs-spy-chart"]');
 
+    // US-379: the histogram follows the range, and its availability.
+    const histUnavailable = () => {
+      const status = screen.getByTestId("btc-vs-spy-status").textContent;
+      expect(screen.getByTestId("btc-hist-unavailable")).toHaveTextContent(
+        status?.trim() ?? "-"
+      );
+      expect(screen.queryByTestId("btc-hist-caption")).toBeNull();
+      expect(screen.queryByTestId("btc-hist-summary-BTCUSD")).toBeNull();
+    };
+
     // 10Y is the default range.
     expect(rangeButton("10Y")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("btc-vs-spy-status")).toHaveTextContent(
       /^Unavailable: /
     );
     expect(chart()).toBeNull();
+    histUnavailable();
 
     await fireEvent.click(rangeButton("1Y"));
     expect(chart()).not.toBeNull();
     expect(screen.queryByTestId("btc-vs-spy-status")).toBeNull();
+    expect(screen.queryByTestId("btc-hist-unavailable")).toBeNull();
+    expect(screen.getByTestId("btc-hist-caption")).toHaveTextContent("(1Y)");
 
     await fireEvent.click(rangeButton("10Y"));
     expect(screen.getByTestId("btc-vs-spy-status")).toHaveTextContent(
       /^Unavailable: /
     );
     expect(chart()).toBeNull();
+    histUnavailable();
 
     await fireEvent.click(rangeButton("1Y"));
     expect(chart()).not.toBeNull();
@@ -281,6 +298,10 @@ describe("the chart (metric 5, guardrail 2)", () => {
       summaries.push(
         screen.getByTestId("btc-vs-spy-summary").textContent ?? ""
       );
+      // US-379: the histogram recomputed for this range, from the same rows.
+      expect(screen.getByTestId("btc-hist-caption")).toHaveTextContent(
+        `in the selected range (${r})`
+      );
       for (const s of ["Linear", "Log"]) {
         await fireEvent.click(scaleButton(s));
         expect(scaleButton(s)).toHaveAttribute("aria-pressed", "true");
@@ -328,5 +349,72 @@ describe("US-374: the return histogram (metrics 4 and 5)", () => {
       container.querySelector('[data-testid="btc-spy-hist-plot"]')
     ).not.toBeNull();
     expect(screen.queryByTestId("btc-hist-unavailable")).toBeNull();
+  });
+});
+
+// US-379: the histogram counts the page's selected range. BTCUSD rises to
+// a peak 18 months back, then falls, so a 1Y buyer is down far more often
+// than a 10Y one; SPY rises throughout.
+function peaked(): { BTCUSD: Close[]; SPY: Close[] } {
+  const last = Date.parse(`${TODAY}T00:00:00Z`);
+  const first = last - Math.round(11 * 365.25) * DAY;
+  const peak = last - Math.round(1.5 * 365.25) * DAY;
+  const BTCUSD: Close[] = [];
+  const SPY: Close[] = [];
+  for (let ms = first, i = 0; ms <= last; ms += DAY, i++) {
+    const date = new Date(ms).toISOString().slice(0, 10);
+    const close =
+      ms <= peak
+        ? 1_000 * 100 ** ((ms - first) / (peak - first))
+        : 100_000 - (70_000 * (ms - peak)) / (last - peak);
+    BTCUSD.push({ date, close });
+    const wd = new Date(ms).getUTCDay();
+    if (wd !== 0 && wd !== 6) SPY.push({ date, close: 400 + 0.1 * i });
+  }
+  return { BTCUSD, SPY };
+}
+
+describe("US-379: the histogram follows the range selector (metric 2)", () => {
+  test("first load counts the chart's default range; 1Y changes the counts, the 'Down today' share and the text", async () => {
+    mocks.fetchClosesByTicker.mockImplementation(byTicker(peaked()));
+    const { container } = renderPage(await loaded());
+    const card = () => screen.getByRole("region", { name: HISTOGRAM_TITLE });
+    const intro = () => within(card()).getByText(/^How often would a buyer/);
+    const caption = () => within(card()).getByTestId("btc-hist-caption");
+    const btc = () => within(card()).getByTestId("btc-hist-summary-BTCUSD");
+    const downShare = () =>
+      within(btc())
+        .getByText("Buy days down today")
+        .nextElementSibling?.textContent?.trim() ?? "";
+
+    // The histogram's range is whichever range button is pressed.
+    const pressed = within(screen.getByRole("group", { name: "Range" }))
+      .getAllByRole("button")
+      .find((b) => b.getAttribute("aria-pressed") === "true");
+    const first = pressed?.textContent?.trim() ?? "";
+    expect(first).toBe(DEFAULT_RANGE);
+    expect(intro()).toHaveTextContent(`in the selected range (${first})`);
+    expect(caption()).toHaveTextContent(`in the selected range (${first})`);
+    expect(container.innerHTML).not.toContain("last 10 years");
+    const firstSummary = btc().textContent;
+    const firstShare = downShare();
+    expect(firstShare).toMatch(/^\d+ of \d+ \(\d+%\)$/);
+
+    await fireEvent.click(rangeButton("1Y"));
+    expect(btc().textContent).not.toBe(firstSummary);
+    expect(downShare()).toMatch(/^\d+ of \d+ \(\d+%\)$/);
+    expect(downShare()).not.toBe(firstShare);
+    expect(intro()).toHaveTextContent("in the selected range (1Y)");
+    expect(caption()).toHaveTextContent("in the selected range (1Y)");
+    expect(
+      within(card()).getByTestId("btc-spy-hist-plot")
+    ).toHaveAccessibleName(/in the 1Y range/);
+
+    for (const r of BTC_VS_SPY_RANGES) {
+      await fireEvent.click(rangeButton(r));
+      expect(intro()).toHaveTextContent(`(${r})`);
+      expect(caption()).toHaveTextContent(`(${r})`);
+      expect(container.innerHTML).not.toContain("last 10 years");
+    }
   });
 });
