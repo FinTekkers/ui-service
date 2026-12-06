@@ -74,6 +74,10 @@ function price(date: string, close: number) {
       getTimestamp: () => ({ getSeconds: () => seconds, getNanos: () => 0 }),
     }),
     getPrice: () => toDecimalProto(String(close)),
+    // Unset sides, as a PriceProto with no bid or ask reads them: closes.ts
+    // resolves price → bid/ask midpoint → one side (resolvedPriceDecimal).
+    getBid: () => undefined,
+    getAsk: () => undefined,
   };
 }
 
