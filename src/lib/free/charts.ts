@@ -30,11 +30,19 @@ import { percentLabel, type DrawdownPoint } from "./techVsSp500";
 import { sigmaLabel, type SigmaPoint } from "./sigma";
 import {
   BTC_LEGEND,
+  BTC_TICKER,
   SPY_LEGEND,
+  SPY_TICKER,
   returnLabel,
   type BtcVsSpyScale,
   type ReturnPoint,
 } from "./btcVsSpy";
+import {
+  BUCKETS_PER_DOUBLING,
+  DOWN_TODAY,
+  HISTOGRAM_Y_TITLE,
+  type ReturnHistogram,
+} from "./returns";
 import {
   CHOP_STREAK,
   CHOP_THRESHOLD_LABEL,
@@ -959,6 +967,122 @@ export function cumulativeSpec(
       trace(SPY_LEGEND, SPY_COLOR, (p) => p.spy),
     ],
     layout: { ...layout, xaxis },
+    config: CONFIG,
+    fit: [],
+  };
+}
+
+/** Above this many edges, only whole doublings (0%, +100%, −50%…) get a
+ * tick label, so a wide BTCUSD spread stays legible on a phone. */
+const HISTOGRAM_MAX_TICKS = 12;
+
+/**
+ * US-374 /free/btc-vs-spy's histogram: one bar per bucket for SPY and one
+ * for BTCUSD, side by side, on the shared log-spaced edges. The x-axis is
+ * log2(1 + return), so every bucket is the same width; ticks sit on the
+ * edges, labelled as % returns. Losses are shaded "Down today". The bars'
+ * width and offset are set from the bucket width, so each pair sits inside
+ * its bucket's ticks.
+ */
+export function histogramSpec(h: ReturnHistogram): PlotSpec {
+  const unit = 1 / BUCKETS_PER_DOUBLING;
+  const at = (k: number) => k * unit;
+  const ks = h.edges.map((_, i) => h.first + i);
+  const last = ks[ks.length - 1];
+  const centres = ks.slice(0, -1).map((k) => at(k + 0.5));
+  const ranges = ks
+    .slice(0, -1)
+    .map(
+      (k, i) =>
+        `${factorTick(1 + h.edges[i])} to ${factorTick(1 + h.edges[i + 1])}`
+    );
+  const ticks =
+    ks.length > HISTOGRAM_MAX_TICKS
+      ? ks.filter((k) => k % BUCKETS_PER_DOUBLING === 0)
+      : ks;
+  const width = unit * 0.4;
+  const trace = (
+    name: string,
+    color: string,
+    counts: number[],
+    offset: number
+  ) => ({
+    type: "bar",
+    name,
+    x: centres,
+    y: counts,
+    width,
+    offset,
+    customdata: ranges,
+    marker: { color },
+    hovertemplate: `${name} %{customdata}: %{y} days<extra></extra>`,
+  });
+  const layout = layoutFor(
+    "",
+    "",
+    {
+      yaxis: yAxis(HISTOGRAM_Y_TITLE, null, {
+        tickformat: "d",
+        rangemode: "tozero",
+        zerolinecolor: MUTED,
+      }),
+    },
+    {
+      margin: { l: 8, r: 8, t: 16, b: 8 },
+      hovermode: "closest",
+      barmode: "group",
+      shapes:
+        h.first < 0
+          ? [
+              {
+                type: "rect",
+                xref: "x",
+                x0: at(h.first),
+                x1: 0,
+                yref: "paper",
+                y0: 0,
+                y1: 1,
+                fillcolor: BEAR_FILL,
+                line: { width: 0 },
+                layer: "below",
+              },
+            ]
+          : [],
+      annotations:
+        h.first < 0
+          ? [
+              {
+                text: DOWN_TODAY,
+                xref: "x",
+                x: at(h.first),
+                xanchor: "left",
+                yref: "paper",
+                y: 1,
+                yanchor: "top",
+                showarrow: false,
+                font: { family: MONO, size: 12, color: MUTED },
+              },
+            ]
+          : [],
+    }
+  );
+  return {
+    data: [
+      trace(SPY_TICKER, SPY_COLOR, h.spy, -width - unit * 0.02),
+      trace(BTC_TICKER, BTC_COLOR, h.btc, unit * 0.02),
+    ],
+    layout: {
+      ...layout,
+      xaxis: axis("Return from buy day to today", {
+        type: "linear",
+        fixedrange: true,
+        range: [at(h.first), at(last)],
+        tickmode: "array",
+        tickvals: ticks.map(at),
+        ticktext: ticks.map((k) => factorTick(1 + h.edges[k - h.first])),
+        zeroline: false,
+      }),
+    },
     config: CONFIG,
     fit: [],
   };
