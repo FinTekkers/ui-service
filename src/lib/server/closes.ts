@@ -16,6 +16,10 @@
  *
  * US-350: free-tips and /data/prices read through readAllPrices too. A read
  * cut short throws PriceHistoryIncompleteError, so a page can say so.
+ *
+ * US-373: /free/btc-vs-spy reads only a date range: every request then
+ * carries a date_range no earlier than its start. Callers that pass no
+ * range send exactly the requests they did before.
  */
 import { FetchSecurity } from "$lib/security";
 import { getServiceConnection } from "$lib/grpc-auth";
@@ -38,6 +42,12 @@ import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position
 const { FieldProto } = field_pkg;
 
 export type { Close } from "$lib/free/techVsSp500";
+
+/** Inclusive "YYYY-MM-DD" bounds (UTC days) for fetchClosesByTicker. */
+export interface CloseDateRange {
+  start: string;
+  end: string;
+}
 
 /** price-service-rust's hard row ceiling per Search (src/service/grpc.rs);
  * a larger `limit` is clamped to it without a warning. */
@@ -125,12 +135,16 @@ function priceKey(p: PriceProto): string {
  * deep histories cost extra reads; XLK and SPY (under 10,000 closes) take
  * one. Both bounds are inclusive, so a boundary row comes back twice: rows
  * are de-duplicated on (uuid, as_of). No start date is assumed.
+ *
+ * US-373: with `floor`, step 1 reads [floor, upper] instead, no window
+ * starts before `floor`, and the read stops once a window reaches it.
  */
 export async function readAllPrices(
   search: PriceSearch,
   filter: PositionFilterProto,
   now: Date,
-  maxRows = MAX_SEARCH_RESULTS
+  maxRows = MAX_SEARCH_RESULTS,
+  floor?: Date
 ): Promise<PriceProto[]> {
   const rows = new Map<string, PriceProto>();
   let requests = 0;
@@ -176,13 +190,17 @@ export async function readAllPrices(
   // The span only shrinks: after one dense stretch every older window stays
   // that narrow. Fine for daily closes, where it never shrinks at all.
   let spanS = INITIAL_SPAN_S;
-  for (;;) {
-    const open = await read(upperS);
+  // Round down so a close stamped within the floor's second is included.
+  const floorS = floor ? Math.floor(floor.getTime() / 1000) : undefined;
+  const lowerOf = (upper: number) =>
+    floorS === undefined ? upper - spanS : Math.max(floorS, upper - spanS);
+  while (floorS === undefined || upperS > floorS) {
+    const open = await read(upperS, floorS);
     keep(open.prices);
     if (!open.full) break;
 
     for (;;) {
-      const window = await read(upperS, upperS - spanS);
+      const window = await read(upperS, lowerOf(upperS));
       if (!window.full) {
         keep(window.prices);
         break;
@@ -194,7 +212,7 @@ export async function readAllPrices(
         );
       }
     }
-    upperS -= spanS;
+    upperS = lowerOf(upperS);
   }
   return [...rows.values()];
 }
@@ -223,9 +241,18 @@ function closeOf(p: PriceProto): number {
   return Number(priceValueOf(p));
 }
 
+/** An ISO date's first UTC second, or with `end` its last. */
+function utcDay(iso: string, end = false): Date {
+  const ms = Date.parse(`${iso}T00:00:00Z`);
+  if (!Number.isFinite(ms)) throw new Error(`Invalid date: ${iso}`);
+  return new Date(end ? ms + 86_400_000 - 1000 : ms);
+}
+
+/** US-373: with `dateRange`, only the closes dated within it (inclusive). */
 export async function fetchClosesByTicker(
   ticker: string,
-  apiKey: string
+  apiKey: string,
+  dateRange?: CloseDateRange
 ): Promise<Close[]> {
   // An identifier filter means one security search, no issuer fan-out.
   const matches = await FetchSecurity(
@@ -248,17 +275,27 @@ export async function fetchClosesByTicker(
     new UUID(UUID.fromString(sec.uuidStr!)) as unknown as Identifier
   );
 
-  const protos = await readAllPrices(
-    createPriceSearch(apiKey),
-    filter.toProto(),
-    new Date()
-  );
+  const now = new Date();
+  const protos = dateRange
+    ? await readAllPrices(
+        createPriceSearch(apiKey),
+        filter.toProto(),
+        new Date(
+          Math.min(now.getTime(), utcDay(dateRange.end, true).getTime())
+        ),
+        MAX_SEARCH_RESULTS,
+        utcDay(dateRange.start)
+      )
+    : await readAllPrices(createPriceSearch(apiKey), filter.toProto(), now);
   // Sort on the timestamp before it is dropped.
-  return protos
+  const closes = protos
     .map((p) => ({ asOfMs: asOfMillis(p), close: closeOf(p) }))
     .sort((a, b) => a.asOfMs - b.asOfMs)
     .map(({ asOfMs, close }) => ({
       date: new Date(asOfMs).toISOString().slice(0, 10),
       close,
     }));
+  return dateRange
+    ? closes.filter((c) => c.date >= dateRange.start && c.date <= dateRange.end)
+    : closes;
 }

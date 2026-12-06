@@ -29,6 +29,13 @@ import {
 import { percentLabel, type DrawdownPoint } from "./techVsSp500";
 import { sigmaLabel, type SigmaPoint } from "./sigma";
 import {
+  BTC_LEGEND,
+  SPY_LEGEND,
+  returnLabel,
+  type BtcVsSpyScale,
+  type ReturnPoint,
+} from "./btcVsSpy";
+import {
   CHOP_STREAK,
   CHOP_THRESHOLD_LABEL,
   CHOP_WINDOW,
@@ -93,6 +100,8 @@ const SIGMA_BAND_FILL = "rgba(47, 91, 183, 0.12)";
 export const CHOP_BAR_COLOR = "#2f5bb7";
 export const CHOP_STREAK_COLOR = "#e8a33d";
 export const BEAR_FILL = "rgba(74, 85, 101, 0.14)";
+export const BTC_COLOR = "#e8a33d";
+export const SPY_COLOR = "#2f5bb7";
 
 const DAY_FORMAT = "%b %-d, %Y";
 const MONTH_FORMAT = "%b %Y";
@@ -867,6 +876,87 @@ export function chopSpec(weeks: ChopWeek[]): PlotSpec {
         },
         hovertemplate: `Week ending %{x|${DAY_FORMAT}}<br>Return: %{customdata[0]}<br>%{y} of ${CHOP_WINDOW} weeks moved ${CHOP_THRESHOLD_LABEL}+<extra></extra>`,
       },
+    ],
+    layout: { ...layout, xaxis },
+    config: CONFIG,
+    fit: [],
+  };
+}
+
+/** Log-axis ticks, as growth factors (1 + return): 1, 2, 5 per decade. */
+function logTicks(lo: number, hi: number): number[] {
+  const ticks: number[] = [];
+  const from = Math.floor(Math.log10(lo));
+  const to = Math.ceil(Math.log10(hi));
+  for (let e = from; e <= to; e++) {
+    for (const m of [1, 2, 5]) {
+      const v = Number((m * 10 ** e).toPrecision(6));
+      if (v >= lo / 1.5 && v <= hi * 1.5) ticks.push(v);
+    }
+  }
+  return ticks;
+}
+
+/** A growth factor as a whole-percent return: 1 → "0%", 10 → "+900%". */
+function factorTick(v: number): string {
+  const pct = Math.round((v - 1) * 100);
+  if (pct === 0) return "0%";
+  return `${pct < 0 ? "−" : "+"}${Math.abs(pct).toLocaleString("en-US")}%`;
+}
+
+/**
+ * US-373 /free/btc-vs-spy: BTCUSD's and SPY's cumulative price return, one
+ * line each. Linear plots the return in %; log plots the growth factor
+ * 1 + return on a log axis (the only way a log axis can show 0% and
+ * losses), its ticks labelled as returns. The page's own range buttons pick
+ * the points, so the chart has no range buttons and no refit.
+ */
+export function cumulativeSpec(
+  points: ReturnPoint[],
+  scale: BtcVsSpyScale
+): PlotSpec {
+  const log = scale === "log";
+  const y = (r: number) => (log ? 1 + r : r * 100);
+  const trace = (
+    name: string,
+    color: string,
+    pick: (p: ReturnPoint) => number
+  ) => ({
+    type: "scatter",
+    mode: "lines",
+    name,
+    x: points.map((p) => p.date),
+    y: points.map((p) => y(pick(p))),
+    customdata: points.map((p) => returnLabel(pick(p))),
+    line: { color, width: 1.5 },
+    hovertemplate: `${name}: %{customdata}<extra></extra>`,
+  });
+  let yaxis: Record<string, unknown>;
+  if (log) {
+    const factors = points.flatMap((p) => [1 + p.btc, 1 + p.spy]);
+    const ticks = logTicks(Math.min(...factors, 1), Math.max(...factors, 1));
+    yaxis = yAxis("", null, {
+      type: "log",
+      tickvals: ticks,
+      ticktext: ticks.map(factorTick),
+    });
+  } else {
+    yaxis = yAxis("", null, { ticksuffix: "%", zerolinecolor: MUTED });
+  }
+  const layout = layoutFor(
+    "",
+    DAY_FORMAT,
+    { yaxis },
+    {
+      margin: { l: 8, r: 8, t: 16, b: 8 },
+    }
+  );
+  const xaxis = { ...layout.xaxis };
+  delete xaxis.rangeselector;
+  return {
+    data: [
+      trace(BTC_LEGEND, BTC_COLOR, (p) => p.btc),
+      trace(SPY_LEGEND, SPY_COLOR, (p) => p.spy),
     ],
     layout: { ...layout, xaxis },
     config: CONFIG,
