@@ -42,6 +42,9 @@
  * US-373: /free/btc-vs-spy, reached from the dataset picker, draws BTCUSD's
  * and SPY's cumulative price return or says "Unavailable:"; its range and
  * scale buttons make no request.
+ *
+ * US-374: /free/btc-vs-spy's return histogram draws SPY and BTCUSD bars
+ * with its caption, or shows the chart's "Unavailable:" message.
  */
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { spawn } from "child_process";
@@ -56,6 +59,7 @@ import {
 import { SOMA_PAGE_SIZE } from "../../src/lib/free/soma";
 import { NEXT_COUPON_NOTE } from "../../src/lib/free/tips";
 import { CRWV_ISIN, PRICE_ERROR } from "../../src/lib/free/corporateBond";
+import { HISTOGRAM_TITLE } from "../../src/lib/free/returns";
 import { BROKER_URL, ledgerHasIsin } from "../../src/tests/probe-cleanup";
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -1927,7 +1931,13 @@ test.describe("US-373 /free/btc-vs-spy", () => {
     await expect(
       page.getByRole("heading", { name: "Bitcoin vs the S&P 500" })
     ).toBeVisible();
-    return plotBranch(page.locator(".ft-free"));
+    // US-374 added a second plot below: check the cumulative chart's own
+    // card and the narrative, where its "Unavailable:" shows.
+    return plotBranch(
+      page.locator(
+        '.ft-free :is(article[aria-labelledby="btc-title"], section[aria-labelledby="btc-chart-title"])'
+      )
+    );
   }
 
   test("journey: /free → dataset picker → Bitcoin vs the S&P 500 → chart or Unavailable, and on reload", async ({
@@ -2018,6 +2028,43 @@ test.describe("US-373 /free/btc-vs-spy", () => {
     expect(await page.content()).not.toContain(key);
     expect(headers.filter((h) => h.includes(key))).toEqual([]);
   });
+});
+
+// US-374: /free/btc-vs-spy's buy-to-today return histogram. Like US-373's
+// chart, it draws or says the load's "Unavailable:"; each run records which.
+test.describe("US-374 /free/btc-vs-spy", () => {
+  for (const width of [1280, 375]) {
+    test(`/free/btc-vs-spy at ${width} px: the return histogram draws SPY and BTCUSD, or the chart's Unavailable message`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width, height: 900 });
+      const response = await page.goto("/free/btc-vs-spy");
+      expect(response?.status()).toBe(200);
+      const card = page.getByRole("region", { name: HISTOGRAM_TITLE });
+      const branch = await plotBranch(card);
+      test.info().annotations.push({ type: "branch", description: branch });
+      if (branch === "plot") {
+        const names = await card
+          .locator(".js-plotly-plot")
+          .evaluate((el: any) => el.data.map((t: { name: string }) => t.name));
+        expect(names).toEqual(["SPY", "BTCUSD"]);
+        await expect(card.getByTestId("btc-hist-caption")).toBeVisible();
+        await expect(card.getByTestId("btc-hist-caption")).toHaveText(
+          /buying at one .*close.*latest close/i
+        );
+      } else {
+        await expect(page.getByTestId("btc-vs-spy-status")).toHaveText(
+          (await card.getByTestId("btc-hist-unavailable").textContent()) ?? ""
+        );
+      }
+      const widths = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+      }));
+      expect(widths.scroll).toBeLessThanOrEqual(widths.client);
+    });
+  }
 });
 
 test.describe("US-352 /free/request", () => {

@@ -291,3 +291,42 @@ describe("the chart (metric 5, guardrail 2)", () => {
     expect(mocks.fetchClosesByTicker).toHaveBeenCalledTimes(reads);
   });
 });
+
+// US-374: the histogram card below the chart. The page has two
+// PlotlyCharts, and Vitest draws only the first, so these assert through
+// the DOM; src/tests/free-btc-histogram.test.ts renders the card alone.
+describe("US-374: the return histogram (metrics 4 and 5)", () => {
+  test("BTCUSD unavailable: the histogram slot shows the chart's message, and no histogram", async () => {
+    mocks.fetchClosesByTicker.mockImplementation(
+      byTicker({ SPY: closes(3).SPY })
+    );
+    const { container } = renderPage(await loaded());
+    const message = "Unavailable: no closes are stored for BTCUSD.";
+    expect(screen.getByTestId("btc-vs-spy-status")).toHaveTextContent(message);
+    expect(screen.getByTestId("btc-hist-unavailable")).toHaveTextContent(
+      message
+    );
+    expect(
+      container.querySelector('[data-testid="btc-spy-hist-plot"]')
+    ).toBeNull();
+    expect(screen.queryByTestId("btc-hist-caption")).toBeNull();
+  });
+
+  test("the caption says one reading is a buy at one day's close held to the latest close", async () => {
+    // A Sunday: the latest shared close is Friday's, not today.
+    vi.setSystemTime(new Date("2026-12-06T15:00:00Z"));
+    mocks.fetchClosesByTicker.mockImplementation(byTicker(closes(11)));
+    const { container } = renderPage(await loaded());
+    const card = screen.getByRole("region", {
+      name: "If you had bought on any day: return to today",
+    });
+    const caption = within(card).getByTestId("btc-hist-caption");
+    expect(caption).toHaveTextContent(
+      /buying at one .*close.*holding to the latest close, Dec 4, 2026\.$/i
+    );
+    expect(
+      container.querySelector('[data-testid="btc-spy-hist-plot"]')
+    ).not.toBeNull();
+    expect(screen.queryByTestId("btc-hist-unavailable")).toBeNull();
+  });
+});

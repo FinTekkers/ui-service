@@ -5,6 +5,7 @@
      buttons only recompute from that one payload, with no request. -->
 <script lang="ts">
   import PlotlyChart from "../../../components/free/PlotlyChart.svelte";
+  import ReturnHistogram from "../../../components/free/btc/ReturnHistogram.svelte";
   import { BTC_COLOR, SPY_COLOR, cumulativeSpec } from "$lib/free/charts";
   import { dateLabel } from "$lib/free/etf";
   import {
@@ -127,7 +128,10 @@
   </section>
 {/if}
 
-<!-- 3. Method note -->
+<!-- 3. US-374: buy-to-today return histogram, from the same payload -->
+<ReturnHistogram {data} />
+
+<!-- 4. Method note -->
 <section aria-labelledby="btc-note-title" class="card block">
   <h2 id="btc-note-title" class="panel-title">Method</h2>
   <div class="note" data-testid="btc-vs-spy-note">
