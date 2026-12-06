@@ -44,6 +44,7 @@ import { fromDecimalProto } from "$lib/decimal";
 import { FetchSecurityProtoByCusip } from "$lib/security";
 import {
   asOfMillis,
+  priceValueOf,
   createPriceSearch,
   readAllPrices,
 } from "$lib/server/closes";
@@ -297,10 +298,8 @@ export async function fetchRealCleanPrices(
   );
   return protos
     .map((p) => {
-      const value = fromDecimalProto(p.getPrice());
-      if (!value) {
-        throw new Error("Price search returned a price with no value");
-      }
+      // MDI-183: a FedInvest row may carry only bid and ask.
+      const value = priceValueOf(p);
       const at = asOfMillis(p);
       return {
         value: new Decimal(value).toString(),
