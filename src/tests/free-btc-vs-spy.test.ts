@@ -11,13 +11,21 @@ import {
   BTC_LEGEND,
   BTC_VS_SPY_METHOD,
   BTC_VS_SPY_RANGES,
+  HISTORY_START,
   LM_493_URL,
   SPY_FOOTNOTE,
   SPY_LEGEND,
   alignBtcSpy,
   defaultScale,
   fetchRange,
+  matchingPreset,
+  parseWindow,
+  presetWindow,
   rebaseReturns,
+  returnLabel,
+  summaryLine,
+  windowIndices,
+  windowLabel,
   windowStart,
   type BtcVsSpyRange,
   type Close,
@@ -76,7 +84,7 @@ describe("rebaseReturns (metric 2)", () => {
   test.each(BTC_VS_SPY_RANGES)(
     "%s: exactly 0 on the first US business day, every other point within 1e-9",
     (range) => {
-      const section = rebaseReturns(ALIGNED, range, ASOF);
+      const section = rebaseReturns(ALIGNED, presetWindow(ASOF, range));
       if (!section.ok) throw new Error(section.message);
       const points = section.data;
       const base = BASES[range];
@@ -139,7 +147,7 @@ describe("rebaseReturns (metric 2)", () => {
     "a window that starts on %s",
     (_name, asOf, range, start, base) => {
       expect(windowStart(asOf, range)).toBe(start);
-      const section = rebaseReturns(ALIGNED, range, asOf);
+      const section = rebaseReturns(ALIGNED, presetWindow(asOf, range));
       if (!section.ok) throw new Error(section.message);
       expect(section.data[0]).toEqual({ date: base, btc: 0, spy: 0 });
     }
@@ -153,32 +161,139 @@ describe("rebaseReturns (metric 2)", () => {
 
   test("history that starts over 7 days after a range's start: that range only is unavailable", () => {
     const short = ALIGNED.filter((p) => p.date >= "2024-01-02");
-    const ten = rebaseReturns(short, "10Y", "2026-12-04");
+    const ten = rebaseReturns(short, presetWindow("2026-12-04", "10Y"));
     expect(ten.ok).toBe(false);
     if (!ten.ok) expect(ten.message).toMatch(/^Unavailable: /);
-    expect(rebaseReturns(short, "1Y", "2026-12-04").ok).toBe(true);
+    expect(rebaseReturns(short, presetWindow("2026-12-04", "1Y")).ok).toBe(
+      true
+    );
   });
 
   test("no points, or one, is unavailable", () => {
-    expect(rebaseReturns([], "1Y", "2026-12-04").ok).toBe(false);
+    expect(rebaseReturns([], presetWindow("2026-12-04", "1Y")).ok).toBe(false);
     expect(
       rebaseReturns(
         [{ date: "2026-12-04", btc: 1, spy: 1 }],
-        "1Y",
-        "2026-12-04"
+        presetWindow("2026-12-04", "1Y")
       ).ok
     ).toBe(false);
   });
 
-  test("the server's read range spans at most 10 years, leap day included", () => {
+  test("US-382: the server reads the whole history, from HISTORY_START to today", () => {
     expect(fetchRange("2026-12-06")).toEqual({
-      start: "2016-12-06",
+      start: HISTORY_START,
       end: "2026-12-06",
     });
-    expect(fetchRange("2028-02-29")).toEqual({
-      start: "2018-03-01",
-      end: "2028-02-29",
+    // More than 10 years after Dec 2016: the old 10-year cap would start
+    // at 2017-06-01 and drop BTCUSD's first closes.
+    expect(fetchRange("2027-06-01").start).toBe(HISTORY_START);
+    expect(HISTORY_START).toBe("2016-12-01");
+  });
+});
+
+describe("US-382: custom windows (metrics 1, 2 and 4)", () => {
+  const DATES = ALIGNED.map((p) => p.date);
+
+  test("a Saturday from and a Sunday to: 0% on the Monday after, ending the Friday before, and the summary reads that Friday", () => {
+    // Sat 2020-02-29 to Sun 2023-07-02.
+    const w = { from: "2020-02-29", to: "2023-07-02" };
+    const section = rebaseReturns(ALIGNED, w);
+    if (!section.ok) throw new Error(section.message);
+    const points = section.data;
+    expect(points[0]).toEqual({ date: "2020-03-02", btc: 0, spy: 0 });
+    const last = points.at(-1)!;
+    expect(last.date).toBe("2023-06-30");
+    // Every SPY day in between, and nothing else.
+    expect(points.map((p) => p.date)).toEqual(
+      SPY.map((c) => c.date).filter(
+        (d) => d >= "2020-03-02" && d <= "2023-06-30"
+      )
+    );
+    const btc = btcClose("2023-06-30") / btcClose("2020-03-02") - 1;
+    const spy = spyClose("2023-06-30") / spyClose("2020-03-02") - 1;
+    expect(Math.abs(last.btc - btc)).toBeLessThan(1e-9);
+    expect(Math.abs(last.spy - spy)).toBeLessThan(1e-9);
+    const label = windowLabel(parseWindow(w.from, w.to, DATES)!, null);
+    expect(label).toBe("Mar 2, 2020 – Jun 30, 2023");
+    expect(summaryLine(points, label)).toBe(
+      `Mar 2, 2020 – Jun 30, 2023: BTCUSD ${returnLabel(
+        btc
+      )}, SPY ${returnLabel(spy)}.`
+    );
+  });
+
+  test("a custom window on 3Y's first and last days is 3Y: same series, same name", () => {
+    const ASOF = "2026-12-06"; // a Sunday: 3Y runs Wed 2023-12-06 to Fri 2026-12-04
+    const preset = rebaseReturns(ALIGNED, presetWindow(ASOF, "3Y"));
+    if (!preset.ok) throw new Error(preset.message);
+    const custom = {
+      from: preset.data[0].date,
+      to: preset.data.at(-1)!.date,
+    };
+    expect(custom).toEqual({ from: "2023-12-06", to: "2026-12-04" });
+    expect(rebaseReturns(ALIGNED, custom)).toEqual(preset);
+    expect(matchingPreset(custom, ALIGNED, ASOF)).toBe("3Y");
+    expect(windowLabel(custom, "3Y")).toBe("3Y");
+    // One business day shorter is custom.
+    expect(
+      matchingPreset({ ...custom, from: "2023-12-07" }, ALIGNED, ASOF)
+    ).toBeNull();
+  });
+
+  test("each preset's own window matches it, even when its history is too short to chart", () => {
+    for (const r of BTC_VS_SPY_RANGES) {
+      expect(
+        matchingPreset(presetWindow("2026-12-04", r), [], "2026-12-04")
+      ).toBe(r);
+    }
+  });
+
+  test("a window of 5 years or more opens on log, a shorter one on linear", () => {
+    expect(defaultScale({ from: "2020-03-02", to: "2026-12-04" })).toBe("log");
+    expect(defaultScale({ from: "2023-03-02", to: "2026-12-04" })).toBe(
+      "linear"
+    );
+  });
+
+  test("parseWindow snaps a weekend from/to onto aligned dates", () => {
+    expect(parseWindow("2020-02-29", "2023-07-02", DATES)).toEqual({
+      from: "2020-03-02",
+      to: "2023-06-30",
     });
+    expect(parseWindow("2020-03-02", "2023-06-30", DATES)).toEqual({
+      from: "2020-03-02",
+      to: "2023-06-30",
+    });
+  });
+
+  test.each([
+    ["missing from", null, "2023-06-30"],
+    ["missing to", "2020-03-02", null],
+    ["empty from", "", "2023-06-30"],
+    ["month 13", "2020-13-01", "2023-06-30"],
+    ["30 February", "2026-02-30", "2026-06-30"],
+    ["not a date", "yesterday", "2023-06-30"],
+    ["reversed", "2023-06-30", "2020-03-02"],
+    ["from = to", "2023-06-30", "2023-06-30"],
+    ["before the history", "2010-01-01", "2023-06-30"],
+    ["after the history", "2020-03-02", "2027-06-01"],
+    ["a weekend with no business day", "2023-07-01", "2023-07-02"],
+  ])("parseWindow: %s is null", (_name, from, to) => {
+    expect(parseWindow(from, to, DATES)).toBeNull();
+    expect(parseWindow(from, to, [])).toBeNull();
+  });
+
+  test("windowIndices: the handles sit on the window's first and last aligned dates", () => {
+    const [i, j] = windowIndices(DATES, {
+      from: "2020-02-29",
+      to: "2023-07-02",
+    });
+    expect(DATES[i]).toBe("2020-03-02");
+    expect(DATES[j]).toBe("2023-06-30");
+    // A window past either end keeps both handles on the track, apart.
+    expect(windowIndices(["a", "b", "c"], { from: "z", to: "z" })).toEqual([
+      1, 2,
+    ]);
   });
 });
 
@@ -242,7 +357,7 @@ describe("copy (metric 5)", () => {
   test.each(["linear", "log"] as const)(
     "the %s chart's two traces are named as price returns",
     (scale) => {
-      const section = rebaseReturns(ALIGNED, "1Y", "2026-12-04");
+      const section = rebaseReturns(ALIGNED, presetWindow("2026-12-04", "1Y"));
       if (!section.ok) throw new Error(section.message);
       const spec = cumulativeSpec(section.data, scale);
       const names = spec.data.map((t) => t.name as string);
@@ -254,16 +369,13 @@ describe("copy (metric 5)", () => {
 
 describe("scale", () => {
   test("5Y and 10Y open on log, 1Y and 3Y on linear", () => {
-    expect(BTC_VS_SPY_RANGES.map(defaultScale)).toEqual([
-      "linear",
-      "linear",
-      "log",
-      "log",
-    ]);
+    expect(
+      BTC_VS_SPY_RANGES.map((r) => defaultScale(presetWindow("2026-12-04", r)))
+    ).toEqual(["linear", "linear", "log", "log"]);
   });
 
   test("log plots 1 + return on a log axis, labelled as returns", () => {
-    const section = rebaseReturns(ALIGNED, "10Y", "2026-12-04");
+    const section = rebaseReturns(ALIGNED, presetWindow("2026-12-04", "10Y"));
     if (!section.ok) throw new Error(section.message);
     const spec = cumulativeSpec(section.data, "log");
     expect(spec.layout.yaxis.type).toBe("log");

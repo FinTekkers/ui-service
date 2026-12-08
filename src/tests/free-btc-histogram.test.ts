@@ -33,7 +33,7 @@ vi.mock("plotly.js-dist", () => ({
 }));
 
 import ReturnHistogram from "../components/free/btc/ReturnHistogram.svelte";
-import type { BtcVsSpyPageData } from "$lib/free/btcVsSpy";
+import { presetWindow, type BtcVsSpyPageData } from "$lib/free/btcVsSpy";
 import { HISTOGRAM_TITLE, HISTOGRAM_Y_TITLE } from "$lib/free/returns";
 
 const OK: BtcVsSpyPageData = {
@@ -50,6 +50,12 @@ const OK: BtcVsSpyPageData = {
   },
 };
 
+const FIVE_YEARS = {
+  data: OK,
+  dateWindow: presetWindow("2026-12-04", "5Y"),
+  label: "5Y",
+};
+
 beforeEach(() => {
   // Plotly.react gives the element its event emitter.
   mocks.react.mockReset().mockImplementation(async (el: { on?: unknown }) => {
@@ -61,7 +67,7 @@ beforeEach(() => {
 
 describe("the histogram card", () => {
   test("hands Plotly two bar traces, SPY and BTCUSD, on the same buckets (metric 3)", async () => {
-    render(ReturnHistogram, { props: { data: OK, range: "5Y" } });
+    render(ReturnHistogram, { props: FIVE_YEARS });
 
     await waitFor(() => expect(mocks.react).toHaveBeenCalled());
     const [el, traces, layout] = mocks.react.mock.calls.at(-1)!;
@@ -77,7 +83,7 @@ describe("the histogram card", () => {
   });
 
   test("the summary panels: buy days down today, median and range", () => {
-    render(ReturnHistogram, { props: { data: OK, range: "5Y" } });
+    render(ReturnHistogram, { props: FIVE_YEARS });
     const btc = screen.getByTestId("btc-hist-summary-BTCUSD");
     // Bought at 120,000 or 105,000, BTCUSD is down at 90,000 today.
     expect(btc).toHaveTextContent("2 of 4 (50%)");
@@ -87,7 +93,7 @@ describe("the histogram card", () => {
   });
 
   test("US-379: the intro, caption and chart label name the selected range", () => {
-    render(ReturnHistogram, { props: { data: OK, range: "5Y" } });
+    render(ReturnHistogram, { props: FIVE_YEARS });
     const card = screen.getByRole("region", { name: HISTOGRAM_TITLE });
     expect(card).toHaveTextContent(
       "Each bar counts the US business days in the selected range (5Y)"
@@ -109,7 +115,11 @@ describe("the histogram card", () => {
     "%s unavailable: the load's message, and no histogram (metric 4)",
     async (_name, message) => {
       const { container } = render(ReturnHistogram, {
-        props: { data: { ok: false, message }, range: "10Y" },
+        props: {
+          data: { ok: false, message },
+          dateWindow: presetWindow("2026-12-04", "10Y"),
+          label: "10Y",
+        },
       });
       expect(screen.getByTestId("btc-hist-unavailable")).toHaveTextContent(
         message

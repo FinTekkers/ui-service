@@ -1,12 +1,13 @@
 // US-373: /free/btc-vs-spy, Bitcoin's and the S&P 500's cumulative price
-// return over 1, 3, 5 or 10 years. Both start at exactly 0% on the first
-// US business day of the range: the first date on or after its start with
-// a close for both BTCUSD and SPY. SPY trades on US market days only, so
-// Bitcoin's weekend and holiday closes drop out of the alignment; there is
-// no holiday table. Pure functions only: the server load
+// return over 1, 3, 5 or 10 years, or (US-382) any custom date window.
+// Both start at exactly 0% on the first US business day of the range: the
+// first date on or after its start with a close for both BTCUSD and SPY.
+// SPY trades on US market days only, so Bitcoin's weekend and holiday
+// closes drop out of the alignment; there is no holiday table. Pure functions only: the server load
 // (src/lib/server/free-btc-vs-spy.ts) feeds them PriceService closes.
 import { alignCloses, type Close, type Section } from "./techVsSp500";
 import { SIGMA_BASIS } from "./sigma";
+import { dateLabel } from "./etf";
 
 export type { Close, Section } from "./techVsSp500";
 
@@ -30,8 +31,15 @@ const RANGE_YEARS: Record<BtcVsSpyRange, number> = {
   "10Y": 10,
 };
 
-/** The longest range: the server reads no further back than this. */
-export const MAX_YEARS = 10;
+/** US-382: the server reads from here, so the slider spans BTCUSD's whole
+ * aligned history (its first close is in Dec 2016), not just 10 years. */
+export const HISTORY_START = "2016-12-01";
+
+/** A date window, inclusive "YYYY-MM-DD" bounds: a preset or custom range. */
+export interface DateWindow {
+  from: string;
+  to: string;
+}
 
 /** A range whose first shared close is later than this many days after its
  * start is unavailable: the history doesn't reach back far enough. */
@@ -46,9 +54,10 @@ export const BTC_VS_SPY_SCALES: readonly {
   { id: "log", label: "Log" },
 ];
 
-/** 5Y and 10Y open on a log axis, 1Y and 3Y on linear. */
-export function defaultScale(range: BtcVsSpyRange): BtcVsSpyScale {
-  return range === "5Y" || range === "10Y" ? "log" : "linear";
+/** A window of 5 calendar years or more (5Y, 10Y) opens on a log axis,
+ * a shorter one (1Y, 3Y) on linear. */
+export function defaultScale(w: DateWindow): BtcVsSpyScale {
+  return w.from <= yearsBefore(w.to, 5) ? "log" : "linear";
 }
 
 /** Inclusive "YYYY-MM-DD" bounds of the dates the server reads. */
@@ -70,9 +79,14 @@ export function windowStart(asOf: string, range: BtcVsSpyRange): string {
   return yearsBefore(asOf, RANGE_YEARS[range]);
 }
 
-/** What the server reads: the longest range back from `asOf`. */
+/** A preset's window: windowStart(asOf, range) to `asOf`. */
+export function presetWindow(asOf: string, range: BtcVsSpyRange): DateWindow {
+  return { from: windowStart(asOf, range), to: asOf };
+}
+
+/** What the server reads: the whole history, HISTORY_START to `asOf`. */
 export function fetchRange(asOf: string): CloseRange {
-  return { start: yearsBefore(asOf, MAX_YEARS), end: asOf };
+  return { start: HISTORY_START, end: asOf };
 }
 
 export interface AlignedClose {
@@ -128,18 +142,18 @@ function daysBetween(from: string, to: string): number {
 }
 
 /**
- * The aligned dates in `range`, oldest first: the first date on or after
- * windowStart(asOf, range) up to `asOf`. The one window rule: the chart
- * (rebaseReturns) and the histogram (returns.ts) both read it. Unavailable
- * when no date is in the range, when its first date is more than
- * MAX_START_GAP_DAYS after the start, or when fewer than 2 dates are.
+ * The aligned dates in window `w`, oldest first: the first date on or
+ * after w.from up to the last on or before w.to. The one window rule: the
+ * chart (rebaseReturns) and the histogram (returns.ts) both read it, for a
+ * preset (presetWindow) or a custom range alike. Unavailable when no date
+ * is in the window, when its first date is more than MAX_START_GAP_DAYS
+ * after w.from, or when fewer than 2 dates are.
  */
 export function rangeWindow(
   points: AlignedClose[],
-  range: BtcVsSpyRange,
-  asOf: string
+  w: DateWindow
 ): Section<AlignedClose[]> {
-  const start = windowStart(asOf, range);
+  const start = w.from;
   const unavailable = (message: string): Section<AlignedClose[]> => ({
     ok: false,
     message: `Unavailable: ${message}`,
@@ -153,29 +167,28 @@ export function rangeWindow(
   const base = points[from];
   if (daysBetween(start, base.date) > MAX_START_GAP_DAYS) {
     return unavailable(
-      `the shared ${BTC_TICKER} and ${SPY_TICKER} history starts on ${base.date}, too late for a ${range} range from ${start}.`
+      `the shared ${BTC_TICKER} and ${SPY_TICKER} history starts on ${base.date}, too late for a range from ${start}.`
     );
   }
-  const window = points.slice(from).filter((p) => p.date <= asOf);
+  const window = points.slice(from).filter((p) => p.date <= w.to);
   if (window.length < 2) {
     return unavailable(
-      `fewer than 2 shared ${BTC_TICKER} and ${SPY_TICKER} closes since ${start}.`
+      `fewer than 2 shared ${BTC_TICKER} and ${SPY_TICKER} closes from ${start} to ${w.to}.`
     );
   }
   return { ok: true, data: window };
 }
 
 /**
- * Each aligned date's return since the range's first US business day
+ * Each aligned date's return since the window's first US business day
  * (rangeWindow's first date): close ÷ that day's close − 1, and exactly 0
  * on that day. Unavailable when rangeWindow is.
  */
 export function rebaseReturns(
   points: AlignedClose[],
-  range: BtcVsSpyRange,
-  asOf: string
+  w: DateWindow
 ): Section<ReturnPoint[]> {
-  const window = rangeWindow(points, range, asOf);
+  const window = rangeWindow(points, w);
   if (!window.ok) return window;
   const base = window.data[0];
   return {
@@ -188,6 +201,95 @@ export function rebaseReturns(
   };
 }
 
+/** True for a real calendar date written YYYY-MM-DD (2026-02-30 is not).
+ * The rule of $lib/filters/businessDate's isIsoDate, copied: the free tree
+ * may import only from $lib/free (src/tests/free-mock-guard.test.ts). */
+function isIsoDate(value: string | null): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
+/** The index of the first of `dates` (sorted) on or after `iso`. */
+function firstOnOrAfter(dates: readonly string[], iso: string): number {
+  let lo = 0;
+  let hi = dates.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (dates[mid] < iso) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * US-382: a shared link's ?from=&to= as a window snapped to the aligned
+ * `dates` (oldest first): the first on or after `from`, the last on or
+ * before `to`. Null, never a throw, when either is missing or not a real
+ * YYYY-MM-DD date, when from ≥ to, when either is outside the history
+ * (dates[0] to the last date), or when fewer than 2 dates are in between.
+ */
+export function parseWindow(
+  from: string | null,
+  to: string | null,
+  dates: readonly string[]
+): DateWindow | null {
+  if (!isIsoDate(from) || !isIsoDate(to) || from >= to) return null;
+  if (!dates.length || from < dates[0] || to > dates[dates.length - 1]) {
+    return null;
+  }
+  const i = firstOnOrAfter(dates, from);
+  const after = firstOnOrAfter(dates, to);
+  const j = dates[after] === to ? after : after - 1;
+  return j - i >= 1 ? { from: dates[i], to: dates[j] } : null;
+}
+
+/**
+ * The slider handles' indices into the aligned `dates` for window `w`:
+ * its first date on or after w.from and its last on or before w.to, kept
+ * in range and at least one apart. Needs 2 or more dates.
+ */
+export function windowIndices(
+  dates: readonly string[],
+  w: DateWindow
+): [number, number] {
+  const last = dates.length - 1;
+  const i = Math.min(firstOnOrAfter(dates, w.from), last - 1);
+  const after = firstOnOrAfter(dates, w.to);
+  const j = after <= last && dates[after] === w.to ? after : after - 1;
+  return [i, Math.min(Math.max(j, i + 1), last)];
+}
+
+/**
+ * The preset whose window `w` is: the same from/to, or the same first and
+ * last aligned date, so a custom range dragged onto 3Y's days is 3Y. Null
+ * for any other window.
+ */
+export function matchingPreset(
+  w: DateWindow,
+  points: AlignedClose[],
+  asOf: string
+): BtcVsSpyRange | null {
+  const ends = (s: Section<AlignedClose[]>) =>
+    s.ok ? `${s.data[0].date}/${s.data[s.data.length - 1].date}` : null;
+  const own = ends(rangeWindow(points, w));
+  for (const range of BTC_VS_SPY_RANGES) {
+    const p = presetWindow(asOf, range);
+    if (p.from === w.from && p.to === w.to) return range;
+    if (own && own === ends(rangeWindow(points, p))) return range;
+  }
+  return null;
+}
+
+/** How the page names a window: its preset ("3Y"), or its dates
+ * ("Mar 2, 2020 – Dec 4, 2026") for a custom range. */
+export function windowLabel(
+  w: DateWindow,
+  preset: BtcVsSpyRange | null
+): string {
+  return preset ?? `${dateLabel(w.from)} – ${dateLabel(w.to)}`;
+}
+
 /** 8.124 → "+812.4%", -0.123 → "−12.3%" (U+2212), 0 → "0.0%". */
 export function returnLabel(r: number): string {
   const pct = Math.abs(r * 100).toLocaleString("en-US", {
@@ -198,13 +300,11 @@ export function returnLabel(r: number): string {
   return `${r < 0 ? "−" : "+"}${pct}%`;
 }
 
-/** The page's one-line summary of a range: each series' return to date. */
-export function summaryLine(
-  points: ReturnPoint[],
-  range: BtcVsSpyRange
-): string {
+/** The page's one-line summary of a window, named by windowLabel: each
+ * series' return to the window's last date. */
+export function summaryLine(points: ReturnPoint[], label: string): string {
   const last = points[points.length - 1];
-  return `${range}: ${BTC_TICKER} ${returnLabel(
+  return `${label}: ${BTC_TICKER} ${returnLabel(
     last.btc
   )}, ${SPY_TICKER} ${returnLabel(last.spy)}.`;
 }
@@ -224,7 +324,7 @@ export const SPY_FOOTNOTE = {
 
 /** The Method card, one paragraph per entry. */
 export const BTC_VS_SPY_METHOD: readonly string[] = [
-  `Cumulative price return = the day's close ÷ the close on the range's first US business day − 1. Both lines start at exactly 0% on that day: the first date on or after the range's start (today minus 1, 3, 5 or 10 calendar years) with a close for both ${BTC_TICKER} and ${SPY_TICKER}.`,
+  `Cumulative price return = the day's close ÷ the close on the range's first US business day − 1. Both lines start at exactly 0% on that day: the first date on or after the range's start (today minus 1, 3, 5 or 10 calendar years, or the custom start date) with a close for both ${BTC_TICKER} and ${SPY_TICKER}.`,
   `Only US business days are plotted: dates with a close for both. ${SPY_TICKER} trades on US market days only, so Bitcoin's weekend and holiday closes are dropped. A date missing either close is skipped, never filled.`,
   SIGMA_BASIS,
   "The log scale plots 1 + the return, so equal heights are equal percentage moves; its labels still show the return.",
