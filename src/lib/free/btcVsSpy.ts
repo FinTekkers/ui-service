@@ -145,7 +145,8 @@ function daysBetween(from: string, to: string): number {
  * The aligned dates in window `w`, oldest first: the first date on or
  * after w.from up to the last on or before w.to. The one window rule: the
  * chart (rebaseReturns) and the histogram (returns.ts) both read it, for a
- * preset (presetWindow) or a custom range alike. Unavailable when no date
+ * preset (presetWindow) or a custom range alike; seriesWindow copies it
+ * for one series' own closes (US-383). Unavailable when no date
  * is in the window, when its first date is more than MAX_START_GAP_DAYS
  * after w.from, or when fewer than 2 dates are.
  */
@@ -331,10 +332,154 @@ export const BTC_VS_SPY_METHOD: readonly string[] = [
   `A range is unavailable when the shared history starts more than ${MAX_START_GAP_DAYS} days after its start.`,
 ];
 
-/** The load's payload: today's date and [date, BTCUSD, SPY] closes. */
+/** US-383: the chart's two views, in toggle order. */
+export type BtcVsSpyView = "return" | "growth";
+export const BTC_VS_SPY_VIEWS: readonly {
+  id: BtcVsSpyView;
+  label: string;
+}[] = [
+  { id: "return", label: "% return" },
+  { id: "growth", label: "$10k grows to" },
+];
+
+/** The hypothetical amount put into each series at its first close. */
+export const GROWTH_START = 10_000;
+/** "$10,000": how the page writes GROWTH_START. */
+export const GROWTH_START_LABEL = `$${GROWTH_START.toLocaleString("en-US")}`;
+
+export interface GrowthPoint {
+  date: string;
+  value: number;
+}
+
+/** One series' $10,000 over window `from`–`to`: its own first close in the
+ * window (`start`) to its own last (`end`). */
+export interface GrowthSeries {
+  ticker: string;
+  from: string;
+  start: string;
+  end: string;
+  points: GrowthPoint[];
+}
+
+/**
+ * One series' own closes (oldest first) in window `w`: its first close on
+ * or after w.from up to its last on or before w.to. rangeWindow's rule for
+ * a single series, copied rather than shared so rangeWindow stays as it
+ * is: a series that trades every day (BTCUSD) starts on a weekend if the
+ * window does. Unavailable when no close is in the window, when the first
+ * is more than MAX_START_GAP_DAYS after w.from, or when fewer than 2 are.
+ */
+export function seriesWindow(
+  closes: Close[],
+  w: DateWindow,
+  ticker: string
+): Section<Close[]> {
+  const start = w.from;
+  const unavailable = (message: string): Section<Close[]> => ({
+    ok: false,
+    message: `Unavailable: ${message}`,
+  });
+  const from = closes.findIndex((c) => c.date >= start);
+  if (from < 0 || closes[from].date > w.to) {
+    return unavailable(
+      `${ticker} has no close from ${dateLabel(start)} to ${dateLabel(w.to)}.`
+    );
+  }
+  const base = closes[from];
+  if (daysBetween(start, base.date) > MAX_START_GAP_DAYS) {
+    return unavailable(
+      `the ${ticker} history starts on ${base.date}, too late for a range from ${start}.`
+    );
+  }
+  const window = closes.slice(from).filter((c) => c.date <= w.to);
+  if (window.length < 2) {
+    return unavailable(
+      `fewer than 2 ${ticker} closes from ${start} to ${w.to}.`
+    );
+  }
+  return { ok: true, data: window };
+}
+
+/** GROWTH_START × close ÷ the first close, per date; exactly GROWTH_START
+ * on the first. */
+export function growthOf10k(window: Close[]): GrowthPoint[] {
+  const base = window[0].close;
+  return window.map((c, i) => ({
+    date: c.date,
+    value: i === 0 ? GROWTH_START : (GROWTH_START * c.close) / base,
+  }));
+}
+
+/** seriesWindow, then growthOf10k: one series' $10,000 over window `w`. */
+export function growthSeries(
+  closes: Close[],
+  w: DateWindow,
+  ticker: string
+): Section<GrowthSeries> {
+  const window = seriesWindow(closes, w, ticker);
+  if (!window.ok) return window;
+  const points = growthOf10k(window.data);
+  return {
+    ok: true,
+    data: {
+      ticker,
+      from: w.from,
+      start: points[0].date,
+      end: points[points.length - 1].date,
+      points,
+    },
+  };
+}
+
+/** 12345.678 → "$12,345.68". */
+export function usdLabel(v: number): string {
+  return `$${v.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** "2024-03-02" → "Sat Mar 2, 2024": the weekday shows why SPY can start
+ * later than BTCUSD. */
+export function dayLabel(iso: string): string {
+  const day = new Date(`${iso}T00:00:00Z`).getUTCDay();
+  return `${WEEKDAYS[day]} ${dateLabel(iso)}`;
+}
+
+/** The series' value on its last close. */
+export function growthEnd(s: GrowthSeries): number {
+  return s.points[s.points.length - 1].value;
+}
+
+/** "$10,000 in BTCUSD on Sat Mar 2, 2024 → $12,345.68 on Fri Dec 4, 2026". */
+export function growthHeadline(s: GrowthSeries): string {
+  return `${GROWTH_START_LABEL} in ${s.ticker} on ${dayLabel(
+    s.start
+  )} → ${usdLabel(growthEnd(s))} on ${dayLabel(s.end)}`;
+}
+
+/** Why a series starts after its window does, or null when it doesn't. */
+export function startFlag(s: GrowthSeries): string | null {
+  return s.start === s.from
+    ? null
+    : `No ${s.ticker} close on ${dayLabel(s.from)}. Starts at the next close.`;
+}
+
+/** The note under the $10k view. It names SPY by SPY_LEGEND, so a change to
+ * the page's SPY series (LM-558) flows through here. */
+export const GROWTH_NOTE = `Hypothetical, before fees and taxes. ${SPY_TICKER} uses the ${SPY_LEGEND} series, the same ${SPY_TICKER} series as the rest of this page. Each series starts at its first close in the range.`;
+
+/** The load's payload: today's date, [date, BTCUSD, SPY] closes on the
+ * dates both have, and (US-383) BTCUSD's own [date, close] closes, weekends
+ * included, for its $10k line. The load always sends btcRows; without
+ * them the BTCUSD $10k figure is unavailable and nothing else changes. */
 export interface BtcVsSpyData {
   asOf: string;
   rows: [string, number, number][];
+  btcRows?: [string, number][];
 }
 
 export type BtcVsSpyPageData = Section<BtcVsSpyData>;

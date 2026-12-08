@@ -31,10 +31,13 @@ import { sigmaLabel, type SigmaPoint } from "./sigma";
 import {
   BTC_LEGEND,
   BTC_TICKER,
+  GROWTH_START,
   SPY_LEGEND,
   SPY_TICKER,
   returnLabel,
+  usdLabel,
   type BtcVsSpyScale,
+  type GrowthPoint,
   type ReturnPoint,
 } from "./btcVsSpy";
 import {
@@ -965,6 +968,78 @@ export function cumulativeSpec(
     data: [
       trace(BTC_LEGEND, BTC_COLOR, (p) => p.btc),
       trace(SPY_LEGEND, SPY_COLOR, (p) => p.spy),
+    ],
+    layout: { ...layout, xaxis },
+    config: CONFIG,
+    fit: [],
+  };
+}
+
+/** A dollar tick: 500 → "$500", 20000 → "$20k", 1500000 → "$1.5M". */
+function usdTick(v: number): string {
+  const short = (n: number) =>
+    n.toLocaleString("en-US", { maximumFractionDigits: 1 });
+  if (v >= 1e6) return `$${short(v / 1e6)}M`;
+  if (v >= 1e3) return `$${short(v / 1e3)}k`;
+  return `$${short(v)}`;
+}
+
+/**
+ * US-383 /free/btc-vs-spy's "$10k grows to" view: each series' $10,000
+ * over the page's window, on its own close dates (BTCUSD every day, SPY on
+ * US market days), a hollow dot on its first close. Linear plots dollars;
+ * log plots dollars on a log axis with dollar ticks. Like cumulativeSpec,
+ * it has no range buttons and no refit.
+ */
+export function growthSpec(
+  btc: GrowthPoint[],
+  spy: GrowthPoint[],
+  scale: BtcVsSpyScale
+): PlotSpec {
+  const trace = (name: string, color: string, points: GrowthPoint[]) => ({
+    type: "scatter",
+    mode: "lines+markers",
+    name,
+    x: points.map((p) => p.date),
+    y: points.map((p) => p.value),
+    customdata: points.map((p) => usdLabel(p.value)),
+    line: { color, width: 1.5 },
+    marker: {
+      color,
+      symbol: "circle-open",
+      size: points.map((_, i) => (i === 0 ? 8 : 0)),
+    },
+    hovertemplate: `${name}: %{customdata}<extra></extra>`,
+  });
+  let yaxis: Record<string, unknown>;
+  if (scale === "log") {
+    const values = [...btc, ...spy].map((p) => p.value);
+    const ticks = logTicks(
+      Math.min(...values, GROWTH_START),
+      Math.max(...values, GROWTH_START)
+    );
+    yaxis = yAxis("", null, {
+      type: "log",
+      tickvals: ticks,
+      ticktext: ticks.map(usdTick),
+    });
+  } else {
+    yaxis = yAxis("", null, { tickprefix: "$", tickformat: ",.0f" });
+  }
+  const layout = layoutFor(
+    "",
+    DAY_FORMAT,
+    { yaxis },
+    {
+      margin: { l: 8, r: 8, t: 16, b: 8 },
+    }
+  );
+  const xaxis = { ...layout.xaxis };
+  delete xaxis.rangeselector;
+  return {
+    data: [
+      trace(BTC_TICKER, BTC_COLOR, btc),
+      trace(SPY_TICKER, SPY_COLOR, spy),
     ],
     layout: { ...layout, xaxis },
     config: CONFIG,

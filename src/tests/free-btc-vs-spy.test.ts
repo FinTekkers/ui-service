@@ -11,6 +11,8 @@ import {
   BTC_LEGEND,
   BTC_VS_SPY_METHOD,
   BTC_VS_SPY_RANGES,
+  GROWTH_NOTE,
+  GROWTH_START,
   HISTORY_START,
   LM_493_URL,
   SPY_FOOTNOTE,
@@ -18,12 +20,17 @@ import {
   alignBtcSpy,
   defaultScale,
   fetchRange,
+  growthHeadline,
+  growthOf10k,
+  growthSeries,
   matchingPreset,
   parseWindow,
   presetWindow,
   rebaseReturns,
   returnLabel,
+  startFlag,
   summaryLine,
+  usdLabel,
   windowIndices,
   windowLabel,
   windowStart,
@@ -387,5 +394,91 @@ describe("scale", () => {
     const linear = cumulativeSpec(section.data, "linear");
     expect(linear.layout.yaxis.type).toBeUndefined();
     expect((linear.data[0].y as number[])[0]).toBe(0);
+  });
+});
+
+// US-383: the "$10k grows to" view's pure helpers. Expected values are
+// worked out here from the fixture closes, not from the code under test.
+describe("US-383: growth of $10,000 (metrics 1, 2 and 4)", () => {
+  // 6-significant-digit closes, as the load sends them, rising 13.7×.
+  const BTC: Close[] = [
+    { date: "2024-02-29", close: 6000.01 }, // before the window
+    { date: "2024-03-01", close: 7193.6 },
+    { date: "2024-03-02", close: 8250.75 },
+    { date: "2024-03-03", close: 12345.7 },
+    { date: "2024-03-04", close: 54321.9 },
+    { date: "2024-03-05", close: 98765.4 },
+    { date: "2024-03-06", close: 1.23457e5 }, // after the window
+  ];
+
+  test("metric 1: every point is 10,000 × close ÷ the first close in range, within $0.01; the first is exactly 10,000", () => {
+    const s = growthSeries(
+      BTC,
+      { from: "2024-03-01", to: "2024-03-05" },
+      "BTCUSD"
+    );
+    if (!s.ok) throw new Error(s.message);
+    const inRange = BTC.slice(1, 6);
+    expect(s.data.points.map((p) => p.date)).toEqual(
+      inRange.map((c) => c.date)
+    );
+    expect(s.data.points[0].value).toBe(GROWTH_START);
+    inRange.forEach((c, i) => {
+      expect(
+        Math.abs(s.data.points[i].value - (10_000 * c.close) / 7193.6)
+      ).toBeLessThan(0.01);
+    });
+    // 10,000 × 98765.4 ÷ 7193.6 = 137,296.2077…
+    expect(growthHeadline(s.data)).toBe(
+      "$10,000 in BTCUSD on Fri Mar 1, 2024 → $137,296.21 on Tue Mar 5, 2024"
+    );
+    expect(growthHeadline(s.data)).toContain(
+      usdLabel(s.data.points[s.data.points.length - 1].value)
+    );
+    expect(growthOf10k(BTC.slice(1, 3))[0].value).toBe(10_000);
+  });
+
+  test("metric 2: a range from a Saturday starts BTCUSD that day and SPY at its next close, each with its own date", () => {
+    const SPY: Close[] = [
+      { date: "2024-03-01", close: 512.85 },
+      { date: "2024-03-04", close: 512.3 },
+      { date: "2024-03-05", close: 507.18 },
+    ];
+    const w = { from: "2024-03-02", to: "2024-03-05" };
+    const btc = growthSeries(BTC, w, "BTCUSD");
+    const spy = growthSeries(SPY, w, "SPY");
+    if (!btc.ok || !spy.ok) throw new Error("unavailable");
+    expect(btc.data.start).toBe("2024-03-02");
+    expect(spy.data.start).toBe("2024-03-04");
+    expect(growthHeadline(btc.data)).toContain("on Sat Mar 2, 2024");
+    expect(growthHeadline(spy.data)).toContain("on Mon Mar 4, 2024");
+    expect(spy.data.points[1].value).toBeCloseTo((10_000 * 507.18) / 512.3, 2);
+    expect(startFlag(btc.data)).toBeNull();
+    expect(startFlag(spy.data)).toBe(
+      "No SPY close on Sat Mar 2, 2024. Starts at the next close."
+    );
+  });
+
+  test("a series with no close in range, or fewer than 2, is unavailable", () => {
+    const none = growthSeries(
+      BTC,
+      { from: "2025-01-04", to: "2025-01-05" },
+      "SPY"
+    );
+    expect(none).toEqual({
+      ok: false,
+      message: "Unavailable: SPY has no close from Jan 4, 2025 to Jan 5, 2025.",
+    });
+    const one = growthSeries(
+      BTC,
+      { from: "2024-03-06", to: "2024-03-07" },
+      "BTCUSD"
+    );
+    expect(one.ok).toBe(false);
+  });
+
+  test("metric 4: the note says before fees and taxes and names the page's SPY series", () => {
+    expect(GROWTH_NOTE).toMatch(/before fees and taxes/i);
+    expect(GROWTH_NOTE).toContain(SPY_LEGEND);
   });
 });

@@ -1978,6 +1978,10 @@ test.describe("US-373 /free/btc-vs-spy", () => {
       "the page is Unavailable: no BTCUSD or SPY closes on this host (Vitest covers the buttons)"
     );
     const scales = page.getByRole("group", { name: "Scale", exact: true });
+    const views = page.getByRole("group", { name: "View", exact: true });
+    const chart = page.locator(
+      '.ft-free section[aria-labelledby="btc-chart-title"]'
+    );
     const requests: string[] = [];
     page.on("request", (req) => {
       if (req.url().includes("__data.json")) requests.push(req.url());
@@ -1997,6 +2001,28 @@ test.describe("US-373 /free/btc-vs-spy", () => {
         const scale = scales.getByRole("button", { name: s, exact: true });
         await scale.click();
         await expect(scale).toHaveAttribute("aria-pressed", "true");
+      }
+      // US-383: the $10k view and back, on the same range.
+      for (const v of ["$10k grows to", "% return"]) {
+        const button = views.getByRole("button", { name: v, exact: true });
+        await button.click();
+        await expect(button).toHaveAttribute("aria-pressed", "true");
+        await expect(
+          ranges.getByRole("button", { name: r, exact: true })
+        ).toHaveAttribute("aria-pressed", "true");
+        if (v === "% return") continue;
+        if ((await plotBranch(chart)) === "plot") {
+          const cards = page.getByTestId("btc-vs-spy-growth").locator("li");
+          await expect(cards).toHaveCount(2);
+          for (const card of await cards.all()) {
+            await expect(card).toContainText(
+              /\$10,000 on\s+[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{4}/
+            );
+          }
+          await expect(
+            page.getByTestId("btc-vs-spy-growth-note")
+          ).toContainText("before fees and taxes");
+        }
       }
     }
     expect(requests).toEqual([]);
