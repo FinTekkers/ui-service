@@ -56,9 +56,12 @@ import {
   BTC_LEGEND,
   BTC_VS_SPY_RANGES,
   DEFAULT_RANGE,
+  GROWTH_NOTE,
   HISTORY_START,
   LM_493_URL,
   SPY_LEGEND,
+  alignBtcSpy,
+  usdLabel,
   windowStart,
   type BtcVsSpyPageData,
   type Close,
@@ -180,6 +183,42 @@ describe("the route load (metric 1, guardrail 1)", () => {
       message: "Unavailable: price data is not configured on this server.",
     });
     expect(mocks.fetchClosesByTicker).not.toHaveBeenCalled();
+  });
+
+  test("US-383: btcRows are BTCUSD's own closes from the same read, weekends in; rows are unchanged", async () => {
+    // Sat 2026-11-28 and Sun 11-29 have BTCUSD closes only; 11-30 repeats.
+    const BTCUSD: Close[] = [
+      { date: "2016-11-30", close: 700 }, // before HISTORY_START
+      { date: "2026-11-27", close: 91_234.567 },
+      { date: "2026-11-28", close: 92_000.1234 },
+      { date: "2026-11-29", close: Number.NaN },
+      { date: "2026-11-30", close: 93_000 },
+      { date: "2026-11-30", close: 93_456.789 },
+      { date: "2026-12-01", close: 0 },
+      { date: "2026-12-02", close: 94_000.04 },
+      { date: "2026-12-05", close: 95_000 }, // after asOf
+    ];
+    const SPY: Close[] = [
+      { date: "2026-11-27", close: 600.1234 },
+      { date: "2026-11-30", close: 601.5 },
+      { date: "2026-12-01", close: 602 },
+      { date: "2026-12-02", close: 603.25 },
+    ];
+    mocks.fetchClosesByTicker.mockImplementation(byTicker({ BTCUSD, SPY }));
+    const data = await loaded();
+    if (!data.ok) throw new Error(data.message);
+
+    expect(mocks.fetchClosesByTicker).toHaveBeenCalledTimes(2);
+    expect(data.data.btcRows).toEqual([
+      ["2026-11-27", 91_234.6],
+      ["2026-11-28", 92_000.1],
+      ["2026-11-30", 93_456.8],
+      ["2026-12-02", 94_000],
+    ]);
+    const round = (n: number) => Number(n.toPrecision(6));
+    expect(data.data.rows).toEqual(
+      alignBtcSpy(BTCUSD, SPY).map((p) => [p.date, round(p.btc), round(p.spy)])
+    );
   });
 });
 
@@ -699,5 +738,138 @@ describe("US-382: the range in the URL (metric 4, guardrails 2 and 4)", () => {
     expect(screen.getByLabelText("To")).not.toHaveAttribute("aria-invalid");
     expect(summary()).toMatch(/^Mar 2, 2020 – Dec 4, 2026: /);
     expect(window.location.search).toBe(`?from=2020-03-02&to=${TODAY}`);
+  });
+});
+
+// US-383: the "$10k grows to" view. One PlotlyChart serves both views, so
+// the mocked Plotly.react's last call is the chart on screen.
+const viewButton = (name: string) =>
+  within(screen.getByRole("group", { name: "View" })).getByRole("button", {
+    name,
+  });
+type Trace = { name: string; x: string[]; y: number[] };
+const lastTraces = (): Trace[] => mocks.react.mock.calls.at(-1)![1];
+/** Waits until the chart's last draw is the `view` the page shows. */
+async function drawn(view: "growth" | "return"): Promise<Trace[]> {
+  const first = view === "growth" ? "BTCUSD" : BTC_LEGEND;
+  await waitFor(() => expect(lastTraces()?.[0]?.name).toBe(first));
+  return lastTraces();
+}
+const card = (ticker: string) =>
+  screen.getByTestId(`btc-vs-spy-growth-${ticker}`);
+
+/** The page's own closes in [from, to]: BTCUSD's btcRows, SPY's rows. */
+function inWindow(data: BtcVsSpyPageData, from: string, to: string) {
+  if (!data.ok) throw new Error(data.message);
+  const keep = ([d]: [string, ...number[]]) => d >= from && d <= to;
+  return {
+    BTCUSD: (data.data.btcRows ?? []).filter(keep),
+    SPY: data.data.rows.filter(keep).map(([d, , spy]) => [d, spy] as const),
+  };
+}
+
+describe("US-383: growth of $10,000 (metrics 1-4, guardrails 2 and 4)", () => {
+  test("metric 1: each headline and each line's last point is 10,000 × last ÷ first close in range", async () => {
+    const { data } = await full();
+    renderPage(data);
+    await fireEvent.click(viewButton("$10k grows to"));
+    expect(viewButton("$10k grows to")).toHaveAttribute("aria-pressed", "true");
+    const traces = await drawn("growth");
+
+    const own = inWindow(data, windowStart(TODAY, DEFAULT_RANGE), TODAY);
+    for (const [i, ticker] of (["BTCUSD", "SPY"] as const).entries()) {
+      const closes = own[ticker];
+      const expected = (10_000 * closes[closes.length - 1][1]) / closes[0][1];
+      expect(card(ticker)).toHaveTextContent(usdLabel(expected));
+      const y = traces[i].y;
+      expect(Math.abs(y[y.length - 1] - expected)).toBeLessThan(0.01);
+      expect(y[0]).toBe(10_000);
+      expect(traces[i].x).toEqual(closes.map(([d]) => d));
+    }
+  });
+
+  test("metric 2: a range from a Saturday starts BTCUSD that day and SPY on Monday, each card with its own date", async () => {
+    // 1Y before Sun 2025-03-02 is Sat 2024-03-02.
+    vi.setSystemTime(new Date("2025-03-02T15:00:00Z"));
+    mocks.fetchClosesByTicker.mockImplementation(
+      byTicker(since("2016-12-01", "2025-03-02"))
+    );
+    renderPage(await loaded());
+    await fireEvent.click(rangeButton("1Y"));
+    await fireEvent.click(viewButton("$10k grows to"));
+    const traces = await drawn("growth");
+
+    expect(card("BTCUSD")).toHaveTextContent("$10,000 on Sat Mar 2, 2024");
+    expect(card("BTCUSD")).not.toHaveTextContent("No BTCUSD close");
+    expect(card("SPY")).toHaveTextContent("$10,000 on Mon Mar 4, 2024");
+    expect(card("SPY")).toHaveTextContent(
+      "No SPY close on Sat Mar 2, 2024. Starts at the next close."
+    );
+    expect(traces[0].x[0]).toBe("2024-03-02");
+    expect(traces[1].x[0]).toBe("2024-03-04");
+  });
+
+  test("metric 3: a range change in the $10k view moves both cards and both lines; % return keeps the range", async () => {
+    const { data } = await full();
+    const reads = mocks.fetchClosesByTicker.mock.calls.length;
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    renderPage(data);
+    await fireEvent.click(viewButton("$10k grows to"));
+    await drawn("growth");
+    const before = [card("BTCUSD").textContent, card("SPY").textContent];
+
+    await fireEvent.click(rangeButton("1Y"));
+    // 1Y before Fri 2026-12-04 is Thu 2025-12-04: both trade that day.
+    const start = windowStart(TODAY, "1Y");
+    await waitFor(() => expect(lastTraces()[0].x[0]).toBe(start));
+    const traces = lastTraces();
+    expect(traces[1].x[0]).toBe(start);
+    for (const t of traces) expect(t.y[0]).toBe(10_000);
+    expect(card("BTCUSD").textContent).not.toBe(before[0]);
+    expect(card("SPY").textContent).not.toBe(before[1]);
+    expect(card("BTCUSD")).toHaveTextContent("$10,000 on Thu Dec 4, 2025");
+    expect(card("SPY")).toHaveTextContent("$10,000 on Thu Dec 4, 2025");
+
+    await fireEvent.click(viewButton("% return"));
+    expect(rangeButton("1Y")).toHaveAttribute("aria-pressed", "true");
+    const pct = await drawn("return");
+    expect(pct[0].x[0]).toBe(start);
+    expect(pct[0].y[0]).toBe(0);
+    expect(screen.queryByTestId("btc-vs-spy-growth")).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(mocks.fetchClosesByTicker).toHaveBeenCalledTimes(reads);
+  });
+
+  test("guardrail 2: % return → $10k → % return redraws the same % traces", async () => {
+    const { data } = await full();
+    renderPage(data);
+    const original = JSON.parse(JSON.stringify(await drawn("return")));
+    await fireEvent.click(viewButton("$10k grows to"));
+    await drawn("growth");
+    await fireEvent.click(viewButton("% return"));
+    expect(JSON.parse(JSON.stringify(await drawn("return")))).toEqual(original);
+  });
+
+  test("guardrail 4: in the $10k view the histogram still follows the range", async () => {
+    const { data } = await full();
+    renderPage(data);
+    await fireEvent.click(viewButton("$10k grows to"));
+    await fireEvent.click(rangeButton("3Y"));
+    expect(viewButton("$10k grows to")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("btc-hist-caption")).toHaveTextContent(
+      "in the selected range (3Y)"
+    );
+  });
+
+  test("metric 4: the $10k view's note says before fees and taxes and names the SPY series", async () => {
+    const { data } = await full();
+    renderPage(data);
+    expect(screen.queryByTestId("btc-vs-spy-growth-note")).toBeNull();
+    await fireEvent.click(viewButton("$10k grows to"));
+    const note = screen.getByTestId("btc-vs-spy-growth-note");
+    expect(note).toHaveTextContent(/before fees and taxes/i);
+    expect(note).toHaveTextContent(SPY_LEGEND);
+    expect(note).toHaveTextContent(GROWTH_NOTE);
   });
 });

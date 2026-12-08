@@ -5,34 +5,56 @@
      buttons only recompute from that one payload, with no request.
      US-382: a two-handle slider and From/To fields pick any custom window,
      kept in ?from=&to= (written with history.replaceState, so no load runs);
-     the presets set the same window and clear those params. -->
+     the presets set the same window and clear those params.
+     US-383: a "% return" / "$10k grows to" toggle redraws the chart as each
+     series' $10,000 from its own first close in the same window. -->
 <script lang="ts">
   import { page } from "$app/stores";
   import PlotlyChart from "../../../components/free/PlotlyChart.svelte";
   import DateRangeSlider from "../../../components/free/btc/DateRangeSlider.svelte";
   import ReturnHistogram from "../../../components/free/btc/ReturnHistogram.svelte";
-  import { BTC_COLOR, SPY_COLOR, cumulativeSpec } from "$lib/free/charts";
+  import {
+    BTC_COLOR,
+    SPY_COLOR,
+    cumulativeSpec,
+    growthSpec,
+  } from "$lib/free/charts";
   import { dateLabel } from "$lib/free/etf";
   import {
     BTC_LEGEND,
+    BTC_TICKER,
     BTC_VS_SPY_METHOD,
     BTC_VS_SPY_RANGES,
     BTC_VS_SPY_SCALES,
+    BTC_VS_SPY_VIEWS,
     DEFAULT_RANGE,
+    GROWTH_NOTE,
+    GROWTH_START,
+    GROWTH_START_LABEL,
     SPY_FOOTNOTE,
     SPY_LEGEND,
+    SPY_TICKER,
+    dayLabel,
     defaultScale,
+    growthEnd,
+    growthHeadline,
+    growthSeries,
     matchingPreset,
     parseWindow,
     presetWindow,
     rebaseReturns,
+    returnLabel,
+    startFlag,
     summaryLine,
+    usdLabel,
     windowIndices,
     windowLabel,
     type AlignedClose,
     type BtcVsSpyPageData,
     type BtcVsSpyRange,
     type BtcVsSpyScale,
+    type BtcVsSpyView,
+    type Close,
     type DateWindow,
   } from "$lib/free/btcVsSpy";
 
@@ -61,6 +83,9 @@
     (data.ok ? presetWindow(asOf, DEFAULT_RANGE) : { from: "", to: "" });
   let scale: BtcVsSpyScale = data.ok ? scaleFor(dateWindow, loaded) : "log";
   let fieldError = "";
+  // US-383: which view the chart shows. Switching it never touches the
+  // window or the scale.
+  let view: BtcVsSpyView = "return";
 
   /** A window's default scale: its preset's when it is one. */
   function scaleFor(w: DateWindow, points: AlignedClose[]): BtcVsSpyScale {
@@ -141,7 +166,32 @@
   $: name = data.ok ? windowLabel(dateWindow, preset) : "";
   $: section = data.ok ? rebaseReturns(aligned, dateWindow) : data;
   $: points = section.ok ? section.data : [];
-  $: spec = points.length ? cumulativeSpec(points, scale) : null;
+  // US-383: each series' $10,000 over the same dateWindow. BTCUSD reads its
+  // own closes (weekends too); SPY reads the aligned rows, so a SPY date
+  // with no BTCUSD close is skipped (BTCUSD trades every day, so it is rare).
+  const toCloses = (rows: [string, number][]) =>
+    rows.map(([date, close]): Close => ({ date, close }));
+  $: btcCloses = data.ok ? toCloses(data.data.btcRows ?? []) : [];
+  $: spyCloses = aligned.map(({ date, spy }): Close => ({ date, close: spy }));
+  $: growth = data.ok
+    ? [
+        { ticker: BTC_TICKER, color: BTC_COLOR, closes: btcCloses },
+        { ticker: SPY_TICKER, color: SPY_COLOR, closes: spyCloses },
+      ].map(({ ticker, color, closes }) => ({
+        ticker,
+        color,
+        s: growthSeries(closes, dateWindow, ticker),
+      }))
+    : [];
+  $: growthPoints = growth.map(({ s }) => (s.ok ? s.data.points : []));
+  $: growthView = view === "growth" && data.ok;
+  $: spec = growthView
+    ? growthPoints.some((p) => p.length)
+      ? growthSpec(growthPoints[0], growthPoints[1], scale)
+      : null
+    : points.length
+    ? cumulativeSpec(points, scale)
+    : null;
   $: first = points.length ? points[0].date : "";
   $: lastDate = points.length ? points[points.length - 1].date : "";
   $: label = points.length
@@ -149,6 +199,9 @@
         first
       )} to ${dateLabel(lastDate)}. ${summaryLine(points, name)}`
     : "";
+  $: growthLabel = `Value of ${GROWTH_START_LABEL} in ${BTC_TICKER} and ${SPY_TICKER}, ${name}, ${scale} scale. ${growth
+    .map(({ s }) => (s.ok ? `${growthHeadline(s.data)}.` : s.message))
+    .join(" ")}`;
 </script>
 
 <svelte:head>
@@ -207,6 +260,16 @@
           >
         {/each}
       </div>
+      <div class="group" role="group" aria-label="View">
+        {#each BTC_VS_SPY_VIEWS as v (v.id)}
+          <button
+            type="button"
+            class="toggle"
+            aria-pressed={v.id === view}
+            on:click={() => (view = v.id)}>{v.label}</button
+          >
+        {/each}
+      </div>
       {#if dates.length >= 2}
         <div class="fields">
           <div class="dates">
@@ -255,24 +318,78 @@
   {/if}
 </article>
 
-<!-- 2. The chart, its legend and the SPY footnote -->
-{#if spec}
+<!-- 2. The chart, its legend and the SPY footnote; (US-383) in the $10k
+     view, one headline card per series above it and the fee note below.
+     One PlotlyChart for both views: a toggle redraws it. -->
+{#if spec || growthView}
   <section aria-labelledby="btc-chart-title" class="card block">
     <h2 id="btc-chart-title" class="panel-title">
-      Cumulative price return, {name}
+      {#if growthView}
+        Value of {GROWTH_START_LABEL} invested at each series' first close, {name}
+      {:else}
+        Cumulative price return, {name}
+      {/if}
     </h2>
-    <ul class="legend" aria-label="Legend">
-      <li>
-        <span class="swatch" style="background: {BTC_COLOR}" />{BTC_LEGEND}
-      </li>
-      <li>
-        <span class="swatch" style="background: {SPY_COLOR}" />{SPY_LEGEND}
-      </li>
-    </ul>
-    <PlotlyChart {spec} {label} testid="btc-vs-spy-chart" />
-    <p class="caption">
-      US business days, {dateLabel(first)} to {dateLabel(lastDate)}.
-    </p>
+    {#if growthView}
+      <ul class="growth" data-testid="btc-vs-spy-growth">
+        {#each growth as { ticker, color, s } (ticker)}
+          <li
+            class="growth-card"
+            style="border-left-color: {color}"
+            data-testid="btc-vs-spy-growth-{ticker}"
+          >
+            <span class="growth-name">
+              <span class="swatch" style="background: {color}" />{ticker}
+            </span>
+            {#if s.ok}
+              <span class="growth-value">
+                {usdLabel(growthEnd(s.data))}
+                <span class="growth-return"
+                  >{returnLabel(growthEnd(s.data) / GROWTH_START - 1)}</span
+                >
+              </span>
+              <span class="growth-dates">
+                {GROWTH_START_LABEL} on
+                <strong>{dayLabel(s.data.start)}</strong>
+                → {dayLabel(s.data.end)}
+              </span>
+              {#if startFlag(s.data)}
+                <span class="growth-flag">{startFlag(s.data)}</span>
+              {/if}
+            {:else}
+              <span class="growth-value" aria-hidden="true">—</span>
+              <span class="growth-dates">{s.message}</span>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if spec}
+      <ul class="legend" aria-label="Legend">
+        <li>
+          <span class="swatch" style="background: {BTC_COLOR}" />{growthView
+            ? BTC_TICKER
+            : BTC_LEGEND}
+        </li>
+        <li>
+          <span class="swatch" style="background: {SPY_COLOR}" />{growthView
+            ? SPY_TICKER
+            : SPY_LEGEND}
+        </li>
+      </ul>
+      <PlotlyChart
+        {spec}
+        label={growthView ? growthLabel : label}
+        testid="btc-vs-spy-chart"
+      />
+    {/if}
+    {#if growthView}
+      <p class="caption" data-testid="btc-vs-spy-growth-note">{GROWTH_NOTE}</p>
+    {:else}
+      <p class="caption">
+        US business days, {dateLabel(first)} to {dateLabel(lastDate)}.
+      </p>
+    {/if}
     <p class="caption" data-testid="btc-vs-spy-footnote">
       {SPY_FOOTNOTE.text}
       <a href={SPY_FOOTNOTE.href}>{SPY_FOOTNOTE.linkLabel}</a>.
@@ -523,6 +640,60 @@
   }
   .caption a {
     color: var(--accent);
+  }
+  .growth {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+    gap: 12px;
+  }
+  .growth-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-left: 3px solid;
+    border-radius: 8px;
+  }
+  .growth-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .growth-value {
+    font-family: var(--mono);
+    font-size: clamp(22px, 3.4vw, 28px);
+    font-weight: 700;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .growth-return {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .growth-dates {
+    font-size: 14px;
+    line-height: 1.5;
+    color: #33404f;
+    overflow-wrap: anywhere;
+  }
+  .growth-flag {
+    align-self: flex-start;
+    padding: 2px 8px;
+    border: 1px solid #fcd34d;
+    border-radius: 6px;
+    background: #fffbeb;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
   }
   .note {
     display: flex;
