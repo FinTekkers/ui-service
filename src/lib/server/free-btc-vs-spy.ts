@@ -1,6 +1,7 @@
 /**
  * US-373: /free/btc-vs-spy's server load. BTCUSD's and SPY's stored daily
- * closes over the last 10 years, read once each from PriceService through
+ * closes from HISTORY_START (US-382: the whole history, Dec 2016 on, so
+ * the date-range slider spans it), read once each from PriceService through
  * the broker with the server-held homepage key (FT_HOMEPAGE_API_KEY), never
  * a visitor's, aligned on the dates both have ($lib/free/btcVsSpy). The
  * browser gets [date, BTCUSD, SPY] rows and computes each range from them.

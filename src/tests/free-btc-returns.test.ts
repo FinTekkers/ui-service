@@ -9,6 +9,7 @@ import { describe, expect, test } from "vitest";
 import {
   BTC_VS_SPY_RANGES,
   alignBtcSpy,
+  presetWindow,
   rebaseReturns,
   windowStart,
   type AlignedClose,
@@ -66,7 +67,9 @@ function ok<T>(s: { ok: true; data: T } | { ok: false; message: string }): T {
 }
 
 describe("buyToTodayReturns (metric 1)", () => {
-  const r = ok(buyToTodayReturns(alignBtcSpy(BTC, SPY), "10Y", LATEST));
+  const r = ok(
+    buyToTodayReturns(alignBtcSpy(BTC, SPY), presetWindow(LATEST, "10Y"))
+  );
 
   test("one reading per aligned business day in the 10Y window, the cutoff day included", () => {
     expect(r.latest).toBe(LATEST);
@@ -90,8 +93,7 @@ describe("buyToTodayReturns (metric 1)", () => {
         [{ date: "2026-12-05", close: 1 }],
         [{ date: "2026-12-04", close: 1 }]
       ),
-      "1Y",
-      LATEST
+      presetWindow(LATEST, "1Y")
     );
     expect(none.ok).toBe(false);
     if (!none.ok) expect(none.message).toMatch(/^Unavailable: /);
@@ -148,7 +150,7 @@ describe("US-379: the histogram counts the selected range (metric 1)", () => {
   test.each(BTC_VS_SPY_RANGES)(
     "%s: one reading per US business day from the range's start to the latest close",
     (range) => {
-      const r = ok(buyToTodayReturns(points, range, AS_OF));
+      const r = ok(buyToTodayReturns(points, presetWindow(AS_OF, range)));
       const days = businessDays(windowStart(AS_OF, range), "2026-12-04");
       expect(r.dates).toHaveLength(days.length);
       expect(r.dates).toEqual(days);
@@ -162,8 +164,8 @@ describe("US-379: the histogram counts the selected range (metric 1)", () => {
   test.each(BTC_VS_SPY_RANGES)(
     "%s: the first reading is the chart's first date",
     (range) => {
-      const r = ok(buyToTodayReturns(points, range, AS_OF));
-      const chart = ok(rebaseReturns(points, range, AS_OF));
+      const r = ok(buyToTodayReturns(points, presetWindow(AS_OF, range)));
+      const chart = ok(rebaseReturns(points, presetWindow(AS_OF, range)));
       expect(r.dates[0]).toBe(chart[0].date);
       expect(r.dates.at(-1)).toBe(chart.at(-1)?.date);
     }
@@ -171,16 +173,57 @@ describe("US-379: the histogram counts the selected range (metric 1)", () => {
 
   test("a range the chart calls unavailable is unavailable, with its message", () => {
     const short = points.filter((p) => p.date >= "2023-06-01");
-    const r = buyToTodayReturns(short, "10Y", AS_OF);
-    expect(r).toEqual(rebaseReturns(short, "10Y", AS_OF));
+    const r = buyToTodayReturns(short, presetWindow(AS_OF, "10Y"));
+    expect(r).toEqual(rebaseReturns(short, presetWindow(AS_OF, "10Y")));
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("US-382: a custom window (metrics 1 and 2, guardrail 1)", () => {
+  const points = peaked();
+  // Sat 11-21 to Sun 12-06: two BTC-only weekends and Thanksgiving
+  // (Thu 11-26, BTC only) are inside it.
+  const W = { from: "2026-11-21", to: "2026-12-06" };
+  const COMMON = businessDays("2026-11-23", "2026-12-04");
+
+  test("the histogram counts only the common business days, and its buckets sum to that", () => {
+    expect(COMMON).toHaveLength(9);
+    const r = ok(buyToTodayReturns(points, W));
+    expect(r.dates).toEqual(COMMON);
+    expect(r.latest).toBe("2026-12-04");
+    const hist = histogramBuckets(r);
+    const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+    expect(sum(hist.btc)).toBe(COMMON.length);
+    expect(sum(hist.spy)).toBe(COMMON.length);
+  });
+
+  test("the chart and the histogram read one window: the same first and last date", () => {
+    for (const w of [W, { from: "2020-03-01", to: "2026-12-05" }]) {
+      const r = ok(buyToTodayReturns(points, w));
+      const chart = ok(rebaseReturns(points, w));
+      expect(r.dates[0]).toBe(chart[0].date);
+      expect(r.latest).toBe(chart.at(-1)?.date);
+      expect(r.dates).toEqual(chart.map((p) => p.date));
+    }
+  });
+
+  test("a custom window on 3Y's first and last days counts the same buckets as 3Y", () => {
+    const preset = ok(buyToTodayReturns(points, presetWindow(AS_OF, "3Y")));
+    const custom = ok(
+      buyToTodayReturns(points, {
+        from: preset.dates[0],
+        to: preset.latest,
+      })
+    );
+    expect(custom).toEqual(preset);
+    expect(histogramBuckets(custom)).toEqual(histogramBuckets(preset));
   });
 });
 
 describe("US-379: each range gets its own ×1.41 edges (metric 4)", () => {
   const points = peaked();
   const edgesOf = (range: "1Y" | "10Y") => {
-    const r = ok(buyToTodayReturns(points, range, AS_OF));
+    const r = ok(buyToTodayReturns(points, presetWindow(AS_OF, range)));
     const all = [...r.btc, ...r.spy];
     return {
       edges: histogramBuckets(r).edges,
@@ -247,7 +290,7 @@ describe("bucketReturns and histogramBuckets (metric 2)", () => {
 
   test("a loss in the fixture fills a bucket whose upper edge is ≤ 0", () => {
     const h = histogramBuckets(
-      ok(buyToTodayReturns(alignBtcSpy(BTC, SPY), "10Y", LATEST))
+      ok(buyToTodayReturns(alignBtcSpy(BTC, SPY), presetWindow(LATEST, "10Y")))
     );
     const lossBuckets = h.edges
       .slice(1)

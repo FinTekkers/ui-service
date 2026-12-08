@@ -2,7 +2,8 @@
      of buy-to-today price returns for SPY and BTCUSD, drawn by Plotly
      (PlotlyChart, US-337) on shared log-spaced buckets with losses shaded.
      It reads only the aligned rows US-373's server load sends, over the
-     page's selected range (US-379): the chart's window, so an unavailable
+     page's selected range (US-379), preset or custom (US-382): the chart's
+     window, so an unavailable
      load or range shows the same message as the chart above. No return
      maths here: see $lib/free/returns. -->
 <script lang="ts">
@@ -20,7 +21,7 @@
     returnLabel,
     type AlignedClose,
     type BtcVsSpyPageData,
-    type BtcVsSpyRange,
+    type DateWindow,
   } from "$lib/free/btcVsSpy";
   import {
     DOWN_TODAY,
@@ -33,17 +34,17 @@
   } from "$lib/free/returns";
 
   export let data: BtcVsSpyPageData;
-  /** The page's selected range: the histogram counts the chart's window. */
-  export let range: BtcVsSpyRange;
+  /** The page's selected window: the histogram counts the chart's days. */
+  export let dateWindow: DateWindow;
+  /** The window's name, windowLabel: "3Y", or its dates when custom. */
+  export let label: string;
 
   $: aligned = data.ok
     ? data.data.rows.map(
         ([date, btc, spy]): AlignedClose => ({ date, btc, spy })
       )
     : [];
-  $: result = data.ok
-    ? buyToTodayReturns(aligned, range, data.data.asOf)
-    : data;
+  $: result = data.ok ? buyToTodayReturns(aligned, dateWindow) : data;
   $: readings = result.ok ? result.data : null;
   $: hist = readings ? histogramBuckets(readings) : null;
   $: spec = hist ? histogramSpec(hist) : null;
@@ -61,11 +62,11 @@
         },
       ]
     : [];
-  $: label =
+  $: chartLabel =
     readings && hist
       ? `Buy-to-today price returns of ${SPY_TICKER} and ${BTC_TICKER}: ${
           readings.dates.length
-        } US business days in the ${range} range, ${dateLabel(
+        } US business days in the ${label} range, ${dateLabel(
           readings.dates[0]
         )} to ${dateLabel(readings.latest)}, counted in ${
           hist.edges.length - 1
@@ -81,7 +82,7 @@
   data-testid="btc-hist-card"
 >
   <h2 id="btc-hist-title" class="panel-title">{HISTOGRAM_TITLE}</h2>
-  <p class="intro">{histogramIntro(range)}</p>
+  <p class="intro">{histogramIntro(label)}</p>
   {#if !result.ok}
     <p class="status" data-testid="btc-hist-unavailable">{result.message}</p>
   {:else if readings && spec}
@@ -99,9 +100,9 @@
         />{DOWN_TODAY}
       </li>
     </ul>
-    <PlotlyChart {spec} {label} testid="btc-spy-hist-plot" />
+    <PlotlyChart {spec} label={chartLabel} testid="btc-spy-hist-plot" />
     <p class="caption" data-testid="btc-hist-caption">
-      {histogramCaption(dateLabel(readings.latest), range)}
+      {histogramCaption(dateLabel(readings.latest), label)}
     </p>
 
     <ul class="cards">

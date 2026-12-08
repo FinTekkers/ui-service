@@ -1,11 +1,12 @@
 /**
  * US-373 metrics 1, 4 and 5 and the guardrails: /free/btc-vs-spy's route
  * load and page, with the broker fetch (fetchClosesByTicker) mocked. One
- * load reads BTCUSD and SPY once each, at most 10 years back; a missing or
+ * load reads BTCUSD and SPY once each, from HISTORY_START (US-382); a missing or
  * incomplete series makes the page "Unavailable:" with no chart; the range
  * and scale buttons recompute in the browser with no request.
  */
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -16,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   fetchClosesByTicker: vi.fn(),
+  goto: vi.fn(),
   react: vi.fn(),
   relayout: vi.fn(),
   purge: vi.fn(),
@@ -26,6 +28,7 @@ vi.mock("$lib/server/closes", async (importOriginal) => ({
   ...(await importOriginal<typeof import("$lib/server/closes")>()),
   fetchClosesByTicker: mocks.fetchClosesByTicker,
 }));
+vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
 // Under Vitest, `svelte` resolves to its SSR build, whose onMount is a
 // no-op; PlotlyChart loads Plotly in onMount, so use the real hooks.
 vi.mock("svelte", async (importOriginal) => {
@@ -44,6 +47,8 @@ vi.mock("plotly.js-dist", () => ({
   },
 }));
 
+import type { Writable } from "svelte/store";
+import { page as appPage } from "$app/stores";
 import { PriceHistoryIncompleteError } from "$lib/server/closes";
 import { load } from "../routes/free/btc-vs-spy/+page.server";
 import Page from "../routes/free/btc-vs-spy/+page.svelte";
@@ -51,8 +56,10 @@ import {
   BTC_LEGEND,
   BTC_VS_SPY_RANGES,
   DEFAULT_RANGE,
+  HISTORY_START,
   LM_493_URL,
   SPY_LEGEND,
+  windowStart,
   type BtcVsSpyPageData,
   type Close,
 } from "$lib/free/btcVsSpy";
@@ -98,7 +105,19 @@ const scaleButton = (name: string) =>
     name,
   });
 
+const ROUTE = "/free/btc-vs-spy";
+// The test stub ($app/stores in vitest.config.js) is a writable.
+const page = appPage as unknown as Writable<{ url: URL }>;
+/** Opens the page at `search`: the `$app/stores` stand-in and jsdom's
+ * address bar both, as a shared link would. */
+function atUrl(search = ""): void {
+  page.set({ url: new URL(`http://localhost${ROUTE}${search}`) });
+  window.history.replaceState(null, "", `${ROUTE}${search}`);
+}
+
 beforeEach(() => {
+  atUrl();
+  mocks.goto.mockReset();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(`${TODAY}T15:00:00Z`));
   process.env.FT_HOMEPAGE_API_KEY = SENTINEL;
@@ -118,13 +137,11 @@ afterEach(() => {
 });
 
 describe("the route load (metric 1, guardrail 1)", () => {
-  const TEN_YEARS_MS = 10 * 365.25 * DAY;
-
   test.each([
     ["today", TODAY],
     ["a leap day", "2028-02-29"],
   ])(
-    "on %s: one BTCUSD read and one SPY read, each at most 10 years",
+    "on %s: one BTCUSD read and one SPY read, each from HISTORY_START (US-382)",
     async (_name, asOf) => {
       vi.setSystemTime(new Date(`${asOf}T15:00:00Z`));
       mocks.fetchClosesByTicker.mockImplementation(byTicker(closes(3)));
@@ -137,11 +154,7 @@ describe("the route load (metric 1, guardrail 1)", () => {
       for (const [, key, range] of calls) {
         expect(key).toBe(SENTINEL);
         expect(range.end).toBe(asOf);
-        const span = Date.parse(range.end) - Date.parse(range.start);
-        expect(span).toBeGreaterThan(0);
-        expect(span).toBeLessThanOrEqual(TEN_YEARS_MS);
-        const y = Number(asOf.slice(0, 4)) - 10;
-        expect(range.start >= `${y}${asOf.slice(4)}`).toBe(true);
+        expect(range.start).toBe(HISTORY_START);
       }
     }
   );
@@ -416,5 +429,275 @@ describe("US-379: the histogram follows the range selector (metric 2)", () => {
       expect(caption()).toHaveTextContent(`(${r})`);
       expect(container.innerHTML).not.toContain("last 10 years");
     }
+  });
+});
+
+// US-382: the custom date range. The history starts on Thu 2016-12-01, as
+// BTCUSD's aligned history does on the host; SPY trades on weekdays.
+function since(start: string, end = TODAY): { BTCUSD: Close[]; SPY: Close[] } {
+  const BTCUSD: Close[] = [];
+  const SPY: Close[] = [];
+  const last = Date.parse(`${end}T00:00:00Z`);
+  for (
+    let ms = Date.parse(`${start}T00:00:00Z`), i = 0;
+    ms <= last;
+    ms += DAY, i++
+  ) {
+    const date = new Date(ms).toISOString().slice(0, 10);
+    // A wave on a rising line, so every window's returns differ.
+    BTCUSD.push({ date, close: 1_000 + 20 * i + 400 * Math.sin(i / 40) });
+    const wd = new Date(ms).getUTCDay();
+    if (wd !== 0 && wd !== 6) {
+      SPY.push({ date, close: 200 + 0.1 * i + 10 * Math.cos(i / 90) });
+    }
+  }
+  return { BTCUSD, SPY };
+}
+
+async function full(): Promise<{ data: BtcVsSpyPageData; dates: string[] }> {
+  mocks.fetchClosesByTicker.mockImplementation(byTicker(since("2016-12-01")));
+  const data = await loaded();
+  if (!data.ok) throw new Error(data.message);
+  return { data, dates: data.data.rows.map(([d]) => d) };
+}
+
+const startHandle = () => screen.getByRole("slider", { name: "Start date" });
+const endHandle = () => screen.getByRole("slider", { name: "End date" });
+const summary = () =>
+  screen.getByTestId("btc-vs-spy-summary").textContent?.trim();
+const pressedRange = () =>
+  within(screen.getByRole("group", { name: "Range" }))
+    .getAllByRole("button")
+    .filter((b) => b.getAttribute("aria-pressed") === "true")
+    .map((b) => b.textContent?.trim());
+
+/** Drags `handle` to index `value` and lets go. */
+async function slide(handle: HTMLElement, value: number) {
+  await fireEvent.input(handle, { target: { value: String(value) } });
+  await fireEvent.change(handle);
+}
+
+describe("US-382: the date-range slider (metric 3)", () => {
+  test("its bounds are the first aligned close (Dec 2016) and the latest; each preset moves both handles to its window", async () => {
+    const { data, dates } = await full();
+    expect(dates[0]).toBe("2016-12-01");
+    expect(dates.at(-1)).toBe(TODAY);
+    renderPage(data);
+
+    for (const handle of [startHandle(), endHandle()]) {
+      expect(handle).toHaveAttribute("min", "0");
+      expect(handle).toHaveAttribute("max", String(dates.length - 1));
+    }
+    const ends = screen.getByTestId("btc-date-range");
+    expect(ends).toHaveTextContent("Dec 1, 2016");
+    expect(ends).toHaveTextContent("Dec 4, 2026");
+
+    // The default 10Y window starts Sun 2016-12-04, so on Monday's close:
+    // its start handle is not on the slider's first date.
+    expect(pressedRange()).toEqual([DEFAULT_RANGE]);
+    expect(startHandle()).toHaveValue(String(dates.indexOf("2016-12-05")));
+
+    for (const r of BTC_VS_SPY_RANGES) {
+      await fireEvent.click(rangeButton(r));
+      const first = dates.findIndex((d) => d >= windowStart(TODAY, r));
+      expect(startHandle()).toHaveValue(String(first));
+      expect(endHandle()).toHaveValue(String(dates.length - 1));
+      expect(endHandle()).toHaveAttribute("aria-valuetext", "Dec 4, 2026");
+      expect(pressedRange()).toEqual([r]);
+      expect(screen.queryByTestId("btc-custom-chip")).toBeNull();
+    }
+  });
+
+  test.each([
+    ["no rows", []],
+    ["one row", [[TODAY, 90_000, 600]]],
+  ] as const)("%s: no slider, 'Unavailable:', and no throw", (_name, rows) => {
+    const { container } = renderPage({
+      ok: true,
+      data: {
+        asOf: TODAY,
+        rows: rows.map((r) => [...r]) as [string, number, number][],
+      },
+    });
+    expect(screen.queryAllByRole("slider")).toEqual([]);
+    expect(screen.getByTestId("btc-vs-spy-status")).toHaveTextContent(
+      /^Unavailable: /
+    );
+    expect(
+      container.querySelector('[data-testid="btc-vs-spy-chart"]')
+    ).toBeNull();
+  });
+});
+
+describe("US-382: the range in the URL (metric 4, guardrails 2 and 4)", () => {
+  test("moving a handle writes ?from=&to= with no request; that URL opens on the same range", async () => {
+    const { data, dates } = await full();
+    const reads = mocks.fetchClosesByTicker.mock.calls.length;
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const replace = vi.spyOn(window.history, "replaceState");
+    const { unmount } = renderPage(data);
+
+    await slide(startHandle(), 800);
+    const from = dates[800];
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe(`?from=${from}&to=${TODAY}`);
+    expect(window.location.search).toMatch(
+      /^\?from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/
+    );
+    // A custom range: no preset pressed, the Custom chip, and the window's
+    // dates name it in the summary, the chart title and the histogram.
+    expect(pressedRange()).toEqual([]);
+    expect(screen.getByTestId("btc-custom-chip")).toBeInTheDocument();
+    const custom = summary();
+    expect(custom).toMatch(
+      /^[A-Z][a-z]{2} \d{1,2}, \d{4} – Dec 4, 2026: BTCUSD /
+    );
+    const name = custom?.split(":")[0] ?? "-";
+    expect(
+      screen.getByRole("heading", { name: `Cumulative price return, ${name}` })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("btc-hist-caption")).toHaveTextContent(
+      `in the selected range (${name})`
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(mocks.goto).not.toHaveBeenCalled();
+    expect(mocks.fetchClosesByTicker).toHaveBeenCalledTimes(reads);
+    replace.mockRestore();
+    unmount();
+
+    atUrl(`?from=${from}&to=${TODAY}`);
+    renderPage(data);
+    expect(summary()).toBe(custom);
+    expect(startHandle()).toHaveValue("800");
+    expect(startHandle()).toHaveAttribute(
+      "aria-valuetext",
+      name.split(" – ")[0]
+    );
+    expect(pressedRange()).toEqual([]);
+    expect(screen.queryByTestId("btc-link-note")).toBeNull();
+  });
+
+  test("a Saturday from opens on the Monday after, with no Unavailable message", async () => {
+    const { data } = await full();
+    atUrl(`?from=2020-02-29&to=${TODAY}`);
+    renderPage(data);
+    expect(screen.queryByTestId("btc-vs-spy-status")).toBeNull();
+    expect(screen.queryByTestId("btc-link-note")).toBeNull();
+    expect(summary()).toMatch(/^Mar 2, 2020 – Dec 4, 2026: /);
+    expect(startHandle()).toHaveAttribute("aria-valuetext", "Mar 2, 2020");
+  });
+
+  test.each([
+    ["month 13", "?from=2020-13-01&to=2026-12-04"],
+    ["30 February", "?from=2026-02-30&to=2026-06-30"],
+    ["reversed", "?from=2026-06-01&to=2020-03-02"],
+    ["from = to", "?from=2024-06-03&to=2024-06-03"],
+    ["before the history", "?from=2010-01-01&to=2026-12-04"],
+    ["after the latest close", "?from=2020-03-02&to=2027-01-04"],
+    ["from only", "?from=2020-03-02"],
+    ["to only", "?to=2024-06-03"],
+    ["an empty from", "?from=&to=2024-06-03"],
+    ["Saturday to Sunday", "?from=2024-06-01&to=2024-06-02"],
+  ])(
+    "%s: the default 10Y view, a dismissible note, and no throw",
+    async (_name, search) => {
+      const { data } = await full();
+      renderPage(data);
+      const bare = summary();
+      cleanup();
+
+      atUrl(search);
+      expect(() => renderPage(data)).not.toThrow();
+      expect(summary()).toBe(bare);
+      expect(summary()).toMatch(/^10Y: /);
+      expect(pressedRange()).toEqual(["10Y"]);
+      const note = screen.getByTestId("btc-link-note");
+      expect(note).toHaveTextContent("couldn't be used");
+      await fireEvent.click(
+        within(note).getByRole("button", { name: "Dismiss" })
+      );
+      expect(screen.queryByTestId("btc-link-note")).toBeNull();
+    }
+  );
+
+  test("a custom range on 3Y's days, from a link, equals a bare URL and a 3Y click", async () => {
+    // A Sunday: 3Y runs Wed 2023-12-06 to Friday's close, 2026-12-04.
+    vi.setSystemTime(new Date("2026-12-06T15:00:00Z"));
+    mocks.fetchClosesByTicker.mockImplementation(
+      byTicker(since("2016-12-01", "2026-12-06"))
+    );
+    const data = await loaded();
+    if (!data.ok) throw new Error(data.message);
+
+    const capture = async () => {
+      await waitFor(() => expect(mocks.react).toHaveBeenCalled());
+      const [, traces] = mocks.react.mock.calls.at(-1)!;
+      return {
+        pressed: pressedRange(),
+        summary: summary(),
+        chart: traces.map((t: { x: unknown; y: unknown }) => [t.x, t.y]),
+        hist: screen
+          .getByTestId("btc-spy-hist-plot")
+          .getAttribute("aria-label"),
+        btc: screen.getByTestId("btc-hist-summary-BTCUSD").textContent,
+        spy: screen.getByTestId("btc-hist-summary-SPY").textContent,
+      };
+    };
+
+    atUrl("?from=2023-12-06&to=2026-12-04");
+    renderPage(data);
+    const linked = await capture();
+    cleanup();
+    mocks.react.mockClear();
+
+    atUrl();
+    renderPage(data);
+    await fireEvent.click(rangeButton("3Y"));
+    const clicked = await capture();
+
+    expect(linked.pressed).toEqual(["3Y"]);
+    expect(linked.summary).toMatch(/^3Y: /);
+    expect(linked.hist).toContain("in the 3Y range");
+    expect(linked).toEqual(clicked);
+  });
+
+  test("a preset click clears ?from=&to=, leaving the bare path; with none, it leaves the URL alone", async () => {
+    const { data, dates } = await full();
+    atUrl(`?from=${dates[800]}&to=${dates[1500]}`);
+    renderPage(data);
+    expect(pressedRange()).toEqual([]);
+
+    await fireEvent.click(rangeButton("3Y"));
+    expect(window.location.search).toBe("");
+    expect(pressedRange()).toEqual(["3Y"]);
+    await fireEvent.click(rangeButton("10Y"));
+    expect(window.location.pathname).toBe(ROUTE);
+    expect(window.location.search).toBe("");
+    expect(pressedRange()).toEqual(["10Y"]);
+
+    const replace = vi.spyOn(window.history, "replaceState");
+    await fireEvent.click(rangeButton("1Y"));
+    expect(replace).not.toHaveBeenCalled();
+    replace.mockRestore();
+  });
+
+  test("a typed To before From is refused with a message; a valid date applies", async () => {
+    const { data } = await full();
+    renderPage(data);
+    const bare = summary();
+    const to = screen.getByLabelText("To");
+    await fireEvent.change(to, { target: { value: "2016-12-02" } });
+    expect(to).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText(/To must be after From/)).toBeInTheDocument();
+    expect(summary()).toBe(bare);
+    expect(window.location.search).toBe("");
+
+    await fireEvent.change(screen.getByLabelText("From"), {
+      target: { value: "2020-02-29" },
+    });
+    expect(screen.getByLabelText("To")).not.toHaveAttribute("aria-invalid");
+    expect(summary()).toMatch(/^Mar 2, 2020 – Dec 4, 2026: /);
+    expect(window.location.search).toBe(`?from=2020-03-02&to=${TODAY}`);
   });
 });

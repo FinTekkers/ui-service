@@ -45,6 +45,10 @@
  *
  * US-374: /free/btc-vs-spy's return histogram draws SPY and BTCUSD bars
  * with its caption, or shows the chart's "Unavailable:" message.
+ *
+ * US-382: /free/btc-vs-spy's date-range slider: a shared ?from=&to= link
+ * opens on its window and survives a reload, the keyboard moves each handle
+ * without crossing, and moving one rewrites the URL with no request.
  */
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { spawn } from "child_process";
@@ -2007,6 +2011,16 @@ test.describe("US-373 /free/btc-vs-spy", () => {
     expect(response?.status()).toBe(200);
     const branch = await expectBtcPage(page);
     test.info().annotations.push({ type: "branch", description: branch });
+    // US-382: the slider and its From/To fields fit the screen too.
+    if (branch === "plot") {
+      for (const name of ["Start date", "End date"]) {
+        const box = await page.getByRole("slider", { name }).boundingBox();
+        expect(box, name).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+      }
+      await expect(page.getByLabel("To", { exact: true })).toBeVisible();
+    }
     const widths = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       client: document.documentElement.clientWidth,
@@ -2074,6 +2088,151 @@ test.describe("US-374 /free/btc-vs-spy", () => {
       expect(widths.scroll).toBeLessThanOrEqual(widths.client);
     });
   }
+});
+
+// US-382: the custom date range. Like US-373's checks, each records which
+// branch ran; with no BTCUSD or SPY closes there is no slider, and the
+// slider checks skip (Vitest covers them: src/tests/free-btc-*.test.ts).
+test.describe("US-382 /free/btc-vs-spy date range", () => {
+  const ROUTE = "/free/btc-vs-spy";
+  const start = (page: Page) =>
+    page.getByRole("slider", { name: "Start date" });
+  const end = (page: Page) => page.getByRole("slider", { name: "End date" });
+  const NO_SLIDER =
+    "the page is Unavailable: no BTCUSD or SPY closes on this host, so no slider (Vitest covers it)";
+
+  /** Opens `url`, hydrated; true when the slider is there. */
+  async function openSlider(page: Page, url: string): Promise<boolean> {
+    const response = await page.goto(url);
+    expect(response?.status()).toBe(200);
+    await expect(
+      page.getByRole("heading", { name: "Bitcoin vs the S&P 500" })
+    ).toBeVisible();
+    // The handles work only once the page has hydrated.
+    await page.waitForLoadState("networkidle");
+    const has = (await start(page).count()) > 0;
+    test.info().annotations.push({
+      type: "branch",
+      description: has ? "slider" : "unavailable",
+    });
+    return has;
+  }
+
+  /** The latest aligned close, from the To field (YYYY-MM-DD). */
+  const latest = (page: Page) =>
+    page.getByLabel("To", { exact: true }).inputValue();
+
+  async function expectMarch2020(page: Page, to: string) {
+    await expect(start(page)).toHaveAttribute("aria-valuetext", "Mar 2, 2020");
+    const name = new RegExp(`^Mar 2, 2020 – ${weekLabel(to)}`);
+    await expect(page.getByTestId("btc-vs-spy-summary")).toHaveText(name);
+    await expect(
+      page.getByRole("heading", { name: /^Cumulative price return, / })
+    ).toHaveText(new RegExp(`Cumulative price return, Mar 2, 2020 – `));
+    const hist = page.getByRole("region", { name: HISTOGRAM_TITLE });
+    if ((await plotBranch(hist)) === "plot") {
+      await expect(hist.getByTestId("btc-hist-caption")).toContainText(
+        `in the selected range (Mar 2, 2020 – ${weekLabel(to)})`
+      );
+    }
+    await expect(
+      page
+        .getByRole("group", { name: "Range", exact: true })
+        .locator('button[aria-pressed="true"]')
+    ).toHaveCount(0);
+  }
+
+  test("a shared ?from=2020-03-02&to=<latest> link opens on that window, and on reload", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    test.skip(!(await openSlider(page, ROUTE)), NO_SLIDER);
+    const to = await latest(page);
+    expect(to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    await openSlider(page, `${ROUTE}?from=2020-03-02&to=${to}`);
+    await expectMarch2020(page, to);
+    const response = await page.reload();
+    expect(response?.status()).toBe(200);
+    await page.waitForLoadState("networkidle");
+    await expect(page).toHaveURL(new RegExp(`\\?from=2020-03-02&to=${to}$`));
+    await expectMarch2020(page, to);
+  });
+
+  test("ArrowRight on Start date writes ?from=&to= with no request, and holds after a reload", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    test.skip(!(await openSlider(page, ROUTE)), NO_SLIDER);
+    const requests: string[] = [];
+    page.on("request", (req) => {
+      if (req.url().includes("__data.json")) requests.push(req.url());
+    });
+    const before = Number(await start(page).inputValue());
+    await start(page).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(start(page)).toHaveValue(String(before + 1));
+    await expect(page).toHaveURL(
+      /\?from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/
+    );
+    const url = page.url();
+    expect(requests).toEqual([]);
+
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    expect(page.url()).toBe(url);
+    await expect(start(page)).toHaveValue(String(before + 1));
+  });
+
+  test("keyboard: Tab goes Start then End; End and Home stop one date short of the other handle", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    test.skip(!(await openSlider(page, ROUTE)), NO_SLIDER);
+    await start(page).focus();
+    await page.keyboard.press("Tab");
+    await expect(end(page)).toBeFocused();
+
+    await start(page).focus();
+    await page.keyboard.press("End");
+    await expect
+      .poll(async () => Number(await start(page).inputValue()))
+      .toBe(Number(await end(page).inputValue()) - 1);
+
+    await end(page).focus();
+    await page.keyboard.press("Home");
+    await expect
+      .poll(async () => Number(await end(page).inputValue()))
+      .toBe(Number(await start(page).inputValue()) + 1);
+  });
+
+  // Metric 5: PR and release screenshots of a custom range, at 1280 and
+  // 375 px. Opt-in, e.g. after deploy:
+  //   PLAYWRIGHT_BASE_URL=https://www.fintekkers.org BTC_SHOTS=/tmp/shots \
+  //     npx playwright test tests/e2e/free-pages.spec.ts -g "screenshots"
+  test("/free/btc-vs-spy custom-range screenshots at 1280 and 375 px", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const dir = process.env.BTC_SHOTS;
+    test.skip(!dir, "BTC_SHOTS not set: PR and release screenshots only");
+    test.skip(!(await openSlider(page, ROUTE)), NO_SLIDER);
+    const to = await latest(page);
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await openSlider(page, `${ROUTE}?from=2020-03-02&to=${to}`);
+      await expectMarch2020(page, to);
+      const widths = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+      }));
+      expect(widths.scroll).toBeLessThanOrEqual(widths.client);
+      await page.screenshot({
+        path: path.join(dir as string, `btc-vs-spy-custom-${width}.png`),
+        fullPage: true,
+      });
+    }
+  });
 });
 
 test.describe("US-352 /free/request", () => {

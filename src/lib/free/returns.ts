@@ -1,7 +1,8 @@
 // US-374: /free/btc-vs-spy's second chart, a histogram of buy-to-today
 // price returns. One reading per US business day in the page's selected
-// range (US-379): the same window the chart rebases on (rangeWindow). Buy
-// BTCUSD (or SPY) at that day's close, hold to the latest close. Both
+// range (US-379), preset or custom (US-382): the same window the chart
+// rebases on (rangeWindow). Buy BTCUSD (or SPY) at that day's close, hold
+// to the window's last close. Both
 // assets share one set of log-spaced buckets, each ×√2 (half a doubling)
 // wider than the last, so a −29% loss and a +41% gain are the same width.
 // Pure functions only: they read the aligned rows US-373's server load
@@ -11,7 +12,7 @@ import {
   SPY_TICKER,
   rangeWindow,
   type AlignedClose,
-  type BtcVsSpyRange,
+  type DateWindow,
   type Section,
 } from "./btcVsSpy";
 
@@ -20,7 +21,7 @@ export const BUCKETS_PER_DOUBLING = 2;
 
 /** Each aligned day's buy-to-today return, as a fraction: 0.12 is +12%. */
 export interface BuyToToday {
-  /** The latest shared close's date: every reading is held to it. */
+  /** The window's last shared close's date: every reading is held to it. */
   latest: string;
   dates: string[];
   btc: number[];
@@ -29,16 +30,15 @@ export interface BuyToToday {
 
 /**
  * One reading per aligned BTCUSD/SPY day (alignBtcSpy's output, oldest
- * first) in rangeWindow(points, range, asOf), the chart's window: the
- * window's last close ÷ that day's close − 1. The latest day reads exactly
- * 0 and counts. Unavailable, with the chart's message, when the window is.
+ * first) in rangeWindow(points, w), the chart's window: the window's last
+ * close ÷ that day's close − 1. The last day reads exactly 0 and counts.
+ * Unavailable, with the chart's message, when the window is.
  */
 export function buyToTodayReturns(
   points: AlignedClose[],
-  range: BtcVsSpyRange,
-  asOf: string
+  w: DateWindow
 ): Section<BuyToToday> {
-  const window = rangeWindow(points, range, asOf);
+  const window = rangeWindow(points, w);
   if (!window.ok) return window;
   const days = window.data;
   const last = days[days.length - 1];
@@ -161,12 +161,14 @@ export const HISTOGRAM_TITLE = "If you had bought on any day: return to today";
 export const HISTOGRAM_Y_TITLE = "Readings (business days)";
 export const DOWN_TODAY = "Down today";
 
-/** The card's intro, above the chart, naming the selected range. */
-export function histogramIntro(range: BtcVsSpyRange): string {
-  return `How often would a buyer be up or down today? Each bar counts the US business days in the selected range (${range}) whose buy-to-today return falls in that bucket, for ${SPY_TICKER} and ${BTC_TICKER} on the same buckets. Each bucket is ×1.41 wider than the last (half a doubling), so wide and narrow spreads both fit.`;
+/** The card's intro, above the chart, naming the selected range by its
+ * windowLabel: "3Y", or its dates for a custom range. */
+export function histogramIntro(label: string): string {
+  return `How often would a buyer be up or down today? Each bar counts the US business days in the selected range (${label}) whose buy-to-today return falls in that bucket, for ${SPY_TICKER} and ${BTC_TICKER} on the same buckets. Each bucket is ×1.41 wider than the last (half a doubling), so wide and narrow spreads both fit.`;
 }
 
-/** What one reading means. `latest` is the aligned latest date, as shown. */
-export function histogramCaption(latest: string, range: BtcVsSpyRange): string {
-  return `One reading = buying at one US business day's close in the selected range (${range}) and holding to the latest close, ${latest}.`;
+/** What one reading means. `latest` is the window's last aligned date, as
+ * shown; `label` names the window, as in histogramIntro. */
+export function histogramCaption(latest: string, label: string): string {
+  return `One reading = buying at one US business day's close in the selected range (${label}) and holding to the latest close, ${latest}.`;
 }
