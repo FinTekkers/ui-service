@@ -117,6 +117,9 @@ REGRESSION_SPECS=(
   # US-356: /contactus in the public-site shell: the journey from /, field
   # errors, and computed form styles matching /free/request.
   tests/e2e/contactus.spec.ts
+  # US-386: /benchmark logged out: reached from /free's nav, 200, no form,
+  # the live leaderboard or "Results unavailable".
+  tests/e2e/benchmark.spec.ts
 )
 # Tests that fail on the host for lack of data, logged as "known" without
 # failing the check. Any other failure fails it, and so does a listed test
