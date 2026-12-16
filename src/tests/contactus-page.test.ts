@@ -32,6 +32,18 @@ describe("/contactus page", () => {
       "aria-current",
       "page"
     );
+    // US-386: exactly these nav links, in order, after the logo.
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .slice(1)
+        .map((a) => a.textContent?.trim())
+    ).toEqual([
+      "Free data explorer",
+      "AI Benchmark",
+      "Pro register/login",
+      "Contact",
+    ]);
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Contact us" })

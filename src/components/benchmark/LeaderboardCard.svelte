@@ -1,0 +1,419 @@
+<!-- US-386: /benchmark's Leaderboard card, from the approved design (Option
+     B): one tab per track, Reasoning and Break down by selectors, and a
+     ranked table whose Model-cell button selects a row. The page holds the
+     state; every value here comes from leaderboard.json. -->
+<script lang="ts">
+  import {
+    ALL,
+    TRACKS,
+    breakdownColumns,
+    breakdownValue,
+    formatScore,
+    missingOn,
+    rankRows,
+    reasoningLabel,
+    reasoningLevels,
+    sameRun,
+    type BenchRow,
+    type Breakdown,
+    type LeaderboardView,
+    type Track,
+  } from "$lib/benchmark/leaderboard";
+
+  export let view: LeaderboardView;
+  export let track: Track;
+  export let reasoning: string;
+  export let by: Breakdown;
+  export let selected: { model: string; reasoning: string } | null;
+
+  const BREAKDOWNS: { id: Breakdown; label: string }[] = [
+    { id: "area", label: "Area" },
+    { id: "level", label: "Level" },
+  ];
+
+  const tabs: HTMLButtonElement[] = [];
+
+  $: current = TRACKS.find((t) => t.id === track) ?? TRACKS[0];
+  $: levels = reasoningLevels(view, track);
+  $: rows = rankRows(view, track, reasoning);
+  $: columns = breakdownColumns(by);
+  $: missing = missingOn(view, track);
+
+  const isSelected = (row: BenchRow, pick: typeof selected) =>
+    pick !== null && sameRun(row, pick);
+
+  // Arrow keys move between the tabs (and choose one), as a tablist does.
+  function onTabKey(event: KeyboardEvent, i: number) {
+    const step =
+      event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = (i + step + TRACKS.length) % TRACKS.length;
+    track = TRACKS[next].id;
+    tabs[next]?.focus();
+  }
+</script>
+
+<section class="card" aria-labelledby="leaderboard-title">
+  <div class="card-head">
+    <h2 id="leaderboard-title" class="panel-title">Leaderboard</h2>
+    <p class="note">
+      Score = % of test tasks answered correctly. Click a model to see where it
+      loses points.
+    </p>
+  </div>
+  <div class="controls">
+    <div class="tabs" role="tablist" aria-label="Track">
+      {#each TRACKS as t, i (t.id)}
+        <button
+          bind:this={tabs[i]}
+          type="button"
+          role="tab"
+          id="benchmark-tab-{t.id}"
+          aria-selected={t.id === track}
+          aria-controls="benchmark-panel"
+          tabindex={t.id === track ? 0 : -1}
+          class:current={t.id === track}
+          on:click={() => (track = t.id)}
+          on:keydown={(e) => onTabKey(e, i)}>{t.label}</button
+        >
+      {/each}
+    </div>
+    <div class="selectors">
+      <div class="selector">
+        <span id="benchmark-reasoning-label">Reasoning</span>
+        <div
+          class="group"
+          role="group"
+          aria-labelledby="benchmark-reasoning-label"
+        >
+          {#each [ALL, ...levels] as level (level)}
+            <button
+              type="button"
+              class="toggle"
+              aria-pressed={level === reasoning}
+              on:click={() => (reasoning = level)}
+              >{level === ALL ? ALL : reasoningLabel(level)}</button
+            >
+          {/each}
+        </div>
+      </div>
+      <div class="selector">
+        <span id="benchmark-by-label">Break down by</span>
+        <div class="group" role="group" aria-labelledby="benchmark-by-label">
+          {#each BREAKDOWNS as b (b.id)}
+            <button
+              type="button"
+              class="toggle"
+              aria-pressed={b.id === by}
+              on:click={() => (by = b.id)}>{b.label}</button
+            >
+          {/each}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div
+    id="benchmark-panel"
+    role="tabpanel"
+    aria-labelledby="benchmark-tab-{current.id}"
+  >
+    <p class="track-line">{current.line}</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col" class="l">#</th>
+            <th scope="col" class="l">Model</th>
+            <th scope="col" class="l">Reasoning</th>
+            <th scope="col" class="l">Overall</th>
+            {#each columns as c, j (c.id)}
+              <th scope="col" class:first-bd={j === 0}>{c.label}</th>
+            {/each}
+          </tr>
+        </thead>
+        <tbody>
+          {#each rows as row, i}
+            <tr class:sel={isSelected(row, selected)}>
+              <td class="l rank">{i + 1}</td>
+              <td class="l model">
+                <button
+                  type="button"
+                  aria-pressed={isSelected(row, selected)}
+                  on:click={() =>
+                    (selected = {
+                      model: row.model,
+                      reasoning: row.reasoning,
+                    })}
+                  >{row.model}<span class="visually-hidden">
+                    ({reasoningLabel(row.reasoning)})</span
+                  ></button
+                >
+                {#if row.maker}<small>{row.maker}</small>{/if}
+              </td>
+              <td class="l">{reasoningLabel(row.reasoning)}</td>
+              <td class="l overall">
+                {formatScore(row.overall)}
+                <span class="bar" aria-hidden="true"
+                  ><i
+                    style:width="{Math.min(100, Math.max(0, row.overall))}%"
+                  /></span
+                >
+              </td>
+              {#each columns as c, j (c.id)}
+                <td class:first-bd={j === 0}
+                  >{formatScore(breakdownValue(row, by, c.id))}</td
+                >
+              {/each}
+            </tr>
+          {:else}
+            <tr class="empty-row">
+              <td colspan={4 + columns.length}>No results on this track.</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+    {#if missing.length}
+      <div class="table-notes">
+        {#each missing as m}
+          <p>{m.note}</p>
+        {/each}
+      </div>
+    {/if}
+  </div>
+</section>
+
+<style>
+  .card {
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    min-width: 0;
+  }
+  .card-head {
+    padding: 20px 24px 0;
+  }
+  .panel-title {
+    margin: 0;
+    font-weight: 700;
+    font-size: 18px;
+    overflow-wrap: anywhere;
+  }
+  .note {
+    margin: 4px 0 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px 24px;
+    padding: 12px 24px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+  }
+  /* Underlined like FreeNav's current link. */
+  [role="tab"] {
+    border: 0;
+    background: none;
+    padding: 10px 0;
+    margin-bottom: -1px;
+    font: inherit;
+    font-size: 15px;
+    color: #33404f;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  [role="tab"]:hover {
+    color: var(--accent);
+  }
+  [role="tab"].current {
+    color: var(--ink);
+    font-weight: 600;
+    border-bottom-color: var(--accent);
+  }
+  [role="tab"]:focus-visible,
+  .model button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .selectors {
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    padding-bottom: 10px;
+  }
+  .selector {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  /* The /free/btc-vs-spy toggle group. */
+  .group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .toggle {
+    padding: 6px 12px;
+    border: 0;
+    border-right: 1px solid var(--line);
+    background: #f0f2f5;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .toggle:last-child {
+    border-right: 0;
+  }
+  .toggle[aria-pressed="true"] {
+    background: #ffffff;
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  .toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .track-line,
+  .table-notes {
+    margin: 0;
+    padding: 12px 24px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .table-notes p {
+    margin: 0;
+  }
+  .table-scroll {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    min-width: 820px;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th,
+  td {
+    padding: 10px 12px;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .l {
+    text-align: left;
+  }
+  thead tr {
+    background: #f8f9fb;
+  }
+  th {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  tbody {
+    font-family: var(--mono);
+  }
+  tbody tr {
+    border-bottom: 1px solid #eef1f5;
+  }
+  tbody tr:hover {
+    background: #f8f9fb;
+  }
+  tbody tr.sel {
+    background: #eef2fd;
+  }
+  .rank {
+    width: 40px;
+    color: var(--muted);
+  }
+  .model {
+    font-family: var(--sans);
+    white-space: normal;
+    min-width: 160px;
+  }
+  .model button {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .model button:hover {
+    color: var(--accent);
+  }
+  .model small {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .overall {
+    font-weight: 700;
+  }
+  .bar {
+    display: inline-block;
+    width: 60px;
+    height: 4px;
+    margin-left: 8px;
+    vertical-align: middle;
+    background: #edf0f4;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  .first-bd {
+    border-left: 1px solid var(--line);
+  }
+  .empty-row td {
+    text-align: center;
+    color: var(--muted);
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  @media (max-width: 600px) {
+    .card-head {
+      padding: 16px 16px 0;
+    }
+    .controls {
+      padding: 10px 16px 0;
+    }
+    .selectors {
+      margin-left: 0;
+    }
+    .track-line,
+    .table-notes {
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+  }
+</style>

@@ -1,6 +1,7 @@
 <!-- The public-site shell (US-356): IBM Plex, the ft-theme tokens under a
      .ft-free root, FreeNav, main and FreeFooter. Used by the Free data
-     explorer layout (src/routes/free/+layout.svelte) and /contactus.
+     explorer layout (src/routes/free/+layout.svelte), /contactus and
+     /benchmark (US-386).
      Slots: "header" above main, the default inside it, "after" between
      main and the footer. `current` marks the nav link for this section. -->
 <script lang="ts">
@@ -8,7 +9,7 @@
   import FreeNav from "./FreeNav.svelte";
   import "$lib/styles/ft-theme.css";
 
-  export let current: "free" | "contact" = "free";
+  export let current: "free" | "contact" | "benchmark" = "free";
 </script>
 
 <svelte:head>

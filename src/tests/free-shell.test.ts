@@ -4,7 +4,7 @@
  * with site-relative links, inside a .ft-free root that hides the app's
  * own Navbar and SidebarNav. US-352: the footer and a "Missing a chart or
  * dataset?" band above it link to /free/request; the band is on every free
- * page but that one.
+ * page but that one. US-386: the nav adds exactly one link, AI Benchmark.
  */
 import { render, screen, within } from "@testing-library/svelte";
 import { readFileSync } from "node:fs";
@@ -24,30 +24,32 @@ describe("Free data explorer shell", () => {
   test("nav and footer links go to the site-relative pages", () => {
     render(FreeLayout);
 
+    // US-386: exactly these links, in this order, so an extra one fails;
+    // the nav's first link is the logo, to "/".
     const nav = screen.getByRole("navigation", { name: "Primary" });
-    for (const [name, href] of [
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .slice(1)
+        .map((a) => [a.textContent?.trim(), a.getAttribute("href")])
+    ).toEqual([
       ["Free data explorer", "/free"],
+      ["AI Benchmark", "/benchmark"],
       ["Pro register/login", "/login"],
       ["Contact", "/contactus"],
-    ]) {
-      expect(within(nav).getByRole("link", { name })).toHaveAttribute(
-        "href",
-        href
-      );
-    }
+    ]);
 
     const footer = screen.getByRole("contentinfo");
-    for (const [name, href] of [
+    expect(
+      within(footer)
+        .getAllByRole("link")
+        .map((a) => [a.textContent?.trim(), a.getAttribute("href")])
+    ).toEqual([
       ["Home", "/"],
       ["GitHub", GITHUB],
       ["Contact", "/contactus"],
       ["Request an analysis", "/free/request"],
-    ]) {
-      expect(within(footer).getByRole("link", { name })).toHaveAttribute(
-        "href",
-        href
-      );
-    }
+    ]);
   });
 
   describe("US-352 request band", () => {

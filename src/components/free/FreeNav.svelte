@@ -1,8 +1,8 @@
 <!-- Free data explorer nav, from the owner's DataExplorer.dc.html artboard.
-     `current` is the section the page is in: the Free data explorer, or
-     Contact (/contactus, US-356). -->
+     `current` is the section the page is in: the Free data explorer,
+     Contact (/contactus, US-356) or AI Benchmark (/benchmark, US-386). -->
 <script lang="ts">
-  export let current: "free" | "contact" = "free";
+  export let current: "free" | "contact" | "benchmark" = "free";
 </script>
 
 <header class="free-nav">
@@ -29,6 +29,12 @@
         aria-current={current === "free" ? "true" : undefined}
         class={current === "free" ? "current" : "text-link"}
         >Free data explorer</a
+      >
+      <a
+        href="/benchmark"
+        aria-current={current === "benchmark" ? "page" : undefined}
+        class={current === "benchmark" ? "current" : "text-link"}
+        >AI Benchmark</a
       >
       <a href="/login" class="pro">Pro register/login</a>
       <a
