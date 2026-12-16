@@ -31,7 +31,7 @@
     { id: "level", label: "Level" },
   ];
 
-  let tabs: HTMLButtonElement[] = [];
+  const tabs: HTMLButtonElement[] = [];
 
   $: current = TRACKS.find((t) => t.id === track) ?? TRACKS[0];
   $: levels = reasoningLevels(view, track);

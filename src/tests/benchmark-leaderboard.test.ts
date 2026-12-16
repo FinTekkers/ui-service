@@ -126,7 +126,12 @@ describe("parseLeaderboard", () => {
   });
 
   test.each([
-    ["no rows", (f: ReturnType<typeof fixture>) => delete f.rows],
+    [
+      "no rows",
+      (f: ReturnType<typeof fixture>) => {
+        delete (f as Record<string, unknown>).rows;
+      },
+    ],
     [
       "overall as a string",
       (f: ReturnType<typeof fixture>) => {
@@ -149,6 +154,22 @@ describe("parseLeaderboard", () => {
     const f = fixture();
     mutate(f);
     expect(parseLeaderboard(f)).toBeNull();
+  });
+
+  test("leaves off a run with no scored tasks (score null)", () => {
+    const f = fixture();
+    const dropped = f.rows[0];
+    dropped.score = null;
+    const v = parseLeaderboard(f);
+    expect(v?.rows).toHaveLength(f.rows.length - 1);
+    expect(
+      v?.rows.some(
+        (r) =>
+          r.track === dropped.track &&
+          r.reasoning === dropped.reasoning &&
+          r.overall === 82.6
+      )
+    ).toBe(false);
   });
 
   test("rejects a non-object and a bad convention miss", () => {

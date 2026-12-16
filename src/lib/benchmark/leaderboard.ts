@@ -209,6 +209,9 @@ export function parseLeaderboard(raw: unknown): LeaderboardView | null {
   const parsed: BenchRow[] = [];
   let taskCount: number | null = null;
   for (const r of rows) {
+    // A run with no scored tasks has score null: it has no result on its
+    // track, so it is left off that tab rather than failing the file.
+    if (isRecord(r) && own(r, "score") && r.score === null) continue;
     const row = parseRow(r);
     if (!row) return null;
     parsed.push(row);

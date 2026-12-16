@@ -24,7 +24,11 @@ const BODY = readFileSync(
   "utf8"
 );
 
-const ok = () => vi.fn(async () => new Response(BODY, { status: 200 }));
+const ok = () =>
+  vi.fn(
+    async (_url: string, _init: { signal: AbortSignal }) =>
+      new Response(BODY, { status: 200 })
+  );
 const failing = () =>
   vi.fn(async () => {
     throw new Error("getaddrinfo ENOTFOUND");
