@@ -3,7 +3,7 @@
  * leaderboard.json. Each tab ranks its rows; the Reasoning and Break down
  * by selectors filter and switch columns; a row's Model-cell button shows
  * its convention errors exactly as in the fixture; How it works links to
- * the repo; Contact us links to /contactus; the nav has exactly one new
+ * the repo and (US-389) to /benchmark/methodology; Contact us links to /contactus; the nav has exactly one new
  * link; no form; and with no results the page says "Results unavailable"
  * and keeps How it works and Contact us. File text is never raw HTML.
  */
@@ -273,6 +273,9 @@ describe("/benchmark with results", () => {
     expect(
       within(how).getByRole("link", { name: /Valuation-bench/ })
     ).toHaveAttribute("href", REPO);
+    expect(
+      within(how).getByRole("link", { name: "How the benchmark works →" })
+    ).toHaveAttribute("href", "/benchmark/methodology");
     const contact = screen.getByRole("region", { name: "Contact us" });
     expect(
       within(contact).getByRole("link", { name: "Contact us" })
@@ -337,6 +340,12 @@ describe("/benchmark without results", () => {
         { name: /Valuation-bench/ }
       )
     ).toHaveAttribute("href", REPO);
+    expect(
+      within(screen.getByRole("region", { name: "How it works" })).getByRole(
+        "link",
+        { name: "How the benchmark works →" }
+      )
+    ).toHaveAttribute("href", "/benchmark/methodology");
     expect(
       within(screen.getByRole("region", { name: "Contact us" })).getByRole(
         "link",
