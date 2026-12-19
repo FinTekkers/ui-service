@@ -1,6 +1,7 @@
 <!-- US-386: how the Valuation Bench works, from the approved design: four
      short blocks, the four difficulty levels by name, and the repo link. It
-     renders with or without results. -->
+     renders with or without results. US-389 adds the link to
+     /benchmark/methodology. -->
 <script lang="ts">
   import { LEVELS } from "$lib/benchmark/leaderboard";
 
@@ -51,6 +52,9 @@
     <p class="repo-link">
       Code, the dev set and how to test other models:
       <a href={REPO_URL}>github.com/FinTekkers/Valuation-bench</a>
+    </p>
+    <p class="method-link">
+      <a href="/benchmark/methodology">How the benchmark works →</a>
     </p>
   </div>
 </section>
@@ -112,6 +116,10 @@
     margin: 16px 0 0;
     font-size: 14px;
     overflow-wrap: anywhere;
+  }
+  .method-link {
+    margin: 8px 0 0;
+    font-size: 14px;
   }
   a {
     color: var(--accent);

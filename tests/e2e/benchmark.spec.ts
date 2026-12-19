@@ -85,8 +85,14 @@ test("journey: /free → AI Benchmark → /benchmark, live leaderboard or Result
   const count = await rowButtons.count();
   test.skip(count < 2, "Analyst has fewer than two rows to choose between");
   const second = rowButtons.nth(1);
-  // The button's name is "<model> (<reasoning>)", as the heading names it.
-  const name = ((await second.textContent()) ?? "").replace(/\s+/g, " ").trim();
+  // The button's name is "<model> (<reasoning>)", as the heading names it:
+  // the model text, then a visually hidden span. Its textContent has no
+  // space between the two, so join them here.
+  const name = await second.evaluate((b) =>
+    [b.firstChild?.textContent, b.querySelector("span")?.textContent]
+      .map((t) => (t ?? "").replace(/\s+/g, " ").trim())
+      .join(" ")
+  );
   await second.click();
   await expect(second).toHaveAttribute("aria-pressed", "true");
   await expect(

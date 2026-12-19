@@ -1,20 +1,23 @@
 <!-- Free data explorer page header, from the DataExplorer.dc.html artboard.
      The slot holds the dataset picker, on the right on wide screens.
      US-386: /benchmark reuses it with its own eyebrow, title and lede, and a
-     mono `meta` line; the defaults are the Free data explorer's text. -->
+     mono `meta` line; the defaults are the Free data explorer's text.
+     US-389: `fullWidthLede` lifts the lede's 38em cap so it spans the full
+     width (/benchmark/methodology); off by default. -->
 <script lang="ts">
   export let eyebrow = "Free data · no sign-up";
   export let title = "Free data explorer";
   export let lede =
     "Browse public portfolio data served by the Fintekkers API. Everything here is open to everyone, and every view can be pulled into your own code.";
   export let meta: string | null = null;
+  export let fullWidthLede = false;
 </script>
 
 <section class="free-header container">
   <div class="intro">
     <p class="eyebrow">{eyebrow}</p>
     <h1>{title}</h1>
-    <p class="lede">{lede}</p>
+    <p class="lede" class:full={fullWidthLede}>{lede}</p>
     {#if meta}
       <p class="meta">{meta}</p>
     {/if}
@@ -66,6 +69,9 @@
     line-height: 1.6;
     color: var(--muted);
     max-width: 38em;
+  }
+  .lede.full {
+    max-width: none;
   }
   .meta {
     margin: 0;

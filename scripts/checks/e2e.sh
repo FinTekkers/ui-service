@@ -120,6 +120,9 @@ REGRESSION_SPECS=(
   # US-386: /benchmark logged out: reached from /free's nav, 200, no form,
   # the live leaderboard or "Results unavailable".
   tests/e2e/benchmark.spec.ts
+  # US-389: /benchmark → /benchmark/methodology → back, full-width text at
+  # 1280 px, and no sideways scroll at 375 px with tables scrolling in cards.
+  tests/e2e/benchmark-methodology.spec.ts
 )
 # Tests that fail on the host for lack of data, logged as "known" without
 # failing the check. Any other failure fails it, and so does a listed test
