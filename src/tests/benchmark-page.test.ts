@@ -93,10 +93,10 @@ describe("/benchmark with results", () => {
     ]);
   });
 
-  test("Tool-use leaves off models with no result there, each with a generic note", async () => {
+  test("Analyst leaves off models with no result there, each with a generic note", async () => {
     renderWith();
-    await fireEvent.click(screen.getByRole("tab", { name: "Tool-use" }));
-    expect(screen.getByRole("tab", { name: "Tool-use" })).toHaveAttribute(
+    await fireEvent.click(screen.getByRole("tab", { name: "Analyst" }));
+    expect(screen.getByRole("tab", { name: "Analyst" })).toHaveAttribute(
       "aria-selected",
       "true"
     );
@@ -107,12 +107,52 @@ describe("/benchmark with results", () => {
     ]);
     const panel = screen.getByRole("tabpanel");
     expect(panel).toHaveTextContent(
-      "Muse Spark 1.3 (Default) is not on this tab: it has no tool-use result in this run."
+      "Muse Spark 1.3 (Default) is not on this tab: it has no analyst result in this run."
     );
     expect(panel).toHaveTextContent(
-      "Claude Haiku 4.5 (Low) is not on this tab: it has no tool-use result in this run."
+      "Claude Haiku 4.5 (Low) is not on this tab: it has no analyst result in this run."
     );
   });
+
+  test("the second tab is Analyst; its line and How it works say what the model may use", async () => {
+    renderWith();
+    const tabs = screen.getAllByRole("tab").map((t) => t.textContent?.trim());
+    expect(tabs).toEqual(["Closed-book", "Analyst"]);
+    await fireEvent.click(screen.getByRole("tab", { name: "Analyst" }));
+    const how = screen.getByRole("region", { name: "How it works" });
+    for (const text of [
+      screen.getByRole("tabpanel").textContent ?? "",
+      within(how).getByRole("heading", { name: "Two tracks" }).parentElement
+        ?.textContent ?? "",
+    ]) {
+      for (const phrase of [
+        "Python",
+        "numpy",
+        "data files",
+        "no internet",
+        "no finance libraries",
+      ]) {
+        expect(text).toContain(phrase);
+      }
+    }
+  });
+
+  test.each(["analyst", "tool-use"])(
+    'rows with track "%s" show under the Analyst tab',
+    async (track) => {
+      const raw = fixture();
+      for (const r of raw.rows) {
+        if (r.track !== "closed-book") r.track = track;
+      }
+      renderWith(raw);
+      await fireEvent.click(screen.getByRole("tab", { name: "Analyst" }));
+      expect(rows()).toEqual([
+        ["Claude Opus 5.5", "High", "82.6"],
+        ["Claude Sonnet 5.5", "Default", "76.1"],
+        ["Claude Opus 5.5", "Medium", "75.0"],
+      ]);
+    }
+  );
 
   test("Break down by switches the four column headers, and levels go by name", async () => {
     const { container } = renderWith();
@@ -179,7 +219,7 @@ describe("/benchmark with results", () => {
       within(reasoning).getByRole("button", { name: "Low" })
     );
     expect(rows()).toHaveLength(1);
-    await fireEvent.click(screen.getByRole("tab", { name: "Tool-use" }));
+    await fireEvent.click(screen.getByRole("tab", { name: "Analyst" }));
     expect(
       within(group("Reasoning")).getByRole("button", { name: "All" })
     ).toHaveAttribute("aria-pressed", "true");
@@ -237,7 +277,7 @@ describe("/benchmark with results", () => {
     await fireEvent.click(
       screen.getByRole("button", { name: "Muse Spark 1.3 (Default)" })
     );
-    await fireEvent.click(screen.getByRole("tab", { name: "Tool-use" }));
+    await fireEvent.click(screen.getByRole("tab", { name: "Analyst" }));
     expect(
       screen.getByRole("heading", {
         name: "Why Muse Spark 1.3 (Default) misses",
@@ -250,7 +290,7 @@ describe("/benchmark with results", () => {
     renderWith();
     const closed = screen.getByRole("tab", { name: "Closed-book" });
     await fireEvent.keyDown(closed, { key: "ArrowRight" });
-    expect(screen.getByRole("tab", { name: "Tool-use" })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: "Analyst" })).toHaveAttribute(
       "aria-selected",
       "true"
     );

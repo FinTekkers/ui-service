@@ -9,7 +9,7 @@
   const BLOCKS = [
     {
       title: "Two tracks",
-      text: "Closed-book: the model answers on its own. Tool-use: it may call tools. Each track has its own tab.",
+      text: "Closed-book: the model answers on its own. Analyst: it may run Python (numpy only) in a sandbox, with any data files the task provides; no internet and no finance libraries. Each track has its own tab.",
     },
     {
       title: "Checked twice",

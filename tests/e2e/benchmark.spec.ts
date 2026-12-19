@@ -5,7 +5,7 @@
  * the server may not reach (or which may not be published yet), so the
  * check accepts the live leaderboard or "Results unavailable" and logs
  * which branch ran. In both, How it works links to the benchmark repo and
- * Contact us to /contactus. Live: Tool-use and a second row's button change
+ * Contact us to /contactus. Live: Analyst and a second row's button change
  * the convention-error heading, which proves the page hydrated.
  */
 import { test, expect } from "@playwright/test";
@@ -77,13 +77,13 @@ test("journey: /free → AI Benchmark → /benchmark, live leaderboard or Result
   const rowButtons = page.getByRole("table").locator("td button");
   await expect(rowButtons.first()).toBeVisible();
 
-  await page.getByRole("tab", { name: "Tool-use" }).click();
-  await expect(page.getByRole("tab", { name: "Tool-use" })).toHaveAttribute(
+  await page.getByRole("tab", { name: "Analyst" }).click();
+  await expect(page.getByRole("tab", { name: "Analyst" })).toHaveAttribute(
     "aria-selected",
     "true"
   );
   const count = await rowButtons.count();
-  test.skip(count < 2, "Tool-use has fewer than two rows to choose between");
+  test.skip(count < 2, "Analyst has fewer than two rows to choose between");
   const second = rowButtons.nth(1);
   // The button's name is "<model> (<reasoning>)", as the heading names it.
   const name = ((await second.textContent()) ?? "").replace(/\s+/g, " ").trim();

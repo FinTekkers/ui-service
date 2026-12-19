@@ -53,7 +53,7 @@ describe("rankRows", () => {
       ["Claude Haiku 4.5", "low", 49.7],
     ]);
     expect(
-      rankRows(v, "tool-use", ALL).map((r) => [r.model, r.reasoning, r.overall])
+      rankRows(v, "analyst", ALL).map((r) => [r.model, r.reasoning, r.overall])
     ).toEqual([
       ["Claude Opus 5.5", "high", 82.6],
       ["Claude Sonnet 5.5", "default", 76.1],
@@ -81,7 +81,7 @@ test("reasoningLevels lists the track's levels, most reasoning first", () => {
     "low",
     "default",
   ]);
-  expect(reasoningLevels(v, "tool-use")).toEqual(["high", "medium", "default"]);
+  expect(reasoningLevels(v, "analyst")).toEqual(["high", "medium", "default"]);
 });
 
 test("Area and Level switch the four breakdown columns, levels by name", () => {
@@ -99,11 +99,11 @@ test("Area and Level switch the four breakdown columns, levels by name", () => {
   ]);
 });
 
-test("a model with no tool-use result is noted on that tab with a generic line", () => {
+test("a model with no analyst result is noted on that tab with a generic line", () => {
   const v = view();
-  expect(missingOn(v, "tool-use").map((m) => m.note)).toEqual([
-    "Muse Spark 1.3 (Default) is not on this tab: it has no tool-use result in this run.",
-    "Claude Haiku 4.5 (Low) is not on this tab: it has no tool-use result in this run.",
+  expect(missingOn(v, "analyst").map((m) => m.note)).toEqual([
+    "Muse Spark 1.3 (Default) is not on this tab: it has no analyst result in this run.",
+    "Claude Haiku 4.5 (Low) is not on this tab: it has no analyst result in this run.",
   ]);
   expect(missingOn(v, "closed-book")).toEqual([]);
 });
