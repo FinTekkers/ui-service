@@ -145,8 +145,8 @@
                       model: row.model,
                       reasoning: row.reasoning,
                     })}
-                  >{row.model}<span class="visually-hidden">
-                    ({reasoningLabel(row.reasoning)})</span
+                  >{row.model}<span class="visually-hidden"
+                    >{` (${reasoningLabel(row.reasoning)})`}</span
                   ></button
                 >
                 {#if row.maker}<small>{row.maker}</small>{/if}

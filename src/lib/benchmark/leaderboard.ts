@@ -14,7 +14,7 @@
  * and each row is one run's summary.json plus a display name and maker:
  *
  *   { "model": "<adapter, e.g. claude-cli:opus>", "name"?: "...",
- *     "maker"?: "...", "track": "closed-book" | "tool-use",
+ *     "maker"?: "...", "track": "closed-book" | "analyst",
  *     "reasoning": "high" | ... | "default", "set": "test", "tasks": 400,
  *     "score": 71.25 (% of tasks correct, null if none),
  *     "by_area": { "bonds" | "equities" | "rates-fx" | "options": % | null },
@@ -24,10 +24,11 @@
  *     ...run metadata the page doesn't show }
  *
  * parseLeaderboard copies only those fields, so nothing else in the file
- * (a task, an answer, a prompt) can reach the page.
+ * (a task, an answer, a prompt) can reach the page. Files written before the
+ * track was renamed say "tool-use" for "analyst"; both are read as Analyst.
  */
 
-export type Track = "closed-book" | "tool-use";
+export type Track = "closed-book" | "analyst";
 export type AreaId = "bonds" | "equities" | "rates-fx" | "options";
 export type LevelId = "1" | "2" | "3" | "4";
 export type Breakdown = "area" | "level";
@@ -41,9 +42,9 @@ export const TRACKS: readonly { id: Track; label: string; line: string }[] = [
     line: "Closed-book: the model answers from what it knows, with no tools.",
   },
   {
-    id: "tool-use",
-    label: "Tool-use",
-    line: "Tool-use: the model may call tools while it works out the answer.",
+    id: "analyst",
+    label: "Analyst",
+    line: "Analyst: the model may run Python (numpy only) in a sandbox, with any data files the task provides. It has no internet and no finance libraries.",
   },
 ];
 
@@ -175,7 +176,9 @@ function parseRow(raw: unknown): BenchRow | null {
   if (!isRecord(raw)) return null;
   const { model, name, maker, track, reasoning, score } = raw;
   if (!nonEmpty(model)) return null;
-  if (track !== "closed-book" && track !== "tool-use") return null;
+  if (track !== "closed-book" && track !== "analyst" && track !== "tool-use") {
+    return null;
+  }
   if (!isScore(score)) return null;
   if (reasoning !== undefined && !nonEmpty(reasoning)) return null;
   if (name !== undefined && !nonEmpty(name)) return null;
@@ -188,7 +191,7 @@ function parseRow(raw: unknown): BenchRow | null {
     model: name ?? model,
     maker: maker ? maker : null,
     reasoning: reasoning ?? "default",
-    track,
+    track: track === "tool-use" ? "analyst" : track,
     overall: score,
     byArea,
     byLevel,
