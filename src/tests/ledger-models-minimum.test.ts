@@ -1,5 +1,8 @@
 /**
- * Main fix (5 Dec): the minimum is raised to 1.1.77, the release with LM-531
+ * US-392: the minimum is raised to 1.1.98, the LM-585 release (first with
+ * MeasureProto.REALIZED_PROFIT_LOSS, PositionProto.price_used and
+ * WarningProto.position_warning, which the /preview/positions-pnl fixtures
+ * build). Main fix (5 Dec) had raised it to 1.1.77, the release with LM-531
  * (PriceProto field 10 renamed back from mid to price; this code calls
  * getPrice/setPrice). US-355 had raised it to the LM-508 release
  * (1.1.64, first with PriceProto.mid, which replaces PriceProto.price on the
@@ -16,7 +19,7 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, test } from "vitest";
 
-const MINIMUM = "1.1.77";
+const MINIMUM = "1.1.98";
 
 const readJson = (file: string) =>
   JSON.parse(fs.readFileSync(path.resolve(file), "utf-8"));
@@ -32,7 +35,7 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-describe("ledger-models minimum is the LM-508 release", () => {
+describe("ledger-models minimum is the LM-585 release", () => {
   test(`package.json declares exactly ">=${MINIMUM}"`, () => {
     expect(
       readJson("package.json").dependencies["@fintekkers/ledger-models"]

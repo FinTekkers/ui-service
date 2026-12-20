@@ -7,6 +7,8 @@
     getSortIndicator,
     type SortDirection,
   } from "$lib/sortUtils";
+  import { warningAnchor, type PositionWarning } from "$lib/positionWarnings";
+  import type { PnlTotals } from "$lib/pnlTotals";
 
   export let positions: any[] = [];
   export let requestData: any;
@@ -17,6 +19,17 @@
   export let onSortChange:
     | ((sortBy: string, sortDirection: "asc" | "desc") => void)
     | undefined = undefined;
+  // US-392 (LM-585 P&L preview). All off by default, so /data/positions
+  // renders as before. showPriceUsed adds a "Price used" column from each
+  // row's `priceUsed`; warningsByPosition adds a "Warnings" column of badges
+  // keyed by each row's `rowId`; pnlTotals replaces the total row's P&L
+  // cells and says what it excludes; absentAsDash shows an absent measure as
+  // — instead of formatting it.
+  export let showPriceUsed = false;
+  export let warningsByPosition: Record<string, PositionWarning[]> | null =
+    null;
+  export let pnlTotals: PnlTotals | null = null;
+  export let absentAsDash = false;
 
   let fields = metadata.fields;
   let measures = metadata.measures;
@@ -189,8 +202,31 @@
     return { totalMV, totalPL, weightedMD, mvIdx, plIdx, mdIdx };
   })();
 
+  function isAbsent(value: any): boolean {
+    return value == null || value === "";
+  }
+
+  function warningsOf(position: any): PositionWarning[] {
+    if (!warningsByPosition || typeof position.rowId !== "string") return [];
+    return Object.prototype.hasOwnProperty.call(
+      warningsByPosition,
+      position.rowId
+    )
+      ? warningsByPosition[position.rowId]
+      : [];
+  }
+
+  function signClass(value: number | null): string {
+    if (value === null) return "";
+    return value > 0 ? "text-green-600" : value < 0 ? "text-red-600" : "";
+  }
+
   function getPnlClass(measureName: string, value: any): string {
-    if (measureName !== "PROFIT_LOSS" && measureName !== "PROFIT_LOSS_PERCENT")
+    if (
+      measureName !== "PROFIT_LOSS" &&
+      measureName !== "PROFIT_LOSS_PERCENT" &&
+      measureName !== "REALIZED_PROFIT_LOSS"
+    )
       return "";
     if (value == null || value === undefined || value === "") return "";
     const num = parseFloat(value);
@@ -233,6 +269,16 @@
               {getSortIndicatorForColumn(measureIndex, false)}
             </th>
           {/each}
+          {#if showPriceUsed}
+            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+              >Price used</th
+            >
+          {/if}
+          {#if warningsByPosition}
+            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+              >Warnings</th
+            >
+          {/if}
         </tr>
       </thead>
       <tbody>
@@ -256,7 +302,9 @@
               >
                 {#if unsupportedMeasures.includes(measures[i])}
                   <span class="not-supported">Not supported yet</span>
-                {:else if measures[i] === "PROFIT_LOSS" || measures[i] === "PROFIT_LOSS_PERCENT"}
+                {:else if absentAsDash && isAbsent(position[measure])}
+                  &mdash;
+                {:else if measures[i] === "PROFIT_LOSS" || measures[i] === "PROFIT_LOSS_PERCENT" || measures[i] === "REALIZED_PROFIT_LOSS"}
                   {#if position[measure] == null || position[measure] === undefined || position[measure] === ""}
                     &mdash;
                   {:else if measures[i] === "PROFIT_LOSS_PERCENT"}
@@ -279,6 +327,23 @@
                 {/if}
               </td>
             {/each}
+            {#if showPriceUsed}
+              <td class="table-cell px-4 py-2 price-used">
+                {position.priceUsed ?? "—"}
+              </td>
+            {/if}
+            {#if warningsByPosition}
+              <td class="table-cell px-4 py-2">
+                {#each warningsOf(position) as warning}
+                  <a
+                    class="warning-badge"
+                    data-code={warning.code}
+                    href="#{warningAnchor(position.rowId, warning.code)}"
+                    >{warning.code}</a
+                  >
+                {/each}
+              </td>
+            {/if}
           </tr>
         {/each}
         {#if sortedPositions.length > 0}
@@ -287,6 +352,13 @@
               <td class="table-cell px-4 py-2">
                 {#if fieldIndex === 0}
                   <strong>Portfolio Total</strong>
+                  {#if pnlTotals}
+                    <span class="excludes"
+                      >excludes {pnlTotals.excluded}{pnlTotals.excluded > 0
+                        ? ` · ${pnlTotals.excludedLabels.join(", ")}`
+                        : ""}</span
+                    >
+                  {/if}
                 {:else}
                   —
                 {/if}
@@ -294,7 +366,25 @@
             {/each}
             {#each requestData.measures as measure, i}
               <td class="table-cell px-4 py-2">
-                {#if measures[i] === "MARKET_VALUE" && summary.totalMV !== null}
+                {#if pnlTotals}
+                  {#if measures[i] === "MARKET_VALUE"}
+                    <strong>{formatAmount(pnlTotals.marketValue)}</strong>
+                  {:else if measures[i] === "PROFIT_LOSS"}
+                    <strong class={signClass(pnlTotals.unrealised)}
+                      >{formatAmount(pnlTotals.unrealised)}</strong
+                    >
+                  {:else if measures[i] === "PROFIT_LOSS_PERCENT" && pnlTotals.pnlPercent !== null}
+                    <strong class={signClass(pnlTotals.pnlPercent)}
+                      >{formatPercent(pnlTotals.pnlPercent)}</strong
+                    >
+                  {:else if measures[i] === "REALIZED_PROFIT_LOSS" && pnlTotals.realised !== null}
+                    <strong class={signClass(pnlTotals.realised)}
+                      >{formatAmount(pnlTotals.realised)}</strong
+                    >
+                  {:else}
+                    —
+                  {/if}
+                {:else if measures[i] === "MARKET_VALUE" && summary.totalMV !== null}
                   <strong>{formatAmount(summary.totalMV)}</strong>
                 {:else if measures[i] === "PROFIT_LOSS" && summary.totalPL !== null}
                   <strong
@@ -311,6 +401,12 @@
                 {/if}
               </td>
             {/each}
+            {#if showPriceUsed}
+              <td class="table-cell px-4 py-2" />
+            {/if}
+            {#if warningsByPosition}
+              <td class="table-cell px-4 py-2" />
+            {/if}
           </tr>
         {/if}
       </tbody>
@@ -356,6 +452,37 @@
     &:focus {
       outline: 2px solid #3b82f6;
       outline-offset: -2px;
+    }
+  }
+
+  .price-used {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+  }
+
+  .excludes {
+    display: block;
+    font-weight: 400;
+    font-size: 0.85em;
+    opacity: 0.85;
+    white-space: normal;
+  }
+
+  // The approved US-392 canvas's warning colours.
+  .warning-badge {
+    display: inline-block;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 0.75rem;
+    padding: 1px 6px;
+    margin: 0 4px 2px 0;
+    border-radius: 3px;
+    border: 1px solid #f0c36d;
+    background: #fff7e6;
+    color: #7a4b00;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
     }
   }
 
