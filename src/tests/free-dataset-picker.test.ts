@@ -19,7 +19,7 @@ const SPY = "SPDR S&P 500 ETF Trust (SPY)";
 const TQQQ = "ProShares UltraPro QQQ (TQQQ)";
 const TECH = "Tech's drawdown relative to the S&P 500";
 const SIGMA = "Sigma moves: daily returns in standard deviations";
-const BTC = "Bitcoin vs the S&P 500: cumulative price return";
+const BTC = "Bitcoin vs the S&P 500: cumulative return";
 const CRWV = "CoreWeave 9.25% 2030 corporate bond";
 const REQUEST = "+ Request a free analysis";
 

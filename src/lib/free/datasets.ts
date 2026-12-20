@@ -44,7 +44,7 @@ export const FREE_DATASETS: readonly FreeDataset[] = [
   // US-373: no "SPY" in the label; the picker links are found by name.
   {
     id: "btc-vs-spy",
-    label: "Bitcoin vs the S&P 500: cumulative price return",
+    label: "Bitcoin vs the S&P 500: cumulative return",
     href: "/free/btc-vs-spy",
   },
   // US-354: one corporate bond, valued live by valuation-service.

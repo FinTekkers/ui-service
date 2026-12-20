@@ -2,7 +2,8 @@
  * US-339 metric 3: /free/tech-vs-sp500 from mocked closes. The load turns
  * XLK and SPY closes into the drawdown series, troughs and 'worst since';
  * the page renders both panels, the latest-value and trough figures, the
- * 'worst since' line and the source note (formula, unadjusted closes).
+ * 'worst since' line and the source note (formula, provider-adjusted
+ * closes, US-395).
  * Each missing-data case shows "Unavailable" and its own reason.
  *
  * Vitest renders the SSR build, where onMount never runs, so Plotly never
@@ -186,7 +187,10 @@ describe("page", () => {
     expect(note).toHaveTextContent(
       "Drawdown = (XLK close ÷ SPY close) ÷ the highest value of that ratio over the last 252 trading sessions, today included, − 1."
     );
-    expect(note).toHaveTextContent(/unadjusted daily closes/);
+    expect(note).toHaveTextContent(
+      "Closes are provider-adjusted (Yahoo Finance) as of the day the Fintekkers price service loaded them."
+    );
+    expect(note.textContent).not.toMatch(/unadjusted|price return/i);
     expect(note.textContent).not.toMatch(/dividend-adjusted/i);
     expect(container.textContent).not.toMatch(/dividend-adjusted/i);
     expect(container.innerHTML).not.toContain(SENTINEL);

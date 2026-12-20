@@ -127,7 +127,7 @@ export function alignBtcSpy(btc: Close[], spy: Close[]): AlignedClose[] {
     }));
 }
 
-/** Cumulative price returns as fractions: 0.12 is +12%. */
+/** Cumulative returns as fractions: 0.12 is +12%. */
 export interface ReturnPoint {
   date: string;
   btc: number;
@@ -310,24 +310,18 @@ export function summaryLine(points: ReturnPoint[], label: string): string {
   )}, ${SPY_TICKER} ${returnLabel(last.spy)}.`;
 }
 
-export const BTC_LEGEND = `${BTC_TICKER} price return`;
-export const SPY_LEGEND = `${SPY_TICKER} price return`;
+export const BTC_LEGEND = `${BTC_TICKER} return`;
+export const SPY_LEGEND = `${SPY_TICKER} return`;
 
-/** The ledger-models item on whether stored closes include dividends. */
-export const LM_493_URL = "https://shoreward.ai/horizon/lm-493";
-
-/** The chart's SPY footnote: its text, then a link to LM-493. */
+/** The chart's footnote: the closes' basis, worded as on every free page. */
 export const SPY_FOOTNOTE = {
-  text: `${SPY_TICKER} closes come from Yahoo Finance, as the Fintekkers price service stores them. Whether they include dividends is open in`,
-  linkLabel: "LM-493",
-  href: LM_493_URL,
+  text: SIGMA_BASIS,
 };
 
 /** The Method card, one paragraph per entry. */
 export const BTC_VS_SPY_METHOD: readonly string[] = [
-  `Cumulative price return = the day's close ÷ the close on the range's first US business day − 1. Both lines start at exactly 0% on that day: the first date on or after the range's start (today minus 1, 3, 5 or 10 calendar years, or the custom start date) with a close for both ${BTC_TICKER} and ${SPY_TICKER}.`,
+  `Cumulative return = the day's close ÷ the close on the range's first US business day − 1. Both lines start at exactly 0% on that day: the first date on or after the range's start (today minus 1, 3, 5 or 10 calendar years, or the custom start date) with a close for both ${BTC_TICKER} and ${SPY_TICKER}.`,
   `Only US business days are plotted: dates with a close for both. ${SPY_TICKER} trades on US market days only, so Bitcoin's weekend and holiday closes are dropped. A date missing either close is skipped, never filled.`,
-  SIGMA_BASIS,
   "The log scale plots 1 + the return, so equal heights are equal percentage moves; its labels still show the return.",
   `A range is unavailable when the shared history starts more than ${MAX_START_GAP_DAYS} days after its start.`,
 ];

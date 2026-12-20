@@ -415,14 +415,16 @@ describe("page: funds, band and method (metric 3)", () => {
     expect(note).toHaveTextContent(`starts ${SIGMA_WINDOW + 1} trading days`);
     expect(screen.getByText(SIGMA_BASIS).tagName).toBe("P");
     expect(note).toHaveTextContent(
-      "Price basis: price return. Daily closes as the Fintekkers price service stores them, sourced from Yahoo Finance. Whether they include dividends is open in LM-493."
+      "Closes are provider-adjusted (Yahoo Finance) as of the day the Fintekkers price service loaded them."
     );
     expect(note).toHaveTextContent(
       "σ compares a day with the previous 100 trading days. It is not a probability: market returns have fat tails, so moves beyond ±3σ happen far more often than a normal distribution predicts."
     );
     expect(note.textContent).not.toMatch(/not adjusted for dividends/i);
     expect(note.textContent).not.toMatch(/price change only/i);
-    expect((container.textContent ?? "").match(/Price basis/g)).toHaveLength(1);
+    expect(
+      (container.textContent ?? "").match(/provider-adjusted/g)
+    ).toHaveLength(1);
     expect(container.innerHTML).not.toContain(SENTINEL);
   });
 

@@ -1,5 +1,5 @@
 // US-374: /free/btc-vs-spy's second chart, a histogram of buy-to-today
-// price returns. One reading per US business day in the page's selected
+// returns. One reading per US business day in the page's selected
 // range (US-379), preset or custom (US-382): the same window the chart
 // rebases on (rangeWindow). Buy BTCUSD (or SPY) at that day's close, hold
 // to the window's last close. Both

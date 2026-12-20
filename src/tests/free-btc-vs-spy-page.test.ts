@@ -58,7 +58,6 @@ import {
   DEFAULT_RANGE,
   GROWTH_NOTE,
   HISTORY_START,
-  LM_493_URL,
   SPY_LEGEND,
   alignBtcSpy,
   usdLabel,
@@ -301,7 +300,7 @@ describe("unavailable (metric 4)", () => {
 });
 
 describe("the chart (metric 5, guardrail 2)", () => {
-  test("legend, traces and footnote say 'price return'; the footnote links LM-493", async () => {
+  test("legend and traces say 'return'; the footnote states the provider-adjusted basis, with no link", async () => {
     mocks.fetchClosesByTicker.mockImplementation(byTicker(closes(11)));
     renderPage(await loaded());
 
@@ -309,10 +308,11 @@ describe("the chart (metric 5, guardrail 2)", () => {
     expect(legend).toHaveTextContent(BTC_LEGEND);
     expect(legend).toHaveTextContent(SPY_LEGEND);
     const footnote = screen.getByTestId("btc-vs-spy-footnote");
-    expect(footnote).toHaveTextContent("Yahoo");
-    expect(
-      within(footnote).getByRole("link", { name: "LM-493" })
-    ).toHaveAttribute("href", LM_493_URL);
+    expect(footnote).toHaveTextContent(
+      "Closes are provider-adjusted (Yahoo Finance) as of the day the Fintekkers price service loaded them."
+    );
+    expect(within(footnote).queryByRole("link")).toBeNull();
+    expect(document.body).not.toHaveTextContent(/LM-493|price return/);
 
     await waitFor(() => expect(mocks.react).toHaveBeenCalled());
     const [, traces, layout] = mocks.react.mock.calls.at(-1)!;
@@ -328,7 +328,7 @@ describe("the chart (metric 5, guardrail 2)", () => {
       expect(mocks.react.mock.calls.at(-1)![2].yaxis.type).toBeUndefined()
     );
     const [, linear] = mocks.react.mock.calls.at(-1)!;
-    for (const t of linear) expect(t.name).toContain("price return");
+    for (const t of linear) expect(t.name).not.toContain("price return");
   });
 
   test("every range and scale button recomputes with no request", async () => {
@@ -594,7 +594,7 @@ describe("US-382: the range in the URL (metric 4, guardrails 2 and 4)", () => {
     );
     const name = custom?.split(":")[0] ?? "-";
     expect(
-      screen.getByRole("heading", { name: `Cumulative price return, ${name}` })
+      screen.getByRole("heading", { name: `Cumulative return, ${name}` })
     ).toBeInTheDocument();
     expect(screen.getByTestId("btc-hist-caption")).toHaveTextContent(
       `in the selected range (${name})`

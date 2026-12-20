@@ -14,7 +14,6 @@ import {
   GROWTH_NOTE,
   GROWTH_START,
   HISTORY_START,
-  LM_493_URL,
   SPY_FOOTNOTE,
   SPY_LEGEND,
   alignBtcSpy,
@@ -350,26 +349,34 @@ describe("alignBtcSpy (metric 3)", () => {
 });
 
 describe("copy (metric 5)", () => {
-  test("both legends, the SPY footnote and both basis exports say what they are", () => {
-    expect(BTC_LEGEND).toContain("price return");
-    expect(SPY_LEGEND).toContain("price return");
-    expect(SPY_FOOTNOTE.text).toContain("Yahoo");
-    expect(SPY_FOOTNOTE.linkLabel).toBe("LM-493");
-    expect(SPY_FOOTNOTE.href).toBe(LM_493_URL);
-    expect(LM_493_URL).toMatch(/\/lm-493$/);
-    expect(TECH_VS_SP500_BASIS).toContain("price return");
-    expect(SIGMA_BASIS).toContain("price return");
+  test("both legends, the footnote and both basis exports say what they are", () => {
+    expect(BTC_LEGEND).toBe("BTCUSD return");
+    expect(SPY_LEGEND).toBe("SPY return");
+    // US-395: one provider-adjusted sentence on every page.
+    expect(SIGMA_BASIS).toBe(
+      "Closes are provider-adjusted (Yahoo Finance) as of the day the Fintekkers price service loaded them."
+    );
+    expect(SPY_FOOTNOTE).toEqual({ text: SIGMA_BASIS });
+    expect(TECH_VS_SP500_BASIS).toBe(SIGMA_BASIS);
+    for (const copy of [
+      BTC_LEGEND,
+      SPY_LEGEND,
+      SIGMA_BASIS,
+      ...BTC_VS_SPY_METHOD,
+    ]) {
+      expect(copy).not.toMatch(/price return|unadjusted|LM-493/i);
+    }
   });
 
   test.each(["linear", "log"] as const)(
-    "the %s chart's two traces are named as price returns",
+    "the %s chart's two traces are named as returns",
     (scale) => {
       const section = rebaseReturns(ALIGNED, presetWindow("2026-12-04", "1Y"));
       if (!section.ok) throw new Error(section.message);
       const spec = cumulativeSpec(section.data, scale);
       const names = spec.data.map((t) => t.name as string);
       expect(names).toEqual([BTC_LEGEND, SPY_LEGEND]);
-      for (const name of names) expect(name).toContain("price return");
+      for (const name of names) expect(name).not.toContain("price return");
     }
   );
 });

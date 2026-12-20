@@ -234,8 +234,9 @@ export const SIGMA_RETURNS = `A daily return is the change from one stored close
   SIGMA_WINDOW + 1
 } trading days after its first close. A ${SIGMA_WINDOW}-day window whose returns never vary gives no value for the next day.`;
 
+/** US-395: the one basis sentence every free equity page shows. */
 export const SIGMA_BASIS =
-  "Price basis: price return. Daily closes as the Fintekkers price service stores them, sourced from Yahoo Finance. Whether they include dividends is open in LM-493.";
+  "Closes are provider-adjusted (Yahoo Finance) as of the day the Fintekkers price service loaded them.";
 
 /** US-360: the method note's opening sentence for EWMA. */
 export const SIGMA_FORMULA_EWMA = `σ move = today's daily return ÷ an exponentially weighted volatility (EWMA, λ = ${EWMA_LAMBDA}) of the earlier daily returns (today excluded). It weights recent days more: each day back counts ${Math.round(

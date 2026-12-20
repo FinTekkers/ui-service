@@ -916,7 +916,7 @@ function factorTick(v: number): string {
 }
 
 /**
- * US-373 /free/btc-vs-spy: BTCUSD's and SPY's cumulative price return, one
+ * US-373 /free/btc-vs-spy: BTCUSD's and SPY's cumulative return, one
  * line each. Linear plots the return in %; log plots the growth factor
  * 1 + return on a log axis (the only way a log axis can show 0% and
  * losses), its ticks labelled as returns. The page's own range buttons pick
