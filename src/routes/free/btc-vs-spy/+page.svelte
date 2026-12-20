@@ -213,9 +213,9 @@
   <h2 id="btc-title" class="section-title">Bitcoin vs the S&P 500</h2>
   <p>
     How has Bitcoin done against the stock market? Both lines show cumulative
-    price return from the first US business day of the chosen range: BTCUSD
-    (Bitcoin in US dollars) and SPY (the SPDR S&P 500 ETF Trust). Only US
-    business days are plotted.
+    return from the first US business day of the chosen range: BTCUSD (Bitcoin
+    in US dollars) and SPY (the SPDR S&P 500 ETF Trust). Only US business days
+    are plotted.
   </p>
 
   {#if !data.ok}
@@ -327,7 +327,7 @@
       {#if growthView}
         Value of {GROWTH_START_LABEL} invested at each series' first close, {name}
       {:else}
-        Cumulative price return, {name}
+        Cumulative return, {name}
       {/if}
     </h2>
     {#if growthView}
@@ -392,7 +392,6 @@
     {/if}
     <p class="caption" data-testid="btc-vs-spy-footnote">
       {SPY_FOOTNOTE.text}
-      <a href={SPY_FOOTNOTE.href}>{SPY_FOOTNOTE.linkLabel}</a>.
     </p>
   </section>
 {/if}

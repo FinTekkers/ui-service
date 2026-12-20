@@ -3,6 +3,7 @@
 // over the trailing 252 sessions. Pure functions only: the server load
 // (src/lib/server/free-tech-vs-sp500.ts) feeds them PriceService closes.
 import type { Section } from "./tips";
+import { SIGMA_BASIS } from "./sigma";
 
 export type { Section } from "./tips";
 
@@ -139,8 +140,7 @@ export function percentLabel(dd: number): string {
 export const TECH_VS_SP500_FORMULA =
   "Drawdown = (XLK close ÷ SPY close) ÷ the highest value of that ratio over the last 252 trading sessions, today included, − 1.";
 
-export const TECH_VS_SP500_BASIS =
-  "Closes are the unadjusted daily closes the Fintekkers price service holds. Dividends are not included (none are modelled yet), so this is a ratio of price returns, not total returns.";
+export const TECH_VS_SP500_BASIS = SIGMA_BASIS;
 
 export const TECH_VS_SP500_SESSIONS =
   "A session is a date with a close for both XLK and SPY; a date missing either is skipped, never filled. An episode ends when the ratio is back at its 252-session high, which also happens when an older high leaves the window.";

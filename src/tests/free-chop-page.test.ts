@@ -518,6 +518,9 @@ describe("guardrail 4: the method note's price basis", () => {
     renderPage({ funds: [], chop: okChop() });
     const note = screen.getByTestId("chop-note");
     expect(note).toHaveTextContent(SIGMA_BASIS);
+    expect(note).toHaveTextContent(
+      "Closes are provider-adjusted (Yahoo Finance) as of the day the Fintekkers price service loaded them."
+    );
     expect(note).toHaveTextContent("2.5% or more, up or down");
     expect(note).toHaveTextContent("trailing 13");
     expect(note).toHaveTextContent("20% or more from a high, on daily closes");

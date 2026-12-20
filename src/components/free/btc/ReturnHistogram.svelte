@@ -1,5 +1,5 @@
 <!-- /free/btc-vs-spy (US-374): "If you had bought on any day", a histogram
-     of buy-to-today price returns for SPY and BTCUSD, drawn by Plotly
+     of buy-to-today returns for SPY and BTCUSD, drawn by Plotly
      (PlotlyChart, US-337) on shared log-spaced buckets with losses shaded.
      It reads only the aligned rows US-373's server load sends, over the
      page's selected range (US-379), preset or custom (US-382): the chart's
@@ -64,7 +64,7 @@
     : [];
   $: chartLabel =
     readings && hist
-      ? `Buy-to-today price returns of ${SPY_TICKER} and ${BTC_TICKER}: ${
+      ? `Buy-to-today returns of ${SPY_TICKER} and ${BTC_TICKER}: ${
           readings.dates.length
         } US business days in the ${label} range, ${dateLabel(
           readings.dates[0]

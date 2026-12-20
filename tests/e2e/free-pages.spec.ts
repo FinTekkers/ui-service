@@ -40,7 +40,7 @@
  * date through a client navigation and a reload.
  *
  * US-373: /free/btc-vs-spy, reached from the dataset picker, draws BTCUSD's
- * and SPY's cumulative price return or says "Unavailable:"; its range and
+ * and SPY's cumulative return or says "Unavailable:"; its range and
  * scale buttons make no request.
  *
  * US-374: /free/btc-vs-spy's return histogram draws SPY and BTCUSD bars
@@ -1644,7 +1644,7 @@ test.describe("US-341 /free/sigma-moves", () => {
       }
       const note = page.getByRole("region", { name: "Method" });
       await expect(note, `${pass}: price basis`).toContainText(
-        "Price basis: price return. Daily closes as the Fintekkers price service stores them, sourced from Yahoo Finance. Whether they include dividends is open in LM-493."
+        "Closes are provider-adjusted (Yahoo Finance) as of the day the Fintekkers price service loaded them."
       );
       await expect(note, `${pass}: not a probability`).toContainText(
         "σ compares a day with the previous 100 trading days. It is not a probability: market returns have fat tails, so moves beyond ±3σ happen far more often than a normal distribution predicts."
@@ -2153,8 +2153,8 @@ test.describe("US-382 /free/btc-vs-spy date range", () => {
     const name = new RegExp(`^Mar 2, 2020 – ${weekLabel(to)}`);
     await expect(page.getByTestId("btc-vs-spy-summary")).toHaveText(name);
     await expect(
-      page.getByRole("heading", { name: /^Cumulative price return, / })
-    ).toHaveText(new RegExp(`Cumulative price return, Mar 2, 2020 – `));
+      page.getByRole("heading", { name: /^Cumulative return, / })
+    ).toHaveText(new RegExp(`Cumulative return, Mar 2, 2020 – `));
     const hist = page.getByRole("region", { name: HISTOGRAM_TITLE });
     if ((await plotBranch(hist)) === "plot") {
       await expect(hist.getByTestId("btc-hist-caption")).toContainText(
