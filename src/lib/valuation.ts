@@ -46,6 +46,7 @@ import {
 } from "$lib/cpi";
 import { fetchFixings } from "$lib/fixings";
 import { FetchSecurityProtoByCusip } from "$lib/security";
+import { mbsInputsFor } from "$lib/mbsInputs";
 
 const { MeasureProto } = measure_pkg;
 const { RequestOperationTypeProto } = operation_pkg;
@@ -372,6 +373,12 @@ async function brokerCpi(
   return readings ? cpiFromReadings(readings) : undefined;
 }
 
+export const NO_MEASURES_APPLY =
+  "None of this calculator's measures apply to this security.";
+/** LM-604: the mbs input type computes only MARKET_VALUE and YIELD_TO_MATURITY. */
+export const MBS_NOT_AVAILABLE =
+  "This calculator's measures are not available for an MBS: only market value and yield to maturity are computed for mortgage-backed securities.";
+
 /**
  * Value `security` (US-303). ledger-models' forSecurity picks the arm from
  * the security itself, whichever page asked; requiredMarketData says which
@@ -402,10 +409,15 @@ async function priceSecurity(
         fetchFixings(security, new Date(asOf.toDateTime().toMillis()), apiKey));
     }
   }
+  // LM-590: an MBS also needs its pool history, prepayment and terms.
+  const arm = armFor(security);
   const productInput = forSecurity(
     security,
     new PriceProto().setPrice(toDecimalProto(price)),
-    marketData
+    marketData,
+    arm === "mbs"
+      ? mbsInputsFor(security, new Date(asOf.toDateTime().toMillis()))
+      : undefined
   );
   // US-328: set on the built TIPS arm, before validation. Its home is
   // ledger-models' MarketData once a second consumer needs it (the soft ask
@@ -425,9 +437,8 @@ async function priceSecurity(
   const supported: number[] = measuresForArm(armFor(security));
   const sent = measures.filter((m) => supported.includes(m));
   if (sent.length === 0) {
-    throw new Error(
-      "None of this calculator's measures apply to this security."
-    );
+    // LM-604: an MBS is valued for market value and yield to maturity only.
+    throw new Error(arm === "mbs" ? MBS_NOT_AVAILABLE : NO_MEASURES_APPLY);
   }
   return runValuationCore(productInput, sent, apiKey, asOf, opts.position, {
     settlement: opts.settlement,

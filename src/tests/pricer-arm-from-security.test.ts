@@ -70,8 +70,14 @@ import { ReferenceRateFixingProto } from "@fintekkers/ledger-models/node/fintekk
 import { LocalDateProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_date_pb.js";
 import index_type_pkg from "@fintekkers/ledger-models/node/fintekkers/models/security/index/index_type_pb.js";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
-import { toDecimalProto } from "$lib/decimal";
+import {
+  PrepaymentConventionProto,
+  PrepaymentSourceProto,
+} from "@fintekkers/ledger-models/node/fintekkers/requests/valuation/product_inputs_pb.js";
+import { MbsProgramProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/mbs_program_pb.js";
+import { fromDecimalProto, toDecimalProto } from "$lib/decimal";
 import { measuresForArm } from "$lib/productInputs";
+import { MBS_NOT_AVAILABLE } from "$lib/valuation";
 import { UnmappedProductTypeError } from "@fintekkers/ledger-models/node/wrappers/models/errors";
 import { load } from "../routes/(authenticated)/data/calculators/+page.server";
 import {
@@ -128,9 +134,11 @@ beforeEach(() => {
 });
 
 const TYPES: ReturnedType[] = ["TBILL", "STRIPS", "MBS", "FRN", "TIPS"];
-const ROWS = (Object.keys(TABS) as Tab[]).flatMap((tab) =>
-  TYPES.map((type) => [tab, type] as [Tab, ReturnedType])
-);
+// LM-604: none of the FRN tab's measures apply to an MBS; that row has its
+// own test below.
+const ROWS = (Object.keys(TABS) as Tab[])
+  .flatMap((tab) => TYPES.map((type) => [tab, type] as [Tab, ReturnedType]))
+  .filter(([tab, type]) => !(tab === "frn" && type === "MBS"));
 
 describe("metric 1: the arm comes from the looked-up security, on every tab", () => {
   test.each(ROWS)("%s tab, lookup returns a %s", async (tab, type) => {
@@ -154,6 +162,33 @@ describe("metric 1: the arm comes from the looked-up security, on every tab", ()
     expect(mocks.requests[0].toObject().priceInput).toBeUndefined();
   });
 
+  test("the MBS arm carries a minimal valid pool history, prepayment and terms (LM-590)", async () => {
+    mocks.FetchSecurityProtoByCusip.mockResolvedValue(lookedUp("MBS"));
+    await loadTab("bond");
+    const mbs = mocks.requests[0].getProductInput().getMbs();
+    expect(mbs.getHistoryList()).toHaveLength(1);
+    expect(mbs.getHistoryList()[0].getMonth().getDay()).toBe(1);
+    expect(fromDecimalProto(mbs.getHistoryList()[0].getFactor())).toBe("1");
+    expect(mbs.getPrepayment().getConvention()).toBe(
+      PrepaymentConventionProto.PSA
+    );
+    expect(fromDecimalProto(mbs.getPrepayment().getSpeed())).toBe("100");
+    expect(mbs.getPrepayment().getSource()).toBe(PrepaymentSourceProto.USER);
+    // No MbsExtension on the fixture: the coupon rate is the pass-through.
+    expect(fromDecimalProto(mbs.getPassThroughRate())).toBe("5.5");
+    expect(mbs.getPaymentDelayDays()).toBe(24);
+    expect(mbs.getProgram()).toBe(MbsProgramProto.UMBS);
+  });
+
+  test("an MBS on the FRN tab shows the not-available-for-MBS message, with no request (LM-604)", async () => {
+    mocks.FetchSecurityProtoByCusip.mockResolvedValue(lookedUp("MBS"));
+
+    const result = await loadTab("frn");
+
+    expect(result.error).toBe(MBS_NOT_AVAILABLE);
+    expect(mocks.requests).toHaveLength(0);
+  });
+
   test("the FRN arm carries the fetched fixings; no other arm asks for them", async () => {
     mocks.FetchSecurityProtoByCusip.mockResolvedValue(lookedUp("FRN"));
     await loadTab("bond");
@@ -173,19 +208,18 @@ describe("cross-type measures: a page sends only what the built arm computes", (
 
     const result = await loadTab("tips");
 
+    // LM-604: the mbs input type computes MARKET_VALUE and YIELD_TO_MATURITY
+    // only; of the TIPS tab's measures that leaves YIELD_TO_MATURITY.
     expect(mocks.requests[0].getMeasuresList()).toEqual([
-      MeasureProto.PRESENT_VALUE,
-      MeasureProto.CURRENT_YIELD,
       MeasureProto.YIELD_TO_MATURITY,
-      MeasureProto.MACAULAY_DURATION,
-      MeasureProto.PRESENT_VALUE_CASHFLOWS,
     ]);
     expect(result.error).toBeUndefined();
     expect(result.referenceCpi).toBeUndefined();
     expect(result.indexRatio).toBeUndefined();
     expect(result.realYield).toBeUndefined();
     expect(result.inflationAdjustedPrincipal).toBeUndefined();
-    expect(result.presentValue).toBe("1");
+    expect(result.presentValue).toBeUndefined();
+    expect(result.yieldToMaturity).toBe("1");
   });
 
   test("a TBILL on the FRN tab drops DISCOUNT_MARGIN and leaves it blank", async () => {
