@@ -1,9 +1,10 @@
 /**
  * US-392: hard-coded QueryPositionResponseProto fixtures for the
  * /preview/positions-pnl page, built with the LM-585 types (ledger-models
- * 1.1.98): REALIZED_PROFIT_LOSS and typed position warnings. The price
+ * 1.1.98): REALIZED_PROFIT_LOSS and the P&L warning codes. The price
  * behind a position's values is its PRICE field (a packed PriceProto, as
- * tax lots carry it) and its valuation date is its AS_OF field. Sample data only: nothing here calls a service, and
+ * tax lots carry it) and its valuation date is its AS_OF field. Warnings
+ * are built as rows' RowWarnings directly, not as protos. Sample data only: nothing here calls a service, and
  * this module must never import $lib/positions (it opens the gRPC client).
  *
  * Values follow the LM-585 proto comments (docs/adr/pnl_contract.md):
@@ -34,9 +35,6 @@ import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/posit
 import position_util_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_util_pb.js";
 import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
-import summary_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/summary_pb.js";
-import error_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/error_pb.js";
-import message_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/message_pb.js";
 import price_source_pkg from "@fintekkers/ledger-models/node/fintekkers/models/price/price_source_pb.js";
 import price_pkg from "@fintekkers/ledger-models/node/fintekkers/models/price/price_pb.js";
 import local_timestamp_pkg from "@fintekkers/ledger-models/node/fintekkers/models/util/local_timestamp_pb.js";
@@ -48,15 +46,17 @@ import type { FieldMapEntry as FieldMapEntryType } from "@fintekkers/ledger-mode
 import type { LocalTimestampProto as LocalTimestampProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_timestamp_pb";
 import type { PriceProto as PriceProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/price/price_pb";
 import { fromDecimalProto, toDecimalProto } from "$lib/decimal";
+import {
+  warningsOfPosition,
+  type PositionWarningCode,
+  type RowWarning,
+} from "$lib/positionWarnings";
 
 const { QueryPositionResponseProto } = query_position_response_pkg;
 const { PositionProto, PositionTypeProto, PositionViewProto } = position_pkg;
 const { FieldMapEntry, MeasureMapEntry } = position_util_pkg;
 const { FieldProto } = field_pkg;
 const { MeasureProto } = measure_pkg;
-const { SummaryProto } = summary_pkg;
-const { WarningProto, PositionWarningProto, ErrorCode } = error_pkg;
-const { Message } = message_pkg;
 const { PriceSourceProto } = price_source_pkg;
 const { PriceProto } = price_pkg;
 const { LocalTimestampProto } = local_timestamp_pkg;
@@ -80,14 +80,10 @@ export type PreviewRow = Record<number, string | null | undefined> & {
   asOf: string | null;
   /** True when the PRICE's as_of date is before the position's AS_OF. */
   priceStale: boolean;
+  /** The position's P&L warnings. */
+  warnings: RowWarning[];
 };
 
-type ErrorCodeName =
-  | "STALE_PRICE"
-  | "NO_PRICE"
-  | "ZERO_COST"
-  | "UNSUPPORTED_IN_VIEW"
-  | "TIPS_NO_CPI";
 type MeasureName =
   | "MARKET_VALUE"
   | "PROFIT_LOSS"
@@ -106,7 +102,7 @@ type Spec = {
   pnlPercent?: string;
   realised?: string;
   warnings?: Array<{
-    code: ErrorCodeName;
+    code: PositionWarningCode;
     measures: readonly MeasureName[];
     message: string;
   }>;
@@ -366,8 +362,7 @@ function measure(measureEnum: number, value: string) {
 
 function build(specs: Spec[], type: number): QueryPositionResponseProtoType {
   const response = new QueryPositionResponseProto();
-  const summary = new SummaryProto();
-  specs.forEach((spec, index) => {
+  specs.forEach((spec) => {
     const position = new PositionProto()
       .setPositionView(PositionViewProto.DEFAULT_VIEW)
       .setPositionType(type);
@@ -403,24 +398,19 @@ function build(specs: Spec[], type: number): QueryPositionResponseProtoType {
       position.addFields(packedField(FieldProto.PRICE, price, PRICE_TYPE));
     }
     response.addPositions(position);
-
-    for (const w of spec.warnings ?? []) {
-      for (const m of w.measures) {
-        summary.addWarnings(
-          new WarningProto()
-            .setCode(ErrorCode[w.code])
-            .setDetail(new Message().setMessageForUser(w.message))
-            .setPositionWarning(
-              new PositionWarningProto()
-                .setPositionIndex(index)
-                .setMeasure(MeasureProto[m])
-            )
-        );
-      }
-    }
   });
-  response.setErrorsOrWarnings(summary);
   return response;
+}
+
+/** A spec's warnings as RowWarnings, one per measure it is about. */
+function specWarnings(spec: Spec): RowWarning[] {
+  return (spec.warnings ?? []).flatMap((w) =>
+    w.measures.map((m) => ({
+      code: w.code,
+      measure: MeasureProto[m],
+      message: w.message,
+    }))
+  );
 }
 
 export function taxLotResponse(): QueryPositionResponseProtoType {
@@ -429,6 +419,17 @@ export function taxLotResponse(): QueryPositionResponseProtoType {
 
 export function transactionResponse(): QueryPositionResponseProtoType {
   return build(TRANSACTION_SPECS, PositionTypeProto.TRANSACTION);
+}
+
+/** A view's grid rows, each with its fixture warnings. */
+export function previewRows(view: PreviewViewName): PreviewRow[] {
+  const taxLot = view === "TAX_LOT";
+  const specs = taxLot ? TAX_LOT_SPECS : TRANSACTION_SPECS;
+  const response = taxLot ? taxLotResponse() : transactionResponse();
+  return toPreviewRows(response, view).map((row, i) => ({
+    ...row,
+    warnings: [...row.warnings, ...specWarnings(specs[i])],
+  }));
 }
 
 // jspb enums are plain name → number objects, with no reverse mapping.
@@ -462,8 +463,8 @@ export function formatPrice(price: PriceProtoType | undefined): string | null {
 }
 
 /**
- * Grid rows from a response, one per position in order, so `rows[i].rowId`
- * is the row of `position_index` i. The shape is what `elementsToReturn` in
+ * Grid rows from a response, one per position in order, each with the
+ * warnings its PositionProto carries (see warningsOfPosition). The shape is what `elementsToReturn` in
  * src/lib/positions.ts builds; that module can't be imported here because it
  * opens the gRPC position client. Values are read from the protos, not
  * through the ledger-models Position wrapper: the wrapper's import graph
@@ -497,6 +498,7 @@ export function toPreviewRows(
       asOf,
       // ISO dates compare in date order as strings.
       priceStale: !!priceDate && !!asOf && priceDate < asOf,
+      warnings: warningsOfPosition(proto),
     } as PreviewRow;
     for (const field of fields) {
       if (field.getFieldValuePacked()) continue;

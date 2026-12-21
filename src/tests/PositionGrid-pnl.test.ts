@@ -16,17 +16,11 @@ import {
   toPreviewRows,
 } from "$lib/preview/positionsPnlFixtures";
 import { pnlTotals } from "$lib/pnlTotals";
-import { PORTFOLIO_KEY, warningsByPosition } from "$lib/positionWarnings";
-import query_position_response_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/position/query_position_response_pb.js";
+import { warningsByPosition, warningsOfPosition } from "$lib/positionWarnings";
 import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
-import summary_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/summary_pb.js";
-import error_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/error_pb.js";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
 import { positionRows, rowOf, totalRow } from "./helpers/previewPnlGrid";
-const { QueryPositionResponseProto } = query_position_response_pkg;
 const { PositionProto } = position_pkg;
-const { SummaryProto } = summary_pkg;
-const { WarningProto, PositionWarningProto, ErrorCode } = error_pkg;
 const { MeasureProto } = measure_pkg;
 
 // Worked by hand from the fixtures; the same in both views.
@@ -151,49 +145,72 @@ describe("pnlTotals", () => {
 });
 
 describe("warningsByPosition", () => {
-  function warning(code: number, index?: number, measure?: number) {
-    const w = new WarningProto().setCode(code);
-    if (index !== undefined) {
-      w.setPositionWarning(
-        new PositionWarningProto()
-          .setPositionIndex(index)
-          .setMeasure(measure ?? MeasureProto.PROFIT_LOSS)
-      );
-    }
-    return w;
-  }
-
-  test("groups by row and code, keeps measures, and files the rest under portfolio", () => {
-    const response = new QueryPositionResponseProto()
-      .setPositionsList([new PositionProto(), new PositionProto()])
-      .setErrorsOrWarnings(
-        new SummaryProto().setWarningsList([
-          warning(ErrorCode.NO_PRICE, 1, MeasureProto.PROFIT_LOSS),
-          warning(ErrorCode.NO_PRICE, 1, MeasureProto.PROFIT_LOSS_PERCENT),
-          warning(ErrorCode.STALE_PRICE, 0),
-          warning(ErrorCode.WARNING),
-          warning(ErrorCode.ZERO_COST, 7),
-        ])
-      );
-    const byRow = warningsByPosition(response, ["a", "b"]);
+  test("groups by row and code, keeps measures and the first message", () => {
+    const byRow = warningsByPosition([
+      {
+        rowId: "a",
+        warnings: [{ code: "STALE_PRICE", measure: MeasureProto.PROFIT_LOSS }],
+      },
+      {
+        rowId: "b",
+        warnings: [
+          { code: "NO_PRICE", measure: MeasureProto.PROFIT_LOSS },
+          {
+            code: "NO_PRICE",
+            measure: MeasureProto.PROFIT_LOSS_PERCENT,
+            message: "No price.",
+          },
+          { code: "NO_PRICE", measure: MeasureProto.PROFIT_LOSS },
+          { code: "ZERO_COST" },
+        ],
+      },
+      { rowId: "c", warnings: [] },
+    ]);
     expect(byRow.b).toEqual([
       {
         code: "NO_PRICE",
         measures: ["PROFIT_LOSS", "PROFIT_LOSS_PERCENT"],
-        message: "",
+        message: "No price.",
       },
+      { code: "ZERO_COST", measures: [], message: "" },
     ]);
     expect(byRow.a.map((w) => w.code)).toEqual(["STALE_PRICE"]);
-    expect(byRow[PORTFOLIO_KEY].map((w) => w.code)).toEqual([
-      "WARNING",
-      "ZERO_COST",
-    ]);
+    expect(Object.keys(byRow)).toEqual(["a", "b"]);
+  });
+});
+
+describe("warningsOfPosition", () => {
+  test("a position without getWarningsList has none", () => {
+    expect(warningsOfPosition(new PositionProto())).toEqual([]);
+    expect(warningsOfPosition({})).toEqual([]);
   });
 
-  test("a response with no errors_or_warnings has none", () => {
-    expect(warningsByPosition(new QueryPositionResponseProto(), [])).toEqual(
-      {}
-    );
+  test("reads PositionProto.warnings: codes by number, measure 0 as unset", () => {
+    const w = (code: number, measure: number) => ({
+      getCode: () => code,
+      getMeasure: () => measure,
+    });
+    const position = {
+      getWarningsList: () => [
+        w(1, MeasureProto.PROFIT_LOSS),
+        w(2, 0),
+        w(3, MeasureProto.PROFIT_LOSS_PERCENT),
+        w(4, MeasureProto.REALIZED_PROFIT_LOSS),
+        w(5, MeasureProto.MARKET_VALUE),
+        w(0, 0),
+        w(99, 0),
+      ],
+    };
+    expect(warningsOfPosition(position)).toEqual([
+      { code: "STALE_PRICE", measure: MeasureProto.PROFIT_LOSS },
+      { code: "NO_PRICE" },
+      { code: "ZERO_COST", measure: MeasureProto.PROFIT_LOSS_PERCENT },
+      {
+        code: "UNSUPPORTED_IN_VIEW",
+        measure: MeasureProto.REALIZED_PROFIT_LOSS,
+      },
+      { code: "TIPS_NO_CPI", measure: MeasureProto.MARKET_VALUE },
+    ]);
   });
 });
 
