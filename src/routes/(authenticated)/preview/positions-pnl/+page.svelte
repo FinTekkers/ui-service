@@ -94,7 +94,7 @@
       positions={current.rows}
       requestData={current.requestData}
       metadata={current.metadata}
-      showPriceUsed
+      showPrice
       absentAsDash
       warningsByPosition={current.warnings}
       pnlTotals={current.totals}
