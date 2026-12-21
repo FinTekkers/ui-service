@@ -25,8 +25,12 @@ import {
   rowOf,
   totalRow,
 } from "./helpers/previewPnlGrid";
+import error_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/error_pb.js";
+import message_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/message_pb.js";
 const { PositionProto } = position_pkg;
 const { MeasureProto } = measure_pkg;
+const { WarningProto } = error_pkg;
+const { Message } = message_pkg;
 
 // Worked by hand from the fixtures; the same in both views.
 const MARKET_VALUE = 1_012_500 + 22_000 + 250_000 + 32_800 + 2_550; // 1,319,850
@@ -185,37 +189,33 @@ describe("warningsByPosition", () => {
 });
 
 describe("warningsOfPosition", () => {
-  test("a position without getWarningsList has none", () => {
+  test("a position with no warnings has none", () => {
     expect(warningsOfPosition(new PositionProto())).toEqual([]);
-    expect(warningsOfPosition({})).toEqual([]);
   });
 
   test("reads WarningProtos: ErrorCode by name, measure 0 or absent as unset, detail text or the default", () => {
-    // A narrow fake: today's package has no PositionProto.warnings or
-    // WarningProto.measure.
-    const w = (code: number, measure?: number, text?: string) => ({
-      getCode: () => code,
-      ...(measure === undefined ? {} : { getMeasure: () => measure }),
-      ...(text === undefined
-        ? {}
-        : { getDetail: () => ({ getMessageForUser: () => text }) }),
-    });
-    const position = {
-      getWarningsList: () => [
-        w(4, MeasureProto.PROFIT_LOSS, "Price dated 2026-10-08."),
-        w(5, 0),
-        w(6, MeasureProto.PROFIT_LOSS_PERCENT, ""),
-        w(7, MeasureProto.REALIZED_PROFIT_LOSS),
-        w(8),
-        w(
-          3,
-          MeasureProto.PROFIT_LOSS,
-          "NO_CALL_AFTER_SETTLEMENT: not a P&L code"
-        ),
-        w(0),
-        w(99),
-      ],
+    // Real PositionProto.warnings (LM-585).
+    const w = (code: number, measure?: number, text?: string) => {
+      const warning = new WarningProto().setCode(code as any);
+      if (measure !== undefined) warning.setMeasure(measure as any);
+      if (text !== undefined)
+        warning.setDetail(new Message().setMessageForUser(text));
+      return warning;
     };
+    const position = new PositionProto().setWarningsList([
+      w(4, MeasureProto.PROFIT_LOSS, "Price dated 2026-10-08."),
+      w(5, 0),
+      w(6, MeasureProto.PROFIT_LOSS_PERCENT, ""),
+      w(7, MeasureProto.REALIZED_PROFIT_LOSS),
+      w(8),
+      w(
+        3,
+        MeasureProto.PROFIT_LOSS,
+        "NO_CALL_AFTER_SETTLEMENT: not a P&L code"
+      ),
+      w(0),
+      w(99),
+    ]);
     const read = warningsOfPosition(position);
     expect(read.map(({ code, measure }) => ({ code, measure }))).toEqual([
       { code: "STALE_PRICE", measure: MeasureProto.PROFIT_LOSS },

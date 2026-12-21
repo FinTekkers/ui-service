@@ -62,6 +62,9 @@
   $: businessDateValue = businessDate.date;
   let assetClassInput: string = "";
   let hideZeros: boolean = false;
+  // US-405: Price used (?priceUsed=true) asks searchPositions for PRICE and
+  // AS_OF and shows the price each row's values used.
+  let priceUsed: boolean = false;
   // Phase 3 of #226 PR-A: portfolio scope is now form-driven (no
   // longer just inheritKeys from the URL).
   let portfolioIdInput: string = initialPortfolioId;
@@ -129,6 +132,7 @@
         ),
         assetClass: assetClassInput.trim() || undefined,
         hideZeros: hideZeros ? "true" : undefined,
+        priceUsed: priceUsed ? "true" : undefined,
         portfolioId: portfolioIdOverride,
       },
       // No more inheritKeys — every form field is form-driven now,
@@ -196,6 +200,8 @@
       if (urlParams.get("hideZeros") === "true") {
         hideZeros = true;
       }
+
+      priceUsed = urlParams.get("priceUsed") === "true";
     }
   }
 
@@ -304,6 +310,13 @@
   </div>
   <div class="px-10 mt-2 text-white">
     <HideZerosToggle bind:value={hideZeros} label="Hide zeros" />
+    <span class="ml-6">
+      <HideZerosToggle
+        bind:value={priceUsed}
+        label="Price used"
+        id="price-used-toggle"
+      />
+    </span>
   </div>
 </div>
 
