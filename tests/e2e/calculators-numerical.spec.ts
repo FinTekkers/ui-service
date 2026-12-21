@@ -193,6 +193,54 @@ test.describe("/data/calculators — Bond Pricer (numerical, real backend)", () 
 });
 
 // -----------------------------------------------------------------------------
+// Bond Pricer, MBS inputs (US-394)
+// -----------------------------------------------------------------------------
+
+test.describe("/data/calculators — Bond Pricer MBS inputs (US-394)", () => {
+  // The speed override and model yield go in the URL, survive a reload, and
+  // the page shows a WAL row or the valuation's error. Live MBS data decides
+  // which (the host may have no such pool), so no number is asserted.
+  test("PSA speed and model yield found by label, sent, kept on reload; WAL or an error shows", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await gotoCalculatorTab(page, "Bond Pricer");
+
+    await page.getByLabel("CUSIP").fill("3140XA0Q1");
+    await page.getByLabel("Prepayment speed (PSA)").fill("150");
+    await page.getByLabel("Model yield (%)").fill("5.10");
+    await page.getByRole("button", { name: /Calculate/ }).click();
+
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("psaSpeed"), {
+        timeout: 15_000,
+      })
+      .toBe("150");
+    // A number input's binding sends 5.10 as "5.1".
+    expect(Number(new URL(page.url()).searchParams.get("modelYield"))).toBe(
+      5.1
+    );
+
+    for (const step of ["submitted", "reloaded"]) {
+      if (step === "reloaded") await page.reload();
+      await page.waitForLoadState("networkidle");
+      await expect(page.getByLabel("Prepayment speed (PSA)")).toHaveValue(
+        "150"
+      );
+      await expect(page.getByLabel("Model yield (%)")).toHaveValue(/^5\.10?$/);
+      const wal = page
+        .locator("table.results-table td.label")
+        .filter({ hasText: "Weighted average life (WAL)" });
+      const error = page.locator(".results-panel .error-msg");
+      await expect(wal.or(error).first()).toBeVisible({ timeout: 30_000 });
+      // A model price is only ever labelled with the speed used.
+      const results = await page.locator(".results-panel").innerText();
+      expect(results).not.toMatch(/Model price(?! \(derived PSA )/);
+    }
+  });
+});
+
+// -----------------------------------------------------------------------------
 // TIPS Pricer
 // -----------------------------------------------------------------------------
 

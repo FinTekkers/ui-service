@@ -6,12 +6,13 @@ import type { Section } from "./tips";
 
 export type { Section } from "./tips";
 
-/** Shown next to the headline whether or not the figures loaded. */
+/** Shown next to the headline whether or not the figures loaded. US-394:
+ * it points to /treasuries2's tie-out. */
 export const SOMA_SCOPE_NOTE =
-  "Excludes SOMA's mortgage-backed securities (MBS).";
+  "Agency MBS and CMBS holdings are on /treasuries2, tied out against the H.4.1 MBS line.";
 
 /** The snapshot table's last row. */
-export const SOMA_TOTAL_LABEL = "Total held outright, excluding MBS";
+export const SOMA_TOTAL_LABEL = "Total Treasury securities held outright";
 
 /** H.4.1 Table 2's remaining-maturity buckets, in order. */
 export const SOMA_BUCKET_LABELS = [

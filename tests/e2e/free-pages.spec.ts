@@ -98,8 +98,9 @@ const BUCKET_LABELS = [
   "5–10 yrs",
   "Over 10 yrs",
 ];
-const SCOPE_NOTE = "Excludes SOMA's mortgage-backed securities (MBS).";
-const TOTAL_LABEL = "Total held outright, excluding MBS";
+const SCOPE_NOTE =
+  "Agency MBS and CMBS holdings are on /treasuries2, tied out against the H.4.1 MBS line.";
+const TOTAL_LABEL = "Total Treasury securities held outright";
 // Bracketed so the pattern does not match its own source line.
 const EXCLUDED_WORDS = /m[b]s|mor[t]gage|a[g]ency/i;
 // Prose only the deleted SOMA mock (src/lib/free/mock/soma.ts before

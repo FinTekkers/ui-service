@@ -1,5 +1,9 @@
 /**
- * US-393: the minimum is raised to 1.1.102, the LM-587 release (first with
+ * US-394: the minimum is raised to 1.1.120, the first release with both
+ * ValuationResponseProto.psa_speed_used (LM-597, 1.1.115), which the MBS
+ * calculator labels its model price with, and WEIGHTED_AVERAGE_LIFE in the
+ * mbs arm's measuresForArm list (LM-595), which it sends for WAL.
+ * US-393 had raised it to 1.1.102, the LM-587 release (first with
  * QueryPositionRequestProto.lookthrough and PositionProto.lookthrough, which
  * the /data/positions "Look through ETFs" toggle sends and reads).
  * US-392 had raised it to 1.1.98, the LM-585 release (first with
@@ -21,7 +25,7 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, test } from "vitest";
 
-const MINIMUM = "1.1.102";
+const MINIMUM = "1.1.120";
 
 const readJson = (file: string) =>
   JSON.parse(fs.readFileSync(path.resolve(file), "utf-8"));
@@ -37,7 +41,7 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-describe("ledger-models minimum is the LM-587 release", () => {
+describe("ledger-models minimum is the LM-597 / LM-595 release", () => {
   test(`package.json declares exactly ">=${MINIMUM}"`, () => {
     expect(
       readJson("package.json").dependencies["@fintekkers/ledger-models"]
