@@ -1,5 +1,9 @@
 /**
- * US-393: the minimum is raised to 1.1.102, the LM-587 release (first with
+ * US-396: the minimum is raised to 1.1.105, the LM-592 release (first with
+ * Security.GetPriceSeries and PriceSeriesRequestProto/ResponseProto, which
+ * the /free/btc-vs-spy, /free/tech-vs-sp500 and /free/sigma-moves loaders
+ * read through $lib/server/price-series).
+ * US-393 had raised it to 1.1.102, the LM-587 release (first with
  * QueryPositionRequestProto.lookthrough and PositionProto.lookthrough, which
  * the /data/positions "Look through ETFs" toggle sends and reads).
  * US-392 had raised it to 1.1.98, the LM-585 release (first with
@@ -21,7 +25,7 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, test } from "vitest";
 
-const MINIMUM = "1.1.102";
+const MINIMUM = "1.1.105";
 
 const readJson = (file: string) =>
   JSON.parse(fs.readFileSync(path.resolve(file), "utf-8"));
@@ -37,7 +41,7 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-describe("ledger-models minimum is the LM-587 release", () => {
+describe("ledger-models minimum is the LM-592 release", () => {
   test(`package.json declares exactly ">=${MINIMUM}"`, () => {
     expect(
       readJson("package.json").dependencies["@fintekkers/ledger-models"]
