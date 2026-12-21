@@ -16,17 +16,11 @@ import {
   toPreviewRows,
 } from "$lib/preview/positionsPnlFixtures";
 import { pnlTotals } from "$lib/pnlTotals";
-import { PORTFOLIO_KEY, warningsByPosition } from "$lib/positionWarnings";
-import query_position_response_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/position/query_position_response_pb.js";
+import { warningsByPosition, warningsOfPosition } from "$lib/positionWarnings";
 import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
-import summary_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/summary_pb.js";
-import error_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/error_pb.js";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
 import { positionRows, rowOf, totalRow } from "./helpers/previewPnlGrid";
-const { QueryPositionResponseProto } = query_position_response_pkg;
 const { PositionProto } = position_pkg;
-const { SummaryProto } = summary_pkg;
-const { WarningProto, PositionWarningProto, ErrorCode } = error_pkg;
 const { MeasureProto } = measure_pkg;
 
 // Worked by hand from the fixtures; the same in both views.
@@ -151,49 +145,90 @@ describe("pnlTotals", () => {
 });
 
 describe("warningsByPosition", () => {
-  function warning(code: number, index?: number, measure?: number) {
-    const w = new WarningProto().setCode(code);
-    if (index !== undefined) {
-      w.setPositionWarning(
-        new PositionWarningProto()
-          .setPositionIndex(index)
-          .setMeasure(measure ?? MeasureProto.PROFIT_LOSS)
-      );
-    }
-    return w;
-  }
-
-  test("groups by row and code, keeps measures, and files the rest under portfolio", () => {
-    const response = new QueryPositionResponseProto()
-      .setPositionsList([new PositionProto(), new PositionProto()])
-      .setErrorsOrWarnings(
-        new SummaryProto().setWarningsList([
-          warning(ErrorCode.NO_PRICE, 1, MeasureProto.PROFIT_LOSS),
-          warning(ErrorCode.NO_PRICE, 1, MeasureProto.PROFIT_LOSS_PERCENT),
-          warning(ErrorCode.STALE_PRICE, 0),
-          warning(ErrorCode.WARNING),
-          warning(ErrorCode.ZERO_COST, 7),
-        ])
-      );
-    const byRow = warningsByPosition(response, ["a", "b"]);
+  test("groups by row and code, keeps measures and the first message", () => {
+    const byRow = warningsByPosition([
+      {
+        rowId: "a",
+        warnings: [{ code: "STALE_PRICE", measure: MeasureProto.PROFIT_LOSS }],
+      },
+      {
+        rowId: "b",
+        warnings: [
+          { code: "NO_PRICE", measure: MeasureProto.PROFIT_LOSS },
+          {
+            code: "NO_PRICE",
+            measure: MeasureProto.PROFIT_LOSS_PERCENT,
+            message: "No price.",
+          },
+          { code: "NO_PRICE", measure: MeasureProto.PROFIT_LOSS },
+          { code: "ZERO_COST" },
+        ],
+      },
+      { rowId: "c", warnings: [] },
+    ]);
     expect(byRow.b).toEqual([
       {
         code: "NO_PRICE",
         measures: ["PROFIT_LOSS", "PROFIT_LOSS_PERCENT"],
-        message: "",
+        message: "No price.",
       },
+      { code: "ZERO_COST", measures: [], message: "" },
     ]);
     expect(byRow.a.map((w) => w.code)).toEqual(["STALE_PRICE"]);
-    expect(byRow[PORTFOLIO_KEY].map((w) => w.code)).toEqual([
-      "WARNING",
-      "ZERO_COST",
-    ]);
+    expect(Object.keys(byRow)).toEqual(["a", "b"]);
+  });
+});
+
+describe("warningsOfPosition", () => {
+  test("a position without getWarningsList has none", () => {
+    expect(warningsOfPosition(new PositionProto())).toEqual([]);
+    expect(warningsOfPosition({})).toEqual([]);
   });
 
-  test("a response with no errors_or_warnings has none", () => {
-    expect(warningsByPosition(new QueryPositionResponseProto(), [])).toEqual(
-      {}
+  test("reads WarningProtos: ErrorCode by name, measure 0 or absent as unset, detail text or the default", () => {
+    // A narrow fake: today's package has no PositionProto.warnings or
+    // WarningProto.measure.
+    const w = (code: number, measure?: number, text?: string) => ({
+      getCode: () => code,
+      ...(measure === undefined ? {} : { getMeasure: () => measure }),
+      ...(text === undefined
+        ? {}
+        : { getDetail: () => ({ getMessageForUser: () => text }) }),
+    });
+    const position = {
+      getWarningsList: () => [
+        w(4, MeasureProto.PROFIT_LOSS, "Price dated 2026-10-08."),
+        w(5, 0),
+        w(6, MeasureProto.PROFIT_LOSS_PERCENT, ""),
+        w(7, MeasureProto.REALIZED_PROFIT_LOSS),
+        w(8),
+        w(
+          3,
+          MeasureProto.PROFIT_LOSS,
+          "NO_CALL_AFTER_SETTLEMENT: not a P&L code"
+        ),
+        w(0),
+        w(99),
+      ],
+    };
+    const read = warningsOfPosition(position);
+    expect(read.map(({ code, measure }) => ({ code, measure }))).toEqual([
+      { code: "STALE_PRICE", measure: MeasureProto.PROFIT_LOSS },
+      { code: "NO_PRICE", measure: undefined },
+      { code: "ZERO_COST", measure: MeasureProto.PROFIT_LOSS_PERCENT },
+      {
+        code: "UNSUPPORTED_IN_VIEW",
+        measure: MeasureProto.REALIZED_PROFIT_LOSS,
+      },
+      { code: "TIPS_NO_CPI", measure: undefined },
+    ]);
+    expect(read[0].message).toBe("Price dated 2026-10-08.");
+    // No detail, or empty text: each code has its own non-empty default.
+    const defaults = read.slice(1).map((r) => r.message);
+    expect(defaults.every((m) => typeof m === "string" && m.length > 0)).toBe(
+      true
     );
+    expect(new Set(defaults).size).toBe(defaults.length);
   });
 });
 

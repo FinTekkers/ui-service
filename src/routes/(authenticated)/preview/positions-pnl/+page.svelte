@@ -8,37 +8,27 @@
     AS_OF,
     gridShape,
     pnlInput,
+    previewRows,
     rowLabel,
-    taxLotResponse,
-    toPreviewRows,
-    transactionResponse,
     type PreviewViewName,
   } from "$lib/preview/positionsPnlFixtures";
-  import {
-    PORTFOLIO_KEY,
-    warningAnchor,
-    warningsByPosition,
-  } from "$lib/positionWarnings";
+  import { warningAnchor, warningsByPosition } from "$lib/positionWarnings";
   import { pnlTotals } from "$lib/pnlTotals";
 
   const VIEWS: PreviewViewName[] = ["TAX_LOT", "TRANSACTION"];
 
   function buildView(name: PreviewViewName) {
-    const response =
-      name === "TAX_LOT" ? taxLotResponse() : transactionResponse();
-    const rows = toPreviewRows(response, name);
-    const warnings = warningsByPosition(
-      response,
-      rows.map((r) => r.rowId)
-    );
-    const panel = [
-      ...rows.map((row) => ({ id: row.rowId, label: rowLabel(row) })),
-      { id: PORTFOLIO_KEY, label: "Portfolio" },
-    ].flatMap(({ id, label }) =>
-      (Object.prototype.hasOwnProperty.call(warnings, id)
-        ? warnings[id]
+    const rows = previewRows(name);
+    const warnings = warningsByPosition(rows);
+    const panel = rows.flatMap((row) =>
+      (Object.prototype.hasOwnProperty.call(warnings, row.rowId)
+        ? warnings[row.rowId]
         : []
-      ).map((w) => ({ ...w, label, anchor: warningAnchor(id, w.code) }))
+      ).map((w) => ({
+        ...w,
+        label: rowLabel(row),
+        anchor: warningAnchor(row.rowId, w.code),
+      }))
     );
     return {
       ...gridShape(name),

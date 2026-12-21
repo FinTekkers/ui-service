@@ -765,7 +765,7 @@ export async function ledgerLookthrough(
         for (const w of resp.getErrorsOrWarnings?.()?.getWarningsList?.() ??
           []) {
           const text = w.getDetail?.()?.getMessageForUser?.();
-          if (!w.hasPositionWarning?.() && text) found.warnings.push(text);
+          if (text) found.warnings.push(text);
         }
       });
       stream.on("end", () => resolve());

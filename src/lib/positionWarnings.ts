@@ -1,31 +1,65 @@
 /**
- * US-392: the LM-585 position warnings of one QueryPositionResponseProto,
- * grouped per grid row. Pure: it reads the response and nothing else.
+ * US-392: the P&L warnings of each position, grouped per grid row. Pure.
  *
- * Each WarningProto in `errors_or_warnings.warnings` names one position (by
- * `position_index`, an index into this same message's `positions`) and one
- * measure. Rows show one badge per code, so warnings are grouped by row and
- * code, keeping the measures each code is about. A warning with no
- * `position_warning`, or an index outside `positions`, goes under
- * PORTFOLIO_KEY.
+ * Each row carries its own warnings as `RowWarning`s: a code and, when the
+ * warning is about one measure, that measure. Rows show one badge per code,
+ * so warnings are grouped by code, keeping the measures each code is about.
  *
- * warningsByPosition is used by the /preview/positions-pnl fixtures only;
+ * The row warnings are used by the /preview/positions-pnl fixtures only;
  * searchPositions reads page-level texts through pageMessages (US-393).
  */
 import type { QueryPositionResponseProto } from "@fintekkers/ledger-models/node/fintekkers/requests/position/query_position_response_pb";
-import error_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/error_pb.js";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
-const { ErrorCode } = error_pkg;
+import error_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/error_pb.js";
 const { MeasureProto } = measure_pkg;
+const { ErrorCode } = error_pkg;
 
-export const PORTFOLIO_KEY = "portfolio";
+/** The P&L warning codes, as ledger-models names them. */
+export const POSITION_WARNING_CODES = [
+  "STALE_PRICE",
+  "NO_PRICE",
+  "ZERO_COST",
+  "UNSUPPORTED_IN_VIEW",
+  "TIPS_NO_CPI",
+] as const;
+export type PositionWarningCode = (typeof POSITION_WARNING_CODES)[number];
 
+/** ErrorCode value → P&L warning code, built from the enum by name. */
+const CODE_BY_VALUE = new Map<number, PositionWarningCode>(
+  POSITION_WARNING_CODES.flatMap((name) => {
+    const value = (ErrorCode as unknown as Record<string, number | undefined>)[
+      name
+    ];
+    return value === undefined ? [] : [[value, name] as const];
+  })
+);
+
+/** The text a warning shows when its detail carries none. */
+const DEFAULT_MESSAGE: Record<PositionWarningCode, string> = {
+  STALE_PRICE: "The price is older than the as-of date. Values use that price.",
+  NO_PRICE:
+    "No price at or before the as-of date. Market value, unrealized P&L and P&L % are absent.",
+  ZERO_COST: "Cost basis is 0.00, so P&L % is not defined.",
+  UNSUPPORTED_IN_VIEW: "This measure is not defined in this position view.",
+  TIPS_NO_CPI:
+    "No CPI-U index ratio for the as-of date, so the inflation-adjusted values are absent.",
+};
+
+/** One warning on one position. */
+export type RowWarning = {
+  code: PositionWarningCode;
+  /** A MeasureProto value; absent when the warning is about the whole position. */
+  measure?: number;
+  /** Text for the user, or absent. */
+  message?: string;
+};
+
+/** A row's warnings for one code, as the grid and panel show them. */
 export type PositionWarning = {
-  /** The ErrorCode name, e.g. `STALE_PRICE`. */
-  code: string;
+  code: PositionWarningCode;
   /** The MeasureProto names this code is about on the row, in order. */
   measures: string[];
-  /** The first non-empty `detail.message_for_user`, or "". */
+  /** The first non-empty message, or "". */
   message: string;
 };
 
@@ -38,22 +72,17 @@ function nameOf(enumObject: object, value: number): string {
 }
 
 /**
- * US-393: the `message_for_user` texts of a response's errors and of its
- * warnings that name no position (e.g. LM-587's "no holdings for SPY on or
- * before …"), in order, without empty texts. Warnings about one position
- * are row badges (warningsByPosition), not page messages.
+ * US-393: the `message_for_user` texts of a response's errors and warnings
+ * (e.g. LM-587's "no holdings for SPY on or before …"), in order, without
+ * empty texts. Warnings about one position live on `PositionProto.warnings`
+ * and are row badges (warningsOfPosition), not page messages.
  */
 export function pageMessages(response: QueryPositionResponseProto): string[] {
   const summary = response.getErrorsOrWarnings();
   if (!summary) return [];
-  const texts = [
-    ...summary.getErrorsList().map((e) => e.getDetail()?.getMessageForUser()),
-    ...summary
-      .getWarningsList()
-      .filter((w) => !w.hasPositionWarning())
-      .map((w) => w.getDetail()?.getMessageForUser()),
-  ];
-  return texts.filter((t): t is string => !!t);
+  return [...summary.getErrorsList(), ...summary.getWarningsList()]
+    .map((w) => w.getDetail()?.getMessageForUser())
+    .filter((t): t is string => !!t);
 }
 
 /** The id of a row's warning-panel entry for a code; badges link to it. */
@@ -62,35 +91,66 @@ export function warningAnchor(rowId: string, code: string): string {
 }
 
 /**
- * Warnings per row id. `rowIds[i]` is the grid row of `positions[i]`.
- * Only rows with warnings get a key.
+ * The parts of a WarningProto on `PositionProto.warnings` read here, without
+ * generated types: `measure` is new in the next ledger-models release.
  */
-export function warningsByPosition(
-  response: QueryPositionResponseProto,
-  rowIds: string[]
-): Record<string, PositionWarning[]> {
-  const byRow = new Map<string, PositionWarning[]>();
-  const warnings = response.getErrorsOrWarnings()?.getWarningsList() ?? [];
-  for (const warning of warnings) {
-    const subject = warning.getPositionWarning();
-    const index = subject ? subject.getPositionIndex() : -1;
-    const rowId =
-      index >= 0 && index < rowIds.length ? rowIds[index] : PORTFOLIO_KEY;
-    const code = nameOf(ErrorCode, warning.getCode());
-    const message = warning.getDetail()?.getMessageForUser() ?? "";
+interface PositionWarningLike {
+  getCode(): number;
+  getMeasure?: () => number | undefined;
+  getDetail?: () => { getMessageForUser?: () => string } | undefined;
+}
 
-    const list = byRow.get(rowId) ?? [];
-    let entry = list.find((w) => w.code === code);
+/**
+ * A position proto's warnings, read from `PositionProto.warnings` (repeated
+ * WarningProto) when the installed ledger-models has it, else none. The old
+ * index-based shape (a position index on the response's WarningProtos) is
+ * gone in the next ledger-models release, so it is not read.
+ *
+ * Codes are ErrorCode values, matched by name; other codes are skipped. An
+ * unset measure (0 or absent) is a whole-position warning. The message is
+ * the detail's message_for_user, else the code's default text.
+ */
+export function warningsOfPosition(position: object): RowWarning[] {
+  const read = (position as { getWarningsList?: () => PositionWarningLike[] })
+    .getWarningsList;
+  if (typeof read !== "function") return [];
+  const out: RowWarning[] = [];
+  for (const warning of read.call(position) ?? []) {
+    const code = CODE_BY_VALUE.get(warning.getCode());
+    if (!code) continue;
+    const measure = warning.getMeasure?.();
+    const message =
+      warning.getDetail?.()?.getMessageForUser?.() || DEFAULT_MESSAGE[code];
+    out.push(measure ? { code, measure, message } : { code, message });
+  }
+  return out;
+}
+
+/** One row's warnings grouped by code, in first-seen order. */
+export function groupWarnings(warnings: RowWarning[]): PositionWarning[] {
+  const list: PositionWarning[] = [];
+  for (const warning of warnings) {
+    let entry = list.find((w) => w.code === warning.code);
     if (!entry) {
-      entry = { code, measures: [], message: "" };
+      entry = { code: warning.code, measures: [], message: "" };
       list.push(entry);
-      byRow.set(rowId, list);
     }
-    if (subject) {
-      const measure = nameOf(MeasureProto, subject.getMeasure());
+    if (warning.measure !== undefined) {
+      const measure = nameOf(MeasureProto, warning.measure);
       if (!entry.measures.includes(measure)) entry.measures.push(measure);
     }
-    if (!entry.message && message) entry.message = message;
+    if (!entry.message && warning.message) entry.message = warning.message;
   }
-  return Object.fromEntries(byRow);
+  return list;
+}
+
+/** Grouped warnings per row id. Only rows with warnings get a key. */
+export function warningsByPosition(
+  rows: Array<{ rowId: string; warnings: RowWarning[] }>
+): Record<string, PositionWarning[]> {
+  const byRow: Record<string, PositionWarning[]> = {};
+  for (const row of rows) {
+    if (row.warnings.length > 0) byRow[row.rowId] = groupWarnings(row.warnings);
+  }
+  return byRow;
 }

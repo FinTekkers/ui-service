@@ -86,7 +86,7 @@ const { IdentifierProto } = identifierPkg;
 const { IdentifierTypeProto } = identifierTypePkg;
 const { QueryPositionResponseProto } = responsePkg;
 const { SummaryProto } = summaryPkg;
-const { WarningProto, PositionWarningProto, ErrorProto, ErrorCode } = errorPkg;
+const { WarningProto, ErrorProto, ErrorCode } = errorPkg;
 const { Message } = messagePkg;
 
 // FetchPosition's request on main before US-393 (a5c6f76), for the inputs
@@ -244,11 +244,12 @@ describe("FetchPosition warnings", () => {
   const NO_SPY = "no holdings for SPY on or before 2026-12-18";
 
   test("a warning's message_for_user reaches opts.warnings, once", async () => {
-    const posWarning = warning("stale price for AAPL").setPositionWarning(
-      new PositionWarningProto().setPositionIndex(0)
-    );
+    // A per-position warning rides on PositionProto.warnings.
+    const aapl = positionProto(null, "AAPL", [
+      [MeasureProto.MARKET_VALUE, "1"],
+    ]).setWarningsList([warning("stale price for AAPL")]);
     mocks.responses.push(
-      response([], [warning(NO_SPY), posWarning]),
+      response([aapl], [warning(NO_SPY)]),
       response([], [warning(NO_SPY)]),
       response(
         [],

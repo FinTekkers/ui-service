@@ -4,28 +4,25 @@
  * lot. Every row's "Price used" is `price · date · source`, read from the
  * position's PRICE field (a packed PriceProto) (the bond's is
  * exactly `101.25 · 2026-10-15 · MARKET`, the stale row's has its older
- * date, the missing-price row's is —). Every LM-585 warning code (ErrorCode
- * STALE_PRICE and up) appears as a badge and in the Warnings panel; the
+ * date, the missing-price row's is —). Every P&L warning code appears as a
+ * badge and in the Warnings panel; the
  * TRANSACTION view is reached through the toggle. A price is stale when its
  * as_of date is before the position's AS_OF field.
  */
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { describe, expect, test } from "vitest";
-import error_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/error_pb.js";
 import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
 import {
   taxLotResponse,
   toPreviewRows,
   transactionResponse,
 } from "$lib/preview/positionsPnlFixtures";
+import { POSITION_WARNING_CODES } from "$lib/positionWarnings";
 import PreviewPage from "../routes/(authenticated)/preview/positions-pnl/+page.svelte";
 import { positionRows, rowOf } from "./helpers/previewPnlGrid";
-const { ErrorCode } = error_pkg;
 const { FieldProto } = field_pkg;
 
-const LM585_CODES = Object.keys(ErrorCode).filter(
-  (name) => ErrorCode[name as keyof typeof ErrorCode] >= ErrorCode.STALE_PRICE
-);
+const LM585_CODES: string[] = [...POSITION_WARNING_CODES];
 
 const PRICE_USED = /^[\d.,]+ · \d{4}-\d{2}-\d{2} · [A-Z_]+$/;
 
