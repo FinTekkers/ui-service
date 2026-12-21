@@ -288,13 +288,21 @@ export async function fetchClosesByTicker(
       )
     : await readAllPrices(createPriceSearch(apiKey), filter.toProto(), now);
   // Sort on the timestamp before it is dropped.
-  const closes = protos
+  const sorted = protos
     .map((p) => ({ asOfMs: asOfMillis(p), close: closeOf(p) }))
     .sort((a, b) => a.asOfMs - b.asOfMs)
     .map(({ asOfMs, close }) => ({
       date: new Date(asOfMs).toISOString().slice(0, 10),
       close,
     }));
+  // One close per day: when the service holds two prices stamped on the
+  // same UTC day (e.g. AAPL twice on 2026-12-18), the later one wins, so
+  // dates stay strictly ascending.
+  const closes: Close[] = [];
+  for (const c of sorted) {
+    if (closes.at(-1)?.date === c.date) closes[closes.length - 1] = c;
+    else closes.push(c);
+  }
   return dateRange
     ? closes.filter((c) => c.date >= dateRange.start && c.date <= dateRange.end)
     : closes;
