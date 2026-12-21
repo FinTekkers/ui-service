@@ -1,6 +1,6 @@
 /**
  * US-392: the minimum is raised to 1.1.98, the LM-585 release (first with
- * MeasureProto.REALIZED_PROFIT_LOSS and WarningProto.position_warning, which the /preview/positions-pnl fixtures
+ * MeasureProto.REALIZED_PROFIT_LOSS, which the /preview/positions-pnl fixtures
  * build). Main fix (5 Dec) had raised it to 1.1.77, the release with LM-531
  * (PriceProto field 10 renamed back from mid to price; this code calls
  * getPrice/setPrice). US-355 had raised it to the LM-508 release
