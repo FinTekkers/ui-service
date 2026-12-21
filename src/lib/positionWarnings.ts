@@ -5,9 +5,10 @@
  * warning is about one measure, that measure. Rows show one badge per code,
  * so warnings are grouped by code, keeping the measures each code is about.
  *
- * Used by the /preview/positions-pnl fixtures only: searchPositions is not
- * wired to it yet.
+ * The row warnings are used by the /preview/positions-pnl fixtures only;
+ * searchPositions reads page-level texts through pageMessages (US-393).
  */
+import type { QueryPositionResponseProto } from "@fintekkers/ledger-models/node/fintekkers/requests/position/query_position_response_pb";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
 import error_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/error_pb.js";
 const { MeasureProto } = measure_pkg;
@@ -68,6 +69,20 @@ function nameOf(enumObject: object, value: number): string {
     if (v === value) return name;
   }
   return String(value);
+}
+
+/**
+ * US-393: the `message_for_user` texts of a response's errors and warnings
+ * (e.g. LM-587's "no holdings for SPY on or before …"), in order, without
+ * empty texts. Warnings about one position live on `PositionProto.warnings`
+ * and are row badges (warningsOfPosition), not page messages.
+ */
+export function pageMessages(response: QueryPositionResponseProto): string[] {
+  const summary = response.getErrorsOrWarnings();
+  if (!summary) return [];
+  return [...summary.getErrorsList(), ...summary.getWarningsList()]
+    .map((w) => w.getDetail()?.getMessageForUser())
+    .filter((t): t is string => !!t);
 }
 
 /** The id of a row's warning-panel entry for a code; badges link to it. */

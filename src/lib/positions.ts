@@ -31,25 +31,47 @@ import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid"
 // references like `EQUALS` go through the same `fromName` API so the
 // wrapper stays the single mapping point.
 import { PositionFilterOperator } from "@fintekkers/ledger-models/node/wrappers/models/position/position_filter_operator";
+import Security from "@fintekkers/ledger-models/node/wrappers/models/security/security";
+import LinkResolver from "@fintekkers/ledger-models/node/wrappers/util/link-resolver";
+import type { SecurityProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/security_pb";
+import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
+const { LookthroughLineKindProto } = position_pkg;
+import identifier_type_pkg from "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_type_pb.js";
+import { pageMessages } from "$lib/positionWarnings";
 
 export function searchPositions(
   request: ReturnType<QueryPositionRequest["toProto"]>,
   apiKey?: string
 ): Promise<Position[]> {
+  return searchPositionsWithSummary(request, apiKey).then((r) => r.positions);
+}
+
+/**
+ * US-393: searchPositions plus the page-level warning texts of every
+ * streamed response (pageMessages), each text once.
+ */
+export function searchPositionsWithSummary(
+  request: ReturnType<QueryPositionRequest["toProto"]>,
+  apiKey?: string
+): Promise<{ positions: Position[]; warnings: string[] }> {
   const conn = getServiceConnection(apiKey);
   const client = new PositionClient(conn.url, conn.credentials, {
     interceptors: conn.interceptors,
     ...conn.clientOptions,
   });
   const listPositions: Position[] = [];
+  const warnings: string[] = [];
   const stream = client.search(request);
-  return new Promise<Position[]>((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     stream.on("data", (response: QueryPositionResponseProto) => {
       response
         .getPositionsList()
         .forEach((p) => listPositions.push(new Position(p)));
+      for (const text of pageMessages(response)) {
+        if (!warnings.includes(text)) warnings.push(text);
+      }
     });
-    stream.on("end", () => resolve(listPositions));
+    stream.on("end", () => resolve({ positions: listPositions, warnings }));
     stream.on("error", (err) => reject(err));
   });
 }
@@ -66,7 +88,11 @@ export async function FetchPosition(
   assetClass?: string,
   portfolioId?: string,
   apiKey?: string,
-  identifierType?: string
+  identifierType?: string,
+  // US-393: `lookthrough: true` sets QueryPositionRequestProto.lookthrough
+  // (LM-587); otherwise the request is unchanged. `warnings`, when given,
+  // receives the response's page-level warning texts.
+  opts: { lookthrough?: boolean; warnings?: string[] } = {}
 ): Promise<any> {
   // Add IDENTIFIER filter if provided. identifierType defaults to CUSIP
   // for backward compat with the pre-#227 callers that only knew about
@@ -125,12 +151,18 @@ export async function FetchPosition(
     requestData.measures,
     ZonedDateTime.now()
   );
+  // The QueryPositionRequest wrapper has no look-through setter, so set it
+  // on the generated proto. Built once: the search and the validation below
+  // send the same request.
+  const proto = request.toProto();
+  if (opts.lookthrough === true) proto.setLookthrough(true);
 
   try {
-    const results: Position[] = await searchPositions(
-      request.toProto(),
+    const { positions: results, warnings } = await searchPositionsWithSummary(
+      proto,
       apiKey
     );
+    opts.warnings?.push(...warnings);
 
     // Sort results if sortBy field is provided
     if (sortBy) {
@@ -179,7 +211,11 @@ export async function FetchPosition(
       });
     }
 
-    const processedResults = elementsToReturn(results);
+    const processedResults = elementsToReturn(
+      results,
+      opts.lookthrough === true
+    );
+    if (opts.lookthrough === true) await nameEtfs(processedResults, apiKey);
     return processedResults;
   } catch (error) {
     try {
@@ -193,13 +229,10 @@ export async function FetchPosition(
         }
       );
       const summary = await new Promise<any>((resolve, reject) => {
-        validateClient.validateQueryRequest(
-          request.toProto(),
-          (err: any, res: any) => {
-            if (err) reject(err);
-            else resolve(res);
-          }
-        );
+        validateClient.validateQueryRequest(proto, (err: any, res: any) => {
+          if (err) reject(err);
+          else resolve(res);
+        });
       });
       summary.getErrorsList().forEach((e: any) => {
         console.error(e.getDetail()?.getMessageForDeveloper());
@@ -213,7 +246,7 @@ export async function FetchPosition(
   }
 }
 
-function elementsToReturn(results: Position[]) {
+function elementsToReturn(results: Position[], lookthrough = false) {
   return results.map((element) => {
     const processedElement: any = {};
 
@@ -240,6 +273,94 @@ function elementsToReturn(results: Position[]) {
       );
     }
 
+    if (lookthrough) tagLookthrough(element, processedElement);
+
     return processedElement;
   });
+}
+
+/**
+ * US-393: look-through tags on a row of a look-through request, read from
+ * the server's PositionProto.lookthrough (LM-587). `_lineKind` is the
+ * LookthroughLineKindProto name and `_via` the ETF's ticker; `_securityKey`
+ * is the security's UUID when SECURITY or SECURITY_ID was requested, for
+ * combine. Nothing here computes a value.
+ */
+function tagLookthrough(element: Position, row: Record<string, any>) {
+  if (element.proto.hasLookthrough()) {
+    const lookthrough = element.proto.getLookthrough()!;
+    row._lineKind = enumName(
+      LookthroughLineKindProto,
+      lookthrough.getLineKind()
+    );
+    const via = lookthrough.getViaSecurity();
+    const viaId = via?.getUuid();
+    if (via?.getIsLink() && viaId) {
+      // LS-261 sends the ETF as a link; nameEtfs resolves it.
+      row._viaId = UUID.fromU8Array(viaId.getRawUuid_asU8()).toString();
+    } else if (via) {
+      row._via = tickerOf(via);
+    }
+  }
+  for (const entry of element.getFields()) {
+    try {
+      if (entry.getField() === FieldProto.SECURITY) {
+        const security = element.getField(entry);
+        if (security instanceof Security) {
+          row._securityKey = security.getID().toString();
+        }
+      } else if (entry.getField() === FieldProto.SECURITY_ID) {
+        row._securityKey ??= element.getFieldDisplay(entry) || undefined;
+      }
+    } catch {
+      // No key: the row is never combined.
+    }
+  }
+}
+
+/**
+ * Names each linked ETF (`_viaId`) by its ticker, looking each one up once
+ * through the broker. An ETF that can't be read is named "ETF".
+ */
+async function nameEtfs(rows: Record<string, any>[], apiKey?: string) {
+  const ids = [...new Set(rows.map((r) => r._viaId).filter(Boolean))];
+  if (ids.length === 0) return;
+  // The default resolver has no API key, and the broker rejects keyless
+  // calls (see $lib/transactions).
+  const resolver = new LinkResolver({ apiKey });
+  const names = new Map<string, string>();
+  await Promise.all(
+    ids.map(async (id: string) => {
+      try {
+        const etf = await resolver.getSecurity(new UUID(UUID.fromString(id)));
+        names.set(id, tickerOf(etf.proto));
+      } catch (error) {
+        console.warn(`Could not resolve look-through ETF ${id}:`, error);
+        names.set(id, "ETF");
+      }
+    })
+  );
+  for (const row of rows) {
+    if (!row._viaId) continue;
+    row._via = names.get(row._viaId) ?? "ETF";
+    delete row._viaId;
+  }
+}
+
+// jspb enums are plain name → number objects, with no reverse mapping.
+function enumName(enumObject: object, value: number): string {
+  for (const [name, v] of Object.entries(enumObject)) {
+    if (v === value) return name;
+  }
+  return String(value);
+}
+
+/** The ETF's exchange ticker, else its first identifier, else "ETF". */
+function tickerOf(via: SecurityProto): string {
+  const { IdentifierTypeProto } = identifier_type_pkg;
+  const ids = via.getIdentifiersList();
+  const ticker = ids.find(
+    (id) => id.getIdentifierType() === IdentifierTypeProto.EXCH_TICKER
+  );
+  return (ticker ?? ids[0])?.getIdentifierValue() || "ETF";
 }

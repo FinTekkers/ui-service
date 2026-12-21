@@ -14,9 +14,13 @@ import {
   BROKER_URL,
   apiKeyFromStorageState,
   ledgerHasTransactions as grpcLedgerHasTransactions,
+  ledgerLookthrough as grpcLedgerLookthrough,
   priceServiceHasCloses,
 } from "../../../src/tests/probe-cleanup";
-import type { TransactionPrecondition } from "../../../src/tests/probe-cleanup";
+import type {
+  LookthroughProbe,
+  TransactionPrecondition,
+} from "../../../src/tests/probe-cleanup";
 
 export function ledgerHasTransactions(
   options: TransactionPrecondition = {},
@@ -26,6 +30,28 @@ export function ledgerHasTransactions(
     brokerUrl,
     apiKeyFromStorageState(STORAGE_STATE_PATH),
     options
+  );
+}
+
+/**
+ * US-393: what the ledger does with a look-through request for this
+ * portfolio (LS-261): `honoured` is false when it ignores the flag. Throws
+ * on a broker error, so an outage fails the test rather than skipping it.
+ */
+export function ledgerLookthrough(
+  portfolioId: string,
+  businessDate: string,
+  fields: string[],
+  measures: string[],
+  brokerUrl: string = BROKER_URL
+): Promise<LookthroughProbe> {
+  return grpcLedgerLookthrough(
+    portfolioId,
+    businessDate,
+    fields,
+    measures,
+    brokerUrl,
+    apiKeyFromStorageState(STORAGE_STATE_PATH)
   );
 }
 

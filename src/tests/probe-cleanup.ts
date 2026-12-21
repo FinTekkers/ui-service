@@ -678,6 +678,105 @@ export async function priceServiceHasCloses(
  * search by ISIN through the broker, as /free/corporate-bond/crwv-2030's
  * load makes. A broker error throws.
  */
+export interface LookthroughProbe {
+  /** Some row came back with PositionProto.lookthrough set (LS-261). */
+  honoured: boolean;
+  /** Some row is a DERIVED, CASH_AND_OTHER or PREMIUM_DISCOUNT line. */
+  etfLines: boolean;
+  /** The page-level warning texts, e.g. "no holdings for SPY on or …". */
+  warnings: string[];
+}
+
+/**
+ * US-393: what the ledger does with a look-through request for one
+ * portfolio's positions on or before `businessDate`, with the page's
+ * fields and measures (FieldProto / MeasureProto names), as /data/positions
+ * asks with ?lookthrough=1. A server that ignores the flag returns no
+ * tags; LS-261 tags every row, DIRECT ones included. A broker error throws.
+ */
+export async function ledgerLookthrough(
+  portfolioId: string,
+  businessDate: string,
+  fields: string[],
+  measures: string[],
+  brokerUrl: string = BROKER_URL,
+  apiKey?: string
+): Promise<LookthroughProbe> {
+  const mods = await ledgerModules();
+  const positionGrpc: AnyModule = await import(
+    "@fintekkers/ledger-models/node/fintekkers/services/position-service/position_service_grpc_pb.js"
+  );
+  const positionMod: AnyModule = await import(
+    "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js"
+  );
+  const measureMod: AnyModule = await import(
+    "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js"
+  );
+  const requestMod: AnyModule = await import(
+    "@fintekkers/ledger-models/node/wrappers/requests/position/QueryPositionRequest.js"
+  );
+  const PositionTypeProto = pick(positionMod, "PositionTypeProto");
+  const PositionViewProto = pick(positionMod, "PositionViewProto");
+  const LineKind = pick(positionMod, "LookthroughLineKindProto");
+
+  const filter = new mods.PositionFilter();
+  filter.addFilter(
+    mods.FieldProto.PORTFOLIO_ID,
+    mods.PositionFilterOperator.fromName("EQUALS"),
+    new mods.UUID(mods.UUID.fromString(portfolioId))
+  );
+  filter.addFilter(
+    mods.FieldProto.TRADE_DATE,
+    mods.PositionFilterOperator.fromName("LESS_THAN_OR_EQUALS"),
+    new Date(businessDate)
+  );
+  const req = new (pick(requestMod, "QueryPositionRequest"))(
+    filter,
+    PositionTypeProto.TRANSACTION,
+    PositionViewProto.DEFAULT_VIEW,
+    fields.map((f) => mods.FieldProto[f]),
+    measures.map((m) => pick(measureMod, "MeasureProto")[m]),
+    mods.ZonedDateTime.now()
+  ).toProto();
+  req.setLookthrough(true);
+
+  const client = new (pick(positionGrpc, "PositionClient"))(
+    brokerUrl,
+    grpc.credentials.createInsecure()
+  );
+  const found: LookthroughProbe = {
+    honoured: false,
+    etfLines: false,
+    warnings: [],
+  };
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const stream = client.search(req, brokerMetadata(apiKey), {
+        deadline: Date.now() + 30_000,
+      });
+      stream.on("data", (resp: any) => {
+        for (const position of resp.getPositionsList?.() ?? []) {
+          if (!position.hasLookthrough?.()) continue;
+          found.honoured = true;
+          if (position.getLookthrough().getLineKind() !== LineKind.DIRECT) {
+            found.etfLines = true;
+          }
+        }
+        for (const w of resp.getErrorsOrWarnings?.()?.getWarningsList?.() ??
+          []) {
+          const text = w.getDetail?.()?.getMessageForUser?.();
+          if (text) found.warnings.push(text);
+        }
+      });
+      stream.on("end", () => resolve());
+      stream.on("error", (err: any) => reject(grpcError(err)));
+    });
+  } finally {
+    client.close();
+  }
+  return found;
+}
+
 export async function ledgerHasIsin(
   isin: string,
   brokerUrl: string = BROKER_URL,

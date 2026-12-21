@@ -134,7 +134,9 @@
       // No more inheritKeys — every form field is form-driven now,
       // including portfolioId (the original #220-class concern is
       // now addressed by initial-state hydration, not URL passthrough).
-      []
+      // US-393: the page's own Look through ETFs and Combine controls
+      // write these two; a new search keeps them.
+      ["lookthrough", "combine"]
     );
 
     window.location.href = url;

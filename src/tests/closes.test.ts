@@ -190,6 +190,22 @@ describe("fetchClosesByTicker, through the broker PriceClient", () => {
     expect(closes.at(-1)!.date <= "2026-11-25").toBe(true);
   });
 
+  test("two prices on one UTC day give one close, the later one", async () => {
+    const day = Date.parse("2026-11-20T00:00:00Z") / 1000;
+    fake = fakeSearch([
+      row(day - DAY_S + 21 * 3600, "99.50", 1),
+      row(day + 21 * 3600, "101.25", 2),
+      row(day + 9 * 3600, "100.75", 3),
+    ]);
+
+    const closes = await fetchClosesByTicker("SPY", "key-123");
+
+    expect(closes).toEqual([
+      { date: "2026-11-19", close: 99.5 },
+      { date: "2026-11-20", close: 101.25 },
+    ]);
+  });
+
   test("an unknown ticker gives [] and no price search", async () => {
     mocks.FetchSecurity.mockResolvedValue([]);
     fake = fakeSearch([]);
