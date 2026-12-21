@@ -442,6 +442,29 @@ describe("metric 3: totals", () => {
     expect(total["Unrealized P&L"]).toBe("$5.00");
   });
 
+  test("a row with a market value but no P&L stays in the market value total, not the P&L total", async () => {
+    await renderAt(pageUrl({ measures: "MARKET_VALUE,PROFIT_LOSS" }), [
+      response([
+        position("UST 2034", { MARKET_VALUE: "1000", PROFIT_LOSS: "10" }),
+        position("SPY", { MARKET_VALUE: "-3000" }),
+        position("TIPS 2034", {}),
+      ]),
+    ]);
+    const total = totalRow();
+    // The same market value total as the grid shows with look-through on.
+    expect(total["Market Value"]).toBe("-$2,000.00");
+    expect(total["Unrealized P&L"]).toBe("$10.00");
+    expect(total["Security Description"]).toContain("excludes 2");
+  });
+
+  test("no row returned a market value: its total is —, not 0", async () => {
+    await renderAt(pageUrl({ measures: "MARKET_VALUE,PROFIT_LOSS" }), [
+      response([position("UST 2034", { PROFIT_LOSS: "10" })]),
+    ]);
+    expect(totalRow()["Market Value"]).toBe("—");
+    expect(totalRow()["Unrealized P&L"]).toBe("$10.00");
+  });
+
   test("pnlTotals: requireMarketValue true excludes a row missing only market value; false includes it", () => {
     const rows = [
       { label: "A", marketValue: "100", unrealised: "10", realised: null },

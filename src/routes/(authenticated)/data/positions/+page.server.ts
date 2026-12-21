@@ -286,9 +286,10 @@ export async function load({ locals, request }) {
 /**
  * US-405: each row's warning badges, keyed by rowId (null when no row has
  * one, so the grid adds no Warnings column), and the P&L totals when
- * PROFIT_LOSS is requested. Totals only sum returned values: a row with no
- * PROFIT_LOSS (or, when MARKET_VALUE is requested, no market value) is left
- * out and counted. P&L % is never derived here, so its total stays blank.
+ * PROFIT_LOSS is requested. Totals only sum returned values: the P&L totals
+ * leave out (and count) a row with no PROFIT_LOSS; the market value total
+ * sums every returned market value, as with look-through on. P&L % is never
+ * derived here, so its total stays blank.
  * Look-through rows have no P&L total ("n/a with look-through").
  */
 function rowWarningsAndTotals(
@@ -323,7 +324,9 @@ function rowWarningsAndTotals(
       unrealised: row[MeasureProto.PROFIT_LOSS],
       realised: row[MeasureProto.REALIZED_PROFIT_LOSS],
     })),
-    { requireMarketValue: measures.includes("MARKET_VALUE") }
+    // The market value total sums every returned market value; only the
+    // P&L totals leave out rows with no PROFIT_LOSS.
+    { requireMarketValue: false }
   );
   return {
     warningsByPosition: Object.keys(byRow).length > 0 ? byRow : null,

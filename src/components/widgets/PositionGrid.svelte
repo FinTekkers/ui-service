@@ -416,7 +416,9 @@
             {#each requestData.measures as measure, i}
               <td class="table-cell px-4 py-2">
                 {#if pnlTotals}
-                  {#if pnlTotals.included === 0 && (measures[i] === "MARKET_VALUE" || measures[i] === "PROFIT_LOSS")}
+                  {#if measures[i] === "MARKET_VALUE" && pnlTotals.marketValueRows === 0}
+                    —
+                  {:else if measures[i] === "PROFIT_LOSS" && pnlTotals.included === 0}
                     —
                   {:else if measures[i] === "MARKET_VALUE"}
                     <strong>{formatAmount(pnlTotals.marketValue)}</strong>
