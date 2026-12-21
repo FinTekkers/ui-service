@@ -9,7 +9,9 @@
  * wired to it yet.
  */
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
+import error_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/error_pb.js";
 const { MeasureProto } = measure_pkg;
+const { ErrorCode } = error_pkg;
 
 /** The P&L warning codes, as ledger-models names them. */
 export const POSITION_WARNING_CODES = [
@@ -20,6 +22,27 @@ export const POSITION_WARNING_CODES = [
   "TIPS_NO_CPI",
 ] as const;
 export type PositionWarningCode = (typeof POSITION_WARNING_CODES)[number];
+
+/** ErrorCode value → P&L warning code, built from the enum by name. */
+const CODE_BY_VALUE = new Map<number, PositionWarningCode>(
+  POSITION_WARNING_CODES.flatMap((name) => {
+    const value = (ErrorCode as unknown as Record<string, number | undefined>)[
+      name
+    ];
+    return value === undefined ? [] : [[value, name] as const];
+  })
+);
+
+/** The text a warning shows when its detail carries none. */
+const DEFAULT_MESSAGE: Record<PositionWarningCode, string> = {
+  STALE_PRICE: "The price is older than the as-of date. Values use that price.",
+  NO_PRICE:
+    "No price at or before the as-of date. Market value, unrealized P&L and P&L % are absent.",
+  ZERO_COST: "Cost basis is 0.00, so P&L % is not defined.",
+  UNSUPPORTED_IN_VIEW: "This measure is not defined in this position view.",
+  TIPS_NO_CPI:
+    "No CPI-U index ratio for the as-of date, so the inflation-adjusted values are absent.",
+};
 
 /** One warning on one position. */
 export type RowWarning = {
@@ -52,21 +75,25 @@ export function warningAnchor(rowId: string, code: string): string {
   return `pnl-warning-${rowId}-${code}`;
 }
 
-/** The shape of a PositionProto warning, read without generated types. */
+/**
+ * The parts of a WarningProto on `PositionProto.warnings` read here, without
+ * generated types: `measure` is new in the next ledger-models release.
+ */
 interface PositionWarningLike {
   getCode(): number;
-  getMeasure(): number;
+  getMeasure?: () => number | undefined;
+  getDetail?: () => { getMessageForUser?: () => string } | undefined;
 }
 
 /**
- * A position proto's warnings, read from `PositionProto.warnings` when the
- * installed ledger-models has it, else none. The old index-based shape (a
- * position index on the response's WarningProtos) is gone in the next
- * ledger-models release, so it is not read.
+ * A position proto's warnings, read from `PositionProto.warnings` (repeated
+ * WarningProto) when the installed ledger-models has it, else none. The old
+ * index-based shape (a position index on the response's WarningProtos) is
+ * gone in the next ledger-models release, so it is not read.
  *
- * Codes follow `PositionWarningCodeProto` (UNKNOWN_POSITION_WARNING = 0, then
- * the codes in POSITION_WARNING_CODES' order from 1); an unknown code is
- * skipped. An unset measure (UNKNOWN_MEASURE, 0) is a whole-position warning.
+ * Codes are ErrorCode values, matched by name; other codes are skipped. An
+ * unset measure (0 or absent) is a whole-position warning. The message is
+ * the detail's message_for_user, else the code's default text.
  */
 export function warningsOfPosition(position: object): RowWarning[] {
   const read = (position as { getWarningsList?: () => PositionWarningLike[] })
@@ -74,10 +101,12 @@ export function warningsOfPosition(position: object): RowWarning[] {
   if (typeof read !== "function") return [];
   const out: RowWarning[] = [];
   for (const warning of read.call(position) ?? []) {
-    const code = POSITION_WARNING_CODES[warning.getCode() - 1];
+    const code = CODE_BY_VALUE.get(warning.getCode());
     if (!code) continue;
-    const measure = warning.getMeasure();
-    out.push(measure ? { code, measure } : { code });
+    const measure = warning.getMeasure?.();
+    const message =
+      warning.getDetail?.()?.getMessageForUser?.() || DEFAULT_MESSAGE[code];
+    out.push(measure ? { code, measure, message } : { code, message });
   }
   return out;
 }

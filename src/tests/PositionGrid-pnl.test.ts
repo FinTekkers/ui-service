@@ -185,32 +185,50 @@ describe("warningsOfPosition", () => {
     expect(warningsOfPosition({})).toEqual([]);
   });
 
-  test("reads PositionProto.warnings: codes by number, measure 0 as unset", () => {
-    const w = (code: number, measure: number) => ({
+  test("reads WarningProtos: ErrorCode by name, measure 0 or absent as unset, detail text or the default", () => {
+    // A narrow fake: today's package has no PositionProto.warnings or
+    // WarningProto.measure.
+    const w = (code: number, measure?: number, text?: string) => ({
       getCode: () => code,
-      getMeasure: () => measure,
+      ...(measure === undefined ? {} : { getMeasure: () => measure }),
+      ...(text === undefined
+        ? {}
+        : { getDetail: () => ({ getMessageForUser: () => text }) }),
     });
     const position = {
       getWarningsList: () => [
-        w(1, MeasureProto.PROFIT_LOSS),
-        w(2, 0),
-        w(3, MeasureProto.PROFIT_LOSS_PERCENT),
-        w(4, MeasureProto.REALIZED_PROFIT_LOSS),
-        w(5, MeasureProto.MARKET_VALUE),
-        w(0, 0),
-        w(99, 0),
+        w(4, MeasureProto.PROFIT_LOSS, "Price dated 2026-10-08."),
+        w(5, 0),
+        w(6, MeasureProto.PROFIT_LOSS_PERCENT, ""),
+        w(7, MeasureProto.REALIZED_PROFIT_LOSS),
+        w(8),
+        w(
+          3,
+          MeasureProto.PROFIT_LOSS,
+          "NO_CALL_AFTER_SETTLEMENT: not a P&L code"
+        ),
+        w(0),
+        w(99),
       ],
     };
-    expect(warningsOfPosition(position)).toEqual([
+    const read = warningsOfPosition(position);
+    expect(read.map(({ code, measure }) => ({ code, measure }))).toEqual([
       { code: "STALE_PRICE", measure: MeasureProto.PROFIT_LOSS },
-      { code: "NO_PRICE" },
+      { code: "NO_PRICE", measure: undefined },
       { code: "ZERO_COST", measure: MeasureProto.PROFIT_LOSS_PERCENT },
       {
         code: "UNSUPPORTED_IN_VIEW",
         measure: MeasureProto.REALIZED_PROFIT_LOSS,
       },
-      { code: "TIPS_NO_CPI", measure: MeasureProto.MARKET_VALUE },
+      { code: "TIPS_NO_CPI", measure: undefined },
     ]);
+    expect(read[0].message).toBe("Price dated 2026-10-08.");
+    // No detail, or empty text: each code has its own non-empty default.
+    const defaults = read.slice(1).map((r) => r.message);
+    expect(defaults.every((m) => typeof m === "string" && m.length > 0)).toBe(
+      true
+    );
+    expect(new Set(defaults).size).toBe(defaults.length);
   });
 });
 
