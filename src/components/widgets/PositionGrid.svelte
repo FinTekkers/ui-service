@@ -1,5 +1,9 @@
 <script lang="ts">
-  import { formatAmount, formatPercent } from "$lib/formatUtils";
+  import {
+    formatAmount,
+    formatPercent,
+    formatRatioPercent,
+  } from "$lib/formatUtils";
   import { onMount } from "svelte";
   import { MEASURES } from "$lib/measureCatalog";
   import {
@@ -330,7 +334,7 @@
                   {#if position[measure] == null || position[measure] === undefined || position[measure] === ""}
                     &mdash;
                   {:else if measures[i] === "PROFIT_LOSS_PERCENT"}
-                    {formatPercent(position[measure])}
+                    {formatRatioPercent(position[measure])}
                   {:else}
                     {formatAmount(position[measure])}
                   {/if}
@@ -397,7 +401,7 @@
                     >
                   {:else if measures[i] === "PROFIT_LOSS_PERCENT" && pnlTotals.pnlPercent !== null}
                     <strong class={signClass(pnlTotals.pnlPercent)}
-                      >{formatPercent(pnlTotals.pnlPercent)}</strong
+                      >{formatRatioPercent(pnlTotals.pnlPercent)}</strong
                     >
                   {:else if measures[i] === "REALIZED_PROFIT_LOSS" && pnlTotals.realised !== null}
                     <strong class={signClass(pnlTotals.realised)}

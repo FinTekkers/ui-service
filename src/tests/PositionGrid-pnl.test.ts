@@ -19,7 +19,12 @@ import { pnlTotals } from "$lib/pnlTotals";
 import { warningsByPosition, warningsOfPosition } from "$lib/positionWarnings";
 import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
-import { positionRows, rowOf, totalRow } from "./helpers/previewPnlGrid";
+import {
+  bodyRows,
+  positionRows,
+  rowOf,
+  totalRow,
+} from "./helpers/previewPnlGrid";
 const { PositionProto } = position_pkg;
 const { MeasureProto } = measure_pkg;
 
@@ -133,7 +138,7 @@ describe("pnlTotals", () => {
     expect(totals.realised).toBe(5);
     expect(totals.excluded).toBe(1);
     expect(totals.excludedLabels).toEqual(["no price"]);
-    expect(totals.pnlPercent).toBe(10);
+    expect(totals.pnlPercent).toBe(0.1);
   });
 
   test("realised is null when no included row has it, and '' is absent", () => {
@@ -251,5 +256,49 @@ describe("PositionGrid with the new props off", () => {
     expect(document.body.textContent).not.toContain("excludes");
     // The total row is the existing summary: every numeric MV, no P&L %.
     expect(totalRow()["P&L %"]).toBe("—");
+  });
+});
+
+describe("P&L % is a 0-1 ratio (US-404)", () => {
+  test("the preview page shows the fixtures' 0-1 values as percents", async () => {
+    render(PreviewPage);
+    expect(rowOf("UST 4.25% 2031-08-15")["P&L %"]).toBe("1.76%");
+    expect(rowOf("AAPL", "2025-03-10")["P&L %"]).toBe("33.33%");
+    expect(rowOf("AAPL", "2026-05-20")["P&L %"]).toBe("11.11%");
+    expect(rowOf("USD cash")["P&L %"]).toBe("0.00%");
+    expect(rowOf("MSFT")["P&L %"]).toBe("36.67%");
+
+    await fireEvent.click(screen.getByRole("button", { name: "TRANSACTION" }));
+    expect(rowOf("AAPL")["P&L %"]).toBe("22.22%");
+  });
+
+  test("the live grid shows PROFIT_LOSS_PERCENT = 0.05 as 5.00%; the yield columns are unchanged", () => {
+    // /data/positions renders PositionGrid with none of the preview props.
+    render(PositionGrid, {
+      props: {
+        positions: [
+          { desc: "UST", pnl: "0.05", cy: "4.25", ytm: "4.5" },
+          { desc: "GEHC", pnl: "-0.125", cy: "", ytm: "" },
+          { desc: "NO PRICE", pnl: "", cy: "1", ytm: "" },
+        ],
+        requestData: { fields: ["desc"], measures: ["pnl", "cy", "ytm"] },
+        metadata: {
+          fields: ["SECURITY_DESCRIPTION"],
+          measures: [
+            "PROFIT_LOSS_PERCENT",
+            "CURRENT_YIELD",
+            "YIELD_TO_MATURITY",
+          ],
+        },
+      },
+    });
+    const cells = (description: string) =>
+      Object.values(
+        bodyRows().find((row) => Object.values(row)[0] === description) ?? {}
+      );
+    expect(cells("UST")).toEqual(["UST", "5.00%", "4.25%", "4.50%"]);
+    expect(cells("GEHC")[1]).toBe("-12.50%");
+    // An absent percent is a blank, never 0%.
+    expect(cells("NO PRICE")[1]).toBe("—");
   });
 });

@@ -17,8 +17,8 @@
  * - ZERO_COST: PROFIT_LOSS_PERCENT absent, PROFIT_LOSS kept.
  * - TIPS_NO_CPI: the TIPS measures that need CPI are absent.
  *
- * PROFIT_LOSS_PERCENT is in percent points (1.76 means 1.76%), the units
- * PositionGrid's formatPercent shows today.
+ * PROFIT_LOSS_PERCENT is a 0-1 ratio (0.0176 means 1.76%), as the measure's
+ * proto comment defines it.
  *
  * Totals worked by hand (both views hold the same securities, as of
  * 2026-10-15). Included: UST 2031, AAPL, USD cash, MSFT, GEHC; excluded: the
@@ -163,7 +163,7 @@ const TAX_LOT_SPECS: Spec[] = [
     price: { price: "101.25", ...PRICED },
     marketValue: "1012500.00",
     unrealised: "17500.00",
-    pnlPercent: "1.76",
+    pnlPercent: "0.0176",
   },
   {
     description: TIPS,
@@ -183,7 +183,7 @@ const TAX_LOT_SPECS: Spec[] = [
     price: { price: "200.00", ...PRICED },
     marketValue: "12000.00",
     unrealised: "3000.00",
-    pnlPercent: "33.33",
+    pnlPercent: "0.3333",
   },
   {
     description: "AAPL",
@@ -194,7 +194,7 @@ const TAX_LOT_SPECS: Spec[] = [
     price: { price: "200.00", ...PRICED },
     marketValue: "10000.00",
     unrealised: "1000.00",
-    pnlPercent: "11.11",
+    pnlPercent: "0.1111",
   },
   {
     description: "USD cash",
@@ -204,7 +204,7 @@ const TAX_LOT_SPECS: Spec[] = [
     price: { price: "1.00", ...PRICED },
     marketValue: "250000.00",
     unrealised: "0.00",
-    pnlPercent: "0.00",
+    pnlPercent: "0",
   },
   {
     description: "MSFT",
@@ -215,7 +215,7 @@ const TAX_LOT_SPECS: Spec[] = [
     price: { price: "410.00", date: "2026-10-08" },
     marketValue: "32800.00",
     unrealised: "8800.00",
-    pnlPercent: "36.67",
+    pnlPercent: "0.3667",
     warnings: [STALE],
   },
   {
@@ -251,7 +251,7 @@ const TRANSACTION_SPECS: Spec[] = [
     price: { price: "101.25", ...PRICED },
     marketValue: "1012500.00",
     unrealised: "17500.00",
-    pnlPercent: "1.76",
+    pnlPercent: "0.0176",
     realised: "0.00",
   },
   {
@@ -272,7 +272,7 @@ const TRANSACTION_SPECS: Spec[] = [
     price: { price: "200.00", ...PRICED },
     marketValue: "22000.00",
     unrealised: "4000.00",
-    pnlPercent: "22.22",
+    pnlPercent: "0.2222",
     realised: "1600.00",
   },
   {
@@ -283,7 +283,7 @@ const TRANSACTION_SPECS: Spec[] = [
     price: { price: "1.00", ...PRICED },
     marketValue: "250000.00",
     unrealised: "0.00",
-    pnlPercent: "0.00",
+    pnlPercent: "0",
     realised: "0.00",
   },
   {
@@ -294,7 +294,7 @@ const TRANSACTION_SPECS: Spec[] = [
     price: { price: "410.00", date: "2026-10-08" },
     marketValue: "32800.00",
     unrealised: "8800.00",
-    pnlPercent: "36.67",
+    pnlPercent: "0.3667",
     realised: "0.00",
     warnings: [STALE],
   },
