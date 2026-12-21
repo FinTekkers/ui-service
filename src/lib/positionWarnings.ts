@@ -9,8 +9,8 @@
  * `position_warning`, or an index outside `positions`, goes under
  * PORTFOLIO_KEY.
  *
- * Used by the /preview/positions-pnl fixtures only: searchPositions is not
- * wired to it yet.
+ * warningsByPosition is used by the /preview/positions-pnl fixtures only;
+ * searchPositions reads page-level texts through pageMessages (US-393).
  */
 import type { QueryPositionResponseProto } from "@fintekkers/ledger-models/node/fintekkers/requests/position/query_position_response_pb";
 import error_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/error_pb.js";
@@ -35,6 +35,25 @@ function nameOf(enumObject: object, value: number): string {
     if (v === value) return name;
   }
   return String(value);
+}
+
+/**
+ * US-393: the `message_for_user` texts of a response's errors and of its
+ * warnings that name no position (e.g. LM-587's "no holdings for SPY on or
+ * before …"), in order, without empty texts. Warnings about one position
+ * are row badges (warningsByPosition), not page messages.
+ */
+export function pageMessages(response: QueryPositionResponseProto): string[] {
+  const summary = response.getErrorsOrWarnings();
+  if (!summary) return [];
+  const texts = [
+    ...summary.getErrorsList().map((e) => e.getDetail()?.getMessageForUser()),
+    ...summary
+      .getWarningsList()
+      .filter((w) => !w.hasPositionWarning())
+      .map((w) => w.getDetail()?.getMessageForUser()),
+  ];
+  return texts.filter((t): t is string => !!t);
 }
 
 /** The id of a row's warning-panel entry for a code; badges link to it. */

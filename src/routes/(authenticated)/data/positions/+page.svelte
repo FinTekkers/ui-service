@@ -1,8 +1,14 @@
 <script lang="ts">
   import { navigating } from "$app/stores";
+  import { goto } from "$app/navigation";
   import Position from "../../../../components/widgets/PositionGrid.svelte";
   import PositionSelect from "../../../../components/widgets/PositionSelect.svelte";
   import { businessDateHeading } from "$lib/filters/businessDate";
+  import {
+    combineBlocker,
+    combineRows,
+    matchKeys,
+  } from "$lib/positionLookthrough";
   export let data: import("./$types").PageData;
 
   // Split fields and measures into arrays
@@ -63,6 +69,61 @@
 
     return !allZeros;
   });
+
+  // US-393: "Look through ETFs" (?lookthrough=1). Turning it on or off
+  // changes the request, so it reloads the data.
+  $: lookthrough = data.lookthrough === true;
+
+  function onLookthroughChange(event: Event) {
+    const url = new URL(window.location.href);
+    if ((event.currentTarget as HTMLInputElement).checked) {
+      url.searchParams.set("lookthrough", "1");
+    } else {
+      url.searchParams.delete("lookthrough");
+      url.searchParams.delete("combine");
+      combine = false;
+    }
+    goto(url.pathname + url.search, { invalidateAll: true });
+  }
+
+  // Combine (?combine=1) is display only: it never reloads or changes the
+  // request. It is off by default and kept in the URL like the sort.
+  let combine =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("combine") === "1";
+
+  $: blocker = data.metadata
+    ? combineBlocker(data.metadata.fields, data.metadata.measures)
+    : "To combine, choose fields and measures first.";
+
+  function onCombineChange(event: Event) {
+    combine = (event.currentTarget as HTMLInputElement).checked;
+    const url = new URL(window.location.href);
+    if (combine) url.searchParams.set("combine", "1");
+    else url.searchParams.delete("combine");
+    window.history.pushState({}, "", url.toString());
+  }
+
+  // The server's warnings, word for word. A large book can carry one per
+  // security (e.g. stale prices), so the rest fold away after the first few.
+  const WARNINGS_SHOWN = 3;
+  $: warnings = (data.warnings ?? []) as string[];
+
+  $: displayPositions = combined(
+    filteredPositions,
+    lookthrough && combine && !blocker
+  );
+
+  function combined(rows: any[], on: boolean): any[] {
+    const { requestData, metadata } = data;
+    if (!on || !requestData || !metadata) return rows;
+    return combineRows(
+      rows,
+      requestData.measures[metadata.measures.indexOf("DIRECTED_QUANTITY")],
+      requestData.measures,
+      matchKeys(metadata.fields, requestData.fields)
+    );
+  }
 </script>
 
 {@debug}
@@ -86,9 +147,69 @@
   businessDate={data.businessDate}
 />
 
+<div class="lookthrough-controls">
+  <label class="lookthrough-switch">
+    <input
+      type="checkbox"
+      role="switch"
+      checked={lookthrough}
+      on:change={onLookthroughChange}
+    />
+    <span class="track" aria-hidden="true" />
+    Look through ETFs
+  </label>
+  {#if lookthrough}
+    <label class="combine-check" class:disabled={!!blocker}>
+      <input
+        type="checkbox"
+        checked={combine && !blocker}
+        disabled={!!blocker}
+        aria-describedby={blocker ? "combine-hint" : undefined}
+        on:change={onCombineChange}
+      />
+      Combine direct and via-ETF holdings
+    </label>
+    {#if blocker}
+      <span id="combine-hint" class="combine-hint">{blocker}</span>
+    {/if}
+  {/if}
+</div>
+
 {#if data.error}
   <div class="error-banner" role="alert">
     {data.error}
+  </div>
+{/if}
+
+{#if lookthrough && warnings.length > 0}
+  <div class="lookthrough-warning" role="status">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"
+      ><path
+        d="M8 1.5L15 14H1z"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.4"
+        stroke-linejoin="round"
+      /><path d="M8 6v4" stroke="currentColor" stroke-width="1.6" /><circle
+        cx="8"
+        cy="12"
+        r=".9"
+        fill="currentColor"
+      /></svg
+    >
+    <div class="warning-texts">
+      {#each warnings.slice(0, WARNINGS_SHOWN) as warning}
+        <p>{warning}</p>
+      {/each}
+      {#if warnings.length > WARNINGS_SHOWN}
+        <details>
+          <summary>{warnings.length - WARNINGS_SHOWN} more warnings</summary>
+          {#each warnings.slice(WARNINGS_SHOWN) as warning}
+            <p>{warning}</p>
+          {/each}
+        </details>
+      {/if}
+    </div>
   </div>
 {/if}
 
@@ -103,11 +224,14 @@
   </div>
 {:else if hasRequestedData}
   <Position
-    positions={filteredPositions}
+    positions={displayPositions}
     requestData={data.requestData}
     metadata={data.metadata}
     unsupportedMeasures={data.unsupportedMeasures ?? []}
     onSortChange={handleSortChange}
+    {lookthrough}
+    totalRows={lookthrough ? filteredPositions : null}
+    absentAsDash={lookthrough}
   />
 {/if}
 
@@ -169,6 +293,133 @@
     padding: 4rem 1rem;
     color: #94a3b8;
     font-size: 1.1rem;
+  }
+
+  // US-393: the approved canvas's switch, check and warning, on the
+  // ft-theme tokens (--accent #1d4ed8, --line #dde1e7).
+  .lookthrough-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+    margin: 0.5rem 2.5rem 0;
+    font-size: 0.9rem;
+  }
+
+  .lookthrough-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    cursor: pointer;
+
+    // Invisible but over the whole label, so it takes the clicks and the
+    // focus, and is announced as a switch.
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+      z-index: 1;
+    }
+
+    .track {
+      position: relative;
+      flex: none;
+      width: 34px;
+      height: 20px;
+      border-radius: 10px;
+      background: #c5cbd4;
+      transition: background-color 0.15s;
+
+      &::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 1px 2px rgba(13, 27, 42, 0.25);
+        transition: left 0.15s;
+      }
+    }
+
+    input:checked + .track {
+      background: #1d4ed8;
+
+      &::after {
+        left: 16px;
+      }
+    }
+
+    input:focus-visible + .track {
+      outline: 2px solid #3b82f6;
+      outline-offset: 2px;
+    }
+  }
+
+  .combine-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    cursor: pointer;
+
+    input {
+      accent-color: #1d4ed8;
+    }
+
+    &.disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+  }
+
+  .combine-hint {
+    font-size: 0.85rem;
+    opacity: 0.85;
+    overflow-wrap: anywhere;
+  }
+
+  .lookthrough-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    margin: 1rem;
+    padding: 0.6rem 0.75rem;
+    background: #fff8e6;
+    border: 1px solid #e8c46a;
+    color: #6b4a00;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+
+    svg {
+      flex: none;
+      margin-top: 2px;
+    }
+
+    .warning-texts {
+      min-width: 0;
+
+      p {
+        margin: 0;
+      }
+
+      p + p,
+      details {
+        margin-top: 0.25rem;
+      }
+    }
+
+    summary {
+      cursor: pointer;
+      text-decoration: underline;
+    }
   }
 
   .error-banner {

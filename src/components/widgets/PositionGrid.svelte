@@ -9,6 +9,7 @@
   } from "$lib/sortUtils";
   import { warningAnchor, type PositionWarning } from "$lib/positionWarnings";
   import type { PnlTotals } from "$lib/pnlTotals";
+  import { badgeText, labelColumn, lineLabel } from "$lib/positionLookthrough";
 
   export let positions: any[] = [];
   export let requestData: any;
@@ -30,9 +31,17 @@
     null;
   export let pnlTotals: PnlTotals | null = null;
   export let absentAsDash = false;
+  // US-393 ("Look through ETFs"). Off by default, so the grid renders as
+  // before. lookthrough adds the "via SPY" badges and the cash & other and
+  // premium/discount labels, and the P&L total reads "n/a with
+  // look-through". totalRows, when given, are the rows the totals sum: the
+  // server's rows, not the combined ones shown.
+  export let lookthrough = false;
+  export let totalRows: any[] | null = null;
 
   let fields = metadata.fields;
   let measures = metadata.measures;
+  const labelIndex = labelColumn(fields);
 
   // Sort state - PositionGrid uses numeric indices with isField flag
   let sortField: number | null = null; // Field/measure index in requestData
@@ -165,7 +174,7 @@
     if (mvIdx !== -1) {
       const mvKey = requestData.measures[mvIdx];
       let sum = 0;
-      for (const p of sortedPositions) {
+      for (const p of totalRows ?? sortedPositions) {
         const v = parseFloat(p[mvKey]);
         if (!isNaN(v)) sum += v;
       }
@@ -175,7 +184,7 @@
     if (plIdx !== -1) {
       const plKey = requestData.measures[plIdx];
       let sum = 0;
-      for (const p of sortedPositions) {
+      for (const p of totalRows ?? sortedPositions) {
         const v = p[plKey];
         if (v != null && v !== "" && !isNaN(parseFloat(v)))
           sum += parseFloat(v);
@@ -188,7 +197,7 @@
       const mdKey = requestData.measures[mdIdx];
       let weightedSum = 0;
       let totalWeight = 0;
-      for (const p of sortedPositions) {
+      for (const p of totalRows ?? sortedPositions) {
         const mv = parseFloat(p[mvKey]);
         const md = parseFloat(p[mdKey]);
         if (!isNaN(mv) && !isNaN(md)) {
@@ -286,7 +295,20 @@
           <tr class="table-row border-b border-slate-400">
             {#each requestData.fields as field, fieldIndex}
               <td class="table-cell px-4 py-2">
-                {#if position[field] == null || position[field] === ""}
+                {#if lookthrough && fieldIndex === labelIndex}
+                  {#if lineLabel(position)}
+                    <span class="line-label">{lineLabel(position)}</span>
+                  {:else if position[field] == null || position[field] === ""}
+                    {fields[fieldIndex] === "STRATEGY" ? "Unassigned" : "—"}
+                  {:else}
+                    {position[field]}
+                  {/if}
+                  {#if badgeText(position)}
+                    <span class="via-badge" class:both={position._combined}
+                      >{badgeText(position)}</span
+                    >
+                  {/if}
+                {:else if position[field] == null || position[field] === ""}
                   {fields[fieldIndex] === "STRATEGY" ? "Unassigned" : "—"}
                 {:else}
                   {position[field]}
@@ -384,6 +406,8 @@
                   {:else}
                     —
                   {/if}
+                {:else if lookthrough && measures[i] === "PROFIT_LOSS"}
+                  <span class="na">n/a with look-through</span>
                 {:else if measures[i] === "MARKET_VALUE" && summary.totalMV !== null}
                   <strong>{formatAmount(summary.totalMV)}</strong>
                 {:else if measures[i] === "PROFIT_LOSS" && summary.totalPL !== null}
@@ -484,6 +508,37 @@
     &:focus-visible {
       text-decoration: underline;
     }
+  }
+
+  // The approved US-393 canvas's badge colours, on the --accent token.
+  .via-badge {
+    display: inline-block;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 0.75rem;
+    line-height: 1;
+    padding: 3px 6px;
+    margin-left: 8px;
+    border-radius: 3px;
+    border: 1px solid #bfd0f6;
+    background: #eef3fe;
+    color: #1d4ed8;
+    white-space: nowrap;
+
+    &.both {
+      border-color: #dde1e7;
+      background: #f2f4f7;
+      color: #4a5565;
+    }
+  }
+
+  .line-label {
+    font-weight: 600;
+  }
+
+  .na {
+    font-weight: 400;
+    font-size: 0.9em;
+    opacity: 0.85;
   }
 
   .not-supported {

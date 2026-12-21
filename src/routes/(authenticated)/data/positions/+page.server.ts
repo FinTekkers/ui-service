@@ -92,6 +92,10 @@ export async function load({ locals, request }) {
   // Sort is now handled client-side, but we keep these for backward compatibility
   const sortBy = searchParams.get("sortBy");
   const sortDirection = searchParams.get("sortDirection") || "asc";
+  // US-393: "Look through ETFs" is ?lookthrough=1; anything else is off and
+  // the request is as before. Combine (?combine=1) is display only, so the
+  // load never reads it.
+  const lookthrough = searchParams.get("lookthrough") === "1";
 
   // Phase 3 of #226 (PR-A): PortfolioFilter primitive needs the
   // (id, name) universe + the resolved display name for the inbound
@@ -121,6 +125,8 @@ export async function load({ locals, request }) {
       portfolioName,
       portfolioUniverse,
       businessDate,
+      lookthrough,
+      warnings: [] as string[],
       user: locals.user,
     };
   }
@@ -134,6 +140,8 @@ export async function load({ locals, request }) {
       portfolioName,
       portfolioUniverse,
       businessDate,
+      lookthrough,
+      warnings: [] as string[],
       user: locals.user,
     };
   }
@@ -186,6 +194,8 @@ export async function load({ locals, request }) {
   // the rest of the page (autocomplete, header, back link) still renders.
   let positions: any = [];
   let fetchError: string | null = null;
+  // The server's look-through warnings, e.g. no holdings for SPY on the date.
+  const warnings: string[] = [];
   try {
     positions = await FetchPosition(
       requestData,
@@ -199,7 +209,8 @@ export async function load({ locals, request }) {
       assetClass || undefined,
       portfolioId || undefined,
       locals.user?.apiKey,
-      identifierType
+      identifierType,
+      lookthrough ? { lookthrough: true, warnings } : {}
     );
   } catch (e: any) {
     const detail = e?.details || e?.message || String(e);
@@ -234,6 +245,8 @@ export async function load({ locals, request }) {
     error: fetchError,
     unsupportedMeasures,
     businessDate,
+    lookthrough,
+    warnings,
     user: locals.user,
   };
 }
