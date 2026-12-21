@@ -20,12 +20,12 @@
     | ((sortBy: string, sortDirection: "asc" | "desc") => void)
     | undefined = undefined;
   // US-392 (LM-585 P&L preview). All off by default, so /data/positions
-  // renders as before. showPriceUsed adds a "Price used" column from each
-  // row's `priceUsed`; warningsByPosition adds a "Warnings" column of badges
+  // renders as before. showPrice adds a "Price used" column from each
+  // row's `price`; warningsByPosition adds a "Warnings" column of badges
   // keyed by each row's `rowId`; pnlTotals replaces the total row's P&L
   // cells and says what it excludes; absentAsDash shows an absent measure as
   // — instead of formatting it.
-  export let showPriceUsed = false;
+  export let showPrice = false;
   export let warningsByPosition: Record<string, PositionWarning[]> | null =
     null;
   export let pnlTotals: PnlTotals | null = null;
@@ -269,7 +269,7 @@
               {getSortIndicatorForColumn(measureIndex, false)}
             </th>
           {/each}
-          {#if showPriceUsed}
+          {#if showPrice}
             <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
               >Price used</th
             >
@@ -327,9 +327,9 @@
                 {/if}
               </td>
             {/each}
-            {#if showPriceUsed}
+            {#if showPrice}
               <td class="table-cell px-4 py-2 price-used">
-                {position.priceUsed ?? "—"}
+                {position.price ?? "—"}
               </td>
             {/if}
             {#if warningsByPosition}
@@ -401,7 +401,7 @@
                 {/if}
               </td>
             {/each}
-            {#if showPriceUsed}
+            {#if showPrice}
               <td class="table-cell px-4 py-2" />
             {/if}
             {#if warningsByPosition}

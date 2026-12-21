@@ -1,18 +1,27 @@
 /**
  * US-392 metric 3: the fixture render. Both views show a bond, a TIPS, a
  * partly sold equity, cash, a stale price, a missing price and a zero-cost
- * lot. Every row's "Price used" is `price · date · source` (the bond's is
+ * lot. Every row's "Price used" is `price · date · source`, read from the
+ * position's PRICE field (a packed PriceProto) (the bond's is
  * exactly `101.25 · 2026-10-15 · MARKET`, the stale row's has its older
  * date, the missing-price row's is —). Every LM-585 warning code (ErrorCode
  * STALE_PRICE and up) appears as a badge and in the Warnings panel; the
- * TRANSACTION view is reached through the toggle.
+ * TRANSACTION view is reached through the toggle. A price is stale when its
+ * as_of date is before the position's AS_OF field.
  */
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { describe, expect, test } from "vitest";
 import error_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/error_pb.js";
+import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
+import {
+  taxLotResponse,
+  toPreviewRows,
+  transactionResponse,
+} from "$lib/preview/positionsPnlFixtures";
 import PreviewPage from "../routes/(authenticated)/preview/positions-pnl/+page.svelte";
 import { positionRows, rowOf } from "./helpers/previewPnlGrid";
 const { ErrorCode } = error_pkg;
+const { FieldProto } = field_pkg;
 
 const LM585_CODES = Object.keys(ErrorCode).filter(
   (name) => ErrorCode[name as keyof typeof ErrorCode] >= ErrorCode.STALE_PRICE
@@ -86,6 +95,37 @@ describe("/preview/positions-pnl fixtures", () => {
         expect(descriptions).toContain(description);
       }
       checkPricesUsed();
+    }
+  );
+
+  test.each([
+    ["TAX_LOT", taxLotResponse],
+    ["TRANSACTION", transactionResponse],
+  ] as const)(
+    "%s rows read the price from PRICE and the valuation date from AS_OF",
+    (view, response) => {
+      const proto = response();
+      const bond = proto.getPositionsList()[0];
+      const fieldsOf = bond.getFieldsList().map((f) => f.getField());
+      expect(fieldsOf).toContain(FieldProto.PRICE);
+      expect(fieldsOf).toContain(FieldProto.AS_OF);
+
+      const rows = toPreviewRows(proto, view);
+      for (const row of rows) {
+        expect(row.asOf).toBe("2026-10-15");
+      }
+      const byDescription = (d: string) =>
+        rows.find((row) => row[FieldProto.SECURITY_DESCRIPTION] === d);
+      expect(byDescription("UST 4.25% 2031-08-15")?.price).toBe(
+        "101.25 · 2026-10-15 · MARKET"
+      );
+      expect(byDescription("MSFT")?.price).toBe("410.00 · 2026-10-08 · MARKET");
+      expect(
+        rows
+          .filter((row) => row.priceStale)
+          .map((row) => row[FieldProto.SECURITY_DESCRIPTION])
+      ).toEqual(["MSFT"]);
+      expect(byDescription("UST 2.875% 2052-05-15")?.price).toBeNull();
     }
   );
 

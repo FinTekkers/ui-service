@@ -1,16 +1,18 @@
 /**
  * US-392: hard-coded QueryPositionResponseProto fixtures for the
  * /preview/positions-pnl page, built with the LM-585 types (ledger-models
- * 1.1.98): REALIZED_PROFIT_LOSS, PositionProto.price_used and typed
- * position warnings. Sample data only: nothing here calls a service, and
+ * 1.1.98): REALIZED_PROFIT_LOSS and typed position warnings. The price
+ * behind a position's values is its PRICE field (a packed PriceProto, as
+ * tax lots carry it) and its valuation date is its AS_OF field. Sample data only: nothing here calls a service, and
  * this module must never import $lib/positions (it opens the gRPC client).
  *
  * Values follow the LM-585 proto comments (docs/adr/pnl_contract.md):
  * - REALIZED_PROFIT_LOSS is absent in the TAX_LOT view, with an
  *   UNSUPPORTED_IN_VIEW warning per position; in the TRANSACTION view no
  *   sales gives 0.
- * - STALE_PRICE keeps the values, valued at price_used's older date.
- * - NO_PRICE: PROFIT_LOSS and PROFIT_LOSS_PERCENT absent, price_used unset.
+ * - STALE_PRICE keeps the values, valued at a PRICE whose as_of is before
+ *   the position's AS_OF.
+ * - NO_PRICE: PROFIT_LOSS and PROFIT_LOSS_PERCENT absent, no PRICE field.
  * - ZERO_COST: PROFIT_LOSS_PERCENT absent, PROFIT_LOSS kept.
  * - TIPS_NO_CPI: the TIPS measures that need CPI are absent.
  *
@@ -35,23 +37,35 @@ import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/positi
 import summary_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/summary_pb.js";
 import error_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/error_pb.js";
 import message_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/message_pb.js";
-import local_date_pkg from "@fintekkers/ledger-models/node/fintekkers/models/util/local_date_pb.js";
 import price_source_pkg from "@fintekkers/ledger-models/node/fintekkers/models/price/price_source_pb.js";
+import price_pkg from "@fintekkers/ledger-models/node/fintekkers/models/price/price_pb.js";
+import local_timestamp_pkg from "@fintekkers/ledger-models/node/fintekkers/models/util/local_timestamp_pb.js";
+import any_pkg from "google-protobuf/google/protobuf/any_pb.js";
+import type { Message as JspbMessage } from "google-protobuf";
+import timestamp_pkg from "google-protobuf/google/protobuf/timestamp_pb.js";
 import type { QueryPositionResponseProto as QueryPositionResponseProtoType } from "@fintekkers/ledger-models/node/fintekkers/requests/position/query_position_response_pb";
-import type { PriceUsedProto as PriceUsedProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb";
+import type { FieldMapEntry as FieldMapEntryType } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_util_pb";
+import type { LocalTimestampProto as LocalTimestampProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_timestamp_pb";
+import type { PriceProto as PriceProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/price/price_pb";
 import { fromDecimalProto, toDecimalProto } from "$lib/decimal";
 
 const { QueryPositionResponseProto } = query_position_response_pkg;
-const { PositionProto, PriceUsedProto, PositionTypeProto, PositionViewProto } =
-  position_pkg;
+const { PositionProto, PositionTypeProto, PositionViewProto } = position_pkg;
 const { FieldMapEntry, MeasureMapEntry } = position_util_pkg;
 const { FieldProto } = field_pkg;
 const { MeasureProto } = measure_pkg;
 const { SummaryProto } = summary_pkg;
 const { WarningProto, PositionWarningProto, ErrorCode } = error_pkg;
 const { Message } = message_pkg;
-const { LocalDateProto } = local_date_pkg;
 const { PriceSourceProto } = price_source_pkg;
+const { PriceProto } = price_pkg;
+const { LocalTimestampProto } = local_timestamp_pkg;
+const { Any } = any_pkg;
+const { Timestamp } = timestamp_pkg;
+
+// The Any type names ledger-models packs these messages under.
+const PRICE_TYPE = "fintekkers.models.price.PriceProto";
+const LOCAL_TIMESTAMP_TYPE = "fintekkers.models.util.LocalTimestampProto";
 
 export const AS_OF = "2026-10-15";
 
@@ -60,7 +74,12 @@ export type PreviewViewName = "TAX_LOT" | "TRANSACTION";
 /** A grid row: field and measure values keyed by enum number, as on /data/positions. */
 export type PreviewRow = Record<number, string | null | undefined> & {
   rowId: string;
-  priceUsed: string | null;
+  /** The PRICE field as `price · date · source`, or null with no PRICE. */
+  price: string | null;
+  /** The AS_OF field's date, or null with no AS_OF. */
+  asOf: string | null;
+  /** True when the PRICE's as_of date is before the position's AS_OF. */
+  priceStale: boolean;
 };
 
 type ErrorCodeName =
@@ -306,13 +325,37 @@ const TRANSACTION_SPECS: Spec[] = [
   },
 ];
 
-function localDate(iso: string) {
-  const [year, month, day] = iso.split("-").map(Number);
-  return new LocalDateProto().setYear(year).setMonth(month).setDay(day);
+/** Midnight UTC of an ISO date. */
+function localTimestamp(iso: string): LocalTimestampProtoType {
+  return new LocalTimestampProto()
+    .setTimestamp(
+      new Timestamp().setSeconds(Date.parse(`${iso}T00:00:00Z`) / 1000)
+    )
+    .setTimeZone("UTC");
+}
+
+/** A LocalTimestampProto's date in its own time zone, as YYYY-MM-DD. */
+function isoDateOf(ts: LocalTimestampProtoType | undefined): string | null {
+  const t = ts?.getTimestamp();
+  if (!ts || !t) return null;
+  const millis = t.getSeconds() * 1000 + Math.floor(t.getNanos() / 1e6);
+  return new Date(millis).toLocaleDateString("sv-SE", {
+    timeZone: ts.getTimeZone() || "UTC",
+  });
 }
 
 function stringField(field: number, value: string) {
   return new FieldMapEntry().setField(field).setStringValue(value);
+}
+
+function packedField(
+  field: number,
+  message: { serializeBinary(): Uint8Array },
+  typeName: string
+) {
+  const any = new Any();
+  any.pack(message.serializeBinary(), typeName);
+  return new FieldMapEntry().setField(field).setFieldValuePacked(any);
 }
 
 function measure(measureEnum: number, value: string) {
@@ -332,6 +375,9 @@ function build(specs: Spec[], type: number): QueryPositionResponseProtoType {
       stringField(FieldProto.SECURITY_DESCRIPTION, spec.description)
     );
     position.addFields(stringField(FieldProto.PRODUCT_TYPE, spec.productType));
+    position.addFields(
+      packedField(FieldProto.AS_OF, localTimestamp(AS_OF), LOCAL_TIMESTAMP_TYPE)
+    );
     if (spec.lotOpenDate) {
       position.addFields(
         stringField(FieldProto.TAX_LOT_OPEN_DATE, spec.lotOpenDate)
@@ -350,12 +396,11 @@ function build(specs: Spec[], type: number): QueryPositionResponseProtoType {
       if (v !== undefined) position.addMeasures(measure(m, v));
     }
     if (spec.price) {
-      position.setPriceUsed(
-        new PriceUsedProto()
-          .setPrice(toDecimalProto(spec.price.price))
-          .setBusinessDate(localDate(spec.price.date))
-          .setSource(PriceSourceProto.MARKET)
-      );
+      const price = new PriceProto()
+        .setPrice(toDecimalProto(spec.price.price))
+        .setAsOf(localTimestamp(spec.price.date))
+        .setPriceSource(PriceSourceProto.MARKET);
+      position.addFields(packedField(FieldProto.PRICE, price, PRICE_TYPE));
     }
     response.addPositions(position);
 
@@ -394,21 +439,25 @@ function nameOf(enumObject: object, value: number): string {
   return String(value);
 }
 
-function pad(n: number): string {
-  return String(n).padStart(2, "0");
+/** A packed field's message, or undefined when absent or another type. */
+function unpacked<T extends JspbMessage>(
+  entry: FieldMapEntryType | undefined,
+  deserialize: (bytes: Uint8Array) => T,
+  typeName: string
+): T | undefined {
+  return (
+    entry?.getFieldValuePacked()?.unpack(deserialize, typeName) ?? undefined
+  );
 }
 
-/** `101.25 · 2026-10-15 · MARKET`, or null when there is no price used. */
-export function formatPriceUsed(
-  priceUsed: PriceUsedProtoType | undefined
-): string | null {
-  const price = fromDecimalProto(priceUsed?.getPrice());
-  const date = priceUsed?.getBusinessDate();
-  if (!priceUsed || !price || !date) return null;
-  const iso = `${date.getYear()}-${pad(date.getMonth())}-${pad(date.getDay())}`;
-  return `${price} · ${iso} · ${nameOf(
+/** `101.25 · 2026-10-15 · MARKET`, or null when there is no price. */
+export function formatPrice(price: PriceProtoType | undefined): string | null {
+  const value = fromDecimalProto(price?.getPrice());
+  const date = isoDateOf(price?.getAsOf());
+  if (!price || !value || !date) return null;
+  return `${value} · ${date} · ${nameOf(
     PriceSourceProto,
-    priceUsed.getSource()
+    price.getPriceSource()
   )}`;
 }
 
@@ -427,11 +476,30 @@ export function toPreviewRows(
   prefix: string
 ): PreviewRow[] {
   return response.getPositionsList().map((proto, index) => {
+    const fields = proto.getFieldsList();
+    const entry = (field: number) => fields.find((f) => f.getField() === field);
+    const price = unpacked(
+      entry(FieldProto.PRICE),
+      PriceProto.deserializeBinary,
+      PRICE_TYPE
+    );
+    const asOf = isoDateOf(
+      unpacked(
+        entry(FieldProto.AS_OF),
+        LocalTimestampProto.deserializeBinary,
+        LOCAL_TIMESTAMP_TYPE
+      )
+    );
+    const priceDate = isoDateOf(price?.getAsOf());
     const row = {
       rowId: `${prefix}-${index}`,
-      priceUsed: formatPriceUsed(proto.getPriceUsed()),
+      price: formatPrice(price),
+      asOf,
+      // ISO dates compare in date order as strings.
+      priceStale: !!priceDate && !!asOf && priceDate < asOf,
     } as PreviewRow;
-    for (const field of proto.getFieldsList()) {
+    for (const field of fields) {
+      if (field.getFieldValuePacked()) continue;
       row[field.getField()] = field.getStringValue() || null;
     }
     for (const m of proto.getMeasuresList()) {
