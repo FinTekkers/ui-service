@@ -1,7 +1,9 @@
 <!-- /free/tech-vs-sp500 (US-339): one panel of the XLK ÷ SPY drawdown,
      drawn by Plotly (PlotlyChart, US-337) as an area filled down from 0,
      with the latest value and each trough deeper than 10% annotated. The
-     same figures are text on the page, so they show before Plotly loads. -->
+     same figures are text on the page, so they show before Plotly loads.
+     US-396: `data` is the page basis's section; `basis` names it in the
+     title and chart label. -->
 <script lang="ts">
   import PlotlyChart from "../PlotlyChart.svelte";
   import { drawdownSpec } from "$lib/free/charts";
@@ -11,10 +13,12 @@
     type DrawdownPoint,
     type TechVsSp500PageData,
   } from "$lib/free/techVsSp500";
+  import { basisLabel, type PriceBasis } from "$lib/free/basis";
 
   export let id: string;
   export let title: string;
   export let data: TechVsSp500PageData;
+  export let basis: PriceBasis;
   /** Only sessions on or after this ISO date; null for the full history. */
   export let from: string | null = null;
   /** The y-axis step, in percentage points. */
@@ -24,9 +28,13 @@
    * starting on time (the first session after Jan 1, a holiday week). */
   const START_SLACK_DAYS = 7;
 
-  $: chart = data.ok ? draw(data.data.series, data.data.troughs) : null;
+  $: chart = data.ok ? draw(data.data.series, data.data.troughs, basis) : null;
 
-  function draw(all: [string, number][], troughs: DrawdownPoint[]) {
+  function draw(
+    all: [string, number][],
+    troughs: DrawdownPoint[],
+    b: PriceBasis
+  ) {
     const start = from;
     const series = start ? all.filter(([d]) => d >= start) : all;
     if (!series.length || !data.ok) return null;
@@ -40,7 +48,9 @@
       startsLate:
         start !== null && all[0][0] > addDays(start, START_SLACK_DAYS),
       spec: drawdownSpec(series, { latest, troughs: shown }, dtick),
-      label: `${title}: XLK ÷ SPY drawdown from its 52-week high, ${dateLabel(
+      label: `${title}, ${basisLabel(
+        b
+      )}: XLK ÷ SPY drawdown from its 52-week high, ${dateLabel(
         first
       )} to ${dateLabel(latest.date)}, latest ${percentLabel(latest.dd)}`,
     };
@@ -54,7 +64,10 @@
 </script>
 
 <section aria-labelledby="{id}-title" class="panel">
-  <h2 id="{id}-title" class="panel-title">{title}</h2>
+  <h2 id="{id}-title" class="panel-title">
+    {title}
+    <span class="basis" data-testid="{id}-basis">— {basisLabel(basis)}</span>
+  </h2>
   {#if !data.ok}
     <p class="status">{data.message}</p>
   {:else if !chart}
@@ -73,6 +86,10 @@
 </section>
 
 <style>
+  /* US-396: the basis shown, after the title, as the design canvas has it */
+  .basis {
+    color: var(--accent);
+  }
   .panel {
     background: #ffffff;
     border: 1px solid var(--line);

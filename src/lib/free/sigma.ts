@@ -4,8 +4,9 @@
 // US-360: or, the default, divided by an exponentially weighted volatility
 // (EWMA, λ = 0.94, RiskMetrics) of the earlier returns.
 // Pure functions only: the server load (src/lib/server/free-sigma.ts) feeds
-// them PriceService closes.
+// them US-396's Security.GetPriceSeries series, once per basis.
 import type { Close, Section } from "./techVsSp500";
+import type { ByBasis } from "./basis";
 
 export type { Close, Section } from "./techVsSp500";
 
@@ -65,8 +66,8 @@ export interface SigmaPoint {
 export interface SigmaFund {
   ticker: string;
   name: string;
-  /** Per method, [date, σ] per day, oldest first. */
-  series: Record<SigmaMethod, Section<[string, number][]>>;
+  /** Per basis (US-396) and method, [date, σ] per day, oldest first. */
+  series: ByBasis<Record<SigmaMethod, Section<[string, number][]>>>;
 }
 
 export interface SigmaPageData {
@@ -233,10 +234,6 @@ export const SIGMA_FORMULA = `σ move = today's daily return ÷ the sample stand
 export const SIGMA_RETURNS = `A daily return is the change from one stored close to the next. A day with no stored close is skipped, never filled, so a series starts ${
   SIGMA_WINDOW + 1
 } trading days after its first close. A ${SIGMA_WINDOW}-day window whose returns never vary gives no value for the next day.`;
-
-/** US-395: the one basis sentence every free equity page shows. */
-export const SIGMA_BASIS =
-  "Closes are provider-adjusted (Yahoo Finance) as of the day the Fintekkers price service loaded them.";
 
 /** US-360: the method note's opening sentence for EWMA. */
 export const SIGMA_FORMULA_EWMA = `σ move = today's daily return ÷ an exponentially weighted volatility (EWMA, λ = ${EWMA_LAMBDA}) of the earlier daily returns (today excluded). It weights recent days more: each day back counts ${Math.round(

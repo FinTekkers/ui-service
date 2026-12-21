@@ -248,12 +248,12 @@ function utcDay(iso: string, end = false): Date {
   return new Date(end ? ms + 86_400_000 - 1000 : ms);
 }
 
-/** US-373: with `dateRange`, only the closes dated within it (inclusive). */
-export async function fetchClosesByTicker(
+/** The security id (UUID string) stored for an EXCH_TICKER, or null when
+ * none is. US-396: shared with $lib/server/price-series. */
+export async function securityIdByTicker(
   ticker: string,
-  apiKey: string,
-  dateRange?: CloseDateRange
-): Promise<Close[]> {
+  apiKey: string
+): Promise<string | null> {
   // An identifier filter means one security search, no issuer fan-out.
   const matches = await FetchSecurity(
     null,
@@ -264,15 +264,24 @@ export async function fetchClosesByTicker(
     undefined,
     apiKey
   );
-  const sec = matches.find((s) => s.uuidHex && s.uuidStr);
-  if (!sec) return [];
+  return matches.find((s) => s.uuidHex && s.uuidStr)?.uuidStr ?? null;
+}
+
+/** US-373: with `dateRange`, only the closes dated within it (inclusive). */
+export async function fetchClosesByTicker(
+  ticker: string,
+  apiKey: string,
+  dateRange?: CloseDateRange
+): Promise<Close[]> {
+  const securityId = await securityIdByTicker(ticker, apiKey);
+  if (!securityId) return [];
 
   const filter = new PositionFilter();
   // Same cast as /data/prices: the wrapper's addObjectFilter declares only
   // Identifier, but the runtime accepts a UUID for SECURITY_ID.
   filter.addObjectFilter(
     FieldProto.SECURITY_ID,
-    new UUID(UUID.fromString(sec.uuidStr!)) as unknown as Identifier
+    new UUID(UUID.fromString(securityId)) as unknown as Identifier
   );
 
   const now = new Date();

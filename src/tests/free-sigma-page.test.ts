@@ -29,16 +29,18 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  fetchClosesByTicker: vi.fn(),
+  fetchPriceSeries: vi.fn(),
   goto: vi.fn(),
   react: vi.fn(),
   relayout: vi.fn(),
   purge: vi.fn(),
 }));
 
-// The broker fetch itself (homepage-aapl-chart.test.ts covers its calls).
-vi.mock("$lib/server/closes", () => ({
-  fetchClosesByTicker: mocks.fetchClosesByTicker,
+// The GetPriceSeries read itself (price-series.test.ts covers its calls);
+// the per-request memo stays real.
+vi.mock("$lib/server/price-series", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("$lib/server/price-series")>()),
+  fetchPriceSeries: mocks.fetchPriceSeries,
 }));
 vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
 // Under Vitest, `svelte` resolves to its SSR build, whose onMount is a
@@ -62,11 +64,12 @@ vi.mock("plotly.js-dist", () => ({
 import type { Writable } from "svelte/store";
 import { page as appPage } from "$app/stores";
 import { loadFreeSigma } from "$lib/server/free-sigma";
+import { loadFreeChop } from "$lib/server/free-chop";
+import { chopSummary, latestLabel, type ChopSection } from "$lib/free/chop";
 import { load } from "../routes/free/sigma-moves/+page.server";
 import Page from "../routes/free/sigma-moves/+page.svelte";
 import {
   SIGMA_BAND,
-  SIGMA_BASIS,
   SIGMA_FORMULA,
   SIGMA_FORMULA_EWMA,
   SIGMA_NOT_PROBABILITY_REASON,
@@ -74,10 +77,15 @@ import {
   SIGMA_TICKERS,
   SIGMA_WINDOW,
   dailyReturns,
+  sigmaLabel,
   sigmaSeries,
   type Close,
   type SigmaPageData,
 } from "$lib/free/sigma";
+import { seriesBasis, type ByBasis } from "$lib/free/basis";
+
+/** US-396's basis sentence the note shows by default. */
+const SIGMA_BASIS = seriesBasis("price");
 
 const SENTINEL = "sentinel-sigma-key";
 
@@ -153,10 +161,13 @@ function atUrl(search = ""): void {
   page.set({ url: new URL(`http://localhost${ROUTE}${search}`) });
 }
 
+/** Both bases of each ticker; total defaults to the price series. */
 const byTicker =
-  (map: Record<string, Close[]>) =>
-  async (ticker: string): Promise<Close[]> =>
-    map[ticker] ?? [];
+  (map: Record<string, Close[]>, total: Record<string, Close[]> = map) =>
+  async (ticker: string): Promise<ByBasis<Close[]>> => ({
+    price: map[ticker] ?? [],
+    total: total[ticker] ?? [],
+  });
 
 const FIXTURE = { SPY, TQQQ };
 
@@ -194,16 +205,16 @@ afterEach(() => {
 describe("load", () => {
   test("the route reads each SIGMA_TICKERS fund with FT_HOMEPAGE_API_KEY through the broker fetch only", async () => {
     process.env.FT_HOMEPAGE_API_KEY = ` ${SENTINEL} `;
-    mocks.fetchClosesByTicker.mockImplementation(byTicker(FIXTURE));
+    mocks.fetchPriceSeries.mockImplementation(byTicker(FIXTURE));
     const data = await load();
-    expect(mocks.fetchClosesByTicker.mock.calls).toEqual(
-      SIGMA_TICKERS.map((t) => [t.ticker, SENTINEL])
+    expect(mocks.fetchPriceSeries.mock.calls).toEqual(
+      SIGMA_TICKERS.map((t) => [t.ticker, SENTINEL, undefined])
     );
     expect(data.funds.map((f) => f.ticker)).toEqual(
       SIGMA_TICKERS.map((t) => t.ticker)
     );
     for (const f of data.funds) {
-      const window = f.series["100d"];
+      const window = f.series.price["100d"];
       expect(window.ok).toBe(true);
       if (!window.ok) continue;
       // 2,400 returns: the first σ is on return 101, day 101.
@@ -218,7 +229,7 @@ describe("load", () => {
           Math.round(p.sigma * 1e4) / 1e4 || 0,
         ])
       );
-      const ewma = f.series.ewma;
+      const ewma = f.series.price.ewma;
       expect(ewma.ok).toBe(true);
       if (!ewma.ok) continue;
       expect(ewma.data).toHaveLength(2300);
@@ -249,10 +260,11 @@ describe("load", () => {
     async (_n, run, message) => {
       const data = await run();
       for (const f of data.funds) {
-        expect(f.series).toEqual({
+        expect(f.series.price).toEqual({
           ewma: { ok: false, message },
           "100d": { ok: false, message },
         });
+        expect(f.series.total).toEqual(f.series.price);
       }
     }
   );
@@ -274,12 +286,13 @@ describe("load", () => {
     async (_n, tqqq, message) => {
       const data = await loaded({ SPY, TQQQ: tqqq });
       const [spy, t] = data.funds;
-      expect(spy.series.ewma.ok).toBe(true);
-      expect(spy.series["100d"].ok).toBe(true);
-      expect(t.series).toEqual({
+      expect(spy.series.price.ewma.ok).toBe(true);
+      expect(spy.series.price["100d"].ok).toBe(true);
+      expect(t.series.price).toEqual({
         ewma: { ok: false, message },
         "100d": { ok: false, message },
       });
+      expect(t.series.total).toEqual(t.series.price);
     }
   );
 
@@ -290,26 +303,26 @@ describe("load", () => {
     }
     const data = await loaded({ SPY, TQQQ: steady });
     const t = data.funds[1];
-    expect(t.series["100d"]).toEqual({
+    expect(t.series.price["100d"]).toEqual({
       ok: false,
       message: "Unavailable: TQQQ's stored closes never vary over 100 days.",
     });
-    expect(t.series.ewma.ok).toBe(true);
-    if (!t.series.ewma.ok) return;
+    expect(t.series.price.ewma.ok).toBe(true);
+    if (!t.series.price.ewma.ok) return;
     // The seed is only rounding, so the first point is return 102: the
     // first update makes the variance 0.06 × 0.01², and 1 ÷ √0.06 = 4.0825.
-    expect(t.series.ewma.data[0]).toEqual([day(102), 4.0825]);
+    expect(t.series.price.ewma.data[0]).toEqual([day(102), 4.0825]);
   });
 
   test("a throw for one fund leaves the other", async () => {
     const data = await loadFreeSigma(SENTINEL, async (ticker) => {
       if (ticker === "TQQQ") throw new Error("deadline exceeded");
-      return SPY;
+      return { price: SPY, total: SPY };
     });
-    expect(data.funds[0].series["100d"].ok).toBe(true);
+    expect(data.funds[0].series.price["100d"].ok).toBe(true);
     const message =
       "Unavailable: the price service could not be read (deadline exceeded).";
-    expect(data.funds[1].series).toEqual({
+    expect(data.funds[1].series.price).toEqual({
       ewma: { ok: false, message },
       "100d": { ok: false, message },
     });
@@ -379,12 +392,12 @@ describe("page: funds, band and method (metric 3)", () => {
         "true"
       );
       const region = screen.getByRole("region", {
-        name: `${name} (${ticker})`,
+        name: `${name} (${ticker}) — price`,
       });
       const plot = within(region).getByRole("img");
       expect(plot).toHaveAttribute(
         "aria-label",
-        expect.stringContaining(`${ticker} daily σ moves, 1Y`)
+        expect.stringContaining(`${ticker} price: daily σ moves, 1Y`)
       );
       await waitFor(() => expect(mocks.react).toHaveBeenCalled());
       const { traces, layout } = lastPlot();
@@ -415,7 +428,7 @@ describe("page: funds, band and method (metric 3)", () => {
     expect(note).toHaveTextContent(`starts ${SIGMA_WINDOW + 1} trading days`);
     expect(screen.getByText(SIGMA_BASIS).tagName).toBe("P");
     expect(note).toHaveTextContent(
-      "Closes are provider-adjusted (Yahoo Finance) as of the day the Fintekkers price service loaded them."
+      "Series: price from the Fintekkers valuation service: daily closes adjusted for splits, with no dividends."
     );
     expect(note).toHaveTextContent(
       "σ compares a day with the previous 100 trading days. It is not a probability: market returns have fat tails, so moves beyond ±3σ happen far more often than a normal distribution predicts."
@@ -423,7 +436,7 @@ describe("page: funds, band and method (metric 3)", () => {
     expect(note.textContent).not.toMatch(/not adjusted for dividends/i);
     expect(note.textContent).not.toMatch(/price change only/i);
     expect(
-      (container.textContent ?? "").match(/provider-adjusted/g)
+      (container.textContent ?? "").match(/Fintekkers valuation service/g)
     ).toHaveLength(1);
     expect(container.innerHTML).not.toContain(SENTINEL);
   });
@@ -433,13 +446,15 @@ describe("page: funds, band and method (metric 3)", () => {
     await waitFor(() => expect(mocks.react).toHaveBeenCalled());
     expect(
       within(
-        screen.getByRole("region", { name: "SPDR S&P 500 ETF Trust (SPY)" })
+        screen.getByRole("region", {
+          name: /^SPDR S&P 500 ETF Trust \(SPY\) — /,
+        })
       ).getByRole("img")
     ).toBeInTheDocument();
 
     await fireEvent.click(screen.getByRole("button", { name: "TQQQ" }));
     const region = screen.getByRole("region", {
-      name: "ProShares UltraPro QQQ (TQQQ)",
+      name: /^ProShares UltraPro QQQ \(TQQQ\) — /,
     });
     expect(
       within(region).getByText("Unavailable: no closes are stored for TQQQ.")
@@ -454,7 +469,9 @@ describe("page: funds, band and method (metric 3)", () => {
       await fireEvent.click(screen.getByRole("button", { name: ticker }));
       expect(
         within(
-          screen.getByRole("region", { name: `${name} (${ticker})` })
+          screen.getByRole("region", {
+            name: `${name} (${ticker}) — price`,
+          })
         ).getByText("Unavailable: price data is not configured on this server.")
       ).toBeInTheDocument();
     }
@@ -567,10 +584,10 @@ describe("US-360: the method toggle (metric 3)", () => {
     const data = await loaded();
     const message =
       "Unavailable: SPY's stored closes never vary over 100 days.";
-    data.funds[0].series.ewma = { ok: false, message };
+    data.funds[0].series.price.ewma = { ok: false, message };
     renderPage(data);
     const region = screen.getByRole("region", {
-      name: "SPDR S&P 500 ETF Trust (SPY)",
+      name: /^SPDR S&P 500 ETF Trust \(SPY\) — /,
     });
     expect(within(region).getByText(message)).toBeInTheDocument();
     expect(within(region).queryByRole("img")).toBeNull();
@@ -594,7 +611,9 @@ describe("US-360: the method toggle (metric 3)", () => {
       await waitFor(() =>
         expect(
           within(
-            screen.getByRole("region", { name: "SPDR S&P 500 ETF Trust (SPY)" })
+            screen.getByRole("region", {
+              name: /^SPDR S&P 500 ETF Trust \(SPY\) — /,
+            })
           ).getByText(message)
         ).toBeInTheDocument()
       );
@@ -677,5 +696,132 @@ describe("own design: no third-party branding (guardrail 1)", () => {
     expect(container.querySelectorAll("img, picture, svg, image")).toHaveLength(
       0
     );
+  });
+});
+
+// US-396 metric 2: one Price / Total return toggle switches the σ chart,
+// the summary and the chop panel together; metric 4; guardrail 1.
+describe("US-396 basis toggle", () => {
+  // Total return: the last day's close is 5% higher (dividends reinvested),
+  // so its latest return, σ and week differ from price.
+  const SPY_TOTAL = SPY.map((c, i) =>
+    i === SPY.length - 1 ? { ...c, close: c.close * 1.05 } : c
+  );
+  const TOTAL = { SPY: SPY_TOTAL, TQQQ };
+
+  async function both(): Promise<
+    SigmaPageData & { chop: ByBasis<ChopSection> }
+  > {
+    const fetch = byTicker(FIXTURE, TOTAL);
+    const [sigma, chop] = await Promise.all([
+      loadFreeSigma(SENTINEL, fetch),
+      loadFreeChop(SENTINEL, fetch),
+    ]);
+    return { ...sigma, chop };
+  }
+
+  const totalButton = () =>
+    within(screen.getByRole("group", { name: "Show" })).getByRole("button", {
+      name: "Total return",
+    });
+
+  /** The latest σ of `basis`'s EWMA series, as the summary writes it. */
+  function latestSigma(data: SigmaPageData, basis: "price" | "total"): string {
+    const ewma = data.funds[0].series[basis].ewma;
+    if (!ewma.ok) throw new Error("expected data");
+    return `Latest: ${sigmaLabel(ewma.data.at(-1)?.[1] ?? NaN)} on`;
+  }
+
+  function chopLatest(chop: ChopSection): string {
+    if (!chop.ok) throw new Error("expected data");
+    const latest = chopSummary(chop.data.weeks).latest;
+    if (!latest) throw new Error("expected a latest week");
+    return latestLabel(latest);
+  }
+
+  test("the route reads each fund once, both bases in one read", async () => {
+    process.env.FT_HOMEPAGE_API_KEY = SENTINEL;
+    mocks.fetchPriceSeries.mockImplementation(byTicker(FIXTURE, TOTAL));
+    const data = await load();
+    expect(mocks.fetchPriceSeries.mock.calls).toEqual(
+      SIGMA_TICKERS.map((t) => [t.ticker, SENTINEL, undefined])
+    );
+    expect(data.chop.price.ok && data.chop.total.ok).toBe(true);
+    expect(latestSigma(data, "total")).not.toBe(latestSigma(data, "price"));
+  });
+
+  test("one click switches the σ chart, the summary, the chop panel and every label", async () => {
+    const data = await both();
+    expect(chopLatest(data.chop.total)).not.toBe(chopLatest(data.chop.price));
+    render(Page, { props: { data } });
+    const sigmaBasis = screen.getByTestId("sigma-spy-basis");
+    const chopBasis = screen.getByTestId("chop-basis");
+    expect(sigmaBasis).toHaveTextContent("— price");
+    expect(chopBasis).toHaveTextContent("— price");
+    expect(screen.getByTestId("sigma-summary")).toHaveTextContent(
+      latestSigma(data, "price")
+    );
+    expect(screen.getByTestId("chop-latest")).toHaveTextContent(
+      chopLatest(data.chop.price)
+    );
+
+    await fireEvent.click(totalButton());
+
+    expect(totalButton()).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("sigma-spy-basis")).toHaveTextContent(
+      "— total return"
+    );
+    expect(screen.getByTestId("chop-basis")).toHaveTextContent(
+      "— total return"
+    );
+    expect(screen.getByTestId("sigma-summary")).toHaveTextContent(
+      latestSigma(data, "total")
+    );
+    expect(screen.getByTestId("chop-latest")).toHaveTextContent(
+      chopLatest(data.chop.total)
+    );
+    expect(screen.getByTestId("sigma-spy-plot")).toHaveAttribute(
+      "aria-label",
+      expect.stringContaining("SPY total return: daily σ moves")
+    );
+    expect(screen.getByTestId("chop-spy-plot")).toHaveAttribute(
+      "aria-label",
+      expect.stringContaining("SPY total return: weeks with")
+    );
+    expect(screen.getByTestId("sigma-note")).toHaveTextContent(
+      seriesBasis("total")
+    );
+    expect(screen.getByTestId("chop-note")).toHaveTextContent(
+      seriesBasis("total")
+    );
+    expect(document.body.textContent).not.toMatch(/— price/);
+    expect(document.body.textContent).not.toContain(seriesBasis("price"));
+  });
+
+  test("metric 4: no LM-493 footnote on either basis", async () => {
+    render(Page, { props: { data: await both() } });
+    expect(screen.queryByText(/LM-493/)).toBeNull();
+    await fireEvent.click(totalButton());
+    expect(screen.queryByText(/LM-493/)).toBeNull();
+  });
+
+  test("guardrail 1: total unavailable shows its reason in both panels, never price", async () => {
+    const data = await both();
+    const message = "Unavailable: no closes are stored for SPY.";
+    const failed = { ok: false as const, message };
+    data.funds[0].series.total = { ewma: failed, "100d": failed };
+    data.chop.total = failed;
+    render(Page, { props: { data } });
+    await fireEvent.click(totalButton());
+    const sigma = screen.getByRole("region", {
+      name: /^SPDR S&P 500 ETF Trust \(SPY\) — total return/,
+    });
+    expect(within(sigma).getByText(message)).toBeInTheDocument();
+    expect(within(sigma).queryByRole("img")).toBeNull();
+    const chop = screen.getByTestId("chop-panel");
+    expect(within(chop).getByText(message)).toBeInTheDocument();
+    expect(within(chop).queryByRole("img")).toBeNull();
+    expect(screen.queryByTestId("sigma-summary")).toBeNull();
+    expect(screen.queryByTestId("chop-latest")).toBeNull();
   });
 });

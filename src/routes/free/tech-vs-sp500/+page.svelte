@@ -3,13 +3,21 @@
      inside the Free data explorer shell (../+layout.svelte). The server load
      (./+page.server.ts) reads the closes through the broker and computes
      the series, troughs and 'worst since' date; every figure is text here,
-     and the two panels draw it with Plotly. -->
+     and the two panels draw it with Plotly. US-396: the series come from
+     Security.GetPriceSeries in both bases; one Price / Total return toggle
+     picks the basis for every figure and panel together. -->
 <script lang="ts">
   import DrawdownPanel from "../../../components/free/tech/DrawdownPanel.svelte";
+  import BasisToggle from "../../../components/free/BasisToggle.svelte";
+  import {
+    DEFAULT_BASIS,
+    seriesBasis,
+    type ByBasis,
+    type PriceBasis,
+  } from "$lib/free/basis";
   import { dateLabel } from "$lib/free/etf";
   import {
     SINCE_2004,
-    TECH_VS_SP500_BASIS,
     TECH_VS_SP500_FORMULA,
     TECH_VS_SP500_SESSIONS,
     TECH_VS_SP500_SOURCE,
@@ -17,7 +25,10 @@
     type TechVsSp500PageData,
   } from "$lib/free/techVsSp500";
 
-  export let data: TechVsSp500PageData;
+  export let data: ByBasis<TechVsSp500PageData>;
+
+  let basis: PriceBasis = DEFAULT_BASIS;
+  $: view = data[basis];
 </script>
 
 <svelte:head>
@@ -37,37 +48,45 @@
     close over the past 252 trading sessions, about a year. 0% means tech is at
     a 52-week high relative to the S&P 500.
   </p>
-  {#if data.ok}
+  <BasisToggle bind:basis />
+  {#if view.ok}
     <p class="headline" data-testid="tech-headline">
-      {#if data.data.latest.dd === 0}
-        On {dateLabel(data.data.latest.date)} the XLK ÷ SPY ratio was at a 52-week
+      {#if view.data.latest.dd === 0}
+        On {dateLabel(view.data.latest.date)} the XLK ÷ SPY ratio was at a 52-week
         relative high.
-      {:else if data.data.worstSince}
-        On {dateLabel(data.data.latest.date)} the XLK ÷ SPY ratio was {percentLabel(
-          data.data.latest.dd
-        )} from its 52-week high: worst since {dateLabel(data.data.worstSince)}.
+      {:else if view.data.worstSince}
+        On {dateLabel(view.data.latest.date)} the XLK ÷ SPY ratio was {percentLabel(
+          view.data.latest.dd
+        )} from its 52-week high: worst since {dateLabel(view.data.worstSince)}.
       {:else}
-        On {dateLabel(data.data.latest.date)} the XLK ÷ SPY ratio was {percentLabel(
-          data.data.latest.dd
+        On {dateLabel(view.data.latest.date)} the XLK ÷ SPY ratio was {percentLabel(
+          view.data.latest.dd
         )} from its 52-week high: the deepest on record.
       {/if}
     </p>
     <p class="latest" data-testid="tech-latest">
-      Latest: {percentLabel(data.data.latest.dd)} on {dateLabel(
-        data.data.latest.date
+      Latest: {percentLabel(view.data.latest.dd)} on {dateLabel(
+        view.data.latest.date
       )}
     </p>
   {:else}
-    <p class="status">{data.message}</p>
+    <p class="status">{view.message}</p>
   {/if}
 </article>
 
 <!-- 2. Full history, 3. Since 2004 -->
-<DrawdownPanel id="tech-full" title="Full history" {data} dtick={10} />
+<DrawdownPanel
+  id="tech-full"
+  title="Full history"
+  data={view}
+  {basis}
+  dtick={10}
+/>
 <DrawdownPanel
   id="tech-2004"
   title="Since 2004"
-  {data}
+  data={view}
+  {basis}
   from={SINCE_2004}
   dtick={5}
 />
@@ -75,11 +94,11 @@
 <!-- 4. Troughs, as the charts annotate them -->
 <section aria-labelledby="tech-troughs-title" class="card block">
   <h2 id="tech-troughs-title" class="panel-title">Episodes deeper than 10%</h2>
-  {#if !data.ok}
-    <p class="status">{data.message}</p>
-  {:else if data.data.troughs.length}
+  {#if !view.ok}
+    <p class="status">{view.message}</p>
+  {:else if view.data.troughs.length}
     <ol class="troughs" data-testid="tech-troughs">
-      {#each data.data.troughs as t}
+      {#each view.data.troughs as t}
         <li>
           <span>{dateLabel(t.date)}</span>
           <span class="value">{percentLabel(t.dd)}</span>
@@ -96,7 +115,7 @@
   <h2 id="tech-note-title" class="panel-title">Source and method</h2>
   <div class="note" data-testid="tech-note">
     <p>{TECH_VS_SP500_FORMULA}</p>
-    <p>{TECH_VS_SP500_BASIS}</p>
+    <p>{seriesBasis(basis)}</p>
     <p>{TECH_VS_SP500_SESSIONS}</p>
     <p>{TECH_VS_SP500_SOURCE}</p>
   </div>

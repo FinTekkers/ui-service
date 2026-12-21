@@ -5,7 +5,8 @@
      page's selected range (US-379), preset or custom (US-382): the chart's
      window, so an unavailable
      load or range shows the same message as the chart above. No return
-     maths here: see $lib/free/returns. -->
+     maths here: see $lib/free/returns. US-396: `data` is the page basis's
+     section; `basis` names it in the title, chart label and caption. -->
 <script lang="ts">
   import PlotlyChart from "../PlotlyChart.svelte";
   import {
@@ -32,12 +33,14 @@
     histogramIntro,
     returnSummary,
   } from "$lib/free/returns";
+  import { basisLabel, type PriceBasis } from "$lib/free/basis";
 
   export let data: BtcVsSpyPageData;
   /** The page's selected window: the histogram counts the chart's days. */
   export let dateWindow: DateWindow;
   /** The window's name, windowLabel: "3Y", or its dates when custom. */
   export let label: string;
+  export let basis: PriceBasis;
 
   $: aligned = data.ok
     ? data.data.rows.map(
@@ -64,7 +67,9 @@
     : [];
   $: chartLabel =
     readings && hist
-      ? `Buy-to-today returns of ${SPY_TICKER} and ${BTC_TICKER}: ${
+      ? `Buy-to-today returns (${basisLabel(
+          basis
+        )}) of ${SPY_TICKER} and ${BTC_TICKER}: ${
           readings.dates.length
         } US business days in the ${label} range, ${dateLabel(
           readings.dates[0]
@@ -81,7 +86,11 @@
   class="panel"
   data-testid="btc-hist-card"
 >
-  <h2 id="btc-hist-title" class="panel-title">{HISTOGRAM_TITLE}</h2>
+  <h2 id="btc-hist-title" class="panel-title">
+    {HISTOGRAM_TITLE}
+    <span class="basis" data-testid="btc-hist-basis">— {basisLabel(basis)}</span
+    >
+  </h2>
   <p class="intro">{histogramIntro(label)}</p>
   {#if !result.ok}
     <p class="status" data-testid="btc-hist-unavailable">{result.message}</p>
@@ -102,7 +111,9 @@
     </ul>
     <PlotlyChart {spec} label={chartLabel} testid="btc-spy-hist-plot" />
     <p class="caption" data-testid="btc-hist-caption">
-      {histogramCaption(dateLabel(readings.latest), label)}
+      {histogramCaption(dateLabel(readings.latest), label)} Basis: {basisLabel(
+        basis
+      )}.
     </p>
 
     <ul class="cards">
@@ -134,6 +145,10 @@
 </section>
 
 <style>
+  /* US-396: the basis shown, after the title, as the design canvas has it */
+  .basis {
+    color: var(--accent);
+  }
   .panel {
     background: #ffffff;
     border: 1px solid var(--line);

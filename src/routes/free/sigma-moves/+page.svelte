@@ -5,19 +5,28 @@
      closes through the broker and computes each fund's [date, σ] series;
      the fund and range buttons only pick from it. US-360: the server sends
      one series per method (EWMA by default, or the trailing 100 days); the
-     method buttons pick one and keep it in ?method=100d. No σ maths here. -->
+     method buttons pick one and keep it in ?method=100d. No σ maths here.
+     US-396: the series come from Security.GetPriceSeries in both bases;
+     one Price / Total return toggle picks the basis for the σ chart and
+     the chop panel together. -->
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/stores";
   import SigmaPanel from "../../../components/free/sigma/SigmaPanel.svelte";
   import ChopPanel from "../../../components/free/sigma/ChopPanel.svelte";
+  import BasisToggle from "../../../components/free/BasisToggle.svelte";
   import type { ChopSection } from "$lib/free/chop";
+  import {
+    DEFAULT_BASIS,
+    seriesBasis,
+    type ByBasis,
+    type PriceBasis,
+  } from "$lib/free/basis";
   import { dateLabel } from "$lib/free/etf";
   import {
     DEFAULT_METHOD,
     DEFAULT_RANGE,
     SIGMA_BAND,
-    SIGMA_BASIS,
     SIGMA_COMPARES,
     SIGMA_FORMULA,
     SIGMA_FORMULA_EWMA,
@@ -39,15 +48,17 @@
     type SigmaRange,
   } from "$lib/free/sigma";
 
-  // US-367: the chop panel's section; the route's load always sets it.
-  export let data: SigmaPageData & { chop?: ChopSection };
+  // US-367: the chop panel's sections; the route's load always sets them.
+  export let data: SigmaPageData & { chop?: ByBasis<ChopSection> };
 
   let ticker = data.funds[0]?.ticker ?? "";
   let range: SigmaRange = DEFAULT_RANGE;
+  // US-396: the one basis both charts show.
+  let basis: PriceBasis = DEFAULT_BASIS;
 
   $: method = parseMethod($page.url.searchParams.get("method"));
   $: fund = data.funds.find((f) => f.ticker === ticker) ?? data.funds[0];
-  $: series = fund?.series[method];
+  $: series = fund?.series[basis][method];
   $: all = series?.ok
     ? series.data.map(([date, sigma]): SigmaPoint => ({ date, sigma }))
     : [];
@@ -115,6 +126,7 @@
       {/each}
     </div>
   </div>
+  <BasisToggle bind:basis />
 
   {#if series && !series.ok}
     <p class="status">{series.message}</p>
@@ -129,12 +141,12 @@
 
 <!-- 2. The selected fund's chart and its largest moves -->
 {#if fund && series}
-  <SigmaPanel {fund} {series} {range} {points} {outliers} />
+  <SigmaPanel {fund} {basis} {series} {range} {points} {outliers} />
 {/if}
 
 <!-- US-367: how choppy the market is, SPY only; US-369: its own range -->
 {#if data.chop}
-  <ChopPanel chop={data.chop} />
+  <ChopPanel chop={data.chop[basis]} {basis} />
 {/if}
 
 <!-- 3. Method note -->
@@ -148,7 +160,7 @@
       <p>{SIGMA_FORMULA}</p>
     {/if}
     <p>{SIGMA_RETURNS}</p>
-    <p>{SIGMA_BASIS}</p>
+    <p>{seriesBasis(basis)}</p>
     <p>{SIGMA_COMPARES[method]} {SIGMA_NOT_PROBABILITY_REASON}</p>
   </div>
 </section>

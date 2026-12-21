@@ -49,6 +49,11 @@
  * US-382: /free/btc-vs-spy's date-range slider: a shared ?from=&to= link
  * opens on its window and survives a reload, the keyboard moves each handle
  * without crossing, and moving one rewrites the URL with no request.
+ *
+ * US-396: /free/btc-vs-spy, /free/tech-vs-sp500 and /free/sigma-moves each
+ * have one Price / Total return toggle; a click switches every title and
+ * note to total return (the chop panel too), keeps the btc date range, and
+ * a reload opens on price again.
  */
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { spawn } from "child_process";
@@ -64,6 +69,7 @@ import { SOMA_PAGE_SIZE } from "../../src/lib/free/soma";
 import { NEXT_COUPON_NOTE } from "../../src/lib/free/tips";
 import { CRWV_ISIN, PRICE_ERROR } from "../../src/lib/free/corporateBond";
 import { HISTOGRAM_TITLE } from "../../src/lib/free/returns";
+import { seriesBasis } from "../../src/lib/free/basis";
 import { BROKER_URL, ledgerHasIsin } from "../../src/tests/probe-cleanup";
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -1629,8 +1635,9 @@ test.describe("US-341 /free/sigma-moves", () => {
     }
   });
 
-  // US-359: the Method note says the closes are dividend-adjusted and that σ
-  // is not a probability. The note renders whatever the host data holds.
+  // US-359: the Method note states the series' basis (US-396: the price
+  // basis by default) and that σ is not a probability. The note renders
+  // whatever the host data holds.
   // US-360: the "previous 100 trading days" clause is the 100-day method's,
   // so this reads ?method=100d; the toggle journey checks the EWMA default.
   test("US-359 /free/sigma-moves: the Method note's price basis and σ caveat, and on reload", async ({
@@ -1644,8 +1651,9 @@ test.describe("US-341 /free/sigma-moves", () => {
       }
       const note = page.getByRole("region", { name: "Method" });
       await expect(note, `${pass}: price basis`).toContainText(
-        "Closes are provider-adjusted (Yahoo Finance) as of the day the Fintekkers price service loaded them."
+        seriesBasis("price")
       );
+      await expect(note, `${pass}: LM-493 gone`).not.toContainText("LM-493");
       await expect(note, `${pass}: not a probability`).toContainText(
         "σ compares a day with the previous 100 trading days. It is not a probability: market returns have fat tails, so moves beyond ±3σ happen far more often than a normal distribution predicts."
       );
@@ -2700,5 +2708,157 @@ test.describe("US-354 /free/corporate-bond/crwv-2030", () => {
     } finally {
       server.kill();
     }
+  });
+});
+
+test.describe("US-396 basis toggle", () => {
+  /** The page's one Price / Total return toggle, found by role. */
+  const totalButton = (page: Page) =>
+    page
+      .getByRole("group", { name: "Show", exact: true })
+      .getByRole("button", { name: "Total return", exact: true });
+  const priceButton = (page: Page) =>
+    page
+      .getByRole("group", { name: "Show", exact: true })
+      .getByRole("button", { name: "Price", exact: true });
+
+  /** Opens `url` hydrated, so the toggle works. */
+  async function open(page: Page, url: string): Promise<void> {
+    const response = await page.goto(url);
+    expect(response?.status()).toBe(200);
+    await page.waitForLoadState("networkidle");
+    await expect(priceButton(page)).toHaveAttribute("aria-pressed", "true");
+  }
+
+  /** Reload: the toggle is not in the URL, so the page is back on price. */
+  async function expectReloadOnPrice(page: Page, method: Locator) {
+    expect((await page.reload())?.status()).toBe(200);
+    await page.waitForLoadState("networkidle");
+    await expect(priceButton(page)).toHaveAttribute("aria-pressed", "true");
+    await expect(totalButton(page)).toHaveAttribute("aria-pressed", "false");
+    await expect(method).toContainText(seriesBasis("price"));
+  }
+
+  test("/free/btc-vs-spy: Total return switches the chart, histogram and Method; reload is price", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await open(page, "/free/btc-vs-spy");
+    const chart = page.locator(
+      '.ft-free :is(article[aria-labelledby="btc-title"], section[aria-labelledby="btc-chart-title"])'
+    );
+    const branch = await plotBranch(chart);
+    test.info().annotations.push({ type: "branch", description: branch });
+    const method = page.getByRole("region", { name: "Method" });
+    await expect(method).toContainText(seriesBasis("price"));
+
+    await totalButton(page).click();
+    await expect(totalButton(page)).toHaveAttribute("aria-pressed", "true");
+    await expect(method).toContainText(seriesBasis("total"));
+    await expect(method).not.toContainText(seriesBasis("price"));
+    expect(await plotBranch(chart)).toBe(branch);
+    if (branch === "plot") {
+      await expect(
+        page.getByRole("heading", { name: /^Cumulative return, / })
+      ).toHaveText(/— total return$/);
+      await expect(
+        page.getByRole("list", { name: "Legend", exact: true })
+      ).toContainText("SPY total return");
+      await expect(
+        page.getByRole("region", { name: HISTOGRAM_TITLE })
+      ).toContainText("— total return");
+    }
+    await expect(page.getByText(/LM-493/)).toHaveCount(0);
+
+    await expectReloadOnPrice(page, method);
+  });
+
+  test("/free/btc-vs-spy: Total return keeps a ?from=&to= range and its summary", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await open(page, "/free/btc-vs-spy");
+    const to = page.getByLabel("To", { exact: true });
+    test.skip(
+      (await to.count()) === 0,
+      "the page is Unavailable: no BTCUSD or SPY series on this host (Vitest covers the range)"
+    );
+    const url = `/free/btc-vs-spy?from=2020-03-02&to=${await to.inputValue()}`;
+    await open(page, url);
+    const summary = page.getByTestId("btc-vs-spy-summary");
+    await expect(summary).toHaveText(/^Mar 2, 2020 – /);
+    const before = await summary.textContent();
+    const search = new URL(page.url()).search;
+
+    await totalButton(page).click();
+    await expect(totalButton(page)).toHaveAttribute("aria-pressed", "true");
+    expect(new URL(page.url()).search).toBe(search);
+    // The same window, named the same; its figures are total return's.
+    await expect(summary).toHaveText(/^Mar 2, 2020 – /);
+    expect((before ?? "").split(":")[0]).toBe(
+      ((await summary.textContent()) ?? "").split(":")[0]
+    );
+  });
+
+  test("/free/tech-vs-sp500: Total return switches both panels and the note; reload is price", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await open(page, "/free/tech-vs-sp500");
+    const panels = ["Full history", "Since 2004"].map((name) =>
+      page.getByRole("region", { name })
+    );
+    const branches: string[] = [];
+    for (const panel of panels) branches.push(await plotBranch(panel));
+    test.info().annotations.push({
+      type: "branch",
+      description: branches.join(","),
+    });
+    const method = page.getByRole("region", { name: "Source and method" });
+
+    await totalButton(page).click();
+    await expect(totalButton(page)).toHaveAttribute("aria-pressed", "true");
+    for (const panel of panels) {
+      await expect(panel.getByRole("heading")).toHaveText(/— total return$/);
+    }
+    await expect(method).toContainText(seriesBasis("total"));
+    await expect(method).not.toContainText(seriesBasis("price"));
+    await expect(page.getByText(/LM-493/)).toHaveCount(0);
+
+    await expectReloadOnPrice(page, method);
+  });
+
+  test("/free/sigma-moves: one click switches the σ chart and the chop panel; reload is price", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await open(page, "/free/sigma-moves");
+    const sigma = page.getByRole("region", {
+      name: "SPDR S&P 500 ETF Trust (SPY)",
+    });
+    const chop = page.getByRole("region", {
+      name: "How choppy is the market?",
+    });
+    const branches = [await plotBranch(sigma), await plotBranch(chop)];
+    test.info().annotations.push({
+      type: "branch",
+      description: branches.join(","),
+    });
+    const method = page.getByRole("region", { name: "Method" });
+
+    await totalButton(page).click();
+    await expect(totalButton(page)).toHaveAttribute("aria-pressed", "true");
+    await expect(sigma.getByRole("heading").first()).toHaveText(
+      /— total return$/
+    );
+    await expect(chop.getByTestId("chop-basis")).toHaveText("— total return");
+    await expect(chop.getByTestId("chop-note")).toContainText(
+      seriesBasis("total")
+    );
+    await expect(method).toContainText(seriesBasis("total"));
+    await expect(page.getByText(/LM-493/)).toHaveCount(0);
+
+    await expectReloadOnPrice(page, method);
+    await expect(chop.getByTestId("chop-basis")).toHaveText("— price");
   });
 });

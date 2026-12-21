@@ -6,7 +6,8 @@
  * chart's range) draws only that range's weeks; the Latest line and the three
  * cards show values from the series; a failed SPY read makes the panel
  * unavailable while the sigma chart still draws (TQQQ); the note renders
- * US-359's price-basis constant.
+ * the basis sentence (US-396: the page's Price / Total return toggle picks
+ * the panel's basis; free-sigma-page.test.ts covers the switch).
  */
 import {
   fireEvent,
@@ -20,15 +21,17 @@ import chopFixture from "./fixtures/chop-spy-adjusted-2026-11-28.json";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  fetchClosesByTicker: vi.fn(),
+  fetchPriceSeries: vi.fn(),
   goto: vi.fn(),
   react: vi.fn(),
   relayout: vi.fn(),
   purge: vi.fn(),
 }));
 
-vi.mock("$lib/server/closes", () => ({
-  fetchClosesByTicker: mocks.fetchClosesByTicker,
+// The GetPriceSeries read; the per-request memo stays real.
+vi.mock("$lib/server/price-series", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("$lib/server/price-series")>()),
+  fetchPriceSeries: mocks.fetchPriceSeries,
 }));
 vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
 // Under Vitest, `svelte` resolves to its SSR build, whose onMount is a
@@ -54,7 +57,8 @@ import { page as appPage } from "$app/stores";
 import { load } from "../routes/free/sigma-moves/+page.server";
 import Page from "../routes/free/sigma-moves/+page.svelte";
 import { dateLabel } from "$lib/free/etf";
-import { SIGMA_BASIS, type Close, type SigmaPageData } from "$lib/free/sigma";
+import type { Close, SigmaPageData } from "$lib/free/sigma";
+import { seriesBasis, type ByBasis } from "$lib/free/basis";
 import {
   CHOP_BEAR,
   CHOP_MOVE,
@@ -115,9 +119,25 @@ const okChop = (weeks = handWeeks()): ChopSection => ({
   data: { weeks, now: NOW } satisfies ChopData,
 });
 
-function renderPage(data: SigmaPageData & { chop?: ChopSection }) {
-  return render(Page, { props: { data } });
+/** One series as both bases. */
+const both = (closes: Close[]): ByBasis<Close[]> => ({
+  price: closes,
+  total: closes,
+});
+
+/** A single chop section is shown under both bases. */
+function renderPage(
+  data: SigmaPageData & { chop?: ChopSection | ByBasis<ChopSection> }
+) {
+  const chop =
+    data.chop && "ok" in data.chop
+      ? { price: data.chop, total: data.chop }
+      : data.chop;
+  return render(Page, { props: { data: { ...data, chop } } });
 }
+
+/** The chop panel's title, with any basis after it. */
+const CHOP_REGION = new RegExp(`^${CHOP_TITLE.replace(/[?]/g, "\\?")}`);
 
 /** The figure the chop chart's last Plotly.react call drew. */
 function chopPlot() {
@@ -150,24 +170,25 @@ afterEach(() => {
 describe("the route load (guardrails 1 and 2)", () => {
   test("SPY is read once for both the sigma chart and the panel; TQQQ once", async () => {
     process.env.FT_HOMEPAGE_API_KEY = SENTINEL;
-    mocks.fetchClosesByTicker.mockImplementation(async (t: string) =>
-      t === "SPY" ? SPY : TQQQ
+    mocks.fetchPriceSeries.mockImplementation(async (t: string) =>
+      both(t === "SPY" ? SPY : TQQQ)
     );
     const data = await load();
-    expect(mocks.fetchClosesByTicker.mock.calls).toEqual([
-      ["SPY", SENTINEL],
-      ["TQQQ", SENTINEL],
+    expect(mocks.fetchPriceSeries.mock.calls).toEqual([
+      ["SPY", SENTINEL, undefined],
+      ["TQQQ", SENTINEL, undefined],
     ]);
-    expect(data.chop.ok).toBe(true);
-    expect(data.funds.every((f) => f.series.ewma.ok)).toBe(true);
+    expect(data.chop.price.ok).toBe(true);
+    expect(data.chop.total.ok).toBe(true);
+    expect(data.funds.every((f) => f.series.price.ewma.ok)).toBe(true);
   });
 
   test("the browser gets weeks of [date, count, flag, return] and `now` only, no closes", async () => {
     process.env.FT_HOMEPAGE_API_KEY = SENTINEL;
-    mocks.fetchClosesByTicker.mockImplementation(async (t: string) =>
-      t === "SPY" ? SPY : TQQQ
+    mocks.fetchPriceSeries.mockImplementation(async (t: string) =>
+      both(t === "SPY" ? SPY : TQQQ)
     );
-    const { chop } = await load();
+    const chop = (await load()).chop.price;
     if (!chop.ok) throw new Error(chop.message);
     expect(Object.keys(chop.data)).toEqual(["weeks", "now"]);
     expect(Object.keys(chop.data.now)).toEqual(["high", "fall"]);
@@ -186,38 +207,39 @@ describe("the route load (guardrails 1 and 2)", () => {
   });
 
   test("an unset key makes the panel unavailable with the sigma chart's wording", async () => {
-    mocks.fetchClosesByTicker.mockResolvedValue(SPY);
-    const { chop } = await load();
+    mocks.fetchPriceSeries.mockResolvedValue(both(SPY));
+    const chop = (await load()).chop.price;
     expect(chop).toEqual({
       ok: false,
       message: "Unavailable: price data is not configured on this server.",
     });
-    expect(mocks.fetchClosesByTicker).not.toHaveBeenCalled();
+    expect(mocks.fetchPriceSeries).not.toHaveBeenCalled();
   });
 });
 
 describe("metric 3: a failed SPY read", () => {
   test("the panel is unavailable, SPY's sigma panel gives its reason, and TQQQ's sigma chart draws", async () => {
     process.env.FT_HOMEPAGE_API_KEY = SENTINEL;
-    mocks.fetchClosesByTicker.mockImplementation(async (t: string) => {
+    mocks.fetchPriceSeries.mockImplementation(async (t: string) => {
       if (t === "SPY") throw new Error("14 UNAVAILABLE: broker down");
-      return TQQQ;
+      return both(TQQQ);
     });
     const data = await load();
     const reason =
       "Unavailable: the price service could not be read (14 UNAVAILABLE: broker down).";
-    expect(data.chop).toEqual({ ok: false, message: reason });
+    expect(data.chop.price).toEqual({ ok: false, message: reason });
+    expect(data.chop.total).toEqual({ ok: false, message: reason });
     expect(data.funds.map((f) => f.ticker)).toEqual(["SPY", "TQQQ"]);
 
     renderPage(data);
-    const panel = screen.getByRole("region", { name: CHOP_TITLE });
+    const panel = screen.getByRole("region", { name: CHOP_REGION });
     expect(within(panel).getByText(reason)).toBeInTheDocument();
     expect(screen.queryByTestId("chop-latest")).toBeNull();
     expect(screen.queryByTestId("chop-cards")).toBeNull();
     expect(screen.queryByTestId("chop-spy-plot")).toBeNull();
 
     const spy = screen.getByRole("region", {
-      name: "SPDR S&P 500 ETF Trust (SPY)",
+      name: /^SPDR S&P 500 ETF Trust \(SPY\) — /,
     });
     expect(within(spy).getByText(reason)).toBeInTheDocument();
     // The panel sits below the sigma chart, outside its section.
@@ -228,7 +250,7 @@ describe("metric 3: a failed SPY read", () => {
 
     await fireEvent.click(screen.getByRole("button", { name: "TQQQ" }));
     const tqqq = screen.getByRole("region", {
-      name: "ProShares UltraPro QQQ (TQQQ)",
+      name: /^ProShares UltraPro QQQ \(TQQQ\) — /,
     });
     expect(within(tqqq).getByRole("img")).toHaveAttribute(
       "data-testid",
@@ -245,7 +267,7 @@ describe("metric 3: a failed SPY read", () => {
 
   test("with no chop section in the data, no panel is drawn", () => {
     renderPage({ funds: [] });
-    expect(screen.queryByRole("region", { name: CHOP_TITLE })).toBeNull();
+    expect(screen.queryByRole("region", { name: CHOP_REGION })).toBeNull();
   });
 });
 
@@ -304,17 +326,17 @@ describe("metric 3: the 1Y / 5Y / All switch", () => {
 describe("US-369 metric 1: the panel's own 1Y / 5Y / All buttons", () => {
   test("sit in the panel's header, default to All, and each shows its weeks", async () => {
     process.env.FT_HOMEPAGE_API_KEY = SENTINEL;
-    mocks.fetchClosesByTicker.mockImplementation(async (t: string) =>
-      t === "SPY" ? SPY : TQQQ
+    mocks.fetchPriceSeries.mockImplementation(async (t: string) =>
+      both(t === "SPY" ? SPY : TQQQ)
     );
-    const { chop } = await load();
+    const chop = (await load()).chop.price;
     if (!chop.ok) throw new Error(chop.message);
     const weeks = chop.data.weeks;
     // The panel alone: with the sigma chart too, Vitest hands the second
     // PlotlyChart's import() the real plotly.js-dist. Metric 2 covers both.
     renderPage({ funds: [], chop });
 
-    const panel = screen.getByRole("region", { name: CHOP_TITLE });
+    const panel = screen.getByRole("region", { name: CHOP_REGION });
     expect(panel.contains(chopGroup())).toBe(true);
     const buttons = within(chopGroup()).getAllByRole("button");
     expect(buttons.map((b) => b.textContent)).toEqual(["1Y", "5Y", "All"]);
@@ -375,12 +397,12 @@ describe("US-369 metric 2: the two range switches are independent", () => {
   // and buttons; the sigma chart from its Plotly.react calls.
   test("the sigma range leaves the panel unchanged, and the panel's range leaves the sigma chart unchanged", async () => {
     process.env.FT_HOMEPAGE_API_KEY = SENTINEL;
-    mocks.fetchClosesByTicker.mockImplementation(async (t: string) =>
-      t === "SPY" ? SPY : TQQQ
+    mocks.fetchPriceSeries.mockImplementation(async (t: string) =>
+      both(t === "SPY" ? SPY : TQQQ)
     );
     const data = await load();
-    if (!data.chop.ok) throw new Error(data.chop.message);
-    const weeks = data.chop.data.weeks;
+    if (!data.chop.price.ok) throw new Error(data.chop.price.message);
+    const weeks = data.chop.price.data.weeks;
     renderPage(data);
     const sigmaCalls = () =>
       mocks.react.mock.calls.filter(
@@ -514,12 +536,12 @@ describe("metric 4: the Latest line and the three cards", () => {
 });
 
 describe("guardrail 4: the method note's price basis", () => {
-  test("renders SIGMA_BASIS from its constant, under a heading without 'Method'", () => {
+  test("renders the basis sentence from seriesBasis, under a heading without 'Method'", () => {
     renderPage({ funds: [], chop: okChop() });
     const note = screen.getByTestId("chop-note");
-    expect(note).toHaveTextContent(SIGMA_BASIS);
+    expect(note).toHaveTextContent(seriesBasis("price"));
     expect(note).toHaveTextContent(
-      "Closes are provider-adjusted (Yahoo Finance) as of the day the Fintekkers price service loaded them."
+      "Series: price from the Fintekkers valuation service: daily closes adjusted for splits, with no dividends."
     );
     expect(note).toHaveTextContent("2.5% or more, up or down");
     expect(note).toHaveTextContent("trailing 13");

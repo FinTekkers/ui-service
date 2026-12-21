@@ -7,12 +7,23 @@
      kept in ?from=&to= (written with history.replaceState, so no load runs);
      the presets set the same window and clear those params.
      US-383: a "% return" / "$10k grows to" toggle redraws the chart as each
-     series' $10,000 from its own first close in the same window. -->
+     series' $10,000 from its own first close in the same window.
+     US-396: the series come from Security.GetPriceSeries in both bases. One
+     Price / Total return toggle picks the basis for both charts, every
+     legend, title and note; the window, scale and view stay as they are. -->
 <script lang="ts">
   import { page } from "$app/stores";
   import PlotlyChart from "../../../components/free/PlotlyChart.svelte";
   import DateRangeSlider from "../../../components/free/btc/DateRangeSlider.svelte";
   import ReturnHistogram from "../../../components/free/btc/ReturnHistogram.svelte";
+  import BasisToggle from "../../../components/free/BasisToggle.svelte";
+  import {
+    DEFAULT_BASIS,
+    basisLabel,
+    legendFor,
+    type ByBasis,
+    type PriceBasis,
+  } from "$lib/free/basis";
   import {
     BTC_COLOR,
     SPY_COLOR,
@@ -21,23 +32,20 @@
   } from "$lib/free/charts";
   import { dateLabel } from "$lib/free/etf";
   import {
-    BTC_LEGEND,
     BTC_TICKER,
-    BTC_VS_SPY_METHOD,
     BTC_VS_SPY_RANGES,
     BTC_VS_SPY_SCALES,
     BTC_VS_SPY_VIEWS,
     DEFAULT_RANGE,
-    GROWTH_NOTE,
     GROWTH_START,
     GROWTH_START_LABEL,
-    SPY_FOOTNOTE,
-    SPY_LEGEND,
     SPY_TICKER,
     dayLabel,
+    btcVsSpyMethod,
     defaultScale,
     growthEnd,
     growthHeadline,
+    growthNote,
     growthSeries,
     matchingPreset,
     parseWindow,
@@ -58,30 +66,37 @@
     type DateWindow,
   } from "$lib/free/btcVsSpy";
 
-  export let data: BtcVsSpyPageData;
+  export let data: ByBasis<BtcVsSpyPageData>;
+
+  // US-396: the basis every series, legend and title shows.
+  let basis: PriceBasis = DEFAULT_BASIS;
+  $: shown = data[basis];
 
   const toAligned = (rows: [string, number, number][]) =>
     rows.map(([date, btc, spy]): AlignedClose => ({ date, btc, spy }));
 
   // A shared link's ?from=&to= is read once, here, so the server render
   // shows the same window. A bad one opens the default view, with a note.
-  const asOf = data.ok ? data.data.asOf : "";
-  const loaded = data.ok ? toAligned(data.data.rows) : [];
+  // Both bases share the dates: the window comes from the default basis,
+  // or the other one when only it loaded.
+  const initial = data[DEFAULT_BASIS].ok ? data[DEFAULT_BASIS] : data.total;
+  const asOf = initial.ok ? initial.data.asOf : "";
+  const loaded = initial.ok ? toAligned(initial.data.rows) : [];
   const linked = parseWindow(
     $page.url.searchParams.get("from"),
     $page.url.searchParams.get("to"),
     loaded.map((p) => p.date)
   );
   let linkNote =
-    data.ok &&
+    initial.ok &&
     !linked &&
     ($page.url.searchParams.has("from") || $page.url.searchParams.has("to"));
 
   // An unavailable load has no window: nothing below reads it.
   let dateWindow: DateWindow =
     linked ??
-    (data.ok ? presetWindow(asOf, DEFAULT_RANGE) : { from: "", to: "" });
-  let scale: BtcVsSpyScale = data.ok ? scaleFor(dateWindow, loaded) : "log";
+    (initial.ok ? presetWindow(asOf, DEFAULT_RANGE) : { from: "", to: "" });
+  let scale: BtcVsSpyScale = initial.ok ? scaleFor(dateWindow, loaded) : "log";
   let fieldError = "";
   // US-383: which view the chart shows. Switching it never touches the
   // window or the scale.
@@ -157,23 +172,23 @@
     chooseCustom(w);
   }
 
-  $: aligned = data.ok ? toAligned(data.data.rows) : [];
+  $: aligned = shown.ok ? toAligned(shown.data.rows) : [];
   $: dates = aligned.map((p) => p.date);
   $: last = dates.length - 1;
   $: [fromIndex, toIndex] =
     dates.length >= 2 ? windowIndices(dates, dateWindow) : [0, 0];
-  $: preset = data.ok ? matchingPreset(dateWindow, aligned, asOf) : null;
-  $: name = data.ok ? windowLabel(dateWindow, preset) : "";
-  $: section = data.ok ? rebaseReturns(aligned, dateWindow) : data;
+  $: preset = shown.ok ? matchingPreset(dateWindow, aligned, asOf) : null;
+  $: name = shown.ok ? windowLabel(dateWindow, preset) : "";
+  $: section = shown.ok ? rebaseReturns(aligned, dateWindow) : shown;
   $: points = section.ok ? section.data : [];
   // US-383: each series' $10,000 over the same dateWindow. BTCUSD reads its
   // own closes (weekends too); SPY reads the aligned rows, so a SPY date
   // with no BTCUSD close is skipped (BTCUSD trades every day, so it is rare).
   const toCloses = (rows: [string, number][]) =>
     rows.map(([date, close]): Close => ({ date, close }));
-  $: btcCloses = data.ok ? toCloses(data.data.btcRows ?? []) : [];
+  $: btcCloses = shown.ok ? toCloses(shown.data.btcRows ?? []) : [];
   $: spyCloses = aligned.map(({ date, spy }): Close => ({ date, close: spy }));
-  $: growth = data.ok
+  $: growth = shown.ok
     ? [
         { ticker: BTC_TICKER, color: BTC_COLOR, closes: btcCloses },
         { ticker: SPY_TICKER, color: SPY_COLOR, closes: spyCloses },
@@ -184,22 +199,27 @@
       }))
     : [];
   $: growthPoints = growth.map(({ s }) => (s.ok ? s.data.points : []));
-  $: growthView = view === "growth" && data.ok;
+  $: growthView = view === "growth" && shown.ok;
   $: spec = growthView
     ? growthPoints.some((p) => p.length)
-      ? growthSpec(growthPoints[0], growthPoints[1], scale)
+      ? growthSpec(growthPoints[0], growthPoints[1], scale, basis)
       : null
     : points.length
-    ? cumulativeSpec(points, scale)
+    ? cumulativeSpec(points, scale, basis)
     : null;
   $: first = points.length ? points[0].date : "";
   $: lastDate = points.length ? points[points.length - 1].date : "";
   $: label = points.length
-    ? `${BTC_LEGEND} and ${SPY_LEGEND}, ${name}, ${scale} scale: ${dateLabel(
-        first
-      )} to ${dateLabel(lastDate)}. ${summaryLine(points, name)}`
+    ? `${legendFor(BTC_TICKER, basis)} and ${legendFor(
+        SPY_TICKER,
+        basis
+      )}, ${name}, ${scale} scale: ${dateLabel(first)} to ${dateLabel(
+        lastDate
+      )}. ${summaryLine(points, name)}`
     : "";
-  $: growthLabel = `Value of ${GROWTH_START_LABEL} in ${BTC_TICKER} and ${SPY_TICKER}, ${name}, ${scale} scale. ${growth
+  $: growthLabel = `Value of ${GROWTH_START_LABEL} in ${BTC_TICKER} and ${SPY_TICKER} (${basisLabel(
+    basis
+  )}), ${name}, ${scale} scale. ${growth
     .map(({ s }) => (s.ok ? `${growthHeadline(s.data)}.` : s.message))
     .join(" ")}`;
 </script>
@@ -218,8 +238,10 @@
     are plotted.
   </p>
 
-  {#if !data.ok}
-    <p class="status" data-testid="btc-vs-spy-status">{data.message}</p>
+  <BasisToggle bind:basis />
+
+  {#if !shown.ok}
+    <p class="status" data-testid="btc-vs-spy-status">{shown.message}</p>
   {:else}
     {#if linkNote}
       <div class="link-note" role="status" data-testid="btc-link-note">
@@ -318,7 +340,7 @@
   {/if}
 </article>
 
-<!-- 2. The chart, its legend and the SPY footnote; (US-383) in the $10k
+<!-- 2. The chart and its legend; (US-383) in the $10k
      view, one headline card per series above it and the fee note below.
      One PlotlyChart for both views: a toggle redraws it. -->
 {#if spec || growthView}
@@ -329,6 +351,9 @@
       {:else}
         Cumulative return, {name}
       {/if}
+      <span class="basis" data-testid="btc-vs-spy-basis"
+        >— {basisLabel(basis)}</span
+      >
     </h2>
     {#if growthView}
       <ul class="growth" data-testid="btc-vs-spy-growth">
@@ -367,14 +392,16 @@
     {#if spec}
       <ul class="legend" aria-label="Legend">
         <li>
-          <span class="swatch" style="background: {BTC_COLOR}" />{growthView
-            ? BTC_TICKER
-            : BTC_LEGEND}
+          <span class="swatch" style="background: {BTC_COLOR}" />{legendFor(
+            BTC_TICKER,
+            basis
+          )}
         </li>
         <li>
-          <span class="swatch" style="background: {SPY_COLOR}" />{growthView
-            ? SPY_TICKER
-            : SPY_LEGEND}
+          <span class="swatch" style="background: {SPY_COLOR}" />{legendFor(
+            SPY_TICKER,
+            basis
+          )}
         </li>
       </ul>
       <PlotlyChart
@@ -384,27 +411,26 @@
       />
     {/if}
     {#if growthView}
-      <p class="caption" data-testid="btc-vs-spy-growth-note">{GROWTH_NOTE}</p>
+      <p class="caption" data-testid="btc-vs-spy-growth-note">
+        {growthNote(basis)}
+      </p>
     {:else}
       <p class="caption">
         US business days, {dateLabel(first)} to {dateLabel(lastDate)}.
       </p>
     {/if}
-    <p class="caption" data-testid="btc-vs-spy-footnote">
-      {SPY_FOOTNOTE.text}
-    </p>
   </section>
 {/if}
 
 <!-- 3. US-374: buy-to-today return histogram, from the same payload and
      (US-379) over the same window as the chart -->
-<ReturnHistogram {data} {dateWindow} label={name} />
+<ReturnHistogram data={shown} {basis} {dateWindow} label={name} />
 
 <!-- 4. Method note -->
 <section aria-labelledby="btc-note-title" class="card block">
   <h2 id="btc-note-title" class="panel-title">Method</h2>
   <div class="note" data-testid="btc-vs-spy-note">
-    {#each BTC_VS_SPY_METHOD as paragraph}
+    {#each btcVsSpyMethod(basis) as paragraph}
       <p>{paragraph}</p>
     {/each}
   </div>
@@ -638,6 +664,10 @@
     overflow-wrap: anywhere;
   }
   .caption a {
+    color: var(--accent);
+  }
+  /* US-396: the basis shown, after the title, as the design canvas has it */
+  .basis {
     color: var(--accent);
   }
   .growth {

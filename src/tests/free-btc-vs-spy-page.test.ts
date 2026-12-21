@@ -1,6 +1,6 @@
 /**
  * US-373 metrics 1, 4 and 5 and the guardrails: /free/btc-vs-spy's route
- * load and page, with the broker fetch (fetchClosesByTicker) mocked. One
+ * load and page, with the broker fetch (US-396: fetchPriceSeries) mocked. One
  * load reads BTCUSD and SPY once each, from HISTORY_START (US-382); a missing or
  * incomplete series makes the page "Unavailable:" with no chart; the range
  * and scale buttons recompute in the browser with no request.
@@ -16,17 +16,17 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  fetchClosesByTicker: vi.fn(),
+  fetchPriceSeries: vi.fn(),
   goto: vi.fn(),
   react: vi.fn(),
   relayout: vi.fn(),
   purge: vi.fn(),
 }));
 
-// Keep the real PriceHistoryIncompleteError; mock only the broker fetch.
-vi.mock("$lib/server/closes", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("$lib/server/closes")>()),
-  fetchClosesByTicker: mocks.fetchClosesByTicker,
+// Mock only the GetPriceSeries read (US-396).
+vi.mock("$lib/server/price-series", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("$lib/server/price-series")>()),
+  fetchPriceSeries: mocks.fetchPriceSeries,
 }));
 vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
 // Under Vitest, `svelte` resolves to its SSR build, whose onMount is a
@@ -53,19 +53,27 @@ import { PriceHistoryIncompleteError } from "$lib/server/closes";
 import { load } from "../routes/free/btc-vs-spy/+page.server";
 import Page from "../routes/free/btc-vs-spy/+page.svelte";
 import {
-  BTC_LEGEND,
   BTC_VS_SPY_RANGES,
   DEFAULT_RANGE,
-  GROWTH_NOTE,
+  GROWTH_START,
   HISTORY_START,
-  SPY_LEGEND,
   alignBtcSpy,
+  growthNote,
   usdLabel,
   windowStart,
   type BtcVsSpyPageData,
   type Close,
 } from "$lib/free/btcVsSpy";
 import { HISTOGRAM_TITLE } from "$lib/free/returns";
+import {
+  legendFor,
+  seriesBasis,
+  type ByBasis,
+  type PriceBasis,
+} from "$lib/free/basis";
+
+const BTC_LEGEND = legendFor("BTCUSD", "price");
+const SPY_LEGEND = legendFor("SPY", "price");
 
 const SENTINEL = "sentinel-btc-vs-spy-key";
 const TODAY = "2026-12-04";
@@ -86,16 +94,26 @@ function closes(years: number): { BTCUSD: Close[]; SPY: Close[] } {
   return { BTCUSD, SPY };
 }
 
-function byTicker(fixture: Record<string, Close[]>) {
-  return async (ticker: string) => fixture[ticker] ?? [];
+/** Both bases of each ticker (US-396); total defaults to the price. */
+function byTicker(
+  fixture: Record<string, Close[]>,
+  total: Record<string, Close[]> = fixture
+) {
+  return async (ticker: string): Promise<ByBasis<Close[]>> => ({
+    price: fixture[ticker] ?? [],
+    total: total[ticker] ?? [],
+  });
 }
 
+/** The route load's price basis. */
 async function loaded(): Promise<BtcVsSpyPageData> {
-  return load();
+  return (await load()).price;
 }
 
-function renderPage(data: BtcVsSpyPageData) {
-  return render(Page, { props: { data } });
+/** One basis's data is shown under both, unless both are given. */
+function renderPage(data: BtcVsSpyPageData | ByBasis<BtcVsSpyPageData>) {
+  const both = "ok" in data ? { price: data, total: data } : data;
+  return render(Page, { props: { data: both } });
 }
 
 const rangeButton = (name: string) =>
@@ -123,7 +141,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(`${TODAY}T15:00:00Z`));
   process.env.FT_HOMEPAGE_API_KEY = SENTINEL;
-  mocks.fetchClosesByTicker.mockReset();
+  mocks.fetchPriceSeries.mockReset();
   // Plotly.react gives the element its event emitter.
   mocks.react.mockReset().mockImplementation(async (el: { on?: unknown }) => {
     el.on = vi.fn();
@@ -146,11 +164,11 @@ describe("the route load (metric 1, guardrail 1)", () => {
     "on %s: one BTCUSD read and one SPY read, each from HISTORY_START (US-382)",
     async (_name, asOf) => {
       vi.setSystemTime(new Date(`${asOf}T15:00:00Z`));
-      mocks.fetchClosesByTicker.mockImplementation(byTicker(closes(3)));
+      mocks.fetchPriceSeries.mockImplementation(byTicker(closes(3)));
 
       await loaded();
 
-      const calls = mocks.fetchClosesByTicker.mock.calls;
+      const calls = mocks.fetchPriceSeries.mock.calls;
       expect(calls).toHaveLength(2);
       expect(calls.map((c) => c[0]).sort()).toEqual(["BTCUSD", "SPY"]);
       for (const [, key, range] of calls) {
@@ -162,7 +180,7 @@ describe("the route load (metric 1, guardrail 1)", () => {
   );
 
   test("the payload is aligned rows, never the key", async () => {
-    mocks.fetchClosesByTicker.mockImplementation(byTicker(closes(1)));
+    mocks.fetchPriceSeries.mockImplementation(byTicker(closes(1)));
     const data = await loaded();
     if (!data.ok) throw new Error(data.message);
     expect(data.data.asOf).toBe(TODAY);
@@ -181,7 +199,7 @@ describe("the route load (metric 1, guardrail 1)", () => {
       ok: false,
       message: "Unavailable: price data is not configured on this server.",
     });
-    expect(mocks.fetchClosesByTicker).not.toHaveBeenCalled();
+    expect(mocks.fetchPriceSeries).not.toHaveBeenCalled();
   });
 
   test("US-383: btcRows are BTCUSD's own closes from the same read, weekends in; rows are unchanged", async () => {
@@ -203,11 +221,11 @@ describe("the route load (metric 1, guardrail 1)", () => {
       { date: "2026-12-01", close: 602 },
       { date: "2026-12-02", close: 603.25 },
     ];
-    mocks.fetchClosesByTicker.mockImplementation(byTicker({ BTCUSD, SPY }));
+    mocks.fetchPriceSeries.mockImplementation(byTicker({ BTCUSD, SPY }));
     const data = await loaded();
     if (!data.ok) throw new Error(data.message);
 
-    expect(mocks.fetchClosesByTicker).toHaveBeenCalledTimes(2);
+    expect(mocks.fetchPriceSeries).toHaveBeenCalledTimes(2);
     expect(data.data.btcRows).toEqual([
       ["2026-11-27", 91_234.6],
       ["2026-11-28", 92_000.1],
@@ -244,7 +262,7 @@ describe("unavailable (metric 4)", () => {
       "Unavailable: the price service could not be read (Price search returned an error or warning: Results limited to 1000 records).",
     ],
   ])("%s: 'Unavailable:' and no chart", async (_name, impl, message) => {
-    mocks.fetchClosesByTicker.mockImplementation(impl);
+    mocks.fetchPriceSeries.mockImplementation(impl);
     const data = await loaded();
     expect(data).toEqual({ ok: false, message });
 
@@ -258,7 +276,7 @@ describe("unavailable (metric 4)", () => {
   });
 
   test("3 years of history: 1Y charts, 10Y is unavailable, 1Y charts again", async () => {
-    mocks.fetchClosesByTicker.mockImplementation(byTicker(closes(3)));
+    mocks.fetchPriceSeries.mockImplementation(byTicker(closes(3)));
     const { container } = renderPage(await loaded());
     const chart = () =>
       container.querySelector('[data-testid="btc-vs-spy-chart"]');
@@ -300,18 +318,18 @@ describe("unavailable (metric 4)", () => {
 });
 
 describe("the chart (metric 5, guardrail 2)", () => {
-  test("legend and traces say 'return'; the footnote states the provider-adjusted basis, with no link", async () => {
-    mocks.fetchClosesByTicker.mockImplementation(byTicker(closes(11)));
+  test("legend and traces name the basis; no footnote, the method states the basis", async () => {
+    mocks.fetchPriceSeries.mockImplementation(byTicker(closes(11)));
     renderPage(await loaded());
 
     const legend = screen.getByRole("list", { name: "Legend" });
     expect(legend).toHaveTextContent(BTC_LEGEND);
     expect(legend).toHaveTextContent(SPY_LEGEND);
-    const footnote = screen.getByTestId("btc-vs-spy-footnote");
-    expect(footnote).toHaveTextContent(
-      "Closes are provider-adjusted (Yahoo Finance) as of the day the Fintekkers price service loaded them."
+    // US-396: no footnote under the chart; the Method card names the basis.
+    expect(screen.queryByTestId("btc-vs-spy-footnote")).toBeNull();
+    expect(screen.getByTestId("btc-vs-spy-note")).toHaveTextContent(
+      seriesBasis("price")
     );
-    expect(within(footnote).queryByRole("link")).toBeNull();
     expect(document.body).not.toHaveTextContent(/LM-493|price return/);
 
     await waitFor(() => expect(mocks.react).toHaveBeenCalled());
@@ -332,9 +350,9 @@ describe("the chart (metric 5, guardrail 2)", () => {
   });
 
   test("every range and scale button recomputes with no request", async () => {
-    mocks.fetchClosesByTicker.mockImplementation(byTicker(closes(11)));
+    mocks.fetchPriceSeries.mockImplementation(byTicker(closes(11)));
     const data = await loaded();
-    const reads = mocks.fetchClosesByTicker.mock.calls.length;
+    const reads = mocks.fetchPriceSeries.mock.calls.length;
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
     renderPage(data);
@@ -361,7 +379,7 @@ describe("the chart (metric 5, guardrail 2)", () => {
     }
     expect(new Set(summaries).size).toBe(4);
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(mocks.fetchClosesByTicker).toHaveBeenCalledTimes(reads);
+    expect(mocks.fetchPriceSeries).toHaveBeenCalledTimes(reads);
   });
 });
 
@@ -370,9 +388,7 @@ describe("the chart (metric 5, guardrail 2)", () => {
 // the DOM; src/tests/free-btc-histogram.test.ts renders the card alone.
 describe("US-374: the return histogram (metrics 4 and 5)", () => {
   test("BTCUSD unavailable: the histogram slot shows the chart's message, and no histogram", async () => {
-    mocks.fetchClosesByTicker.mockImplementation(
-      byTicker({ SPY: closes(3).SPY })
-    );
+    mocks.fetchPriceSeries.mockImplementation(byTicker({ SPY: closes(3).SPY }));
     const { container } = renderPage(await loaded());
     const message = "Unavailable: no closes are stored for BTCUSD.";
     expect(screen.getByTestId("btc-vs-spy-status")).toHaveTextContent(message);
@@ -388,14 +404,14 @@ describe("US-374: the return histogram (metrics 4 and 5)", () => {
   test("the caption says one reading is a buy at one day's close held to the latest close", async () => {
     // A Sunday: the latest shared close is Friday's, not today.
     vi.setSystemTime(new Date("2026-12-06T15:00:00Z"));
-    mocks.fetchClosesByTicker.mockImplementation(byTicker(closes(11)));
+    mocks.fetchPriceSeries.mockImplementation(byTicker(closes(11)));
     const { container } = renderPage(await loaded());
     const card = screen.getByRole("region", {
-      name: "If you had bought on any day: return to today",
+      name: "If you had bought on any day: return to today — price",
     });
     const caption = within(card).getByTestId("btc-hist-caption");
     expect(caption).toHaveTextContent(
-      /buying at one .*close.*holding to the latest close, Dec 4, 2026\.$/i
+      /buying at one .*close.*holding to the latest close, Dec 4, 2026\. Basis: price\.$/i
     );
     expect(
       container.querySelector('[data-testid="btc-spy-hist-plot"]')
@@ -428,9 +444,12 @@ function peaked(): { BTCUSD: Close[]; SPY: Close[] } {
 
 describe("US-379: the histogram follows the range selector (metric 2)", () => {
   test("first load counts the chart's default range; 1Y changes the counts, the 'Down today' share and the text", async () => {
-    mocks.fetchClosesByTicker.mockImplementation(byTicker(peaked()));
+    mocks.fetchPriceSeries.mockImplementation(byTicker(peaked()));
     const { container } = renderPage(await loaded());
-    const card = () => screen.getByRole("region", { name: HISTOGRAM_TITLE });
+    const card = () =>
+      screen.getByRole("region", {
+        name: `${HISTOGRAM_TITLE} — price`,
+      });
     const intro = () => within(card()).getByText(/^How often would a buyer/);
     const caption = () => within(card()).getByTestId("btc-hist-caption");
     const btc = () => within(card()).getByTestId("btc-hist-summary-BTCUSD");
@@ -494,7 +513,7 @@ function since(start: string, end = TODAY): { BTCUSD: Close[]; SPY: Close[] } {
 }
 
 async function full(): Promise<{ data: BtcVsSpyPageData; dates: string[] }> {
-  mocks.fetchClosesByTicker.mockImplementation(byTicker(since("2016-12-01")));
+  mocks.fetchPriceSeries.mockImplementation(byTicker(since("2016-12-01")));
   const data = await loaded();
   if (!data.ok) throw new Error(data.message);
   return { data, dates: data.data.rows.map(([d]) => d) };
@@ -571,7 +590,7 @@ describe("US-382: the date-range slider (metric 3)", () => {
 describe("US-382: the range in the URL (metric 4, guardrails 2 and 4)", () => {
   test("moving a handle writes ?from=&to= with no request; that URL opens on the same range", async () => {
     const { data, dates } = await full();
-    const reads = mocks.fetchClosesByTicker.mock.calls.length;
+    const reads = mocks.fetchPriceSeries.mock.calls.length;
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
     const replace = vi.spyOn(window.history, "replaceState");
@@ -594,14 +613,16 @@ describe("US-382: the range in the URL (metric 4, guardrails 2 and 4)", () => {
     );
     const name = custom?.split(":")[0] ?? "-";
     expect(
-      screen.getByRole("heading", { name: `Cumulative return, ${name}` })
+      screen.getByRole("heading", {
+        name: `Cumulative return, ${name} — price`,
+      })
     ).toBeInTheDocument();
     expect(screen.getByTestId("btc-hist-caption")).toHaveTextContent(
       `in the selected range (${name})`
     );
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(mocks.goto).not.toHaveBeenCalled();
-    expect(mocks.fetchClosesByTicker).toHaveBeenCalledTimes(reads);
+    expect(mocks.fetchPriceSeries).toHaveBeenCalledTimes(reads);
     replace.mockRestore();
     unmount();
 
@@ -663,7 +684,7 @@ describe("US-382: the range in the URL (metric 4, guardrails 2 and 4)", () => {
   test("a custom range on 3Y's days, from a link, equals a bare URL and a 3Y click", async () => {
     // A Sunday: 3Y runs Wed 2023-12-06 to Friday's close, 2026-12-04.
     vi.setSystemTime(new Date("2026-12-06T15:00:00Z"));
-    mocks.fetchClosesByTicker.mockImplementation(
+    mocks.fetchPriceSeries.mockImplementation(
       byTicker(since("2016-12-01", "2026-12-06"))
     );
     const data = await loaded();
@@ -749,10 +770,13 @@ const viewButton = (name: string) =>
   });
 type Trace = { name: string; x: string[]; y: number[] };
 const lastTraces = (): Trace[] => mocks.react.mock.calls.at(-1)![1];
-/** Waits until the chart's last draw is the `view` the page shows. */
+/** Waits until the chart's last draw is the `view` the page shows: the
+ * $10k view's first point is exactly GROWTH_START, a return's is 0% (US-396:
+ * both views name their traces with the basis). */
 async function drawn(view: "growth" | "return"): Promise<Trace[]> {
-  const first = view === "growth" ? "BTCUSD" : BTC_LEGEND;
-  await waitFor(() => expect(lastTraces()?.[0]?.name).toBe(first));
+  await waitFor(() =>
+    expect(lastTraces()?.[0]?.y?.[0] === GROWTH_START).toBe(view === "growth")
+  );
   return lastTraces();
 }
 const card = (ticker: string) =>
@@ -791,7 +815,7 @@ describe("US-383: growth of $10,000 (metrics 1-4, guardrails 2 and 4)", () => {
   test("metric 2: a range from a Saturday starts BTCUSD that day and SPY on Monday, each card with its own date", async () => {
     // 1Y before Sun 2025-03-02 is Sat 2024-03-02.
     vi.setSystemTime(new Date("2025-03-02T15:00:00Z"));
-    mocks.fetchClosesByTicker.mockImplementation(
+    mocks.fetchPriceSeries.mockImplementation(
       byTicker(since("2016-12-01", "2025-03-02"))
     );
     renderPage(await loaded());
@@ -811,7 +835,7 @@ describe("US-383: growth of $10,000 (metrics 1-4, guardrails 2 and 4)", () => {
 
   test("metric 3: a range change in the $10k view moves both cards and both lines; % return keeps the range", async () => {
     const { data } = await full();
-    const reads = mocks.fetchClosesByTicker.mock.calls.length;
+    const reads = mocks.fetchPriceSeries.mock.calls.length;
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
     renderPage(data);
@@ -838,7 +862,7 @@ describe("US-383: growth of $10,000 (metrics 1-4, guardrails 2 and 4)", () => {
     expect(pct[0].y[0]).toBe(0);
     expect(screen.queryByTestId("btc-vs-spy-growth")).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(mocks.fetchClosesByTicker).toHaveBeenCalledTimes(reads);
+    expect(mocks.fetchPriceSeries).toHaveBeenCalledTimes(reads);
   });
 
   test("guardrail 2: % return → $10k → % return redraws the same % traces", async () => {
@@ -870,6 +894,163 @@ describe("US-383: growth of $10,000 (metrics 1-4, guardrails 2 and 4)", () => {
     const note = screen.getByTestId("btc-vs-spy-growth-note");
     expect(note).toHaveTextContent(/before fees and taxes/i);
     expect(note).toHaveTextContent(SPY_LEGEND);
-    expect(note).toHaveTextContent(GROWTH_NOTE);
+    expect(note).toHaveTextContent(growthNote("price"));
+  });
+});
+
+// US-396: the Price / Total return toggle. Four US business days, hand
+// numbers: SPY's total return series carries a dividend from Dec 3, so its
+// total line ends at +4.0% where price ends at +3.0%. BTCUSD pays none, so
+// both its series are the same.
+describe("US-396 basis toggle", () => {
+  const DATES = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"];
+  const series = (values: number[]): Close[] =>
+    values.map((close, i) => ({ date: DATES[i], close }));
+  const BTCUSD = series([90_000, 91_800, 90_000, 99_000]);
+  const PRICE = { BTCUSD, SPY: series([600, 606, 612, 618]) };
+  const TOTAL = { BTCUSD, SPY: series([600, 606, 615, 624]) };
+  const WINDOW = `?from=${DATES[0]}&to=${DATES[3]}`;
+
+  const totalButton = () =>
+    within(screen.getByRole("group", { name: "Show" })).getByRole("button", {
+      name: "Total return",
+    });
+  /** The main chart's last draw (the histogram draws too). */
+  const chartTraces = (): Trace[] =>
+    mocks.react.mock.calls
+      .filter(([el]) => el?.dataset?.testid === "btc-vs-spy-chart")
+      .at(-1)?.[1] ?? [];
+  const spyY = () => chartTraces()[1]?.y ?? [];
+  /** The SPY line equals `want`, a literal array, to 9 dp. */
+  const expectSpyY = (want: number[]) => {
+    const got = spyY();
+    expect(got).toHaveLength(want.length);
+    want.forEach((v, i) => expect(got[i]).toBeCloseTo(v, 9));
+  };
+
+  async function both(): Promise<ByBasis<BtcVsSpyPageData>> {
+    mocks.fetchPriceSeries.mockImplementation(byTicker(PRICE, TOTAL));
+    return load();
+  }
+
+  beforeEach(() => atUrl(WINDOW));
+
+  test("metric 1: on total, the SPY line is the stubbed total return series and the legend says so", async () => {
+    renderPage(await both());
+    await waitFor(() => expect(spyY()).toHaveLength(4));
+    // Price: 606, 612, 618 over 600, linear scale, in %.
+    expectSpyY([0, 1, 2, 3]);
+
+    await fireEvent.click(totalButton());
+
+    // Total: 606, 615, 624 over 600.
+    await waitFor(() => expectSpyY([0, 1, 2.5, 4]));
+    expect(chartTraces().map((t) => t.name)).toEqual([
+      "BTCUSD total return",
+      "SPY total return",
+    ]);
+    const legend = screen.getByRole("list", { name: "Legend" });
+    expect(legend).toHaveTextContent("SPY total return");
+    expect(legend).toHaveTextContent("BTCUSD total return");
+    expect(legend).not.toHaveTextContent(/price/);
+  });
+
+  test("metric 2: one click switches the chart, the histogram and every label together", async () => {
+    renderPage(await both());
+    const name = "Dec 1, 2026 – Dec 4, 2026";
+    expect(screen.getByTestId("btc-vs-spy-summary")).toHaveTextContent(
+      `${name}: BTCUSD +10.0%, SPY +3.0%.`
+    );
+    const spyHist = () => screen.getByTestId("btc-hist-summary-SPY");
+    // Bought Dec 1 at 600, SPY is up 3.0% (price) to Dec 4's 618.
+    expect(spyHist()).toHaveTextContent("+3.0%");
+
+    await fireEvent.click(totalButton());
+
+    expect(totalButton()).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("heading", {
+        name: `Cumulative return, ${name} — total return`,
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("btc-vs-spy-summary")).toHaveTextContent(
+      `${name}: BTCUSD +10.0%, SPY +4.0%.`
+    );
+    expect(screen.getByTestId("btc-vs-spy-chart")).toHaveAttribute(
+      "aria-label",
+      expect.stringContaining("BTCUSD total return and SPY total return")
+    );
+    // The histogram: its title, chart label and caption, and its bars and
+    // figures from the total series.
+    expect(
+      screen.getByRole("region", {
+        name: `${HISTOGRAM_TITLE} — total return`,
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("btc-spy-hist-plot")).toHaveAttribute(
+      "aria-label",
+      expect.stringContaining("Buy-to-today returns (total return)")
+    );
+    expect(screen.getByTestId("btc-hist-caption")).toHaveTextContent(
+      "Basis: total return."
+    );
+    expect(spyHist()).toHaveTextContent("+4.0%");
+    expect(screen.getByTestId("btc-vs-spy-note")).toHaveTextContent(
+      seriesBasis("total")
+    );
+    expect(document.body.textContent).not.toMatch(/— price|Basis: price/);
+
+    // The $10k view on total names the same basis.
+    await fireEvent.click(viewButton("$10k grows to"));
+    const note = screen.getByTestId("btc-vs-spy-growth-note");
+    expect(note).toHaveTextContent(growthNote("total"));
+    await waitFor(() =>
+      expect(chartTraces().map((t) => t.name)).toEqual([
+        "BTCUSD total return",
+        "SPY total return",
+      ])
+    );
+    expect(card("SPY")).toHaveTextContent("$10,400.00");
+  });
+
+  test("metric 2: the toggle keeps the date range, the URL and the view", async () => {
+    renderPage(await both());
+    await fireEvent.click(viewButton("$10k grows to"));
+    await fireEvent.click(totalButton());
+    expect(window.location.search).toBe(WINDOW);
+    expect(screen.getByTestId("btc-custom-chip")).toBeInTheDocument();
+    expect(viewButton("$10k grows to")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("btc-vs-spy-summary")).toHaveTextContent(
+      /^Dec 1, 2026 – Dec 4, 2026: /
+    );
+  });
+
+  test("metric 4: no LM-493 footnote on either basis", async () => {
+    renderPage(await both());
+    expect(screen.queryByText(/LM-493/)).toBeNull();
+    expect(screen.queryByTestId("btc-vs-spy-footnote")).toBeNull();
+    await fireEvent.click(totalButton());
+    expect(screen.queryByText(/LM-493/)).toBeNull();
+    expect(screen.queryByTestId("btc-vs-spy-footnote")).toBeNull();
+  });
+
+  test("guardrail 1: total unavailable shows its reason, never the price series", async () => {
+    const data = await both();
+    const message =
+      "Unavailable: the price service could not be read (12 UNIMPLEMENTED).";
+    const { container } = renderPage({
+      price: data.price,
+      total: { ok: false, message },
+    });
+    await fireEvent.click(totalButton());
+    expect(screen.getByTestId("btc-vs-spy-status")).toHaveTextContent(message);
+    expect(screen.getByTestId("btc-hist-unavailable")).toHaveTextContent(
+      message
+    );
+    expect(
+      container.querySelector('[data-testid="btc-vs-spy-chart"]')
+    ).toBeNull();
+    expect(screen.queryByRole("list", { name: "Legend" })).toBeNull();
+    expect(screen.queryByTestId("btc-vs-spy-summary")).toBeNull();
   });
 });
