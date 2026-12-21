@@ -16,6 +16,11 @@
   // Shared
   let price = "";
 
+  // US-394, CUSIP mode, MBS only: a PSA speed override and a model yield.
+  // Blank: not sent.
+  let psaSpeed = "";
+  let modelYield = "";
+
   // CUSIP mode
   let cusip = "";
   let showSuggestions = false;
@@ -74,6 +79,8 @@
     if (m === "cusip" || m === "manual") mode = m;
 
     price = params.get("price") ?? "";
+    psaSpeed = params.get("psaSpeed") ?? "";
+    modelYield = params.get("modelYield") ?? "";
     cusip = params.get("cusip") ?? "";
     faceValue = params.get("faceValue") ?? "1000";
     couponRate = params.get("couponRate") ?? "";
@@ -88,6 +95,8 @@
 
     if (mode === "cusip") {
       if (cusip) params.set("cusip", cusip);
+      if (psaSpeed) params.set("psaSpeed", psaSpeed);
+      if (modelYield) params.set("modelYield", modelYield);
     } else {
       if (faceValue) params.set("faceValue", faceValue);
       if (couponRate) params.set("couponRate", couponRate);
@@ -242,6 +251,38 @@
         />
       </div>
 
+      {#if mode === "cusip"}
+        <div class="field-group">
+          <label for="psaSpeed">Prepayment speed (PSA)</label>
+          <input
+            id="psaSpeed"
+            type="number"
+            step="1"
+            bind:value={psaSpeed}
+            placeholder="e.g. 150"
+            aria-describedby="psaSpeed-hint"
+          />
+          <span id="psaSpeed-hint" class="hint"
+            >MBS only. Overrides the prepayment speed; leave blank to keep the
+            security's.</span
+          >
+        </div>
+        <div class="field-group">
+          <label for="modelYield">Model yield (%)</label>
+          <input
+            id="modelYield"
+            type="number"
+            step="0.001"
+            bind:value={modelYield}
+            placeholder="Optional"
+            aria-describedby="modelYield-hint"
+          />
+          <span id="modelYield-hint" class="hint"
+            >MBS only. Used only when no price is entered.</span
+          >
+        </div>
+      {/if}
+
       <button class="calc-button mt-4" on:click={calculate}> Calculate </button>
     </div>
 
@@ -255,6 +296,18 @@
         <table class="results-table">
           <tbody>
             <tr class="section-header"><td colspan="2">Price</td></tr>
+            {#if result.marketValue !== undefined}
+              <!-- US-394: an MBS's MARKET_VALUE; a model price only when
+                   the service says which PSA speed it ran at. -->
+              <tr>
+                <td class="label"
+                  >{result.psaSpeedUsed
+                    ? `Model price (derived PSA ${result.psaSpeedUsed})`
+                    : "Market value"}</td
+                >
+                <td class="value">{formatDollar(result.marketValue)}</td>
+              </tr>
+            {/if}
             <tr>
               <td class="label">Dirty Price (Invoice)</td>
               <td class="value">{formatPrice(result.dirtyPrice)}</td>
@@ -287,8 +340,17 @@
               <td class="label">Convexity</td>
               <td class="value">{formatConvexity(result.convexity)}</td>
             </tr>
+            {#if result.wal !== undefined}
+              <tr>
+                <td class="label">Weighted average life (WAL)</td>
+                <td class="value">{result.wal} yrs</td>
+              </tr>
+            {/if}
           </tbody>
         </table>
+        {#if result.psaSpeedUsed}
+          <p class="speed-used">Speed used: PSA {result.psaSpeedUsed}</p>
+        {/if}
       {:else}
         <p class="placeholder-msg">
           Enter inputs and click Calculate to see results.
@@ -539,6 +601,17 @@
       text-align: right;
       color: $tealwhite;
     }
+  }
+
+  .hint {
+    font-size: 0.75rem;
+    color: $ltgrey;
+  }
+
+  .speed-used {
+    margin-top: 0.75rem;
+    font-size: 0.85rem;
+    color: $ltgrey;
   }
 
   .error-msg {
