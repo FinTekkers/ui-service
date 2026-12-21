@@ -183,7 +183,8 @@ for (const session of ["logged out", "signed in"] as const) {
       const links = page
         .getByRole("navigation", { name: "Primary" })
         .getByRole("link");
-      expect(await links.count()).toBe(4);
+      // The brand plus four links (US-407 added AI Benchmark).
+      expect(await links.count()).toBe(5);
       for (const link of await links.all()) {
         await expect(link).toBeVisible();
         const box = await link.boundingBox();
@@ -208,7 +209,10 @@ for (const session of ["logged out", "signed in"] as const) {
     }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto("/");
-      const containers = page.locator("[data-section] > .container");
+      // The nav section wraps the shared FreeNav's <header> (US-407).
+      const containers = page.locator(
+        '[data-section] > .container, [data-section="nav"] > header > .container'
+      );
       await expect(containers).toHaveCount(SECTIONS.length);
       for (const container of await containers.all()) {
         const box = await container.boundingBox();
