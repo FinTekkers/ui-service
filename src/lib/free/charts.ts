@@ -28,11 +28,10 @@ import {
 } from "./soma";
 import { percentLabel, type DrawdownPoint } from "./techVsSp500";
 import { sigmaLabel, type SigmaPoint } from "./sigma";
+import { legendFor, type PriceBasis } from "./basis";
 import {
-  BTC_LEGEND,
   BTC_TICKER,
   GROWTH_START,
-  SPY_LEGEND,
   SPY_TICKER,
   returnLabel,
   usdLabel,
@@ -920,11 +919,13 @@ function factorTick(v: number): string {
  * line each. Linear plots the return in %; log plots the growth factor
  * 1 + return on a log axis (the only way a log axis can show 0% and
  * losses), its ticks labelled as returns. The page's own range buttons pick
- * the points, so the chart has no range buttons and no refit.
+ * the points, so the chart has no range buttons and no refit. US-396: each
+ * trace is named with the page's basis, as its legend is.
  */
 export function cumulativeSpec(
   points: ReturnPoint[],
-  scale: BtcVsSpyScale
+  scale: BtcVsSpyScale,
+  basis: PriceBasis = "price"
 ): PlotSpec {
   const log = scale === "log";
   const y = (r: number) => (log ? 1 + r : r * 100);
@@ -966,8 +967,8 @@ export function cumulativeSpec(
   delete xaxis.rangeselector;
   return {
     data: [
-      trace(BTC_LEGEND, BTC_COLOR, (p) => p.btc),
-      trace(SPY_LEGEND, SPY_COLOR, (p) => p.spy),
+      trace(legendFor(BTC_TICKER, basis), BTC_COLOR, (p) => p.btc),
+      trace(legendFor(SPY_TICKER, basis), SPY_COLOR, (p) => p.spy),
     ],
     layout: { ...layout, xaxis },
     config: CONFIG,
@@ -994,7 +995,8 @@ function usdTick(v: number): string {
 export function growthSpec(
   btc: GrowthPoint[],
   spy: GrowthPoint[],
-  scale: BtcVsSpyScale
+  scale: BtcVsSpyScale,
+  basis: PriceBasis = "price"
 ): PlotSpec {
   const trace = (name: string, color: string, points: GrowthPoint[]) => ({
     type: "scatter",
@@ -1038,8 +1040,8 @@ export function growthSpec(
   delete xaxis.rangeselector;
   return {
     data: [
-      trace(BTC_TICKER, BTC_COLOR, btc),
-      trace(SPY_TICKER, SPY_COLOR, spy),
+      trace(legendFor(BTC_TICKER, basis), BTC_COLOR, btc),
+      trace(legendFor(SPY_TICKER, basis), SPY_COLOR, spy),
     ],
     layout: { ...layout, xaxis },
     config: CONFIG,

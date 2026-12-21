@@ -52,6 +52,7 @@ const OK: BtcVsSpyPageData = {
 
 const FIVE_YEARS = {
   data: OK,
+  basis: "price" as const,
   dateWindow: presetWindow("2026-12-04", "5Y"),
   label: "5Y",
 };
@@ -94,7 +95,9 @@ describe("the histogram card", () => {
 
   test("US-379: the intro, caption and chart label name the selected range", () => {
     render(ReturnHistogram, { props: FIVE_YEARS });
-    const card = screen.getByRole("region", { name: HISTOGRAM_TITLE });
+    const card = screen.getByRole("region", {
+      name: `${HISTOGRAM_TITLE} — price`,
+    });
     expect(card).toHaveTextContent(
       "Each bar counts the US business days in the selected range (5Y)"
     );
@@ -117,6 +120,7 @@ describe("the histogram card", () => {
       const { container } = render(ReturnHistogram, {
         props: {
           data: { ok: false, message },
+          basis: "price",
           dateWindow: presetWindow("2026-12-04", "10Y"),
           label: "10Y",
         },

@@ -1,15 +1,20 @@
 /**
- * US-373: /free/btc-vs-spy's server load. BTCUSD's and SPY's stored daily
- * closes from HISTORY_START (US-382: the whole history, Dec 2016 on, so
- * the date-range slider spans it), read once each from PriceService through
- * the broker with the server-held homepage key (FT_HOMEPAGE_API_KEY), never
- * a visitor's, aligned on the dates both have ($lib/free/btcVsSpy). The
- * browser gets [date, BTCUSD, SPY] rows and computes each range from them,
- * plus (US-383) BTCUSD's own [date, close] rows for its $10k line.
+ * US-373: /free/btc-vs-spy's server load. BTCUSD's and SPY's daily series
+ * from HISTORY_START (US-382: the whole history, Dec 2016 on, so the
+ * date-range slider spans it), aligned on the dates both have
+ * ($lib/free/btcVsSpy). The browser gets [date, BTCUSD, SPY] rows and
+ * computes each range from them, plus (US-383) BTCUSD's own [date, value]
+ * rows for its $10k line.
  *
- * Nothing here throws: an unset key, a failed read (a
- * PriceHistoryIncompleteError too), a ticker with no closes, or no shared
- * date makes the page unavailable with that reason. Nothing is filled.
+ * US-396: the series come from Security.GetPriceSeries
+ * ($lib/server/price-series), one read per ticker through the broker with
+ * the server-held homepage key (FT_HOMEPAGE_API_KEY), never a visitor's.
+ * Each read carries both bases; the load returns the page data once per
+ * basis, so the page's toggle never reloads.
+ *
+ * Nothing here throws: an unset key, a failed read, a ticker with no
+ * series, or no shared date makes that basis unavailable with that reason.
+ * Nothing is filled, and one basis never stands in for the other.
  */
 import {
   BTC_TICKER,
@@ -20,13 +25,11 @@ import {
   type Close,
   type CloseRange,
 } from "$lib/free/btcVsSpy";
-import { fetchClosesByTicker, type CloseDateRange } from "$lib/server/closes";
-
-export type FetchCloses = (
-  ticker: string,
-  apiKey: string,
-  dateRange?: CloseDateRange
-) => Promise<Close[]>;
+import type { ByBasis } from "$lib/free/basis";
+import {
+  fetchPriceSeries,
+  type FetchPriceSeries,
+} from "$lib/server/price-series";
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -56,51 +59,61 @@ function ownCloses(closes: Close[], range: CloseRange): [string, number][] {
 
 export async function loadFreeBtcVsSpy(
   apiKey: string | undefined,
-  fetchCloses: FetchCloses = fetchClosesByTicker,
+  fetchSeries: FetchPriceSeries = fetchPriceSeries,
   now = new Date()
-): Promise<BtcVsSpyPageData> {
+): Promise<ByBasis<BtcVsSpyPageData>> {
   const unavailable = (message: string): BtcVsSpyPageData => ({
     ok: false,
     message: `Unavailable: ${message}`,
   });
+  const both = (page: BtcVsSpyPageData): ByBasis<BtcVsSpyPageData> => ({
+    price: page,
+    total: page,
+  });
   if (!apiKey)
-    return unavailable("price data is not configured on this server.");
+    return both(unavailable("price data is not configured on this server."));
 
   const asOf = now.toISOString().slice(0, 10);
   const range = fetchRange(asOf);
-  let btc: Close[];
-  let spy: Close[];
+  let btc: ByBasis<Close[]>;
+  let spy: ByBasis<Close[]>;
   try {
     [btc, spy] = await Promise.all([
-      fetchCloses(BTC_TICKER, apiKey, range),
-      fetchCloses(SPY_TICKER, apiKey, range),
+      fetchSeries(BTC_TICKER, apiKey, range),
+      fetchSeries(SPY_TICKER, apiKey, range),
     ]);
   } catch (e) {
-    return unavailable(
-      `the price service could not be read (${errorText(e)}).`
+    return both(
+      unavailable(`the price service could not be read (${errorText(e)}).`)
     );
-  }
-  for (const [ticker, closes] of [
-    [BTC_TICKER, btc],
-    [SPY_TICKER, spy],
-  ] as const) {
-    if (!closes.length) {
-      return unavailable(`no closes are stored for ${ticker}.`);
-    }
   }
 
-  const aligned = alignBtcSpy(btc, spy);
-  if (!aligned.length) {
-    return unavailable(
-      `${BTC_TICKER} and ${SPY_TICKER} have no close on the same date since ${range.start}.`
-    );
-  }
+  const page = (btc: Close[], spy: Close[]): BtcVsSpyPageData => {
+    for (const [ticker, closes] of [
+      [BTC_TICKER, btc],
+      [SPY_TICKER, spy],
+    ] as const) {
+      if (!closes.length) {
+        return unavailable(`no closes are stored for ${ticker}.`);
+      }
+    }
+    const aligned = alignBtcSpy(btc, spy);
+    if (!aligned.length) {
+      return unavailable(
+        `${BTC_TICKER} and ${SPY_TICKER} have no close on the same date since ${range.start}.`
+      );
+    }
+    return {
+      ok: true,
+      data: {
+        asOf,
+        rows: aligned.map((p) => [p.date, round(p.btc), round(p.spy)]),
+        btcRows: ownCloses(btc, range),
+      },
+    };
+  };
   return {
-    ok: true,
-    data: {
-      asOf,
-      rows: aligned.map((p) => [p.date, round(p.btc), round(p.spy)]),
-      btcRows: ownCloses(btc, range),
-    },
+    price: page(btc.price, spy.price),
+    total: page(btc.total, spy.total),
   };
 }

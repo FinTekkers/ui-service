@@ -8,18 +8,15 @@
  */
 import { describe, expect, test } from "vitest";
 import {
-  BTC_LEGEND,
-  BTC_VS_SPY_METHOD,
   BTC_VS_SPY_RANGES,
-  GROWTH_NOTE,
   GROWTH_START,
   HISTORY_START,
-  SPY_FOOTNOTE,
-  SPY_LEGEND,
   alignBtcSpy,
+  btcVsSpyMethod,
   defaultScale,
   fetchRange,
   growthHeadline,
+  growthNote,
   growthOf10k,
   growthSeries,
   matchingPreset,
@@ -37,8 +34,9 @@ import {
   type Close,
 } from "$lib/free/btcVsSpy";
 import { cumulativeSpec } from "$lib/free/charts";
-import { SIGMA_BASIS } from "$lib/free/sigma";
-import { TECH_VS_SP500_BASIS } from "$lib/free/techVsSp500";
+import { PRICE_BASES, legendFor, seriesBasis } from "$lib/free/basis";
+
+const BASES = PRICE_BASES.map((b) => b.id);
 
 /** NYSE closures inside the fixture that the window starts can land on. */
 const HOLIDAYS = new Set([
@@ -160,7 +158,7 @@ describe("rebaseReturns (metric 2)", () => {
   );
 
   test("the inclusive start rule is the one the Method card states", () => {
-    expect(BTC_VS_SPY_METHOD.join(" ")).toContain(
+    expect(btcVsSpyMethod("price").join(" ")).toContain(
       "the first date on or after the range's start"
     );
   });
@@ -349,34 +347,45 @@ describe("alignBtcSpy (metric 3)", () => {
 });
 
 describe("copy (metric 5)", () => {
-  test("both legends, the footnote and both basis exports say what they are", () => {
-    expect(BTC_LEGEND).toBe("BTCUSD return");
-    expect(SPY_LEGEND).toBe("SPY return");
-    // US-395: one provider-adjusted sentence on every page.
-    expect(SIGMA_BASIS).toBe(
-      "Closes are provider-adjusted (Yahoo Finance) as of the day the Fintekkers price service loaded them."
+  test("US-396: legends, the basis sentence and the method name the basis shown", () => {
+    expect(legendFor("BTCUSD", "price")).toBe("BTCUSD price");
+    expect(legendFor("SPY", "total")).toBe("SPY total return");
+    expect(seriesBasis("price")).toBe(
+      "Series: price from the Fintekkers valuation service: daily closes adjusted for splits, with no dividends."
     );
-    expect(SPY_FOOTNOTE).toEqual({ text: SIGMA_BASIS });
-    expect(TECH_VS_SP500_BASIS).toBe(SIGMA_BASIS);
-    for (const copy of [
-      BTC_LEGEND,
-      SPY_LEGEND,
-      SIGMA_BASIS,
-      ...BTC_VS_SPY_METHOD,
-    ]) {
-      expect(copy).not.toMatch(/price return|unadjusted|LM-493/i);
+    expect(seriesBasis("total")).toBe(
+      "Series: total return from the Fintekkers valuation service: daily closes adjusted for splits, with each dividend reinvested at its ex-date close, before tax."
+    );
+    expect(btcVsSpyMethod("total")[0]).toMatch(
+      /^Cumulative return \(total return\) = /
+    );
+    expect(btcVsSpyMethod("total")).toContain(seriesBasis("total"));
+    expect(btcVsSpyMethod("price")).toContain(seriesBasis("price"));
+    // US-395: nothing on the page calls a series unadjusted; LM-493 is gone.
+    for (const b of BASES) {
+      for (const copy of [
+        legendFor("BTCUSD", b),
+        legendFor("SPY", b),
+        seriesBasis(b),
+        growthNote(b),
+        ...btcVsSpyMethod(b),
+      ]) {
+        expect(copy).not.toMatch(/price return|unadjusted|LM-493/i);
+      }
     }
   });
 
   test.each(["linear", "log"] as const)(
-    "the %s chart's two traces are named as returns",
+    "the %s chart's two traces are named with their basis",
     (scale) => {
       const section = rebaseReturns(ALIGNED, presetWindow("2026-12-04", "1Y"));
       if (!section.ok) throw new Error(section.message);
-      const spec = cumulativeSpec(section.data, scale);
-      const names = spec.data.map((t) => t.name as string);
-      expect(names).toEqual([BTC_LEGEND, SPY_LEGEND]);
-      for (const name of names) expect(name).not.toContain("price return");
+      for (const b of BASES) {
+        const spec = cumulativeSpec(section.data, scale, b);
+        const names = spec.data.map((t) => t.name as string);
+        expect(names).toEqual([legendFor("BTCUSD", b), legendFor("SPY", b)]);
+        for (const name of names) expect(name).not.toContain("price return");
+      }
     }
   );
 });
@@ -485,7 +494,9 @@ describe("US-383: growth of $10,000 (metrics 1, 2 and 4)", () => {
   });
 
   test("metric 4: the note says before fees and taxes and names the page's SPY series", () => {
-    expect(GROWTH_NOTE).toMatch(/before fees and taxes/i);
-    expect(GROWTH_NOTE).toContain(SPY_LEGEND);
+    for (const b of BASES) {
+      expect(growthNote(b)).toMatch(/before fees and taxes/i);
+      expect(growthNote(b)).toContain(legendFor("SPY", b));
+    }
   });
 });

@@ -3,7 +3,9 @@
      band, with the latest value and the largest moves outside the band
      annotated. The same outliers are listed as text below the chart, so
      they show before Plotly loads. US-360: `series` is the chosen method's
-     section of `fund.series`, so its "Unavailable" reason shows here. -->
+     section of `fund.series`, so its "Unavailable" reason shows here.
+     US-396: and of the page's basis, which `basis` names in the title and
+     chart label. -->
 <script lang="ts">
   import PlotlyChart from "../PlotlyChart.svelte";
   import { sigmaSpec } from "$lib/free/charts";
@@ -16,8 +18,10 @@
     type SigmaPoint,
     type SigmaRange,
   } from "$lib/free/sigma";
+  import { basisLabel, legendFor, type PriceBasis } from "$lib/free/basis";
 
   export let fund: SigmaFund;
+  export let basis: PriceBasis;
   /** The chosen method's [date, σ] series, or why it is unavailable. */
   export let series: Section<[string, number][]>;
   export let range: SigmaRange;
@@ -30,7 +34,7 @@
   $: latest = points.length ? points[points.length - 1] : null;
   $: spec = latest ? sigmaSpec(points, { latest, outliers }, SIGMA_BAND) : null;
   $: label = latest
-    ? `${fund.ticker} daily σ moves, ${range}: ${dateLabel(
+    ? `${legendFor(fund.ticker, basis)}: daily σ moves, ${range}: ${dateLabel(
         points[0].date
       )} to ${dateLabel(latest.date)}, latest ${sigmaLabel(latest.sigma)}`
     : "";
@@ -39,6 +43,7 @@
 <section aria-labelledby="{id}-title" class="panel">
   <h2 id="{id}-title" class="panel-title">
     {fund.name} ({fund.ticker})
+    <span class="basis" data-testid="{id}-basis">— {basisLabel(basis)}</span>
   </h2>
   {#if !series.ok}
     <p class="status">{series.message}</p>
@@ -65,6 +70,10 @@
 </section>
 
 <style>
+  /* US-396: the basis shown, after the title, as the design canvas has it */
+  .basis {
+    color: var(--accent);
+  }
   .panel {
     background: #ffffff;
     border: 1px solid var(--line);
