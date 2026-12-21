@@ -2,11 +2,11 @@
   import Hero from "../components/home/Hero.svelte";
   import GetStarted from "../components/home/GetStarted.svelte";
   import HomeFooter from "../components/home/HomeFooter.svelte";
-  import HomeNav from "../components/home/HomeNav.svelte";
   import LanguageStrip from "../components/home/LanguageStrip.svelte";
   import LiveData from "../components/home/LiveData.svelte";
   import Pillars from "../components/home/Pillars.svelte";
   import SupportCta from "../components/home/SupportCta.svelte";
+  import FreeNav from "../components/free/FreeNav.svelte";
   import "$lib/styles/ft-theme.css";
 
   export let data: import("./$types").PageData;
@@ -22,7 +22,7 @@
 </svelte:head>
 
 <div class="ft-home">
-  <HomeNav />
+  <div data-section="nav"><FreeNav current="home" /></div>
   <Hero />
   <LanguageStrip />
   <Pillars />
@@ -40,7 +40,7 @@
     background: var(--bg);
   }
 
-  /* The homepage has its own nav (HomeNav). Hide the app shell's Navbar
+  /* The homepage renders the shared FreeNav. Hide the app shell's Navbar
      (.navigation_bar, src/components/Navbar.svelte) and SidebarNav
      (.mobile-nav, src/components/SidebarNav.svelte) on / only, since
      src/routes/+layout.svelte renders them on every route. */

@@ -1,8 +1,10 @@
 <!-- Free data explorer nav, from the owner's DataExplorer.dc.html artboard.
      `current` is the section the page is in: the Free data explorer,
-     Contact (/contactus, US-356) or AI Benchmark (/benchmark, US-386). -->
+     Contact (/contactus, US-356) or AI Benchmark (/benchmark, US-386).
+     `home` (the homepage, US-407) matches no link, so nothing is
+     highlighted. -->
 <script lang="ts">
-  export let current: "free" | "contact" | "benchmark" = "free";
+  export let current: "free" | "contact" | "benchmark" | "home" = "free";
 </script>
 
 <header class="free-nav">
