@@ -9,9 +9,9 @@
  *   a row with no price drops out of the realised total too.
  * - Realised P&L sums the included rows that have it. It is `null` when
  *   none does (e.g. the TAX_LOT view, where LM-585 makes it absent), never 0.
- * - P&L % = total unrealised P&L ÷ total cost of the included rows, in
- *   percent points (2.55 means 2.55%, as the grid's P&L % column). It is
- *   `null` when that cost is 0.
+ * - P&L % = total unrealised P&L ÷ total cost of the included rows, as a
+ *   0-1 ratio (0.0255 means 2.55%, as the PROFIT_LOSS_PERCENT measure). It
+ *   is `null` when that cost is 0.
  */
 
 export type PnlInput = {
@@ -26,6 +26,7 @@ export type PnlTotals = {
   unrealised: number;
   realised: number | null;
   cost: number;
+  /** 0-1 ratio: 0.0255 means 2.55%. */
   pnlPercent: number | null;
   excluded: number;
   excludedLabels: string[];
@@ -63,7 +64,7 @@ export function pnlTotals(rows: PnlInput[]): PnlTotals {
     unrealised,
     realised,
     cost,
-    pnlPercent: cost === 0 ? null : (unrealised / cost) * 100,
+    pnlPercent: cost === 0 ? null : unrealised / cost,
     excluded: excludedLabels.length,
     excludedLabels,
   };
