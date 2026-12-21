@@ -44,4 +44,41 @@ test.describe("/treasuries2 — page-server apiKey threading", () => {
       "either the graphs column OR the empty-state is rendered"
     ).toBe(true);
   });
+
+  // US-394: the Agency MBS tie-out card shows its three figures or says
+  // why there is no tie-out, never a blank card, and the same after a
+  // reload. Live data decides which (the host may lack SOMA MBS or the
+  // H.4.1 series), so neither branch's numbers are asserted.
+  test("/treasuries2 shows the MBS tie-out figures or its reason, the same after reload", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const states: string[] = [];
+    for (const step of ["load", "reload"]) {
+      if (step === "load") await page.goto("/treasuries2?week=2026-12-10");
+      else await page.reload();
+      const card = page.getByRole("region", { name: "Agency MBS tie-out" });
+      await expect(card).toBeVisible({ timeout: 30_000 });
+      await expect(card).toContainText("Week ending Wednesday Dec 9, 2026");
+      // The table replaces the loading skeleton once the tie-out settles.
+      await expect(card.getByRole("table")).toBeVisible({ timeout: 60_000 });
+      await expect(card.getByRole("rowheader")).toHaveCount(3);
+      const reason = card.getByRole("status");
+      const state =
+        (await reason.count()) > 0
+          ? `error: ${await reason.innerText()}`
+          : `figures: ${await card
+              .locator("td.figure")
+              .allInnerTexts()
+              .then((t) => t.join(" | "))}`;
+      if (state.startsWith("figures")) {
+        for (const text of await card.locator("td.figure").allInnerTexts()) {
+          expect(text, "every figure loaded").toMatch(/\d/);
+        }
+      }
+      states.push(state);
+    }
+    test.info().annotations.push({ type: "live-data", description: states[0] });
+    expect(states[1]).toBe(states[0]);
+  });
 });

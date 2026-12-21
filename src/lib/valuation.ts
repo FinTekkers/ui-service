@@ -8,6 +8,9 @@ import {
   MonthlyIndexReadings,
   MonthlyIndexReading,
   ReferenceRateFixingProto,
+  PrepaymentAssumptionProto,
+  PrepaymentConventionProto,
+  PrepaymentSourceProto,
 } from "@fintekkers/ledger-models/node/fintekkers/requests/valuation/product_inputs_pb.js";
 import { PriceProto } from "@fintekkers/ledger-models/node/fintekkers/models/price/price_pb.js";
 import { LocalDateProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_date_pb.js";
@@ -55,6 +58,11 @@ const { IndexTypeProto } = index_type_pkg;
 export interface BondCalculatorInputs {
   mode: "cusip" | "manual";
   price: string; // % of par, e.g. "98.5"
+  // US-394, MBS only: MbsInput.prepayment (PSA, source USER), a percent of
+  // the PSA benchmark (150 = 150% PSA), and MbsInput.model_yield, a
+  // percentage, used only when price is blank. Blank: not sent.
+  psaSpeed?: string;
+  modelYield?: string;
   // CUSIP mode
   cusip?: string;
   // Manual mode
@@ -84,6 +92,14 @@ export interface ValuationResult {
   macaulayDuration?: string;
   modifiedDuration?: string;
   convexity?: string;
+  /** US-394, MBS only, when the face is known: MARKET_VALUE, the clean
+   * price on the current face. */
+  marketValue?: string;
+  /** US-394, MBS only: WEIGHTED_AVERAGE_LIFE, years. */
+  wal?: string;
+  /** US-394: ValuationResponseProto.psa_speed_used, as returned; set only
+   * when the MBS model ran, so the value above is a model price. */
+  psaSpeedUsed?: string;
   cashflows?: CashflowEntry[];
   error?: string;
 }
@@ -178,6 +194,16 @@ const TIPS_VALUATION_MEASURES = [
   MeasureProto.INDEX_RATIO,
   MEASURE_PRESENT_VALUE_CASHFLOWS,
 ];
+
+/** US-394: the bond page's extra measures for an MBS: MARKET_VALUE (the
+ * model price, sent only with the face it needs) and WEIGHTED_AVERAGE_LIFE.
+ * Only the mbs arm lists them, so other arms never send them. */
+function mbsExtraMeasures(face: string | undefined): number[] {
+  return [
+    ...(face ? [MeasureProto.MARKET_VALUE] : []),
+    MeasureProto.WEIGHTED_AVERAGE_LIFE,
+  ];
+}
 
 const FRN_VALUATION_MEASURES = [
   MEASURE_PRESENT_VALUE,
@@ -357,6 +383,16 @@ function mapValuationError(
   return rawMessage; // fall through — surface the underlying error to the user
 }
 
+/** A gRPC error as "<STATUS>: <details>", e.g. "INVALID_ARGUMENT: ...";
+ * any other error's message as it is. */
+function serviceErrorText(error: any): string {
+  const message = error?.details ?? error?.message ?? "Valuation failed";
+  const code = typeof error?.code === "number" ? grpc.status[error.code] : null;
+  return code && !message.startsWith(`${code}:`)
+    ? `${code}: ${message}`
+    : message;
+}
+
 /** Where a page's market data comes from when the security's arm needs it. */
 type MarketDataSources = {
   cpi?: () => Promise<InflationIndexInput | undefined>;
@@ -397,6 +433,9 @@ async function priceSecurity(
     sources?: MarketDataSources;
     /** US-328: TipsInput.assumed_inflation_rate, percent a year. */
     assumedInflationRate?: string;
+    /** US-394: the MBS speed override and model yield; ignored for other
+     * arms. Blank fields are not sent. */
+    mbs?: { psaSpeed?: string; modelYield?: string };
   } & ValuationCallOptions = {}
 ) {
   const asOf = opts.asOf ?? ZonedDateTime.now();
@@ -411,12 +450,19 @@ async function priceSecurity(
   }
   // LM-590: an MBS also needs its pool history, prepayment and terms.
   const arm = armFor(security);
+  // US-394: an MBS may have no price (model_yield prices it); the price is
+  // then left unset and ledger-models' checks decide.
+  const priceProto = new PriceProto();
+  if (price.trim()) priceProto.setPrice(toDecimalProto(price));
   const productInput = forSecurity(
     security,
-    new PriceProto().setPrice(toDecimalProto(price)),
+    priceProto,
     marketData,
     arm === "mbs"
-      ? mbsInputsFor(security, new Date(asOf.toDateTime().toMillis()))
+      ? withMbsOverrides(
+          mbsInputsFor(security, new Date(asOf.toDateTime().toMillis())),
+          opts.mbs
+        )
       : undefined
   );
   // US-328: set on the built TIPS arm, before validation. Its home is
@@ -446,6 +492,32 @@ async function priceSecurity(
   });
 }
 
+/**
+ * US-394: the user's MBS inputs on top of mbsInputsFor's (LM-597): a PSA
+ * speed override as MbsInput.prepayment (convention PSA, source USER) and a
+ * model yield as MbsInput.model_yield. Each is sent as typed when not blank,
+ * and left as it was when blank.
+ */
+function withMbsOverrides(
+  inputs: ReturnType<typeof mbsInputsFor>,
+  overrides: { psaSpeed?: string; modelYield?: string } = {}
+): ReturnType<typeof mbsInputsFor> {
+  const speed = overrides.psaSpeed?.trim();
+  const modelYield = overrides.modelYield?.trim();
+  return {
+    ...inputs,
+    prepayment: speed
+      ? new PrepaymentAssumptionProto()
+          .setConvention(PrepaymentConventionProto.PSA)
+          .setSpeed(toDecimalProto(speed))
+          .setSource(PrepaymentSourceProto.USER)
+      : inputs.prepayment,
+    terms: modelYield
+      ? { ...inputs.terms, modelYield: toDecimalProto(modelYield) }
+      : inputs.terms,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Bond
 // ---------------------------------------------------------------------------
@@ -457,15 +529,23 @@ export async function RunBondValuation(
   if (inputs.mode === "cusip" && (!inputs.cusip || !inputs.cusip.trim())) {
     return { error: "Please enter a CUSIP to look up." };
   }
-  if (!inputs.price || !inputs.price.trim()) {
+  const noPrice = !inputs.price || !inputs.price.trim();
+  // US-394: a looked-up MBS may be priced from a model yield instead; its
+  // missing inputs are ledger-models' and valuation-service's errors.
+  if (noPrice && inputs.mode === "manual") {
     return { error: "Please enter a price (% of par)." };
   }
 
+  let isMbs = false;
   try {
     const securityProto =
       inputs.mode === "cusip"
         ? await FetchSecurityProtoByCusip(inputs.cusip!, apiKey)
         : buildManualSecurityProto(inputs);
+    isMbs = armFor(securityProto) === "mbs";
+    if (noPrice && !isMbs) {
+      return { error: "Please enter a price (% of par)." };
+    }
 
     // VS-170 follow-on: ACCRUED_INTEREST is in dollars for the position's
     // face, and valuation-service rejects a bond valuation without a
@@ -476,10 +556,19 @@ export async function RunBondValuation(
     );
     const response = await priceSecurity(
       securityProto,
-      inputs.price,
-      VALUATION_MEASURES,
+      inputs.price ?? "",
+      isMbs
+        ? [...VALUATION_MEASURES, ...mbsExtraMeasures(face)]
+        : VALUATION_MEASURES,
       apiKey,
-      face ? { position: directedQuantityInput(face) } : {}
+      {
+        ...(face ? { position: directedQuantityInput(face) } : {}),
+        ...(isMbs
+          ? {
+              mbs: { psaSpeed: inputs.psaSpeed, modelYield: inputs.modelYield },
+            }
+          : {}),
+      }
     );
 
     const result: ValuationResult = {};
@@ -510,11 +599,22 @@ export async function RunBondValuation(
         case MeasureProto.CONVEXITY:
           result.convexity = value;
           break;
+        case MeasureProto.MARKET_VALUE:
+          result.marketValue = value;
+          break;
+        case MeasureProto.WEIGHTED_AVERAGE_LIFE:
+          result.wal = value;
+          break;
       }
     });
+    const psaSpeedUsed = fromDecimalProto(response.getPsaSpeedUsed?.());
+    if (psaSpeedUsed) result.psaSpeedUsed = psaSpeedUsed;
     result.cashflows = parseCashflows(response);
     return result;
   } catch (error: any) {
+    // US-394: an MBS shows the error as the service or ledger-models sent
+    // it, with the gRPC status name (e.g. INVALID_ARGUMENT), never a number.
+    if (isMbs) return { error: serviceErrorText(error) };
     return {
       error: mapValuationError(
         error.details ?? error.message ?? "Valuation failed",

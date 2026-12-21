@@ -8,6 +8,7 @@
     createTermActivityGraph,
     createRecentActivityGraph,
   } from "$lib/treasury_graphs";
+  import SomaMbsTieOut from "../../components/widgets/SomaMbsTieOut.svelte";
 
   export let data: import("./$types").PageData;
 
@@ -146,6 +147,12 @@
       </div>
     </div>
   {/if}
+
+  <SomaMbsTieOut
+    week={data.mbsWeek}
+    today={data.today}
+    tieOut={data.streamed.mbsTieOut}
+  />
 </div>
 
 <style>

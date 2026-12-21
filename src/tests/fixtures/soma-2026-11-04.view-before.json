@@ -53,7 +53,7 @@
         }
       ],
       "totalRow": {
-        "label": "Total held outright, excluding MBS",
+        "label": "Total Treasury securities held outright",
         "current": 4578.7,
         "prior": 4192.7,
         "change": 386

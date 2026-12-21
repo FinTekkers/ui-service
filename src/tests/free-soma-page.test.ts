@@ -317,6 +317,30 @@ describe("/free/soma page", () => {
     expect(withoutAllowed("M" + "BS paydowns")).toMatch(EXCLUDED_WORDS);
   });
 
+  test("US-394 metric 4: no string exported from $lib/free/soma says the holdings exclude MBS", async () => {
+    const strings: string[] = [];
+    const collect = (value: unknown): void => {
+      if (typeof value === "string") strings.push(value);
+      else if (Array.isArray(value)) value.forEach(collect);
+      else if (value && typeof value === "object") {
+        Object.values(value).forEach(collect);
+      }
+    };
+    collect(Object.values(await import("$lib/free/soma")));
+    expect(strings).toContain(SOMA_SCOPE_NOTE);
+    expect(strings).toContain(SOMA_TOTAL_LABEL);
+    // The metric's pattern, and the same claim the other way round, which
+    // is how the old strings put it.
+    const saysExcluded = (text: string) =>
+      /MBS[^.]*exclud/i.test(text) || /exclud[^.]*(MBS|mortgage)/i.test(text);
+    expect(strings.filter(saysExcluded)).toEqual([]);
+    // Negative control: the strings this item replaced are caught.
+    expect(saysExcluded("Total held outright, excluding M" + "BS")).toBe(true);
+    expect(
+      saysExcluded("Excludes SOMA's mortgage-backed securities (M" + "BS).")
+    ).toBe(true);
+  });
+
   test("each code card shows its sample file verbatim", () => {
     renderPage();
     for (const [name, file] of [

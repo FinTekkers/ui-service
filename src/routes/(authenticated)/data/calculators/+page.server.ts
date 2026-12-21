@@ -218,8 +218,13 @@ export async function load({ locals, request }) {
   // --- Bond Calculator ---
   const mode = searchParams.get("mode") as "cusip" | "manual" | null;
   const price = searchParams.get("price");
+  // US-394: an MBS may be priced from a model yield, so a submitted form
+  // (price present, even blank) is valued; a missing input is then the
+  // valuation's error, never a default.
+  const psaSpeed = searchParams.get("psaSpeed") ?? undefined;
+  const modelYield = searchParams.get("modelYield") ?? undefined;
 
-  if (!mode || !price) {
+  if (!mode || (price === null && !modelYield)) {
     return {
       ...emptyResults,
       streamed: { securities: securitiesPromise },
@@ -230,7 +235,9 @@ export async function load({ locals, request }) {
 
   const inputs: BondCalculatorInputs = {
     mode,
-    price,
+    price: price ?? "",
+    psaSpeed,
+    modelYield,
     cusip: searchParams.get("cusip") ?? undefined,
     faceValue: searchParams.get("faceValue") ?? undefined,
     couponRate: searchParams.get("couponRate") ?? undefined,
