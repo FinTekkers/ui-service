@@ -138,7 +138,9 @@ describe("metric 1: /free/tips values on the returned security's arm", () => {
         "homepage-key"
       );
       // US-311: the main call and the ACCRUED_INTEREST call, on one arm.
-      expect(mocks.runValuation).toHaveBeenCalledTimes(2);
+      // LM-604: the mbs input type has no ACCRUED_INTEREST, so for an MBS
+      // that call is refused before a request and only the main one is sent.
+      expect(mocks.runValuation).toHaveBeenCalledTimes(type === "MBS" ? 1 : 2);
       for (const [request] of mocks.runValuation.mock.calls) {
         expect(armOf(request)).toBe(EXPECTED_ARM[type]);
       }
