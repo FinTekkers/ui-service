@@ -30,7 +30,7 @@ import { ZonedDateTime } from "@fintekkers/ledger-models/node/wrappers/models/ut
 import { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter";
 import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid";
 import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-types";
-import { resolvedPriceDecimal } from "@fintekkers/ledger-models/node/wrappers/models/price/Price";
+import { marketPriceDecimal } from "@fintekkers/ledger-models/node/wrappers/models/price/Price";
 import { PriceClient } from "@fintekkers/ledger-models/node/fintekkers/services/price-service/price_service_grpc_pb.js";
 import { QueryPriceRequestProto } from "@fintekkers/ledger-models/node/fintekkers/requests/price/query_price_request_pb.js";
 import type { QueryPriceResponseProto } from "@fintekkers/ledger-models/node/fintekkers/requests/price/query_price_response_pb.js";
@@ -224,15 +224,14 @@ export function asOfMillis(p: PriceProto): number {
 }
 
 /**
- * The one value a stored price resolves to, through ledger-models'
- * resolvedPriceDecimal (LM-508): `price` if set, else the exact bid/ask
- * midpoint, else the one side that is set. Since 27 Nov 2026 FedInvest
- * publishes no end-of-day price, so its rows carry only bid and ask
- * (MDI-183); reading `price` alone rejected every one of them, and
- * /free/tips lost its live price. Throws, as before, when none is set.
+ * The market value of a stored price, through ledger-models'
+ * marketPriceDecimal (LM-632): the exact bid/ask midpoint, else the one
+ * side that is set, else `price`. FedInvest rows carry bid and ask, and
+ * their end-of-day `price` is often blank or a flat 100 (MDI-183, US-413),
+ * so the quotes win. Throws, as before, when none is set.
  */
 export function priceValueOf(p: PriceProto): string {
-  const value = fromDecimalProto(resolvedPriceDecimal(p));
+  const value = fromDecimalProto(marketPriceDecimal(p));
   if (!value) throw new Error("Price search returned a price with no value");
   return value;
 }

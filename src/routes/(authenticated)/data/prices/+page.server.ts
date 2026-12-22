@@ -4,11 +4,11 @@ import { UUIDProto } from "@fintekkers/ledger-models/node/fintekkers/models/util
 import { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter";
 import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid";
 import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
-import { fromDecimalProto } from "$lib/decimal";
 import {
   PriceHistoryIncompleteError,
   asOfMillis,
   createPriceSearch,
+  priceValueOf,
   readAllPrices,
 } from "$lib/server/closes";
 
@@ -139,8 +139,8 @@ export async function load({ locals, request }) {
       prices = rawPrices
         .map((p) => {
           const asOfMs = asOfMillis(p);
-          const value = fromDecimalProto(p.getPrice());
-          if (!value) throw new Error("Price value is required");
+          // US-413: the market value (bid/ask mid first), as the curves read it.
+          const value = priceValueOf(p);
           return {
             date: new Date(asOfMs).toISOString().slice(0, 10),
             price: Number(value),

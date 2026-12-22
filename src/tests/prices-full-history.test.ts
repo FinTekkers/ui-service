@@ -32,8 +32,10 @@ import {
   dailyRows,
   expectLimitsWithinCeiling,
   fakeSearch,
+  row,
   warning,
 } from "./helpers/fakePriceSearch";
+import { toDecimalProto } from "$lib/decimal";
 
 const NOW = new Date("2026-11-25T15:00:00Z");
 const KEY = "key-350";
@@ -114,5 +116,23 @@ describe("/data/prices load", () => {
     });
     expect(screen.getByText(/Price history incomplete/)).toBeTruthy();
     expect(container.querySelectorAll("tbody tr")).toHaveLength(0);
+  });
+
+  test("US-413: a bid/ask-only row shows the market mid, not an error", async () => {
+    // Quotes as FedInvest stored 912810UY2 on 18 Dec 2026 (bid and ask, no
+    // price), dated before NOW so the search reaches them.
+    const quotes = row(Date.parse("2026-11-20T22:30:00Z") / 1000, "0", 1);
+    quotes.proto.clearPrice();
+    quotes.proto
+      .setBid(toDecimalProto("100.0"))
+      .setAsk(toDecimalProto("100.015625"));
+    fake = fakeSearch([quotes]);
+
+    const data = await loadPage();
+
+    expect(data.priceError).toBe("");
+    expect(data.prices).toEqual([
+      { date: "2026-11-20", price: 100.0078125, asOfMs: quotes.seconds * 1000 },
+    ]);
   });
 });

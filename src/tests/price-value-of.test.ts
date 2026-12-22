@@ -1,7 +1,8 @@
 // MDI-183: since 27 Nov 2026 FedInvest publishes no end-of-day price, so its
 // stored rows carry only bid and ask. priceValueOf resolves them through
-// ledger-models' Price wrapper (LM-508) instead of rejecting them, which had
-// left /free/tips with no live price (6 Dec).
+// ledger-models' Price wrapper instead of rejecting them, which had left
+// /free/tips with no live price (6 Dec). US-413: it reads the market value
+// (marketPriceDecimal, LM-632), so bid and ask beat a flat end-of-day 100.
 import { describe, expect, test } from "vitest";
 import { PriceProto } from "@fintekkers/ledger-models/node/fintekkers/models/price/price_pb.js";
 import { toDecimalProto } from "$lib/decimal";
@@ -20,11 +21,15 @@ function proto(sides: {
 }
 
 describe("priceValueOf", () => {
-  test("a price with end-of-day reads its price, whatever its bid and ask", () => {
-    // 91282CPU9 on 1 Dec 2026: BUY 91.9375, SELL 91.90625, END OF DAY 91.9375.
+  test("a flat end-of-day 100 with bid and ask reads as their midpoint", () => {
+    // 912810UY2 on 17 Dec 2026: END OF DAY 100.000 against a bid of 100.19.
     expect(
-      priceValueOf(proto({ price: "91.9375", bid: "91.90625", ask: "91.9375" }))
-    ).toBe("91.9375");
+      priceValueOf(proto({ price: "100.0", bid: "100.19", ask: "100.21" }))
+    ).toBe("100.20");
+  });
+
+  test("a price with end-of-day and no bid or ask reads its price", () => {
+    expect(priceValueOf(proto({ price: "91.9375" }))).toBe("91.9375");
   });
 
   test("bid and ask without a price read as their midpoint", () => {
