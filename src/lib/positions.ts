@@ -93,9 +93,16 @@ export async function FetchPosition(
   identifierType?: string,
   // US-393: `lookthrough: true` sets QueryPositionRequestProto.lookthrough
   // (LM-587); otherwise the request is unchanged. `warnings`, when given,
-  // receives the response's page-level warning texts.
-  opts: { lookthrough?: boolean; warnings?: string[] } = {}
+  // receives the response's page-level warning texts. US-428:
+  // `view: "strategy"` also asks for FieldProto.STRATEGY, so the page can
+  // group rows by it; without it the request is unchanged.
+  opts: { lookthrough?: boolean; warnings?: string[]; view?: "strategy" } = {}
 ): Promise<any> {
+  const fields =
+    opts.view === "strategy" &&
+    !requestData.fields.includes(FieldProto.STRATEGY)
+      ? [...requestData.fields, FieldProto.STRATEGY]
+      : requestData.fields;
   // Add IDENTIFIER filter if provided. identifierType defaults to CUSIP
   // for backward compat with the pre-#227 callers that only knew about
   // CUSIP. Passing an explicit type (EXCH_TICKER, ISIN, …) is supported
@@ -149,7 +156,7 @@ export async function FetchPosition(
     positionFilter,
     positionTypeEnumValue,
     positionViewEnumValue,
-    requestData.fields,
+    fields,
     requestData.measures,
     ZonedDateTime.now()
   );

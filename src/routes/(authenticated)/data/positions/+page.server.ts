@@ -105,6 +105,10 @@ export async function load({ locals, request }) {
   // US-405: "Price used" is ?priceUsed=true; anything else is off and the
   // request asks for neither PRICE nor AS_OF.
   const priceUsed = searchParams.get("priceUsed") === "true";
+  // US-428: the strategy view is ?view=strategy; anything else is the
+  // default view, and the request is as before.
+  const view: "strategy" | null =
+    searchParams.get("view") === "strategy" ? "strategy" : null;
 
   // Phase 3 of #226 (PR-A): PortfolioFilter primitive needs the
   // (id, name) universe + the resolved display name for the inbound
@@ -136,6 +140,7 @@ export async function load({ locals, request }) {
       businessDate,
       lookthrough,
       priceUsed,
+      view,
       warnings: [] as string[],
       user: locals.user,
     };
@@ -152,6 +157,7 @@ export async function load({ locals, request }) {
       businessDate,
       lookthrough,
       priceUsed,
+      view,
       warnings: [] as string[],
       user: locals.user,
     };
@@ -233,7 +239,11 @@ export async function load({ locals, request }) {
       portfolioId || undefined,
       locals.user?.apiKey,
       identifierType,
-      lookthrough ? { lookthrough: true, warnings } : { warnings }
+      {
+        ...(lookthrough ? { lookthrough: true } : {}),
+        warnings,
+        ...(view ? { view } : {}),
+      }
     );
   } catch (e: any) {
     const detail = e?.details || e?.message || String(e);
@@ -278,6 +288,9 @@ export async function load({ locals, request }) {
     businessDate,
     lookthrough,
     priceUsed,
+    view,
+    // The key the page groups rows by in the strategy view.
+    strategyField: FieldProto.STRATEGY,
     warnings,
     user: locals.user,
   };
