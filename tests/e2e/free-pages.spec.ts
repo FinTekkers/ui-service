@@ -66,7 +66,7 @@ import {
   mockFiguresIn,
 } from "../../src/tests/fixtures/free-tips-live";
 import { SOMA_PAGE_SIZE } from "../../src/lib/free/soma";
-import { NEXT_COUPON_NOTE } from "../../src/lib/free/tips";
+import { NEXT_COUPON_NOTE, TIPS_CODE_NOTE } from "../../src/lib/free/tips";
 import {
   CRWV_CODE_NOTE,
   CRWV_ISIN,
@@ -758,6 +758,49 @@ test("/free/tips at 375 px with the cashflow table rendered: no page-level horiz
   }));
   expect(widths.scroll).toBeLessThanOrEqual(widths.client);
   expect(widths.scroll).toBeLessThanOrEqual(375);
+});
+
+// US-423: /free/tips's "Use it in code": both samples verbatim after
+// hydration (the build must not rewrite their $FINTEKKERS_API_KEY reads),
+// each with the note on what the page computes; the old record-lookup
+// cards are gone. Static text: no live data needed.
+test("/free/tips: the code cards show the sample files verbatim after hydration, with the note", async ({
+  page,
+}) => {
+  await page.goto("/free/tips");
+  await page.waitForLoadState("networkidle");
+  const section = page.getByRole("region", {
+    name: "Pull TIPS data from the API",
+  });
+  for (const [name, file, read] of [
+    [
+      "Security, prices, CPI and valuations, TypeScript sample",
+      "tips.ts",
+      "env.FINTEKKERS_API_KEY",
+    ],
+    [
+      "Security, prices, CPI and valuations, Python sample",
+      "tips.py",
+      'os.environ.get("FINTEKKERS_API_KEY")',
+    ],
+  ]) {
+    const source = readFileSync(
+      path.resolve("src/lib/free/samples", file),
+      "utf8"
+    );
+    const card = section.getByLabel(name);
+    await expect(card).toContainText(read);
+    expect(await card.textContent()).toBe(source.trimEnd());
+  }
+  const notes = section.getByText(TIPS_CODE_NOTE);
+  await expect(notes).toHaveCount(2);
+  await expect(notes.first()).toBeVisible();
+  await expect(notes.last()).toBeVisible();
+  await expect(
+    section.locator(".code-intro").getByText("$FINTEKKERS_API_KEY")
+  ).toBeVisible();
+  await expect(page.getByText("One bond by CUSIP")).toHaveCount(0);
+  await expect(page.getByText("No API key needed")).toHaveCount(0);
 });
 
 // US-307: the same for /free/soma and /free, including the __data.json a

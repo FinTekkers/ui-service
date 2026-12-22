@@ -63,30 +63,34 @@ import {
   type TipsSecurityView,
   type TipsValuationView,
 } from "$lib/free/tips";
+import {
+  ACCRUAL_MEASURE_NAMES,
+  MAIN_MEASURE_NAMES,
+  PRICE_SEARCH_LIMIT,
+  PROJECTION_MEASURE_NAMES,
+  TIPS_CUSIP,
+  type TipsMeasureName,
+} from "$lib/free/requests/tips";
 
 const { MeasureProto } = measure_pkg;
 const { FieldProto } = field_pkg;
 const { IndexTypeProto } = index_type_pkg;
 
-export const FREE_TIPS_CUSIP = "91282CPU9";
+/** US-423: every request value below comes from $lib/free/requests/tips,
+ * which the page's code samples copy. */
+export const FREE_TIPS_CUSIP = TIPS_CUSIP;
+
+const measures = (names: readonly TipsMeasureName[]) =>
+  names.map((name) => MeasureProto[name]);
 
 /** The measures /free/tips shows, plus the cashflows for the next coupon. */
-export const FREE_TIPS_MEASURES = [
-  MeasureProto.REFERENCE_CPI,
-  MeasureProto.INDEX_RATIO,
-  MeasureProto.INFLATION_ADJUSTED_PRINCIPAL,
-  MeasureProto.MARKET_VALUE,
-  MeasureProto.YIELD_TO_MATURITY,
-  MeasureProto.PRESENT_VALUE_CASHFLOWS,
-];
+export const FREE_TIPS_MEASURES = measures(MAIN_MEASURE_NAMES);
 
 /** US-311: the accrual measure, asked for in its own valuation call. */
-export const FREE_TIPS_ACCRUAL_MEASURES = [MeasureProto.ACCRUED_INTEREST];
+export const FREE_TIPS_ACCRUAL_MEASURES = measures(ACCRUAL_MEASURE_NAMES);
 
 /** US-328: the projected cashflows, asked for in their own call. */
-export const FREE_TIPS_PROJECTION_MEASURES = [
-  MeasureProto.PRESENT_VALUE_CASHFLOWS,
-];
+export const FREE_TIPS_PROJECTION_MEASURES = measures(PROJECTION_MEASURE_NAMES);
 
 /** The calculator's labelled inflation assumption, in percent. */
 export const ASSUMED_INFLATION_PCT = "2.30";
@@ -294,7 +298,8 @@ export async function fetchRealCleanPrices(
   const protos = await readAllPrices(
     createPriceSearch(apiKey),
     filter.toProto(),
-    now
+    now,
+    PRICE_SEARCH_LIMIT
   );
   return protos
     .map((p) => {
