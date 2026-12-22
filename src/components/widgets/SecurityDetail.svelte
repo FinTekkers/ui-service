@@ -8,21 +8,25 @@
     settlementCurrency: string;
     cusip: string;
     uuidHex?: string;
+    uuidStr?: string;
     issueDate: string;
     maturityDate: string;
-    outstandingAmount: string;
+    outstandingAmount?: string;
     issuerName: string;
     assetClass: string;
     productTypeEnum?: number;
     productType: string;
-    productClass?: string;
+    productClass: string;
     tenor?: string;
     couponRate?: string;
     couponType?: string;
     couponFrequency?: string;
     faceValue?: string;
     datedDate?: string;
+    baseCpi?: string;
     asOf: string;
+    // US-417: from the ledger-models wrapper's isBond / isEquity / isCash.
+    cards: { fixedIncome: boolean; equity: boolean; cash: boolean };
   };
 
   export let security: SecurityData;
@@ -117,69 +121,37 @@
     </div>
   </div>
 
-  <!-- Key metrics -->
+  <!-- US-417: per-type cards. Security and Reference show for every type;
+       Coupon and Issuance only for fixed income (bond, TIPS, FRN, MBS …).
+       A missing value shows "—", never a default. -->
   <div class="section-grid">
     <div class="card">
-      <div class="card-title">Dates</div>
+      <h3 class="card-title">Security</h3>
       <div class="field-list">
         <div class="field-row">
-          <span class="field-label">Issue Date</span>
-          <span class="field-value">{security.issueDate || "—"}</span>
+          <span class="field-label">Issuer</span>
+          <span class="field-value">{security.issuerName || "—"}</span>
         </div>
-        {#if security.datedDate && security.datedDate !== security.issueDate}
+        <div class="field-row">
+          <span class="field-label">Asset Class</span>
+          <span class="field-value">{security.assetClass || "—"}</span>
+        </div>
+        <div class="field-row">
+          <span class="field-label">Product Type</span>
+          <span class="field-value">{security.productType || "—"}</span>
+        </div>
+        <div class="field-row">
+          <span class="field-label">Product Class</span>
+          <span class="field-value">{security.productClass || "—"}</span>
+        </div>
+        {#if !security.cards.fixedIncome}
           <div class="field-row">
-            <span class="field-label">Dated Date</span>
-            <span class="field-value">{security.datedDate}</span>
+            <span class="field-label"
+              >{security.cards.equity ? "First Trade Date" : "Issue Date"}</span
+            >
+            <span class="field-value">{security.issueDate || "—"}</span>
           </div>
         {/if}
-        <div class="field-row">
-          <span class="field-label">Maturity Date</span>
-          <span class="field-value highlight"
-            >{security.maturityDate || "—"}</span
-          >
-        </div>
-        {#if security.tenor}
-          <div class="field-row">
-            <span class="field-label">Tenor</span>
-            <span class="field-value">{security.tenor}</span>
-          </div>
-        {/if}
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">Coupon</div>
-      <div class="field-list">
-        <div class="field-row">
-          <span class="field-label">Rate</span>
-          <span class="field-value highlight">{couponDisplay}</span>
-        </div>
-        {#if security.couponType}
-          <div class="field-row">
-            <span class="field-label">Type</span>
-            <span class="field-value">{security.couponType}</span>
-          </div>
-        {/if}
-        {#if security.couponFrequency}
-          <div class="field-row">
-            <span class="field-label">Frequency</span>
-            <span class="field-value">{security.couponFrequency}</span>
-          </div>
-        {/if}
-        <div class="field-row">
-          <span class="field-label">Face Value</span>
-          <span class="field-value">{faceValueDisplay}</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">Issuance</div>
-      <div class="field-list">
-        <div class="field-row">
-          <span class="field-label">Outstanding</span>
-          <span class="field-value highlight">{outstandingDisplay}</span>
-        </div>
         <div class="field-row">
           <span class="field-label">Settlement CCY</span>
           <span class="field-value">{security.settlementCurrency || "—"}</span>
@@ -187,8 +159,66 @@
       </div>
     </div>
 
+    {#if security.cards.fixedIncome}
+      <div class="card">
+        <h3 class="card-title">Coupon</h3>
+        <div class="field-list">
+          <div class="field-row">
+            <span class="field-label">Rate</span>
+            <span class="field-value highlight">{couponDisplay}</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Type</span>
+            <span class="field-value">{security.couponType || "—"}</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Frequency</span>
+            <span class="field-value">{security.couponFrequency || "—"}</span>
+          </div>
+          {#if security.baseCpi}
+            <div class="field-row">
+              <span class="field-label">Base CPI</span>
+              <span class="field-value">{security.baseCpi}</span>
+            </div>
+          {/if}
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Issuance</h3>
+        <div class="field-list">
+          <div class="field-row">
+            <span class="field-label">Issue Date</span>
+            <span class="field-value">{security.issueDate || "—"}</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Dated Date</span>
+            <span class="field-value">{security.datedDate || "—"}</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Maturity Date</span>
+            <span class="field-value highlight"
+              >{security.maturityDate || "—"}</span
+            >
+          </div>
+          <div class="field-row">
+            <span class="field-label">Tenor</span>
+            <span class="field-value">{security.tenor || "—"}</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Face Value</span>
+            <span class="field-value">{faceValueDisplay}</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Outstanding</span>
+            <span class="field-value">{outstandingDisplay}</span>
+          </div>
+        </div>
+      </div>
+    {/if}
+
     <div class="card">
-      <div class="card-title">Reference</div>
+      <h3 class="card-title">Reference</h3>
       <div class="field-list">
         <div class="field-row">
           <span class="field-label">As Of</span>
@@ -340,6 +370,7 @@
   }
 
   .card-title {
+    margin-top: 0;
     font-size: 0.65rem;
     font-weight: 700;
     letter-spacing: 0.1em;
@@ -376,6 +407,7 @@
     font-weight: 600;
     color: $white;
     text-align: right;
+    overflow-wrap: anywhere;
 
     &.highlight {
       color: $success;

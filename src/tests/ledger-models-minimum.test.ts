@@ -1,5 +1,10 @@
 /**
- * US-413: the minimum is raised to 1.1.123, the LM-632 release (first with
+ * US-417: the minimum is raised to 1.1.126, the LM-634 release (first where
+ * Security.getProductClass() returns the product class instead of throwing;
+ * 1.1.124, LM-633, first read an equity's issue date from
+ * EquityDetailsProto.first_trade_date). The securities grid and
+ * /data/securities/<uuid> read both through securityDataOf.
+ * US-413 had raised it to 1.1.123, the LM-632 release (first with
  * marketPriceDecimal in node/wrappers/models/price/Price, which the curve
  * pages and closes.ts priceValueOf read market prices through).
  * US-405 reads PositionProto.warnings, WarningProto.measure and
@@ -35,7 +40,7 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, test } from "vitest";
 
-const MINIMUM = "1.1.123";
+const MINIMUM = "1.1.126";
 
 const readJson = (file: string) =>
   JSON.parse(fs.readFileSync(path.resolve(file), "utf-8"));
@@ -51,7 +56,7 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-describe("ledger-models minimum is the LM-632 release", () => {
+describe("ledger-models minimum is the LM-634 release", () => {
   test(`package.json declares exactly ">=${MINIMUM}"`, () => {
     expect(
       readJson("package.json").dependencies["@fintekkers/ledger-models"]

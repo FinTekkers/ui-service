@@ -92,6 +92,9 @@ REGRESSION_SPECS=(
   tests/e2e/securities-default-issuer.spec.ts
   tests/e2e/securities-product-type-leaf.spec.ts
   tests/e2e/securities-search.spec.ts
+  # US-417: grid rows open /data/securities/<uuid>, ?uuid= redirects there,
+  # Delete doesn't navigate. Its own mock broker and server, never 8085.
+  tests/e2e/securities-detail-page.spec.ts
   tests/e2e/transactions-*.spec.ts
   tests/e2e/portfolio*.spec.ts
   tests/e2e/curves-*.spec.ts
