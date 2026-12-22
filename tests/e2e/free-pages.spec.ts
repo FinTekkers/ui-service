@@ -73,6 +73,9 @@ import {
   PRICE_ERROR,
 } from "../../src/lib/free/corporateBond";
 import { HISTOGRAM_TITLE } from "../../src/lib/free/returns";
+import { BTC_VS_SPY_CODE_NOTE } from "../../src/lib/free/btcVsSpy";
+import { TECH_VS_SP500_CODE_NOTE } from "../../src/lib/free/techVsSp500";
+import { SIGMA_CODE_NOTE } from "../../src/lib/free/sigma";
 import { seriesBasis } from "../../src/lib/free/basis";
 import { BROKER_URL, ledgerHasIsin } from "../../src/tests/probe-cleanup";
 
@@ -1596,8 +1599,11 @@ test.describe("US-341 /free/sigma-moves", () => {
         client: document.documentElement.clientWidth,
       }));
       expect(widths.scroll, ticker).toBeLessThanOrEqual(widths.client);
+      // US-422: a code card's long lines scroll inside its <pre>, as on
+      // /free/soma; the <pre> itself must still fit.
       const tooWide = await page.evaluate(() =>
         [...document.querySelectorAll("main *")]
+          .filter((el) => !el.parentElement?.closest("pre"))
           .filter((el) => el.getBoundingClientRect().right > 375 + 1)
           .map((el) => `${el.tagName}.${el.className}`)
       );
@@ -2927,4 +2933,70 @@ test.describe("US-396 basis toggle", () => {
     await expectReloadOnPrice(page, method);
     await expect(chop.getByTestId("chop-basis")).toHaveText("— price");
   });
+});
+
+// US-422: /free/btc-vs-spy, /free/tech-vs-sp500 and /free/sigma-moves end
+// with "Use it in code": the built page shows both samples verbatim (the
+// build must not rewrite their $FINTEKKERS_API_KEY reads), each with the
+// page's note. Static text: it shows whether or not the host has the
+// series, so no host data is needed.
+test.describe("US-422 price-series pages: Use it in code", () => {
+  for (const [route, file, title, note] of [
+    [
+      "/free/btc-vs-spy",
+      "btc-vs-spy",
+      "Pull BTCUSD and SPY from the API",
+      BTC_VS_SPY_CODE_NOTE,
+    ],
+    [
+      "/free/tech-vs-sp500",
+      "tech-vs-sp500",
+      "Pull XLK and SPY from the API",
+      TECH_VS_SP500_CODE_NOTE,
+    ],
+    [
+      "/free/sigma-moves",
+      "sigma-moves",
+      "Pull SPY and TQQQ from the API",
+      SIGMA_CODE_NOTE,
+    ],
+  ]) {
+    test(`${route}: the code cards show the sample files verbatim after hydration, with the note`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      const response = await page.goto(route);
+      expect(response?.status()).toBe(200);
+      await page.waitForLoadState("networkidle");
+      const section = page.getByRole("region", { name: title });
+      await expect(section.getByText("Use it in code")).toBeVisible();
+      for (const [name, ext, read] of [
+        [
+          "Ticker search and price series, TypeScript sample",
+          "ts",
+          "env.FINTEKKERS_API_KEY",
+        ],
+        [
+          "Ticker search and price series, Python sample",
+          "py",
+          'os.environ.get("FINTEKKERS_API_KEY")',
+        ],
+      ]) {
+        const source = readFileSync(
+          path.resolve("src/lib/free/samples", `${file}.${ext}`),
+          "utf8"
+        );
+        const card = section.getByLabel(name);
+        await expect(card).toContainText(read);
+        expect(await card.textContent()).toBe(source.trimEnd());
+      }
+      const notes = section.getByText(note);
+      await expect(notes).toHaveCount(2);
+      await expect(notes.first()).toBeVisible();
+      await expect(notes.last()).toBeVisible();
+      await expect(
+        section.locator(".code-intro").getByText("$FINTEKKERS_API_KEY")
+      ).toBeVisible();
+    });
+  }
 });

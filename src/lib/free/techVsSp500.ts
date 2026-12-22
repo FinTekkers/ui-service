@@ -145,3 +145,7 @@ export const TECH_VS_SP500_SESSIONS =
 
 export const TECH_VS_SP500_SOURCE =
   "The measure follows the one ARK Invest has published as “Tech's Drawdown Relative to the S&P 500”. The data, calculation and charts here are Fintekkers' own.";
+
+/** US-422: what the page computes, under both code samples. */
+export const TECH_VS_SP500_CODE_NOTE =
+  "The page divides XLK by SPY on the dates both have, then charts how far that ratio sits below its 252-session high. The samples make the same calls and stop at the points.";
