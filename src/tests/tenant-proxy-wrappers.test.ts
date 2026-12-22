@@ -23,7 +23,6 @@ import {
 import { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter";
 import { ZonedDateTime } from "@fintekkers/ledger-models/node/wrappers/models/utils/datetime";
 import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid";
-// @ts-expect-error: a plain .mjs check script with no type declarations.
 import { startProxy } from "../../scripts/checks/tenant-proxy.mjs";
 
 let upstream: http2.Http2Server;

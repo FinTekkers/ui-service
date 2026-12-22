@@ -63,6 +63,10 @@ const DROPPED_REQUEST_HEADERS = new Set([":authority", ":scheme"]);
  * tenant `test` and forward it, or "refuse" it. `tenant` is the header as
  * sent, null when absent. Exact matches only: `Test`, `test ` and
  * `production, test` are refused, as is any path but Security/Search.
+ * @param {string} role
+ * @param {string} method
+ * @param {string | null} tenant
+ * @returns {"forward" | "stamp" | "refuse"}
  */
 export function decide(role, method, tenant) {
   if (!ROLES.includes(role)) return "refuse";
@@ -78,11 +82,20 @@ export function decide(role, method, tenant) {
   return "refuse";
 }
 
-/** True when `role` may make this call (forwarded or stamped). */
+/**
+ * True when `role` may make this call (forwarded or stamped).
+ * @param {string} role
+ * @param {string} method
+ * @param {string | null} tenant
+ */
 export function isAllowed(role, method, tenant) {
   return decide(role, method, tenant) !== "refuse";
 }
 
+/**
+ * @param {string} role
+ * @param {string | null} tenant
+ */
 function refusal(role, tenant) {
   if (role === "seed" && tenant === PRODUCTION_TENANT) {
     return "production is read-only: Security/Search only";
@@ -91,7 +104,9 @@ function refusal(role, tenant) {
 }
 
 /** grpc-message's percent-encoding: only '%' and bytes outside printable
- * ASCII, as the gRPC HTTP/2 spec has it. */
+ * ASCII, as the gRPC HTTP/2 spec has it.
+ * @param {string} text
+ */
 function grpcMessage(text) {
   return Array.from(Buffer.from(text, "utf8"))
     .map((byte) =>
@@ -102,6 +117,11 @@ function grpcMessage(text) {
     .join("");
 }
 
+/**
+ * @param {http2.ServerHttp2Stream} stream
+ * @param {string} code
+ * @param {string} message
+ */
 function grpcError(stream, code, message) {
   if (stream.destroyed || stream.closed) return;
   if (stream.headersSent) {
@@ -123,6 +143,9 @@ function grpcError(stream, code, message) {
  * Starts the proxy. `upstream` is `host:port` of the broker, `log` the JSONL
  * file, `role` "main" or "seed". Resolves once listening, with the bound
  * port and a close().
+ * @param {{ upstream: string, log: string, role: string, port?: number,
+ *   host?: string }} options
+ * @returns {Promise<{ port: number, close(): Promise<void> }>}
  */
 export function startProxy({
   upstream,
@@ -134,7 +157,9 @@ export function startProxy({
   if (!ROLES.includes(role)) {
     return Promise.reject(new Error(`tenant-proxy: unknown role ${role}`));
   }
+  /** @type {http2.ClientHttp2Session | null} */
   let session = null;
+  /** @returns {http2.ClientHttp2Session} */
   const upstreamSession = () => {
     if (session && !session.closed && !session.destroyed) return session;
     session = http2.connect(`http://${upstream}`);
@@ -185,6 +210,7 @@ export function startProxy({
       return;
     }
 
+    /** @type {http2.OutgoingHttpHeaders} */
     const forwarded = {};
     for (const [name, value] of Object.entries(headers)) {
       if (!DROPPED_REQUEST_HEADERS.has(name)) forwarded[name] = value;
@@ -194,10 +220,15 @@ export function startProxy({
     try {
       request = upstreamSession().request(forwarded);
     } catch (error) {
-      grpcError(stream, GRPC_UNAVAILABLE, `tenant-proxy: ${error.message}`);
+      grpcError(
+        stream,
+        GRPC_UNAVAILABLE,
+        `tenant-proxy: ${/** @type {Error} */ (error).message}`
+      );
       return;
     }
 
+    /** @type {http2.IncomingHttpHeaders | null} */
     let trailers = null;
     request.on("response", (responseHeaders, flags) => {
       if (stream.destroyed || stream.closed) return;
@@ -208,7 +239,11 @@ export function startProxy({
         return;
       }
       stream.respond(responseHeaders, { waitForTrailers: true });
-      stream.on("wantTrailers", () => stream.sendTrailers(trailers ?? {}));
+      stream.on("wantTrailers", () =>
+        stream.sendTrailers(
+          /** @type {http2.OutgoingHttpHeaders} */ (trailers ?? {})
+        )
+      );
       request.pipe(stream);
     });
     request.on("trailers", (t) => {
@@ -238,13 +273,16 @@ export function startProxy({
     server.listen(port, host, () => {
       server.off("error", reject);
       resolve({
-        port: server.address().port,
+        port: /** @type {import("node:net").AddressInfo} */ (server.address())
+          .port,
         close: () =>
-          new Promise((done) => {
-            server.close(() => done());
-            for (const s of sessions) s.destroy();
-            session?.destroy();
-          }),
+          /** @type {Promise<void>} */ (
+            new Promise((done) => {
+              server.close(() => done());
+              for (const s of sessions) s.destroy();
+              session?.destroy();
+            })
+          ),
       });
     });
   });
@@ -258,14 +296,26 @@ export function startProxy({
  * suffix of the path) it must hold an allowed call of. Returns `ok`, the
  * call count, the bad calls, per-method and per-section counts and the
  * problems found.
+ * @typedef {{ role: string, method: string, tenant: string | null,
+ *   stamped?: boolean, refused?: boolean }} LogCall
+ * @param {string} path
+ * @param {{ require?: string[], requireMethods?: Record<string, string[]> }}
+ *   [options]
  */
 export function checkLog(path, { require = [], requireMethods = {} } = {}) {
+  /** @type {LogCall[]} */
   const calls = [];
+  /** @type {LogCall[]} */
   const bad = [];
+  /** @type {string[]} */
   const problems = [];
+  /** @type {Map<string, number>} */
   const perSection = new Map();
+  /** @type {Map<string, number>} */
   const perMethod = new Map();
+  /** @type {Map<string, Set<string>>} */
   const sectionMethods = new Map();
+  /** @type {string | null} */
   let section = null;
   const lines = readFileSync(path, "utf8").split("\n");
   lines.forEach((line, index) => {
@@ -297,15 +347,18 @@ export function checkLog(path, { require = [], requireMethods = {} } = {}) {
     }
     calls.push(entry);
     perMethod.set(entry.method, (perMethod.get(entry.method) ?? 0) + 1);
-    if (section !== null) perSection.set(section, perSection.get(section) + 1);
+    if (section !== null) {
+      perSection.set(section, (perSection.get(section) ?? 0) + 1);
+    }
     if (
       entry.refused !== false ||
       !isAllowed(entry.role, entry.method, entry.tenant)
     ) {
       bad.push(entry);
     } else if (section !== null) {
-      if (!sectionMethods.has(section)) sectionMethods.set(section, new Set());
-      sectionMethods.get(section).add(entry.method);
+      const methods = sectionMethods.get(section) ?? new Set();
+      methods.add(entry.method);
+      sectionMethods.set(section, methods);
     }
   });
   if (calls.length === 0) problems.push("no broker calls were logged");
@@ -341,11 +394,16 @@ export function checkLog(path, { require = [], requireMethods = {} } = {}) {
   };
 }
 
+/**
+ * @param {string[]} argv
+ * @param {string} flag
+ */
 function argValue(argv, flag) {
   const i = argv.indexOf(flag);
   return i >= 0 ? argv[i + 1] : undefined;
 }
 
+/** @param {string[]} argv */
 async function cli(argv) {
   const checkPath = argValue(argv, "--check");
   if (checkPath) {
@@ -353,6 +411,7 @@ async function cli(argv) {
       .split(",")
       .filter(Boolean);
     // --require-methods e2e:Portfolio/Search,Security/Search
+    /** @type {Record<string, string[]>} */
     const requireMethods = {};
     const spec = argValue(argv, "--require-methods");
     if (spec) {
@@ -377,7 +436,7 @@ async function cli(argv) {
   }
   const log = argValue(argv, "--log");
   const role = argValue(argv, "--role");
-  if (!log || !ROLES.includes(role)) {
+  if (!log || !role || !ROLES.includes(role)) {
     console.error(
       "tenant-proxy: pass --role main|seed --log <file>, or --check <file>"
     );

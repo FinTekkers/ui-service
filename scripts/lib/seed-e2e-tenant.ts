@@ -260,7 +260,7 @@ function isoOf(d: LocalDateProto | undefined): string | null {
 }
 
 const PRODUCT_TYPE_NAMES = new Map<number, string>(
-  Object.entries(ProductTypeProto).map(([name, value]) => [value, name])
+  Object.entries(ProductTypeProto).map(([name, value]) => [Number(value), name])
 );
 
 /** One portfolio as the seed sees it. */

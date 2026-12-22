@@ -33,7 +33,6 @@ import {
   checkLog,
   decide,
   startProxy,
-  // @ts-expect-error: a plain .mjs check script with no type declarations.
 } from "../../scripts/checks/tenant-proxy.mjs";
 
 const SENTINEL_KEY = "sentinel-key-436";
