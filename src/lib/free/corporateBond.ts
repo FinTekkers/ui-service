@@ -5,8 +5,11 @@
 // formatted on the server: nothing here does bond maths. The call schedule
 // and the change-of-control put are display text only, never a pricing input.
 import type { PlotSpec } from "./charts";
+import { CRWV_ISIN, DEFAULT_CLEAN_PRICE } from "./requests/crwv";
 
-export const CRWV_ISIN = "USU2069EAA83";
+// US-424: the request values live in ./requests/crwv.ts, re-exported here
+// so this module's importers are unchanged.
+export { CRWV_ISIN, DEFAULT_CLEAN_PRICE, SWEEP_PRICES } from "./requests/crwv";
 
 /** The terms panel, as text. Valuation is to maturity only. */
 export const CRWV_TERMS: readonly { label: string; value: string }[] = [
@@ -39,34 +42,9 @@ export const CRWV_CHANGE_OF_CONTROL =
 export const VALUATION_NOTE =
   "Valued to maturity: the call schedule and the change-of-control put are shown for reference and are not pricing inputs.";
 
-/** The calculator's price when the URL has none, labelled as an example. */
-export const DEFAULT_CLEAN_PRICE = "81.375";
-
-/** The price/yield sweep's grid: 60 to 110 in steps of 2.5. The visitor's
- * price is added (and marked) when it is not on the grid. */
-export const SWEEP_PRICES: readonly string[] = [
-  "60",
-  "62.5",
-  "65",
-  "67.5",
-  "70",
-  "72.5",
-  "75",
-  "77.5",
-  "80",
-  "82.5",
-  "85",
-  "87.5",
-  "90",
-  "92.5",
-  "95",
-  "97.5",
-  "100",
-  "102.5",
-  "105",
-  "107.5",
-  "110",
-];
+/** US-424: what the page computes, under both code samples. */
+export const CRWV_CODE_NOTE =
+  "The page looks the notes up by ISIN. valuation-service then values them to maturity at your price, settling T+1 on US_SIFMA. It runs a DV01 on $1M face and a yield for each sweep price. The samples make the same calls.";
 
 export const PRICE_ERROR = "Enter a clean price above 0 and at most 200.";
 export const TRADE_DATE_ERROR =

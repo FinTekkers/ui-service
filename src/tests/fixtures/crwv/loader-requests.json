@@ -1,0 +1,5075 @@
+{
+  "defaults": {
+    "search": [
+      {
+        "objectType": 128,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "uuidsList": [],
+        "searchSecurityInput": {
+          "objectType": 10,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "filtersList": [
+            {
+              "field": 54,
+              "fieldValuePacked": {
+                "typeUrl": "type.googleapis.com/fintekkers.models.security.IdentifierProto",
+                "value": "KgxVU1UyMDY5RUFBODMwAg=="
+              },
+              "enumValue": 0,
+              "stringValue": "",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "nameFilter": "",
+        "lookthrough": false,
+        "limit": 0,
+        "pageToken": ""
+      }
+    ],
+    "valuation": [
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [20, 22, 7, 8, 24, 21, 12],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "AT3f", "scale": 3 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [25],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "D0JA", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "AT3f", "scale": 3 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "A2s=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "A50=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "A88=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "AnE=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "AqM=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "AtU=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Awc=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Azk=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "BAE=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "BDM=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "PA==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "QQ==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Rg==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Sw==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "UA==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "VQ==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Wg==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Xw==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "ZA==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "aQ==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "bg==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      }
+    ]
+  },
+  "price": {
+    "search": [
+      {
+        "objectType": 128,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "uuidsList": [],
+        "searchSecurityInput": {
+          "objectType": 10,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "filtersList": [
+            {
+              "field": 54,
+              "fieldValuePacked": {
+                "typeUrl": "type.googleapis.com/fintekkers.models.security.IdentifierProto",
+                "value": "KgxVU1UyMDY5RUFBODMwAg=="
+              },
+              "enumValue": 0,
+              "stringValue": "",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "nameFilter": "",
+        "lookthrough": false,
+        "limit": 0,
+        "pageToken": ""
+      }
+    ],
+    "valuation": [
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [20, 22, 7, 8, 24, 21, 12],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Xw==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [25],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "D0JA", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Xw==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "A2s=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "A50=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "A88=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "AnE=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "AqM=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "AtU=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Awc=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Azk=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "BAE=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "BDM=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "PA==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "QQ==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Rg==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Sw==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "UA==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "VQ==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Wg==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Xw==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "ZA==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "aQ==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "bg==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 28 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      }
+    ]
+  },
+  "tradeDate": {
+    "search": [
+      {
+        "objectType": 128,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "uuidsList": [],
+        "searchSecurityInput": {
+          "objectType": 10,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "filtersList": [
+            {
+              "field": 54,
+              "fieldValuePacked": {
+                "typeUrl": "type.googleapis.com/fintekkers.models.security.IdentifierProto",
+                "value": "KgxVU1UyMDY5RUFBODMwAg=="
+              },
+              "enumValue": 0,
+              "stringValue": "",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "nameFilter": "",
+        "lookthrough": false,
+        "limit": 0,
+        "pageToken": ""
+      }
+    ],
+    "valuation": [
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [20, 22, 7, 8, 24, 21, 12],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "AT3f", "scale": 3 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [25],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "D0JA", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "AT3f", "scale": 3 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "A2s=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "A50=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "A88=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "AnE=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "AqM=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "AtU=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Awc=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Azk=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "BAE=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "BDM=", "scale": 1 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "PA==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "QQ==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Rg==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Sw==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "UA==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "VQ==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Wg==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "Xw==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "ZA==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "aQ==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      },
+      {
+        "objectType": 132,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "operationType": 3,
+        "measuresList": [7],
+        "positionInput": {
+          "objectType": 9,
+          "version": { "major": 0, "minor": 0, "patch": 1 },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": { "unscaledValue": "ZA==", "scale": 0 }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": { "seconds": 1795878000, "nanos": 0 },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "bond": {
+            "security": {
+              "objectType": 12,
+              "version": { "major": 0, "minor": 0, "patch": 1 },
+              "uuid": { "rawUuid": "bxwtPkpbTG2Of5ChssPU5Q==" },
+              "asOf": {
+                "timestamp": { "seconds": 1795878000, "nanos": 0 },
+                "timeZone": "America/New_York"
+              },
+              "isLink": false,
+              "productType": 8,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "CREDIT",
+              "issuerName": "CoreWeave, Inc.",
+              "quantityType": 0,
+              "description": "CoreWeave 9.25% Senior Notes due 2030",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "USU2069EAA83",
+                  "identifierType": 2
+                }
+              ],
+              "bondDetails": {
+                "couponRate": { "unscaledValue": "A50=", "scale": 2 },
+                "couponType": 1,
+                "couponFrequency": 2,
+                "datedDate": { "year": 2025, "month": 5, "day": 27 },
+                "faceValue": { "unscaledValue": "A+g=", "scale": 0 },
+                "issueDate": { "year": 2025, "month": 5, "day": 27 },
+                "maturityDate": { "year": 2030, "month": 6, "day": 1 },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 2,
+                "callScheduleList": []
+              }
+            },
+            "cleanPrice": { "unscaledValue": "bg==", "scale": 0 },
+            "yieldConvention": 0
+          }
+        },
+        "settlementConvention": {
+          "tradeDate": { "year": 2026, "month": 11, "day": 20 },
+          "settlementLagBusinessDays": 1,
+          "calendarId": "US_SIFMA"
+        }
+      }
+    ]
+  }
+}
