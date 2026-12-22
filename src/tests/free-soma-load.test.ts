@@ -44,7 +44,7 @@ import {
   FINE_POSITIONS,
   PRIOR_POSITIONS,
 } from "./fixtures/soma-2026-11-04";
-import { SOMA_FIELDS, SOMA_POSITION_FIELDS } from "$lib/server/free-soma";
+import { SOMA_FIELDS, SOMA_POSITION_FIELDS } from "$lib/free/requests/soma";
 
 const { FieldProto } = field_pkg;
 const { MeasureProto } = measure_pkg;
