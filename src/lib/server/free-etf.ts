@@ -16,7 +16,6 @@
 import Decimal from "decimal.js";
 import { error } from "@sveltejs/kit";
 import type { SecurityProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/security_pb.js";
-import { IdentifierTypeProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_type_pb";
 import { SecurityMetricClient } from "@fintekkers/ledger-models/node/fintekkers/services/security-metric-service/security_metric_service_grpc_pb";
 import type {
   SearchSecurityMetricRequestProto,
@@ -49,20 +48,19 @@ import {
   type EtfPoint,
 } from "$lib/free/etf";
 import { findEtf, type EtfFund } from "$lib/free/etf/funds";
+import {
+  ETF_METRICS,
+  ETF_RATIO_METRIC,
+  etfAsOf,
+  etfHistoryRequests,
+  etfRatioRequests,
+  etfSecuritySearch,
+  type EtfMetric,
+} from "$lib/server/requests/etf";
 
-/** The series the page reads, by SecurityMetricTypeProto name. */
-export const ETF_METRICS = [
-  "SHARES_OUTSTANDING",
-  "NAV_PER_SHARE",
-  "TOTAL_NET_ASSETS",
-] as const;
-type EtfMetric = (typeof ETF_METRICS)[number];
-
-/**
- * The fee chart's ratio series, read on its own after ETF_METRICS so a
- * failure here leaves the shares and flows charts as they are.
- */
-export const ETF_RATIO_METRIC = "EXPENSE_RATIO";
+// US-421: the requests live in $lib/server/requests/etf; re-exported for
+// existing importers.
+export { ETF_METRICS, ETF_RATIO_METRIC };
 
 /** A stored series as the derivations take it: [ISO date, value or null]. */
 export type DailySeries = ReadonlyArray<readonly [string, string | null]>;
@@ -345,8 +343,8 @@ async function readSeries(
   asOf: string
 ): Promise<Record<EtfMetric, Section<EtfPoint[]>>> {
   const settled = await Promise.allSettled(
-    ETF_METRICS.map((metric) =>
-      service.getHistory(metric, uuid, fund.searchFrom, asOf)
+    etfHistoryRequests(fund, asOf).map(({ metric, from, to }) =>
+      service.getHistory(metric, uuid, from, to)
     )
   );
   const series = {} as Record<EtfMetric, Section<EtfPoint[]>>;
@@ -384,9 +382,19 @@ async function readFees(
 ): Promise<Section<EtfFees>> {
   if (!tna.ok) return tna;
   const aumStart = tna.data[0][0];
+  const ratio = etfRatioRequests(aumStart, asOf);
   const [history, prior] = await Promise.allSettled([
-    service.getHistory(ETF_RATIO_METRIC, uuid, aumStart, asOf),
-    service.get(ETF_RATIO_METRIC, [uuid], aumStart),
+    service.getHistory(
+      ratio.history.metric,
+      uuid,
+      ratio.history.from,
+      ratio.history.to
+    ),
+    service.get(
+      ratio.latestOnOrBefore.metric,
+      [uuid],
+      ratio.latestOnOrBefore.date
+    ),
   ]);
   const failed = (reason: unknown) =>
     unavailable<EtfFees>(
@@ -399,11 +407,11 @@ async function readFees(
   // GetLatest answers "no point on or before the AUM start" with an empty
   // series, which the wrapper maps to undefined: not an error.
   const before = prior.value.get(uuid.toString());
-  const ratio = mergeRatio(
+  const points = mergeRatio(
     toPoints(history.value),
     before ? [isoDate(before.date), before.value.toString()] : null
   );
-  if (!ratio.length) {
+  if (!points.length) {
     return unavailable(
       `Unavailable: no ${ETF_RATIO_METRIC} values are stored for ${fund.ticker}.`
     );
@@ -411,8 +419,8 @@ async function readFees(
   return {
     ok: true,
     data: {
-      months: feeRevenue(tna.data, ratio, tradingCalendar(tna.data)),
-      ratioFrom: ratio[0][0],
+      months: feeRevenue(tna.data, points, tradingCalendar(tna.data)),
+      ratioFrom: points[0][0],
     },
   };
 }
@@ -433,7 +441,7 @@ export async function loadFreeEtf(
   const fund = findEtf(slug);
   if (!fund) throw error(404, "Unknown fund");
 
-  const asOf = now.toISOString().slice(0, 10);
+  const asOf = etfAsOf(now);
   const all = (message: string): EtfPageData => ({
     fund,
     asOf,
@@ -448,9 +456,10 @@ export async function loadFreeEtf(
 
   let security: SecurityProto;
   try {
+    const search = etfSecuritySearch(fund);
     security = await FetchSecurityProtoByIdentifier(
-      IdentifierTypeProto.EXCH_TICKER,
-      fund.ticker,
+      search.identifierType,
+      search.value,
       apiKey
     );
   } catch (e) {

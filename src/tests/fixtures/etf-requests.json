@@ -1,0 +1,106 @@
+{
+  "spy": {
+    "securitySearch": [
+      {
+        "identifierType": 1,
+        "value": "SPY",
+        "apiKey": "sentinel-homepage-key-421"
+      }
+    ],
+    "histories": [
+      {
+        "objectType": 138,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "securityId": { "rawUuid": "TxwqfgtdTjqcYVqNLns/EA==" },
+        "metricsList": [1],
+        "startDate": { "year": 1993, "month": 1, "day": 22 },
+        "endDate": { "year": 2026, "month": 12, "day": 19 }
+      },
+      {
+        "objectType": 138,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "securityId": { "rawUuid": "TxwqfgtdTjqcYVqNLns/EA==" },
+        "metricsList": [2],
+        "startDate": { "year": 1993, "month": 1, "day": 22 },
+        "endDate": { "year": 2026, "month": 12, "day": 19 }
+      },
+      {
+        "objectType": 138,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "securityId": { "rawUuid": "TxwqfgtdTjqcYVqNLns/EA==" },
+        "metricsList": [3],
+        "startDate": { "year": 1993, "month": 1, "day": 22 },
+        "endDate": { "year": 2026, "month": 12, "day": 19 }
+      },
+      {
+        "objectType": 138,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "securityId": { "rawUuid": "TxwqfgtdTjqcYVqNLns/EA==" },
+        "metricsList": [4],
+        "startDate": { "year": 2026, "month": 11, "day": 27 },
+        "endDate": { "year": 2026, "month": 12, "day": 19 }
+      }
+    ],
+    "latest": [
+      {
+        "objectType": 136,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "securityIdsList": [{ "rawUuid": "TxwqfgtdTjqcYVqNLns/EA==" }],
+        "metricsList": [4],
+        "date": { "year": 2026, "month": 11, "day": 27 }
+      }
+    ]
+  },
+  "tqqq": {
+    "securitySearch": [
+      {
+        "identifierType": 1,
+        "value": "TQQQ",
+        "apiKey": "sentinel-homepage-key-421"
+      }
+    ],
+    "histories": [
+      {
+        "objectType": 138,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "securityId": { "rawUuid": "mj5bHH0vTIq25B8NPFp+kg==" },
+        "metricsList": [1],
+        "startDate": { "year": 2010, "month": 2, "day": 9 },
+        "endDate": { "year": 2026, "month": 12, "day": 19 }
+      },
+      {
+        "objectType": 138,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "securityId": { "rawUuid": "mj5bHH0vTIq25B8NPFp+kg==" },
+        "metricsList": [2],
+        "startDate": { "year": 2010, "month": 2, "day": 9 },
+        "endDate": { "year": 2026, "month": 12, "day": 19 }
+      },
+      {
+        "objectType": 138,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "securityId": { "rawUuid": "mj5bHH0vTIq25B8NPFp+kg==" },
+        "metricsList": [3],
+        "startDate": { "year": 2010, "month": 2, "day": 9 },
+        "endDate": { "year": 2026, "month": 12, "day": 19 }
+      },
+      {
+        "objectType": 138,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "securityId": { "rawUuid": "mj5bHH0vTIq25B8NPFp+kg==" },
+        "metricsList": [4],
+        "startDate": { "year": 2026, "month": 11, "day": 27 },
+        "endDate": { "year": 2026, "month": 12, "day": 19 }
+      }
+    ],
+    "latest": [
+      {
+        "objectType": 136,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "securityIdsList": [{ "rawUuid": "mj5bHH0vTIq25B8NPFp+kg==" }],
+        "metricsList": [4],
+        "date": { "year": 2026, "month": 11, "day": 27 }
+      }
+    ]
+  }
+}

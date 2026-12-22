@@ -8,8 +8,12 @@
  * US-338 metric 1: every word about the fund comes from its config entry.
  * TQQQ names ProShares and shows the split-adjusted note; SPY keeps its
  * exact US-334 wording and shows no note.
+ *
+ * US-421 metric 4: the "Use it in code" section, and /free/spy's 301.
  */
-import { render } from "@testing-library/svelte";
+import { render, within } from "@testing-library/svelte";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -85,6 +89,7 @@ vi.mock(
 import { load } from "../routes/free/etf/[ticker=etf]/+page.server";
 import EtfPage from "../routes/free/etf/[ticker=etf]/+page.svelte";
 import { isStale } from "$lib/free/etf";
+import { GET as redirectSpy } from "../routes/free/spy/+server";
 
 const LATEST = "2026-11-06";
 
@@ -208,5 +213,67 @@ describe("US-338 metric 1: per-fund text comes from the config", () => {
       "Unavailable: no NAV_PER_SHARE values are stored for TQQQ."
     );
     expect(container.textContent).not.toMatch(/State Street|SPDR/);
+  });
+});
+
+// US-421 metric 4: each fund's page ends with "Use it in code": its own
+// TypeScript and Python samples, verbatim, each card with a non-empty note,
+// whether or not the live data loaded. /free/spy stays a 301.
+describe("US-421: Use it in code", () => {
+  const NOW = "2026-11-09T15:00:00Z";
+
+  describe.each([
+    ["spy", "SPY"],
+    ["tqqq", "TQQQ"],
+  ])("/free/etf/%s", (slug, ticker) => {
+    function expectCodeSection(container: HTMLElement) {
+      const section = within(container).getByRole("region", {
+        name: `Pull ${ticker} data from the API`,
+      });
+      const scoped = within(section);
+      expect(scoped.getByText("Use it in code")).toBeTruthy();
+      expect(section.textContent).toContain("$FINTEKKERS_API_KEY");
+      for (const [lang, ext] of [
+        ["TypeScript", "ts"],
+        ["Python", "py"],
+      ]) {
+        const pre = scoped.getByLabelText(
+          `${ticker}'s metric series, ${lang} sample`
+        );
+        const source = readFileSync(
+          path.resolve(`src/lib/free/samples/etf-${slug}.${ext}`),
+          "utf8"
+        );
+        expect(pre.textContent).toBe(source.trimEnd());
+        const note = pre.parentElement?.querySelector(".note");
+        expect(note?.textContent?.replace(/^Note/, "").trim()).toMatch(
+          /^This page then computes monthly net flows/
+        );
+      }
+    }
+
+    test("shows the fund's samples and the note with the data loaded", async () => {
+      const { container, data } = await renderAt(NOW, slug);
+      expect(data.latest.ok).toBe(true);
+      expectCodeSection(container);
+    });
+
+    test("still shows them when the live data is unavailable", async () => {
+      delete process.env.FT_HOMEPAGE_API_KEY;
+      const { container, data } = await renderAt(NOW, slug);
+      expect(data.latest.ok).toBe(false);
+      expect(data.fees.ok).toBe(false);
+      expectCodeSection(container);
+    });
+  });
+
+  test("/free/spy still answers with a 301 to /free/etf/spy", () => {
+    let thrown: unknown;
+    try {
+      redirectSpy();
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toMatchObject({ status: 301, location: "/free/etf/spy" });
   });
 });
