@@ -11,6 +11,7 @@
   import {
     CRWV_CALL_SCHEDULE,
     CRWV_CHANGE_OF_CONTROL,
+    CRWV_CODE_NOTE,
     CRWV_TERMS,
     DEFAULT_CLEAN_PRICE,
     VALUATION_NOTE,
@@ -20,10 +21,6 @@
   import tsSample from "$lib/free/samples/crwv.ts?raw";
 
   export let data: CorporateBondPageData;
-
-  /** US-420: what the page computes beyond the samples' lookup. */
-  const CRWV_CODE_NOTE =
-    "The page works out the notes' yield and duration from their terms and price. These samples stop at the coupon and maturity.";
 </script>
 
 <svelte:head>
@@ -134,20 +131,25 @@
   <div class="code-intro">
     <p class="eyebrow-code">Use it in code</p>
     <h2 id="crwv-code-title">Pull the bond from the API</h2>
-    <p>Look up the notes by ISIN, then value them with your own inputs.</p>
+    <p>
+      This page looks the notes up by ISIN and values them with
+      valuation-service. The samples make the same calls and return the
+      service's results. Put your key in
+      <code>$FINTEKKERS_API_KEY</code>.
+    </p>
     <a href="https://github.com/FinTekkers/ledger-models"
       >See the ledger-models docs</a
     >
   </div>
   <div class="code-cards">
     <FreeCodeCard
-      title="One bond by ISIN"
+      title="Search, value, DV01 and sweep"
       lang="TypeScript"
       source={tsSample}
       note={CRWV_CODE_NOTE}
     />
     <FreeCodeCard
-      title="One bond by ISIN"
+      title="Search, value, DV01 and sweep"
       lang="Python"
       source={pySample}
       note={CRWV_CODE_NOTE}
@@ -373,6 +375,11 @@
     font-size: 16px;
     line-height: 1.6;
     color: #c3ccd8;
+  }
+  .code-intro code {
+    font-family: var(--mono);
+    font-size: 14px;
+    color: #ffffff;
   }
   .code-intro a {
     color: #8fb8ff;
