@@ -4,6 +4,9 @@
  * drops priceUsed. The URL has no positionView, so the first load sends no
  * request, and the Fetch is scoped to a probe CUSIP: this spec asserts URL
  * shape only, not host data.
+ *
+ * Named portfolio-* so scripts/checks/e2e.sh's tests/e2e/portfolio*.spec.ts
+ * glob runs it: the farm runs main's copy of that script.
  */
 import { test, expect } from "@playwright/test";
 
