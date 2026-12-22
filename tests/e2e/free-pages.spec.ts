@@ -1118,6 +1118,42 @@ test.describe("US-338 /free/etf/[ticker]", () => {
     });
   }
 
+  // US-421: "Use it in code", the fund's own sample files verbatim once
+  // the page has hydrated (the client build must not rewrite them), each
+  // card with the note. Static: it shows whether or not live data loaded.
+  for (const { slug, ticker } of FUNDS) {
+    test(`/free/etf/${slug}: the code cards show the sample files verbatim after hydration, with the note`, async ({
+      page,
+    }) => {
+      await page.goto(`/free/etf/${slug}`);
+      await page.waitForLoadState("networkidle");
+      const section = page.getByRole("region", {
+        name: `Pull ${ticker} data from the API`,
+      });
+      await expect(section.getByText("Use it in code")).toBeVisible();
+      for (const [lang, ext] of [
+        ["TypeScript", "ts"],
+        ["Python", "py"],
+      ]) {
+        const source = readFileSync(
+          path.resolve("src/lib/free/samples", `etf-${slug}.${ext}`),
+          "utf8"
+        );
+        expect(
+          await section
+            .getByLabel(`${ticker}'s metric series, ${lang} sample`)
+            .textContent()
+        ).toBe(source.trimEnd());
+      }
+      const notes = section.getByText(
+        "This page then computes monthly net flows"
+      );
+      await expect(notes).toHaveCount(2);
+      await expect(notes.first()).toBeVisible();
+      await expect(notes.last()).toBeVisible();
+    });
+  }
+
   test("the dataset picker on /free/etf/tqqq links both funds", async ({
     page,
   }) => {

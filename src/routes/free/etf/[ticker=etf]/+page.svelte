@@ -4,17 +4,33 @@
      load (./+page.server.ts) reads the series through the broker and
      derives the flows and fee figures; each chart shows its reason when it
      can't be built. Every word about the fund comes from its config entry
-     (data.fund). -->
+     (data.fund). US-421: "Use it in code" shows the fund's samples, which
+     make the loader's requests (src/lib/server/requests/etf.ts). -->
 <script lang="ts">
+  import FreeCodeCard from "../../../../components/free/FreeCodeCard.svelte";
   import EtfFees from "../../../../components/free/etf/EtfFees.svelte";
   import EtfFlows from "../../../../components/free/etf/EtfFlows.svelte";
   import EtfShares from "../../../../components/free/etf/EtfShares.svelte";
   import { ETF_STALE_DAYS, dateLabel, groupDigits } from "$lib/free/etf";
   import type { EtfPageData } from "$lib/free/etf";
+  import spyPy from "$lib/free/samples/etf-spy.py?raw";
+  import spyTs from "$lib/free/samples/etf-spy.ts?raw";
+  import tqqqPy from "$lib/free/samples/etf-tqqq.py?raw";
+  import tqqqTs from "$lib/free/samples/etf-tqqq.ts?raw";
 
   export let data: EtfPageData;
 
+  /** US-421: each fund's samples, by slug. */
+  const SAMPLES: Record<string, { ts: string; py: string }> = {
+    spy: { ts: spyTs, py: spyPy },
+    tqqq: { ts: tqqqTs, py: tqqqPy },
+  };
+  /** US-420: what the page computes beyond the samples' metric points. */
+  const ETF_CODE_NOTE =
+    "This page then computes monthly net flows (daily share change × NAV) and the market move, and estimates sponsor fees (AUM × expense ratio ÷ 365). These samples stop at the metric points.";
+
   $: fund = data.fund;
+  $: samples = SAMPLES[fund.slug];
 </script>
 
 <svelte:head>
@@ -79,6 +95,40 @@
 
 <!-- 5. Sponsor fee revenue -->
 <EtfFees {fund} fees={data.fees} />
+
+<!-- 6. Code -->
+{#if samples}
+  <section aria-labelledby="etf-code-title" class="code-section">
+    <div class="code-intro">
+      <p class="eyebrow">Use it in code</p>
+      <h2 id="etf-code-title">Pull {fund.ticker} data from the API</h2>
+      <p>
+        This page finds {fund.ticker} with one security search, then reads its
+        <code>SecurityMetric</code> series: shares outstanding, NAV per share,
+        total net assets and the expense ratio. The samples make the same calls
+        and print the metric points. Put your key in
+        <code>$FINTEKKERS_API_KEY</code>.
+      </p>
+      <a href="https://github.com/FinTekkers/ledger-models"
+        >See the ledger-models docs</a
+      >
+    </div>
+    <div class="code-cards">
+      <FreeCodeCard
+        title="{fund.ticker}'s metric series"
+        lang="TypeScript"
+        source={samples.ts}
+        note={ETF_CODE_NOTE}
+      />
+      <FreeCodeCard
+        title="{fund.ticker}'s metric series"
+        lang="Python"
+        source={samples.py}
+        note={ETF_CODE_NOTE}
+      />
+    </div>
+  </section>
+{/if}
 
 <style>
   .card {
@@ -179,6 +229,61 @@
     font-size: 15px;
     line-height: 1.5;
     color: var(--ink);
+  }
+  .code-section {
+    background: var(--ink);
+    color: #e6eaf0;
+    border-radius: 12px;
+    padding: clamp(24px, 4vw, 40px);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 32px;
+  }
+  .code-intro {
+    flex: 1 1 280px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .code-intro .eyebrow {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #8fb8ff;
+  }
+  .code-intro h2 {
+    margin: 0;
+    font-weight: 700;
+    font-size: clamp(24px, 2.6vw, 30px);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+  }
+  .code-intro p {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.6;
+    color: #c3ccd8;
+  }
+  .code-intro code {
+    font-family: var(--mono);
+    font-size: 14px;
+    color: #ffffff;
+  }
+  .code-intro a {
+    color: #8fb8ff;
+    font-weight: 600;
+  }
+  .code-cards {
+    flex: 2 1 480px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
   }
   .stale {
     padding: 10px 12px;

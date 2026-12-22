@@ -1,5 +1,9 @@
 /**
- * US-417: the minimum is raised to 1.1.126, the LM-634 release (first where
+ * US-421: the minimum is raised to 1.1.127, the LM-636 release (first where
+ * SecurityMetricService takes an apiKey and its default gRPC fetcher sends
+ * it as x-api-key), which the /free/etf samples construct their service
+ * with.
+ * US-417 had raised it to 1.1.126, the LM-634 release (first where
  * Security.getProductClass() returns the product class instead of throwing;
  * 1.1.124, LM-633, first read an equity's issue date from
  * EquityDetailsProto.first_trade_date). The securities grid and
@@ -40,7 +44,7 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, test } from "vitest";
 
-const MINIMUM = "1.1.126";
+const MINIMUM = "1.1.127";
 
 const readJson = (file: string) =>
   JSON.parse(fs.readFileSync(path.resolve(file), "utf-8"));
@@ -56,7 +60,7 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-describe("ledger-models minimum is the LM-634 release", () => {
+describe("ledger-models minimum is the LM-636 release", () => {
   test(`package.json declares exactly ">=${MINIMUM}"`, () => {
     expect(
       readJson("package.json").dependencies["@fintekkers/ledger-models"]
