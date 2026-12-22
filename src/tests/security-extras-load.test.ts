@@ -18,9 +18,16 @@ vi.mock("$lib/security", async (importOriginal) => {
   return {
     ...actual,
     FetchSecurity: async () => mocks.matches,
-    fetchSecurityDetail: async () => mocks.matches[0],
+    // US-419: the detail load reads the display row and its proto at once.
+    fetchSecurityVersion: async () => ({
+      security: mocks.matches[0],
+      proto: {},
+    }),
   };
 });
+vi.mock("$lib/server/cashflow-schedule", () => ({
+  cashflowScheduleFor: async () => ({ state: "not-applicable" }),
+}));
 vi.mock("$lib/security-delete", () => ({ deleteSecurity: vi.fn() }));
 vi.mock("$lib/server/security-extras", () => ({
   securityExtras: async (...args: unknown[]) => {

@@ -1,0 +1,80 @@
+{
+  "search": [
+    {
+      "objectType": 128,
+      "version": { "major": 0, "minor": 0, "patch": 1 },
+      "uuidsList": [],
+      "searchSecurityInput": {
+        "objectType": 10,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "filtersList": [
+          {
+            "field": 54,
+            "fieldValuePacked": {
+              "typeUrl": "type.googleapis.com/fintekkers.models.security.IdentifierProto",
+              "value": "KgNTUFkwAQ=="
+            },
+            "enumValue": 0,
+            "stringValue": "",
+            "operator": 1
+          }
+        ]
+      },
+      "asOf": {
+        "timestamp": { "seconds": 1797951600, "nanos": 0 },
+        "timeZone": "America/New_York"
+      },
+      "nameFilter": "",
+      "lookthrough": false,
+      "limit": 0,
+      "pageToken": ""
+    },
+    {
+      "objectType": 128,
+      "version": { "major": 0, "minor": 0, "patch": 1 },
+      "uuidsList": [],
+      "searchSecurityInput": {
+        "objectType": 10,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "filtersList": [
+          {
+            "field": 54,
+            "fieldValuePacked": {
+              "typeUrl": "type.googleapis.com/fintekkers.models.security.IdentifierProto",
+              "value": "KgRUUVFRMAE="
+            },
+            "enumValue": 0,
+            "stringValue": "",
+            "operator": 1
+          }
+        ]
+      },
+      "asOf": {
+        "timestamp": { "seconds": 1797951600, "nanos": 0 },
+        "timeZone": "America/New_York"
+      },
+      "nameFilter": "",
+      "lookthrough": false,
+      "limit": 0,
+      "pageToken": ""
+    }
+  ],
+  "getPriceSeries": [
+    {
+      "objectType": 144,
+      "version": { "major": 0, "minor": 0, "patch": 1 },
+      "securityId": { "rawUuid": "QiAAAAAAQACAAAAAAAAAAg==" },
+      "startDate": { "year": 1900, "month": 1, "day": 1 },
+      "endDate": { "year": 2026, "month": 12, "day": 22 },
+      "basesList": [2, 3]
+    },
+    {
+      "objectType": 144,
+      "version": { "major": 0, "minor": 0, "patch": 1 },
+      "securityId": { "rawUuid": "QiAAAAAAQACAAAAAAAAABA==" },
+      "startDate": { "year": 1900, "month": 1, "day": 1 },
+      "endDate": { "year": 2026, "month": 12, "day": 22 },
+      "basesList": [2, 3]
+    }
+  ]
+}
