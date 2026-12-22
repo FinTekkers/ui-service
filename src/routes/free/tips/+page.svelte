@@ -17,6 +17,10 @@
 
   export let data: TipsPageData;
 
+  /** US-420: what the page computes beyond the samples' lookup. */
+  const TIPS_CODE_NOTE =
+    "The page values a TIPS position with the calculator above. These samples stop at the bond's coupon and maturity.";
+
   $: security = data.security.ok ? data.security.data : null;
   $: price = data.price.ok ? data.price.data : null;
   $: cpi = data.cpi.ok ? data.cpi.data : null;
@@ -258,8 +262,14 @@
       title="One bond by CUSIP"
       lang="TypeScript"
       source={tsSample}
+      note={TIPS_CODE_NOTE}
     />
-    <FreeCodeCard title="One bond by CUSIP" lang="Python" source={pySample} />
+    <FreeCodeCard
+      title="One bond by CUSIP"
+      lang="Python"
+      source={pySample}
+      note={TIPS_CODE_NOTE}
+    />
   </div>
 </section>
 

@@ -344,8 +344,8 @@ describe("/free/soma page", () => {
   test("each code card shows its sample file verbatim", () => {
     renderPage();
     for (const [name, file] of [
-      ["Find the portfolio, TypeScript sample", "soma.ts"],
-      ["Find the portfolio, Python sample", "soma.py"],
+      ["The four position searches, TypeScript sample", "soma.ts"],
+      ["The four position searches, Python sample", "soma.py"],
     ]) {
       const source = readFileSync(
         path.resolve("src/lib/free/samples", file),

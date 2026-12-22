@@ -3,6 +3,7 @@
   import SecurityDetail from "../../../../../components/widgets/SecurityDetail.svelte";
   import SecurityDeleteFlow from "../../../../../components/widgets/SecurityDeleteFlow.svelte";
   import CashflowSchedule from "../../../../../components/widgets/CashflowSchedule.svelte";
+  import SecurityExtrasSections from "../../../../../components/widgets/SecurityExtrasSections.svelte";
 
   export let data: import("./$types").PageData;
   export let form: import("./$types").ActionData;
@@ -26,6 +27,7 @@
   {#if data.cashflows}
     <CashflowSchedule schedule={data.cashflows} />
   {/if}
+  <SecurityExtrasSections extras={data.extras} />
 {:else}
   <div class="unavailable" role="alert">
     <p class="unavailable-banner">Could not load this security.</p>

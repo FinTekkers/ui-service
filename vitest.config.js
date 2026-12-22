@@ -24,6 +24,12 @@ export default defineConfig({
     // src/ so the two test runners stay disjoint by config; Playwright
     // owns tests/e2e/ via its own testDir in playwright.config.ts.
     include: ["src/**/*.{test,spec}.{js,ts}"],
+    // US-420: this file pins TZ at run time, which a worker thread
+    // ignores; a child process honours it. An absolute path: a `**` glob
+    // skips the dot directory in the farm's workspace path.
+    poolMatchGlobs: [
+      [path.resolve("src/tests/free-soma-sample-run.test.ts"), "child_process"],
+    ],
     // Default `npm test` / pre-push / CI run is unit-only. Files that
     // hit a running dev server, broker, or valuation-service live in
     // *-e2e.test.ts and smoke.test.ts and require services up; they're

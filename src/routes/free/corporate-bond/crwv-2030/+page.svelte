@@ -20,6 +20,10 @@
   import tsSample from "$lib/free/samples/crwv.ts?raw";
 
   export let data: CorporateBondPageData;
+
+  /** US-420: what the page computes beyond the samples' lookup. */
+  const CRWV_CODE_NOTE =
+    "The page works out the notes' yield and duration from their terms and price. These samples stop at the coupon and maturity.";
 </script>
 
 <svelte:head>
@@ -140,8 +144,14 @@
       title="One bond by ISIN"
       lang="TypeScript"
       source={tsSample}
+      note={CRWV_CODE_NOTE}
     />
-    <FreeCodeCard title="One bond by ISIN" lang="Python" source={pySample} />
+    <FreeCodeCard
+      title="One bond by ISIN"
+      lang="Python"
+      source={pySample}
+      note={CRWV_CODE_NOTE}
+    />
   </div>
 </section>
 

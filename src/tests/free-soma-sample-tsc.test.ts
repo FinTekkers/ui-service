@@ -61,11 +61,12 @@ describe("SOMA TypeScript sample (samples/soma.ts)", () => {
 
   it("fails tsc when a method name is not real (negative control)", () => {
     const source = readFileSync(SAMPLE, "utf8");
-    const broken = source.replace("searchPortfolio(", "searchPortfolioX(");
+    // US-420: the sample's one service method, PositionService.search.
+    const broken = source.replace("service.search(", "service.searchX(");
     expect(broken).not.toBe(source);
 
     const { status, output } = tsc(project(broken));
     expect(status).not.toBe(0);
-    expect(output).toContain("searchPortfolioX");
+    expect(output).toContain("searchX");
   }, 60_000);
 });

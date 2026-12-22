@@ -1,0 +1,275 @@
+[
+  {
+    "request": {
+      "objectType": 124,
+      "version": { "major": 0, "minor": 0, "patch": 1 },
+      "operationType": 4,
+      "positionType": 1,
+      "positionView": 1,
+      "fieldsList": [54, 52, 56],
+      "measuresList": [1, 30],
+      "filterFields": {
+        "objectType": 10,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "filtersList": [
+          {
+            "field": 60,
+            "enumValue": 0,
+            "stringValue": "Federal Reserve SOMA Holdings",
+            "operator": 1
+          },
+          {
+            "field": 30,
+            "fieldValuePacked": {
+              "typeUrl": "type.googleapis.com/fintekkers.models.util.LocalDateProto",
+              "value": "COoPEAsYBA=="
+            },
+            "enumValue": 0,
+            "stringValue": "",
+            "operator": 4
+          }
+        ]
+      },
+      "asOf": {
+        "timestamp": { "seconds": 1793836799, "nanos": 0 },
+        "timeZone": "America/New_York"
+      },
+      "lookthrough": false
+    },
+    "apiKey": "sentinel-homepage-key-420"
+  },
+  {
+    "request": {
+      "objectType": 124,
+      "version": { "major": 0, "minor": 0, "patch": 1 },
+      "operationType": 4,
+      "positionType": 1,
+      "positionView": 1,
+      "fieldsList": [52, 56],
+      "measuresList": [1, 30],
+      "filterFields": {
+        "objectType": 10,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "filtersList": [
+          {
+            "field": 60,
+            "enumValue": 0,
+            "stringValue": "Federal Reserve SOMA Holdings",
+            "operator": 1
+          },
+          {
+            "field": 30,
+            "fieldValuePacked": {
+              "typeUrl": "type.googleapis.com/fintekkers.models.util.LocalDateProto",
+              "value": "COkPEAsYBQ=="
+            },
+            "enumValue": 0,
+            "stringValue": "",
+            "operator": 4
+          }
+        ]
+      },
+      "asOf": {
+        "timestamp": { "seconds": 1762387199, "nanos": 0 },
+        "timeZone": "America/New_York"
+      },
+      "lookthrough": false
+    },
+    "apiKey": "sentinel-homepage-key-420"
+  },
+  {
+    "request": {
+      "objectType": 124,
+      "version": { "major": 0, "minor": 0, "patch": 1 },
+      "operationType": 4,
+      "positionType": 1,
+      "positionView": 1,
+      "fieldsList": [30, 32, 52],
+      "measuresList": [1],
+      "filterFields": {
+        "objectType": 10,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "filtersList": [
+          {
+            "field": 60,
+            "enumValue": 0,
+            "stringValue": "Federal Reserve SOMA Holdings",
+            "operator": 1
+          },
+          {
+            "field": 30,
+            "fieldValuePacked": {
+              "typeUrl": "type.googleapis.com/fintekkers.models.util.LocalDateProto",
+              "value": "COoPEAsYBA=="
+            },
+            "enumValue": 0,
+            "stringValue": "",
+            "operator": 4
+          }
+        ]
+      },
+      "asOf": {
+        "timestamp": { "seconds": 1793836799, "nanos": 0 },
+        "timeZone": "America/New_York"
+      },
+      "lookthrough": false
+    },
+    "apiKey": "sentinel-homepage-key-420"
+  },
+  {
+    "request": {
+      "objectType": 124,
+      "version": { "major": 0, "minor": 0, "patch": 1 },
+      "operationType": 4,
+      "positionType": 1,
+      "positionView": 1,
+      "fieldsList": [30, 52, 56],
+      "measuresList": [1],
+      "filterFields": {
+        "objectType": 10,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "filtersList": [
+          {
+            "field": 60,
+            "enumValue": 0,
+            "stringValue": "Federal Reserve SOMA Holdings",
+            "operator": 1
+          },
+          {
+            "field": 30,
+            "fieldValuePacked": {
+              "typeUrl": "type.googleapis.com/fintekkers.models.util.LocalDateProto",
+              "value": "COoPEAsYBA=="
+            },
+            "enumValue": 0,
+            "stringValue": "",
+            "operator": 4
+          }
+        ]
+      },
+      "asOf": {
+        "timestamp": { "seconds": 1793836799, "nanos": 0 },
+        "timeZone": "America/New_York"
+      },
+      "lookthrough": false
+    },
+    "apiKey": "sentinel-homepage-key-420"
+  },
+  {
+    "request": {
+      "objectType": 124,
+      "version": { "major": 0, "minor": 0, "patch": 1 },
+      "operationType": 4,
+      "positionType": 1,
+      "positionView": 1,
+      "fieldsList": [54, 52, 56],
+      "measuresList": [1, 30],
+      "filterFields": {
+        "objectType": 10,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "filtersList": [
+          {
+            "field": 60,
+            "enumValue": 0,
+            "stringValue": "Federal Reserve SOMA Holdings",
+            "operator": 1
+          },
+          {
+            "field": 30,
+            "fieldValuePacked": {
+              "typeUrl": "type.googleapis.com/fintekkers.models.util.LocalDateProto",
+              "value": "COoPEAoYDg=="
+            },
+            "enumValue": 0,
+            "stringValue": "",
+            "operator": 4
+          }
+        ]
+      },
+      "asOf": {
+        "timestamp": { "seconds": 1792022399, "nanos": 0 },
+        "timeZone": "America/New_York"
+      },
+      "lookthrough": false
+    },
+    "apiKey": "sentinel-homepage-key-420"
+  },
+  {
+    "request": {
+      "objectType": 124,
+      "version": { "major": 0, "minor": 0, "patch": 1 },
+      "operationType": 4,
+      "positionType": 1,
+      "positionView": 1,
+      "fieldsList": [52, 56],
+      "measuresList": [1, 30],
+      "filterFields": {
+        "objectType": 10,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "filtersList": [
+          {
+            "field": 60,
+            "enumValue": 0,
+            "stringValue": "Federal Reserve SOMA Holdings",
+            "operator": 1
+          },
+          {
+            "field": 30,
+            "fieldValuePacked": {
+              "typeUrl": "type.googleapis.com/fintekkers.models.util.LocalDateProto",
+              "value": "COkPEAoYDw=="
+            },
+            "enumValue": 0,
+            "stringValue": "",
+            "operator": 4
+          }
+        ]
+      },
+      "asOf": {
+        "timestamp": { "seconds": 1760572799, "nanos": 0 },
+        "timeZone": "America/New_York"
+      },
+      "lookthrough": false
+    },
+    "apiKey": "sentinel-homepage-key-420"
+  },
+  {
+    "request": {
+      "objectType": 124,
+      "version": { "major": 0, "minor": 0, "patch": 1 },
+      "operationType": 4,
+      "positionType": 1,
+      "positionView": 1,
+      "fieldsList": [30],
+      "measuresList": [1],
+      "filterFields": {
+        "objectType": 10,
+        "version": { "major": 0, "minor": 0, "patch": 1 },
+        "filtersList": [
+          {
+            "field": 60,
+            "enumValue": 0,
+            "stringValue": "Federal Reserve SOMA Holdings",
+            "operator": 1
+          },
+          {
+            "field": 30,
+            "fieldValuePacked": {
+              "typeUrl": "type.googleapis.com/fintekkers.models.util.LocalDateProto",
+              "value": "COoPEAsYBA=="
+            },
+            "enumValue": 0,
+            "stringValue": "",
+            "operator": 4
+          }
+        ]
+      },
+      "asOf": {
+        "timestamp": { "seconds": 1793836799, "nanos": 0 },
+        "timeZone": "America/New_York"
+      },
+      "lookthrough": false
+    },
+    "apiKey": "sentinel-homepage-key-420"
+  }
+]

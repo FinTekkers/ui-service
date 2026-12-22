@@ -1,12 +1,14 @@
 <!-- A code sample card for the Free data explorer (/free/*), from the
      DataExplorer.dc.html artboard. Pass the sample file's text through
-     `?raw` so the card shows the file verbatim. -->
+     `?raw` so the card shows the file verbatim. US-420: `note` says what
+     the page computes beyond what the sample fetches. -->
 <script lang="ts">
   import { tokenize, type CodeLang } from "$lib/free/tokenize";
 
   export let title: string;
   export let lang: CodeLang;
   export let source: string;
+  export let note: string;
 
   $: tokens = tokenize(source.trimEnd(), lang);
 </script>
@@ -20,6 +22,7 @@
             >{token.text}</span
           >{:else}{token.text}{/if}{/each}</code
     ></pre>
+  <p class="note"><b>Note</b>{note}</p>
 </div>
 
 <style>
@@ -46,6 +49,24 @@
     font-size: 13px;
     line-height: 1.75;
     color: #e6eaf0;
+  }
+  .note {
+    margin: 0;
+    padding: 10px 16px;
+    border-top: 1px solid #22344a;
+    border-left: 3px solid #8fb8ff;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #c3ccd8;
+  }
+  .note b {
+    margin-right: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #8fb8ff;
   }
   pre:focus-visible {
     outline: 2px solid #8fb8ff;

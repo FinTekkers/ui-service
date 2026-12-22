@@ -833,6 +833,130 @@ export async function ledgerHasIsin(
   }
 }
 
+/**
+ * US-418: does the ledger hold a `to`-for-`from` split with this ex-date
+ * (YYYY-MM-DD) for the security with this EXCH_TICKER? One security
+ * search, then SearchCorporateActions through the broker, every page. Read
+ * only. A broker error throws.
+ */
+export async function ledgerHasSplit(
+  ticker: string,
+  exDate: string,
+  ratio: { from: number; to: number },
+  brokerUrl: string = BROKER_URL,
+  apiKey?: string
+): Promise<boolean> {
+  const mods = await ledgerModules();
+  const securityGrpc: AnyModule = await import(
+    "@fintekkers/ledger-models/node/fintekkers/services/security-service/security_service_grpc_pb.js"
+  );
+  const securityQuery: AnyModule = await import(
+    "@fintekkers/ledger-models/node/fintekkers/requests/security/query_security_request_pb.js"
+  );
+  const corporateActionsQuery: AnyModule = await import(
+    "@fintekkers/ledger-models/node/fintekkers/requests/security/query_corporate_actions_request_pb.js"
+  );
+  const identifierProtoMod: AnyModule = await import(
+    "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_pb.js"
+  );
+  const identifierTypeMod: AnyModule = await import(
+    "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_type_pb.js"
+  );
+  const identifierMod: AnyModule = await import(
+    "@fintekkers/ledger-models/node/wrappers/models/security/identifier.js"
+  );
+  const decimalMod: AnyModule = await import(
+    "@fintekkers/ledger-models/node/wrappers/models/utils/decimal.js"
+  );
+  const IdentifierTypeProto =
+    identifierTypeMod.IdentifierTypeProto ??
+    identifierTypeMod.default?.IdentifierTypeProto;
+  const decimal = (proto: any): number | null =>
+    proto
+      ? Number(
+          pick(
+            decimalMod,
+            "toCanonicalString"
+          )(pick(decimalMod, "decodeDecimal")(proto))
+        )
+      : null;
+
+  const filter = new mods.PositionFilter();
+  filter.addObjectFilter(
+    mods.FieldProto.IDENTIFIER,
+    new (pick(identifierMod, "Identifier"))(
+      new (pick(identifierProtoMod, "IdentifierProto"))()
+        .setIdentifierType(IdentifierTypeProto.EXCH_TICKER)
+        .setIdentifierValue(ticker)
+    )
+  );
+  const request = new (pick(securityQuery, "QuerySecurityRequestProto"))();
+  mods.stampOwn(request);
+  request.setAsOf(mods.ZonedDateTime.now().toProto());
+  request.setSearchSecurityInput(filter.toProto());
+  const client = new (pick(securityGrpc, "SecurityClient"))(
+    brokerUrl,
+    grpc.credentials.createInsecure()
+  );
+  try {
+    let uuidProto: any = null;
+    await new Promise<void>((resolve, reject) => {
+      const stream = client.search(request, brokerMetadata(apiKey), {
+        deadline: Date.now() + PRECONDITION_DEADLINE_MS,
+      });
+      stream.on("data", (resp: any) => {
+        for (const security of resp.getSecurityResponseList?.() ?? []) {
+          if (!uuidProto && security.getUuid?.())
+            uuidProto = security.getUuid();
+        }
+      });
+      stream.on("end", () => resolve());
+      stream.on("error", (err: any) => reject(grpcError(err)));
+    });
+    if (!uuidProto) return false;
+
+    let token = "";
+    for (let page = 0; page < 100; page++) {
+      const query = new (pick(
+        corporateActionsQuery,
+        "QueryCorporateActionsRequestProto"
+      ))();
+      mods.stampOwn(query);
+      query.addSecurityIds(uuidProto);
+      query.setPageToken(token);
+      const response: any = await new Promise((resolve, reject) =>
+        client.searchCorporateActions(
+          query,
+          brokerMetadata(apiKey),
+          { deadline: Date.now() + PRECONDITION_DEADLINE_MS },
+          (err: any, resp: any) =>
+            err ? reject(grpcError(err)) : resolve(resp)
+        )
+      );
+      for (const split of response.getSplitsList()) {
+        const d = split.getExDate();
+        const iso = d
+          ? `${d.getYear()}-${String(d.getMonth()).padStart(2, "0")}-${String(
+              d.getDay()
+            ).padStart(2, "0")}`
+          : null;
+        if (
+          iso === exDate &&
+          decimal(split.getFromQuantity()) === ratio.from &&
+          decimal(split.getToQuantity()) === ratio.to
+        ) {
+          return true;
+        }
+      }
+      token = response.getNextPageToken();
+      if (!token) return false;
+    }
+    throw new Error(`ledgerHasSplit: ${ticker} ran past 100 pages`);
+  } finally {
+    client.close();
+  }
+}
+
 async function grpcDeletePortfolio(
   brokerUrl: string,
   apiKey: string | undefined,
