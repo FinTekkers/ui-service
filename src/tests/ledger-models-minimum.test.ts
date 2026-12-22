@@ -1,4 +1,7 @@
 /**
+ * US-422 needed no raise: its /free/btc-vs-spy, /free/tech-vs-sp500 and
+ * /free/sigma-moves TypeScript samples call SecurityService.getPriceSeries
+ * (LM-636), already in 1.1.127 (checked in its .d.ts).
  * US-424 and US-421: the minimum is raised to 1.1.127, the LM-636 release
  * (first with the ValuationService wrapper and SecurityService(apiKey), which
  * the /free/corporate-bond/crwv-2030 TypeScript sample calls, and first where
