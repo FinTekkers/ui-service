@@ -14,7 +14,27 @@
 //     it; a listed test that passes fails it too.
 //   - The US-209 AAPL journey and US-262's TIPS Journeys A, B and C must run
 //     and pass, never skip.
-import { readFileSync } from "fs";
+// US-436: each phase also writes its skipped test ids, one per line, so a
+// run under tenant `test` can show no test newly skipped against main:
+//   - with E2E_SKIPPED_FILE set (this branch's e2e.sh), to that file;
+//   - without it (main's e2e.sh, which the checks run first in the same
+//     workspace), to baselinePath(), main's list for this workspace.
+// "one phase" and "phase 1" start the file, "phase 2" appends to it.
+//   node scripts/checks/e2e-report.mjs --new-skips <ids file>
+// prints both lists and the ids skipped here but not on main, exits 1 when
+// there are any, and deletes the baseline so the next run needs a fresh
+// one. With no baseline (a local run) it says so and exits 0.
+import { createHash } from "crypto";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "fs";
+import { tmpdir } from "os";
+import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 
 export const JOURNEY = "sidebar-links-after-login.spec.ts";
@@ -127,6 +147,69 @@ export function evaluate(report, { phase, expected, strict = [], known = [] }) {
   return { ok, lines };
 }
 
+/** The `<file> > <title>` id of every skipped test in the report, sorted. */
+export function skippedIds(report) {
+  const ids = [];
+  const walk = (suite) => {
+    for (const spec of suite.specs ?? []) {
+      for (const t of spec.tests) {
+        if (t.status === "skipped") ids.push(`${spec.file} > ${spec.title}`);
+      }
+    }
+    (suite.suites ?? []).forEach(walk);
+  };
+  (report.suites ?? []).forEach(walk);
+  return ids.sort();
+}
+
+/** Main's skipped-ids file for the workspace at `cwd`, outside the repo. */
+export function baselinePath(cwd = process.cwd()) {
+  const key = createHash("sha1").update(cwd).digest("hex").slice(0, 16);
+  return join(tmpdir(), "ui-service-e2e-skipped", `${key}.txt`);
+}
+
+/** Writes a phase's skipped ids: the first phase starts the file. */
+export function writeSkipped(file, phase, ids) {
+  mkdirSync(dirname(file), { recursive: true });
+  const text = ids.map((id) => `${id}\n`).join("");
+  if (phase === "phase 2") appendFileSync(file, text);
+  else writeFileSync(file, text);
+}
+
+/** Ids skipped in `ours` but not in `main`, sorted and unique. */
+export function newSkips(ours, main) {
+  const onMain = new Set(main);
+  return [...new Set(ours)].filter((id) => !onMain.has(id)).sort();
+}
+
+const readIds = (file) =>
+  readFileSync(file, "utf8").split("\n").filter(Boolean).sort();
+
+/** `--new-skips <ids file>`: returns the exit code. */
+export function reportNewSkips(oursFile, baseline = baselinePath()) {
+  const ours = readIds(oursFile);
+  console.log(`e2e: skipped here (${ours.length}):`);
+  for (const id of ours) console.log(`e2e:   ${id}`);
+  if (!existsSync(baseline)) {
+    console.log(
+      "e2e: no main skipped list for this workspace (main's e2e.sh did not run here first), so no new-skip diff"
+    );
+    return 0;
+  }
+  const main = readIds(baseline);
+  rmSync(baseline, { force: true });
+  console.log(`e2e: skipped on main (${main.length}):`);
+  for (const id of main) console.log(`e2e:   ${id}`);
+  const added = newSkips(ours, main);
+  if (added.length === 0) {
+    console.log("e2e: skipped here but not on main: none");
+    return 0;
+  }
+  console.log(`e2e: FAIL skipped here but not on main (${added.length}):`);
+  for (const id of added) console.log(`e2e:   ${id}`);
+  return 1;
+}
+
 /** Parses `<report> --phase <label> --expect <files...> --strict <files...>`. */
 function parseArgs([reportPath, ...rest]) {
   const opts = { reportPath, phase: "", expected: [], strict: [] };
@@ -145,6 +228,7 @@ function parseArgs([reportPath, ...rest]) {
 }
 
 function main(argv) {
+  if (argv[0] === "--new-skips") process.exit(reportNewSkips(argv[1]));
   const { reportPath, phase, expected, strict } = parseArgs(argv);
   let report;
   try {
@@ -156,6 +240,11 @@ function main(argv) {
   const known = (process.env.KNOWN_FAILING ?? "").split("\n").filter(Boolean);
   const { ok, lines } = evaluate(report, { phase, expected, strict, known });
   for (const line of lines) console.log(line);
+  writeSkipped(
+    process.env.E2E_SKIPPED_FILE || baselinePath(),
+    phase,
+    skippedIds(report)
+  );
   if (!ok) process.exit(1);
 }
 

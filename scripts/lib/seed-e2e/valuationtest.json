@@ -1,0 +1,38 @@
+{
+  "source": "US-436: the golden ValuationTest portfolio (tests/e2e/fixtures/business-date.ts): 4 buys of 100,000 face. 912810RL4's terms are ledger-models test-fixtures/tips/912810RL4.json; the others' are not in any repo, so they trade on 2026-10-01 at 100 (owner ruling, 22 Dec). The ledger books each buy's MATURATION.",
+  "portfolio": "ValuationTest",
+  "trades": [
+    {
+      "key": "91282CJG7-1",
+      "cusip": "91282CJG7",
+      "type": "BUY",
+      "quantity": "100000",
+      "price": "100",
+      "tradeDate": "2026-10-01"
+    },
+    {
+      "key": "912810RL4-1",
+      "cusip": "912810RL4",
+      "type": "BUY",
+      "quantity": "100000",
+      "price": "68.1875",
+      "tradeDate": "2026-07-27"
+    },
+    {
+      "key": "91282CQM6-1",
+      "cusip": "91282CQM6",
+      "type": "BUY",
+      "quantity": "100000",
+      "price": "100",
+      "tradeDate": "2026-10-01"
+    },
+    {
+      "key": "91282CQM6-2",
+      "cusip": "91282CQM6",
+      "type": "BUY",
+      "quantity": "100000",
+      "price": "100",
+      "tradeDate": "2026-10-01"
+    }
+  ]
+}

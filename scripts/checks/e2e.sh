@@ -143,6 +143,10 @@ REGRESSION_SPECS=(
 KNOWN_FAILING=()
 PHASE1_REPORT="$(mktemp -t e2e-phase1-report.XXXXXX.json)"
 PHASE2_REPORT="$(mktemp -t e2e-phase2-report.XXXXXX.json)"
+# US-436: each phase's skipped test ids (e2e-report.mjs), diffed against
+# main's list below.
+E2E_SKIPPED_FILE="$(mktemp -t e2e-skipped.XXXXXX.txt)"
+export E2E_SKIPPED_FILE
 LOG="$(mktemp -t e2e-server.XXXXXX.log)"
 # The chromium project's storageState (playwright.config.ts): a temp file
 # under the gitignored /playwright/.auth/, deleted on exit.
@@ -150,7 +154,8 @@ AUTH_STATE=playwright/.auth/user.json
 rm -f "$AUTH_STATE"
 
 # Host backends (see the fintekkers-ui unit); overridable for local runs.
-export BROKER_HOST="${BROKER_HOST:-127.0.0.1:8085}"
+# US-436: BROKER_HOST is not among them. It is set to the tenant proxy below,
+# whatever the caller's environment holds.
 export BROKER_PROTO_PATH="${BROKER_PROTO_PATH:-/opt/fintekkers/broker-service/proto/auth.proto}"
 export API_URL="${API_URL:-localhost}"
 # $env/static/private imports must exist for the server to load; the spec
@@ -169,18 +174,75 @@ npx playwright install chromium >/dev/null
 npm rebuild better-sqlite3 >/dev/null
 
 npm run build >/dev/null
-# ORIGIN: adapter-node rejects form POSTs (the login) as cross-site without it.
-PORT="$PORT" HOST=127.0.0.1 ORIGIN="$BASE_URL" node build/index.js >"$LOG" 2>&1 &
-SERVER_PID=$!
+
+# US-436: the run reads and writes tenant `test` (ledger_test, BS-49), never
+# the live ledger. Every broker call goes through tenant-proxy.mjs, which
+# logs each call's tenant to TENANT_LOG and refuses any other tenant, so a
+# lost tenant fails the run instead of falling back to production:
+# - the seed (e2e-seed.sh) through a `seed` proxy, the only one that lets
+#   through the live, read-only Security/Search as `production`; it is
+#   stopped before the server starts;
+# - the server, Playwright workers and probes through a `main` proxy, which
+#   stamps `test` on a call with no tenant (the ledger-models wrapper
+#   clients send none) and refuses any other tenant.
+# All of these are set unconditionally: an inherited value must not bypass
+# the proxy.
+export FINTEKKERS_TENANT=test
+TENANT_LOG="$(mktemp -t e2e-tenant.XXXXXX.jsonl)"
+PROXY_OUT="$(mktemp -t e2e-proxy.XXXXXX.log)"
+SERVER_PID=""
+PROXY_PID=""
 cleanup() {
-  kill "$SERVER_PID" 2>/dev/null || true
-  wait "$SERVER_PID" 2>/dev/null || true
-  rm -f "$PHASE1_REPORT" "$PHASE2_REPORT" "$LOG"
+  # By PID only: another check on the box runs its own server and proxy.
+  for pid in "$SERVER_PID" "$PROXY_PID"; do
+    [ -n "$pid" ] || continue
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  done
+  rm -f "$PHASE1_REPORT" "$PHASE2_REPORT" "$E2E_SKIPPED_FILE" "$LOG" "$TENANT_LOG" "$PROXY_OUT"
   # The session written below is gitignored but not prettier-clean, and it
   # holds the API key; never leave it behind.
   rm -f "$AUTH_STATE"
 }
 trap cleanup EXIT
+# Marks the start of a step in TENANT_LOG; --check requires calls in each.
+tenant_step() {
+  printf '{"marker":"%s"}\n' "$1" >>"$TENANT_LOG"
+}
+
+# Seed tenant `test` before anything reads it: the live securities (same
+# UUIDs), ValuationTest and the SOMA portfolio (scripts/seed-e2e-tenant.ts).
+# A failed seed stops the check here, before the server starts.
+tenant_step seed
+if ! FT_SEED_API_KEY="$FT_E2E_API_KEY" bash scripts/checks/e2e-seed.sh \
+  "$TENANT_LOG" npm run --silent seed:e2e --; then
+  echo "e2e: FAIL seeding tenant test; no spec ran" >&2
+  exit 1
+fi
+
+node scripts/checks/tenant-proxy.mjs --role main --log "$TENANT_LOG" \
+  --upstream 127.0.0.1:8085 >"$PROXY_OUT" 2>&1 &
+PROXY_PID=$!
+PROXY_PORT=""
+for _ in $(seq 1 50); do
+  PROXY_PORT="$(sed -n 's/^tenant-proxy: listening \([0-9]*\)$/\1/p' "$PROXY_OUT")"
+  [ -n "$PROXY_PORT" ] && break
+  kill -0 "$PROXY_PID" 2>/dev/null || break
+  sleep 0.2
+done
+if [ -z "$PROXY_PORT" ]; then
+  cat "$PROXY_OUT"
+  echo "e2e: tenant proxy did not start" >&2
+  exit 1
+fi
+export BROKER_HOST="127.0.0.1:$PROXY_PORT"
+export FT_BROKER_URL="127.0.0.1:$PROXY_PORT"
+echo "e2e: tenant $FINTEKKERS_TENANT, broker calls through the tenant proxy on $BROKER_HOST"
+
+tenant_step server
+# ORIGIN: adapter-node rejects form POSTs (the login) as cross-site without it.
+PORT="$PORT" HOST=127.0.0.1 ORIGIN="$BASE_URL" node build/index.js >"$LOG" 2>&1 &
+SERVER_PID=$!
 
 for _ in $(seq 1 60); do
   curl -sf -o /dev/null "$BASE_URL/login" && break
@@ -230,6 +292,8 @@ node --input-type=module -e '
   mkdirSync(dirname(STORAGE_STATE_PATH), { recursive: true });
   writeFileSync(STORAGE_STATE_PATH, JSON.stringify(state), { mode: 0o600 });
 ' "$BASE_URL"
+
+tenant_step e2e
 
 # US-283: the changed area's specs run first (phase 1), and a failure there
 # stops the check; the rest run after (phase 2). select-tests.mjs picks them
@@ -291,6 +355,24 @@ else
     echo "e2e: phase 2 failed"
     exit 1
   fi
+fi
+
+# US-436: no broker call of the run was refused or sent a tenant its proxy
+# role may not (only the seed's Security/Search may be `production`), and
+# the seed, the server and the specs each made calls through a proxy, the
+# specs' including the ledger-models wrappers' searches.
+if ! node scripts/checks/tenant-proxy.mjs --check "$TENANT_LOG" \
+  --require seed,server,e2e \
+  --require-methods e2e:Portfolio/Search,Security/Search,Position/Search; then
+  echo "e2e: FAIL a broker call was refused or not tenant test (see tenant-proxy above)" >&2
+  exit 1
+fi
+
+# US-436: no test is skipped here that main's run, which the checks run first
+# in this workspace, did not skip (metric 3). Prints both lists.
+if ! node scripts/checks/e2e-report.mjs --new-skips "$E2E_SKIPPED_FILE"; then
+  echo "e2e: FAIL a test skipped here is not skipped on main (see above)" >&2
+  exit 1
 fi
 
 echo "e2e: took ${SECONDS}s"

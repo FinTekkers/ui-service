@@ -25,7 +25,8 @@
 		"db:studio": "drizzle-kit studio",
 		"prepare": "husky",
 		"test:smoke:prod": "playwright test -c playwright.smoke.config.ts",
-		"test:smoke:deploy": "playwright test -c playwright.deploy-smoke.config.ts"
+		"test:smoke:deploy": "playwright test -c playwright.deploy-smoke.config.ts",
+		"seed:e2e": "vite-node --config vitest.config.js scripts/seed-e2e-tenant.ts"
 	},
 	"dependencies": {
 		"@auth/core": "^0.27.0",

@@ -32,7 +32,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
 const PORT = 5174;
-const TENANT_OVERRIDE = "integration-test";
+// US-436: `test`, the only non-default tenant the broker accepts.
+const TENANT_OVERRIDE = "test";
 const BASE_URL = `http://localhost:${PORT}`;
 
 let proc: ChildProcess | null = null;
