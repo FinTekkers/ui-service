@@ -277,7 +277,7 @@ export function securityView(proto: SecurityProto): TipsSecurityView | null {
  * Every stored price for the security, oldest first, through closes.ts's
  * chunked reader (US-350): never only the service's default 1,000 rows. A
  * read cut short throws PriceHistoryIncompleteError, never a partial list.
- * `value` reads as the PriceService wrapper's getPrice().toString() did.
+ * `value` is priceValueOf's market value (US-413: bid/ask mid first).
  */
 export async function fetchRealCleanPrices(
   securityUuid: string,

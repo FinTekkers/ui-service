@@ -8,7 +8,7 @@
  *
  * The 11-bucket count comes from the registered TreasuryCurveResolver
  * (ledger-service PR #43): {1M, 3M, 6M, 1Y, 2Y, 3Y, 5Y, 7Y, 10Y, 20Y, 30Y}.
- * "Fully priced" = all returned constituents have a clean price ≤ asOf AND
+ * "Fully priced" = all returned constituents have a clean price on asOf AND
  * the count equals {@link EXPECTED_CONSTITUENT_COUNT}. Partial days are
  * still rendered when a user picks them explicitly, just with warnings.
  */
@@ -17,7 +17,7 @@ import {
   fetchIndexConstituentUuids,
   fetchSecuritiesByUuids,
 } from "$lib/indexLookthrough";
-import { fetchPricesForSecurity, priceAsOf } from "$lib/curvePrices";
+import { fetchPricesForSecurity, priceOn } from "$lib/curvePrices";
 import { identifierString, productTypeNameOf } from "$lib/security";
 import type Security from "@fintekkers/ledger-models/node/wrappers/models/security/security";
 
@@ -47,7 +47,7 @@ export interface CurveConstituent {
   maturityDate: Date | null;
   couponRate: number; // % — 0 for TBILL
   productType: string; // leaf product type name (TBILL/TREASURY_NOTE/...)
-  cleanPrice: number | null; // latest price ≤ asOf; null when none found
+  cleanPrice: number | null; // price on asOf's UTC date; null when none
 }
 
 export interface ConstituentBundle {
@@ -124,8 +124,8 @@ function toCurveConstituent(security: Security, asOf: Date): CurveConstituent {
 
 /**
  * Resolve the Treasury Curve index for one asOf and decorate each
- * constituent with its latest price ≤ asOf. Returns the bundle ordered
- * by TENOR_BUCKETS — a constituent assigned to a bucket already present
+ * constituent with its price on asOf's UTC date (US-413: never an earlier
+ * day's). Returns the bundle ordered by TENOR_BUCKETS — a constituent assigned to a bucket already present
  * resolves to the most-recently-issued one (resolver-side rule, mirrored
  * here just to keep the display deterministic).
  */
@@ -145,6 +145,7 @@ export async function loadTreasuryCurveBundle(
   const securities = await fetchSecuritiesByUuids(uuids, asOf, apiKey);
 
   // Decorate with prices in parallel.
+  const isoDate = asOf.toISOString().slice(0, 10);
   const priceLookups = await Promise.all(
     securities.map(async (s) => {
       try {
@@ -152,7 +153,7 @@ export async function loadTreasuryCurveBundle(
           s.getID().toString(),
           apiKey
         );
-        return priceAsOf(prices, asOf)?.price ?? null;
+        return priceOn(prices, isoDate)?.price ?? null;
       } catch {
         return null;
       }

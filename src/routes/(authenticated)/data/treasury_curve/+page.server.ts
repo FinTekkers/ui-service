@@ -4,8 +4,8 @@
  * #268: switched to the server-side index resolver. The on-the-run pick
  * rule lives in ledger-service's TreasuryCurveResolver (PR #43); the UI
  * fetches constituents via `SecurityService.GetByIds(uuid, lookthrough=true)`
- * and a follow-up GetByIds for full bodies, then decorates with the latest
- * clean price ≤ as-of per constituent.
+ * and a follow-up GetByIds for full bodies, then decorates with the clean
+ * price on the as-of date per constituent (US-413: never an earlier day's).
  *
  * Tenor labels are derived per-row by mapping the security's months-to-
  * maturity to the closest TENOR_BUCKETS entry (the resolver doesn't
@@ -28,7 +28,7 @@ export interface TreasuryCurveRow {
   issueDate: string;
   maturityDate: string;
   couponRate: number;
-  cleanPrice: number | null; // null = no price found at/before as-of
+  cleanPrice: number | null; // null = no price on the as-of date
   // #305 part B: par yield from RunCurve, joined by tenor. null when
   // RunCurve had insufficient inputs (≪2 priced constituents) or the
   // valuation service errored — chart + column degrade to '—'.

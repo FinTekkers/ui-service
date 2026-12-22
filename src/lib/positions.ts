@@ -33,6 +33,7 @@ import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid"
 import { PositionFilterOperator } from "@fintekkers/ledger-models/node/wrappers/models/position/position_filter_operator";
 import Security from "@fintekkers/ledger-models/node/wrappers/models/security/security";
 import LinkResolver from "@fintekkers/ledger-models/node/wrappers/util/link-resolver";
+import { marketPriceDecimal } from "@fintekkers/ledger-models/node/wrappers/models/price/Price";
 import type { SecurityProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/security_pb";
 import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
 const { LookthroughLineKindProto } = position_pkg;
@@ -255,7 +256,7 @@ function elementsToReturn(results: Position[], lookthrough = false) {
     const processedElement: any = {
       rowId: `p-${index}`,
       warnings: warningsOfPosition(element.proto),
-      price: priceOfPosition(element.proto),
+      price: priceOfPosition(element.proto, marketPriceDecimal),
     };
 
     for (let field of element.getFields()) {

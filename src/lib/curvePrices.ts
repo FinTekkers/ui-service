@@ -1,6 +1,6 @@
 /**
- * Fetch the latest known clean price (% of par) for a given security UUID
- * as-of a particular date. Used by /data/curves to assemble CurveInputProto[]
+ * Fetch the clean price (% of par) for a given security UUID on a
+ * particular date. Used by /data/curves to assemble CurveInputProto[]
  * for RunCurve, and by /data/treasury_curve to display prices alongside
  * the on-the-run bond list.
  */
@@ -16,6 +16,7 @@ import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid"
 import type { Identifier } from "@fintekkers/ledger-models/node/wrappers/models/security/identifier";
 import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
 import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-types";
+import { marketPriceDecimal } from "@fintekkers/ledger-models/node/wrappers/models/price/Price";
 import { getServiceConnection } from "$lib/grpc-auth";
 import { fromDecimalProto } from "$lib/decimal";
 
@@ -29,7 +30,9 @@ export interface PricePoint {
 
 /**
  * Fetch all known prices for a security UUID, sorted descending by as-of.
- * Caller picks the most recent on/before their target date.
+ * Each reads as ledger-models' marketPriceDecimal (LM-632): the bid/ask
+ * mid, else the one side set, else `price`. Rows with none are skipped.
+ * Caller picks the one on their target date with {@link priceOn}.
  */
 export async function fetchPricesForSecurity(
   uuidStr: string,
@@ -67,7 +70,7 @@ export async function fetchPricesForSecurity(
         const asOf = p.getAsOf?.();
         let value: string | undefined;
         try {
-          value = fromDecimalProto(p.getPrice?.());
+          value = fromDecimalProto(marketPriceDecimal(p));
         } catch (e) {
           // A throw here would escape the stream handler: skip the row.
           console.warn("Skipping price, invalid decimal:", e);
@@ -95,13 +98,14 @@ export async function fetchPricesForSecurity(
 }
 
 /**
- * Pick the latest price on or before the target date. Returns undefined if
- * none exist.
+ * US-413: the newest price stamped on `isoDate` (YYYY-MM-DD), or undefined
+ * when that date has none. Never an earlier day's price: a missing date
+ * stays missing. Dates are UTC (PricePoint.date), so a writer that stamps
+ * after midnight UTC (20:00 New York in winter) lands on the next date.
  */
-export function priceAsOf(
+export function priceOn(
   prices: PricePoint[],
-  asOfDate: Date
+  isoDate: string
 ): PricePoint | undefined {
-  const cutoff = asOfDate.getTime();
-  return prices.find((p) => p.asOfMs <= cutoff);
+  return prices.find((p) => p.date === isoDate);
 }

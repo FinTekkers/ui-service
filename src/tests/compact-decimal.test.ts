@@ -306,6 +306,9 @@ describe("US-212 guardrail: absent and unset decimals read as before", () => {
     const priceRow = (decimal: DecimalValueProto, seconds: number) => ({
       getAsOf: () => ({ getTimestamp: () => ({ getSeconds: () => seconds }) }),
       getPrice: () => decimal,
+      // Unset sides: curvePrices reads marketPriceDecimal (US-413).
+      getBid: () => undefined,
+      getAsk: () => undefined,
     });
     priceResponses = [
       // Scale over the codec's 4096 limit: decoding throws.
