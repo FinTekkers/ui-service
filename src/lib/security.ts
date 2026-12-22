@@ -828,7 +828,7 @@ export async function FetchSecurityUniverse(
 
 /**
  * US-417: every stored version of the security with this hyphenated UUID,
- * mapped by securityDataOf. Asks the security search for the UUID list
+ * mapped by securityDataOf. Asks Security/GetByIds for the UUID list
  * (QuerySecurityRequestProto.uuids), over the same broker channel as
  * FetchSecurity. Rejects when the broker call fails or a row can't be
  * mapped, so a caller can tell "unavailable" from "not found" ([]).
@@ -837,25 +837,52 @@ export async function FetchSecurityByUuid(
   uuidStr: string,
   apiKey?: string
 ): Promise<securityData[]> {
-  const searchRequest = new QuerySecurityRequestProto();
-  stampOwn(searchRequest);
-  searchRequest.setAsOf(ZonedDateTime.now().toProto());
-  searchRequest.addUuids(new UUID(UUID.fromString(uuidStr)).toUUIDProto());
-  const protos = await streamSearch(searchRequest, apiKey);
-  return protos.map((proto) => securityDataOf(Security.create(proto)));
+  const versions = await versionsByUuid(uuidStr, apiKey);
+  return versions.map((v) => v.security);
+}
+
+async function versionsByUuid(
+  uuidStr: string,
+  apiKey?: string
+): Promise<{ security: securityData; proto: SecurityProto }[]> {
+  const request = new QuerySecurityRequestProto();
+  stampOwn(request);
+  request.setAsOf(ZonedDateTime.now().toProto());
+  request.addUuids(new UUID(UUID.fromString(uuidStr)).toUUIDProto());
+  // US-419: GetByIds, not Search: the live Search ignores `uuids` and
+  // streams every security, so the page showed whichever was newest.
+  const conn = getServiceConnection(apiKey);
+  const client = new SecurityClient(conn.url, conn.credentials, {
+    interceptors: conn.interceptors,
+    ...conn.clientOptions,
+  });
+  const protos = await new Promise<SecurityProto[]>((resolve, reject) =>
+    client.getByIds(request, (err: any, response: any) =>
+      err ? reject(err) : resolve(response.getSecurityResponseList())
+    )
+  );
+  return protos.map((proto) => ({
+    security: securityDataOf(Security.create(proto)),
+    proto,
+  }));
 }
 
 /**
- * US-417: the security for /data/securities/<uuid>: the latest stored
- * version by as-of, or undefined when no security has that UUID.
+ * US-417/US-419: the security for /data/securities/<uuid>: the latest
+ * stored version by as-of, as the page's display row and the SecurityProto
+ * it came from, from one lookup. Undefined when no security has that UUID;
+ * rejects when the broker call fails.
  */
-export async function fetchSecurityDetail(
+export async function fetchSecurityVersion(
   uuidStr: string,
   apiKey?: string
-): Promise<securityData | undefined> {
-  const versions = await FetchSecurityByUuid(uuidStr, apiKey);
-  return versions.reduce<securityData | undefined>(
-    (latest, s) => (!latest || s.asOf >= latest.asOf ? s : latest),
+): Promise<{ security: securityData; proto: SecurityProto } | undefined> {
+  const versions = await versionsByUuid(uuidStr, apiKey);
+  return versions.reduce<
+    { security: securityData; proto: SecurityProto } | undefined
+  >(
+    (latest, v) =>
+      !latest || v.security.asOf >= latest.security.asOf ? v : latest,
     undefined
   );
 }

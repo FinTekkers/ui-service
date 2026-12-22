@@ -66,3 +66,20 @@ export function priceServiceHasAaplCloses(
 ): Promise<boolean> {
   return priceServiceHasCloses("AAPL", brokerUrl, apiKey);
 }
+
+/**
+ * US-419: does the price service hold a stored price for the security with
+ * this CUSIP? Asked with the session's key, as the security page reads it.
+ * A broker error throws, so an outage fails the test rather than skipping.
+ */
+export function priceServiceHasCusipPrices(
+  cusip: string,
+  brokerUrl: string = BROKER_URL
+): Promise<boolean> {
+  return priceServiceHasCloses(
+    cusip,
+    brokerUrl,
+    apiKeyFromStorageState(STORAGE_STATE_PATH),
+    "CUSIP"
+  );
+}

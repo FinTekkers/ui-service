@@ -14,10 +14,15 @@ const lookup = vi.hoisted(() => ({
   impl: (async () => undefined) as (...args: unknown[]) => Promise<unknown>,
 }));
 vi.mock("$lib/security", () => ({
-  fetchSecurityDetail: (...args: unknown[]) => {
+  fetchSecurityVersion: (...args: unknown[]) => {
     lookup.calls.push(args);
     return lookup.impl(...args);
   },
+}));
+// US-419: the Cashflows card has its own tests (security-cashflows-load).
+const cashflows = { state: "not-applicable" };
+vi.mock("$lib/server/cashflow-schedule", () => ({
+  cashflowScheduleFor: async () => cashflows,
 }));
 vi.mock("$lib/security-delete", () => ({ deleteSecurity: vi.fn() }));
 
@@ -31,9 +36,13 @@ const event = () => ({ params: { id: ID }, locals: { user } } as any);
 describe("US-417: /data/securities/<uuid> load", () => {
   test("returns the security, looked up by the id and the user's key", async () => {
     const security = { identifier: "91282CJL6" };
-    lookup.impl = async () => security;
+    lookup.impl = async () => ({ security, proto: {} });
     lookup.calls = [];
-    await expect(load(event())).resolves.toEqual({ security, user });
+    await expect(load(event())).resolves.toEqual({
+      security,
+      cashflows,
+      user,
+    });
     expect(lookup.calls).toEqual([[ID, "key"]]);
   });
 
