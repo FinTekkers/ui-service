@@ -203,10 +203,11 @@ describe("US-417: FetchSecurity's issuance filter without the epoch sentinel", (
 });
 
 describe("US-417: ledger-models minimum", () => {
-  test("package.json declares the first release with first_trade_date and product class as a minimum", () => {
+  // US-424 raised the minimum to 1.1.127 (LM-636), which still has both.
+  test("package.json declares a release with first_trade_date and product class as its minimum", () => {
     const pkg = JSON.parse(
       readFileSync(resolve(__dirname, "../../package.json"), "utf8")
     );
-    expect(pkg.dependencies["@fintekkers/ledger-models"]).toBe(">=1.1.126");
+    expect(pkg.dependencies["@fintekkers/ledger-models"]).toBe(">=1.1.127");
   });
 });

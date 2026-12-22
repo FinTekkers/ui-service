@@ -31,8 +31,17 @@ import {
   type CashflowEntry,
 } from "$lib/valuation";
 import {
+  CALC_FACE,
+  CALC_MEASURE_NAMES,
   CRWV_ISIN,
+  DV01_FACE,
+  DV01_MEASURE_NAMES,
+  SWEEP_MEASURE_NAMES,
   SWEEP_PRICES,
+  defaultTradeDate,
+  type CrwvMeasureName,
+} from "$lib/free/requests/crwv";
+import {
   UNAVAILABLE,
   validateCleanPrice,
   validateTradeDate,
@@ -47,26 +56,20 @@ import {
 
 const { MeasureProto } = measure_pkg;
 
+const measures = (names: readonly CrwvMeasureName[]) =>
+  names.map((name) => MeasureProto[name]);
+
+// US-424: the request values come from src/lib/free/requests/crwv.ts; the
+// faces are re-exported from there so this module's importers are unchanged.
+export { CALC_FACE, DV01_FACE };
+
 /** The calculator's measures and the cash flows, on CALC_FACE. */
-export const CRWV_MEASURES = [
-  MeasureProto.ACCRUED_INTEREST,
-  MeasureProto.DIRTY_PRICE,
-  MeasureProto.YIELD_TO_MATURITY,
-  MeasureProto.MACAULAY_DURATION,
-  MeasureProto.MODIFIED_DURATION,
-  MeasureProto.CONVEXITY,
-  MeasureProto.PRESENT_VALUE_CASHFLOWS,
-];
+export const CRWV_MEASURES = measures(CALC_MEASURE_NAMES);
 
 /** DV01, on DV01_FACE: the tile reads "per $1M face". */
-export const DV01_MEASURES = [MeasureProto.DV01];
+export const DV01_MEASURES = measures(DV01_MEASURE_NAMES);
 
-export const SWEEP_MEASURES = [MeasureProto.YIELD_TO_MATURITY];
-
-/** ACCRUED_INTEREST is in dollars for the position: on 100 face it reads
- * per 100, as the clean and dirty prices do. */
-export const CALC_FACE = "100";
-export const DV01_FACE = "1000000";
+export const SWEEP_MEASURES = measures(SWEEP_MEASURE_NAMES);
 
 /** The whole load's time limit; each call also carries it as its gRPC
  * deadline. */
@@ -116,15 +119,9 @@ const DEFAULT_DEPS: CorporateBondDeps = {
   value: RunCorporateBondMeasures,
 };
 
-/** Today's date in New York, the bond market's, as YYYY-MM-DD. */
-export function newYorkToday(now: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/New_York",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-}
+/** Today's date in New York, the bond market's, as YYYY-MM-DD (from
+ * src/lib/free/requests/crwv.ts). */
+export const newYorkToday = defaultTradeDate;
 
 const TIMED_OUT = Symbol("timed out");
 
