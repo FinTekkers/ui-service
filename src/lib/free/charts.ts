@@ -26,7 +26,7 @@ import {
   type SomaHistoryPoint,
   type SomaMixPoint,
 } from "./soma";
-import { percentLabel, type DrawdownPoint } from "./techVsSp500";
+import { percentLabel, type Close, type DrawdownPoint } from "./techVsSp500";
 import { sigmaLabel, type SigmaPoint } from "./sigma";
 import { legendFor, type PriceBasis } from "./basis";
 import {
@@ -1162,5 +1162,40 @@ export function histogramSpec(h: ReturnHistogram): PlotSpec {
     },
     config: CONFIG,
     fit: [],
+  };
+}
+
+export const PRICE_HISTORY_COLOR = "#2f5bb7";
+
+/**
+ * US-418 security page's price history: the stored PRICE_RETURN closes as
+ * one line, the y-axis fitted to the dates in view. A single close draws a
+ * marker, not a line. Values are plotted as sent, with no unit.
+ */
+export function priceHistorySpec(closes: Close[]): PlotSpec {
+  const fit: FitTarget[] = [
+    {
+      axis: "yaxis",
+      zero: false,
+      rows: closes.map((c) => ({ x: c.date, lo: c.close, hi: c.close })),
+    },
+  ];
+  const ranges = withRanges(fit);
+  return {
+    data: [
+      {
+        type: "scatter",
+        mode: closes.length === 1 ? "markers" : "lines",
+        name: "Price",
+        x: closes.map((c) => c.date),
+        y: closes.map((c) => c.close),
+        line: { color: PRICE_HISTORY_COLOR, width: 1.5 },
+        marker: { color: PRICE_HISTORY_COLOR, size: 8 },
+        hovertemplate: "Price: %{y}<extra></extra>",
+      },
+    ],
+    layout: layoutFor("", DAY_FORMAT, { yaxis: yAxis("", ranges.yaxis) }),
+    config: CONFIG,
+    fit,
   };
 }

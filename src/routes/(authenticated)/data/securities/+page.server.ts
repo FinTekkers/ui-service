@@ -9,6 +9,7 @@ import {
   ASSET_CLASS_NAMES,
 } from "$lib/securityFilterTypes";
 import { securityDeleteActions } from "$lib/server/securityDeleteActions";
+import { securityExtras } from "$lib/server/security-extras";
 
 // #306: no default for issuerName either. Same reasoning as the
 // post-M5 (#260) drop of the 'Fixed Income' asset class default —
@@ -91,9 +92,17 @@ export async function load({ locals, request }) {
     instrumentType
   );
 
+  // US-418: a search that finds one security renders its detail, so it
+  // gets the same extra sections as /data/securities/<uuid>.
+  const extras =
+    security.length === 1
+      ? await securityExtras(security[0], locals.user?.apiKey)
+      : {};
+
   return {
     security: security,
     user: locals.user,
+    extras,
   };
 }
 
