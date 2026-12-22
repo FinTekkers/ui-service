@@ -3,6 +3,9 @@
  * PriceService.search takes limit, dateRange and horizon options, which the
  * /free/tips TypeScript sample sends to make the loader's Price.Search
  * requests).
+ * US-428 had raised it to 1.1.135, the LM-654 release (first with
+ * FieldProto.TRADE_NAME, which the campaign statement's Transaction/Search
+ * and Position/Search filter on, src/lib/server/requests/campaign.ts).
  * US-422 needed no raise: its /free/btc-vs-spy, /free/tech-vs-sp500 and
  * /free/sigma-moves TypeScript samples call SecurityService.getPriceSeries
  * (LM-636), already in 1.1.127 (checked in its .d.ts).

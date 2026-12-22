@@ -9,6 +9,7 @@
     combineRows,
     matchKeys,
   } from "$lib/positionLookthrough";
+  import { groupByStrategy } from "$lib/strategyView";
   export let data: import("./$types").PageData;
 
   // Split fields and measures into arrays
@@ -117,6 +118,23 @@
     lookthrough && combine && !blocker
   );
 
+  // US-428: the strategy view (?view=strategy) is opt-in. It changes the
+  // request (FetchPosition adds STRATEGY), so choosing it reloads the data.
+  // Rows are grouped as shown, after Hide zeros and combine.
+  $: strategyView = data.view === "strategy";
+  $: strategyGroups =
+    strategyView && data.strategyField != null
+      ? groupByStrategy(displayPositions, data.strategyField)
+      : null;
+
+  function chooseView(next: "security" | "strategy") {
+    if (next === (strategyView ? "strategy" : "security")) return;
+    const url = new URL(window.location.href);
+    if (next === "strategy") url.searchParams.set("view", "strategy");
+    else url.searchParams.delete("view");
+    goto(url.pathname + url.search, { invalidateAll: true });
+  }
+
   function combined(rows: any[], on: boolean): any[] {
     const { requestData, metadata } = data;
     if (!on || !requestData || !metadata) return rows;
@@ -176,6 +194,21 @@
       <span id="combine-hint" class="combine-hint">{blocker}</span>
     {/if}
   {/if}
+  <span class="view-control">
+    <span class="view-label" id="positions-view-label">View</span>
+    <span class="seg" role="group" aria-labelledby="positions-view-label">
+      <button
+        type="button"
+        aria-pressed={!strategyView}
+        on:click={() => chooseView("security")}>Security</button
+      >
+      <button
+        type="button"
+        aria-pressed={strategyView}
+        on:click={() => chooseView("strategy")}>Strategy</button
+      >
+    </span>
+  </span>
 </div>
 
 {#if data.error}
@@ -225,6 +258,32 @@
   <div class="empty-state">
     <p>No positions in this portfolio</p>
   </div>
+{:else if hasRequestedData && strategyGroups}
+  {#each strategyGroups as group (group.strategy)}
+    <section>
+      <Position
+        positions={group.rows}
+        requestData={data.requestData}
+        metadata={data.metadata}
+        unsupportedMeasures={data.unsupportedMeasures ?? []}
+        onSortChange={handleSortChange}
+        {lookthrough}
+        totalRows={lookthrough ? group.rows : null}
+        absentAsDash
+        showPrice={data.priceUsed === true}
+        warningsByPosition={data.warningsByPosition ?? null}
+        warningLinks={false}
+      >
+        <h2 slot="heading" class="strategy-heading">
+          {group.strategy}
+          <span class="strategy-count"
+            >{group.rows.length}
+            {group.rows.length === 1 ? "position" : "positions"}</span
+          >
+        </h2>
+      </Position>
+    </section>
+  {/each}
 {:else if hasRequestedData}
   <Position
     positions={displayPositions}
@@ -368,6 +427,67 @@
       outline: 2px solid #3b82f6;
       outline-offset: 2px;
     }
+  }
+
+  // US-428: the approved canvas's View control (Security | Strategy).
+  .view-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .view-label {
+    font-size: 0.85rem;
+    opacity: 0.85;
+  }
+
+  .seg {
+    display: inline-flex;
+    border: 1px solid #dde1e7;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #fff;
+
+    button {
+      font: inherit;
+      font-size: 0.85rem;
+      border: 0;
+      background: #fff;
+      color: #0d1b2a;
+      padding: 5px 12px;
+      cursor: pointer;
+
+      & + button {
+        border-left: 1px solid #dde1e7;
+      }
+
+      &[aria-pressed="true"] {
+        background: #1d4ed8;
+        color: #fff;
+      }
+
+      &:focus-visible {
+        outline: 2px solid #1e3a8a;
+        outline-offset: -2px;
+      }
+    }
+  }
+
+  // The grid's own title size (text-3xl font-extrabold my-3).
+  .strategy-heading {
+    margin: 0.75rem 0;
+    font-size: 1.875rem;
+    line-height: 2.25rem;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+
+  .strategy-count {
+    margin-left: 0.5rem;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 0.75rem;
+    font-weight: 400;
+    opacity: 0.85;
   }
 
   .combine-check {

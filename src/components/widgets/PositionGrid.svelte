@@ -262,7 +262,10 @@
 </script>
 
 <div class="portfolio_container mx-auto shadow px-10 py-7 my-4">
-  <h2 class="text-3xl font-extrabold my-3">Positions</h2>
+  <!-- US-428: the strategy view titles each group's grid with its strategy. -->
+  <slot name="heading"
+    ><h2 class="text-3xl font-extrabold my-3">Positions</h2></slot
+  >
   <div class="table-wrapper">
     <table class="text-left">
       <thead class="border-b border-slate-400">
