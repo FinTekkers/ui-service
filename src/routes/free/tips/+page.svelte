@@ -8,6 +8,7 @@
   import TipsCalculatorDisplay from "../../../components/free/TipsCalculatorDisplay.svelte";
   import {
     NEXT_COUPON_NOTE,
+    TIPS_CODE_NOTE,
     UNAVAILABLE,
     firstUnavailable,
     type TipsPageData,
@@ -16,10 +17,6 @@
   import tsSample from "$lib/free/samples/tips.ts?raw";
 
   export let data: TipsPageData;
-
-  /** US-420: what the page computes beyond the samples' lookup. */
-  const TIPS_CODE_NOTE =
-    "The page values a TIPS position with the calculator above. These samples stop at the bond's coupon and maturity.";
 
   $: security = data.security.ok ? data.security.data : null;
   $: price = data.price.ok ? data.price.data : null;
@@ -250,8 +247,10 @@
     <p class="eyebrow-code">Use it in code</p>
     <h2 id="code-title">Pull TIPS data from the API</h2>
     <p>
-      Look up a single bond by CUSIP, or list every TIPS in the system. No API
-      key needed for public data.
+      This page looks the TIPS up by CUSIP, reads its prices and CPI-U, and
+      values it with valuation-service. The samples make the same calls and
+      return the services' results. Put your key in
+      <code>$FINTEKKERS_API_KEY</code>.
     </p>
     <a href="https://github.com/FinTekkers/ledger-models"
       >See the ledger-models docs</a
@@ -259,13 +258,13 @@
   </div>
   <div class="code-cards">
     <FreeCodeCard
-      title="One bond by CUSIP"
+      title="Security, prices, CPI and valuations"
       lang="TypeScript"
       source={tsSample}
       note={TIPS_CODE_NOTE}
     />
     <FreeCodeCard
-      title="One bond by CUSIP"
+      title="Security, prices, CPI and valuations"
       lang="Python"
       source={pySample}
       note={TIPS_CODE_NOTE}
@@ -551,6 +550,11 @@
     font-size: 16px;
     line-height: 1.6;
     color: #c3ccd8;
+  }
+  .code-intro code {
+    font-family: var(--mono);
+    font-size: 14px;
+    color: #ffffff;
   }
   .code-intro a {
     color: #8fb8ff;

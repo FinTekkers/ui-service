@@ -172,6 +172,10 @@ export function treasuryIndexNote(month: string, value: string): string {
 export const NEXT_COUPON_NOTE =
   "The amount paid uses the index ratio on the payment date, so it will differ if CPI keeps changing.";
 
+/** US-423: what the page computes from the calls the code samples make. */
+export const TIPS_CODE_NOTE =
+  "What the page computes: it picks the latest price within 7 days. Then it shows the CPI-U readings and valuation results with it, adds accrued interest to the market value for the full value, and lays out the projected cashflows as a table. The samples stop at the services' records and measures.";
+
 /** The message of the first section that failed, or "" when none did. */
 export function firstUnavailable(...sections: Section<unknown>[]): string {
   for (const section of sections) {

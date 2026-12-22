@@ -1,0 +1,1512 @@
+{
+  "complete": {
+    "security": [
+      {
+        "objectType": 128,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchSecurityInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 50,
+              "enumValue": 0,
+              "stringValue": "RATES",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1793199600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "nameFilter": "",
+        "lookthrough": false,
+        "limit": 0,
+        "pageToken": ""
+      },
+      {
+        "objectType": 128,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchSecurityInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 50,
+              "enumValue": 0,
+              "stringValue": "RATES",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1793199600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "nameFilter": "",
+        "lookthrough": false,
+        "limit": 0,
+        "pageToken": ""
+      },
+      {
+        "objectType": 128,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchSecurityInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 54,
+              "fieldValuePacked": {
+                "typeUrl": "type.googleapis.com/fintekkers.models.security.IdentifierProto",
+                "value": "Kgk5MTI4MkNQVTkwAw=="
+              },
+              "enumValue": 0,
+              "stringValue": "",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1793199600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "nameFilter": "",
+        "lookthrough": false,
+        "limit": 0,
+        "pageToken": ""
+      }
+    ],
+    "price": [
+      {
+        "objectType": 126,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchPriceInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 53,
+              "fieldValuePacked": {
+                "typeUrl": "type.googleapis.com/fintekkers.models.util.UUIDProto",
+                "value": "ChAKEMD/7gBAAIAAAAAAAAQj"
+              },
+              "enumValue": 0,
+              "stringValue": "",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1793199600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "frequency": 0,
+        "horizon": 0,
+        "limit": 10000,
+        "pageToken": "",
+        "priceSourcesList": [],
+        "priceKindsList": []
+      },
+      {
+        "objectType": 126,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchPriceInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 53,
+              "fieldValuePacked": {
+                "typeUrl": "type.googleapis.com/fintekkers.models.util.UUIDProto",
+                "value": "ChAKEMD/7gBAAIAAAAAADAQj"
+              },
+              "enumValue": 0,
+              "stringValue": "",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1793199600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "frequency": 0,
+        "horizon": 0,
+        "dateRange": {
+          "objectType": 2,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "start": {
+            "timestamp": {
+              "seconds": 1782864000,
+              "nanos": 0
+            },
+            "timeZone": "America/New_York"
+          },
+          "end": {
+            "timestamp": {
+              "seconds": 1785542400,
+              "nanos": 0
+            },
+            "timeZone": "America/New_York"
+          }
+        },
+        "limit": 0,
+        "pageToken": "",
+        "priceSourcesList": [],
+        "priceKindsList": []
+      },
+      {
+        "objectType": 126,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchPriceInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 53,
+              "fieldValuePacked": {
+                "typeUrl": "type.googleapis.com/fintekkers.models.util.UUIDProto",
+                "value": "ChAKEMD/7gBAAIAAAAAADAQj"
+              },
+              "enumValue": 0,
+              "stringValue": "",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1793199600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "frequency": 0,
+        "horizon": 0,
+        "dateRange": {
+          "objectType": 2,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "start": {
+            "timestamp": {
+              "seconds": 1785542400,
+              "nanos": 0
+            },
+            "timeZone": "America/New_York"
+          },
+          "end": {
+            "timestamp": {
+              "seconds": 1788220800,
+              "nanos": 0
+            },
+            "timeZone": "America/New_York"
+          }
+        },
+        "limit": 0,
+        "pageToken": "",
+        "priceSourcesList": [],
+        "priceKindsList": []
+      },
+      {
+        "objectType": 126,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchPriceInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 53,
+              "fieldValuePacked": {
+                "typeUrl": "type.googleapis.com/fintekkers.models.util.UUIDProto",
+                "value": "ChAKEMD/7gBAAIAAAAAADAQj"
+              },
+              "enumValue": 0,
+              "stringValue": "",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1793199600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "frequency": 0,
+        "horizon": 8,
+        "limit": 0,
+        "pageToken": "",
+        "priceSourcesList": [],
+        "priceKindsList": []
+      }
+    ],
+    "valuation": [
+      {
+        "objectType": 132,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "operationType": 3,
+        "measuresList": [12],
+        "positionInput": {
+          "objectType": 9,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": {
+                "unscaledValue": "A+g=",
+                "scale": 0
+              }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": {
+            "seconds": 1792713600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "tips": {
+            "security": {
+              "objectType": 0,
+              "uuid": {
+                "rawUuid": "ChDA/+4AQACAAAAAAAAEIw=="
+              },
+              "isLink": false,
+              "productType": 4,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "",
+              "issuerName": "United States Treasury",
+              "quantityType": 0,
+              "description": "TII 1⅞ 01/15/36 fixture",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "91282CPU9",
+                  "identifierType": 3
+                }
+              ],
+              "bondDetails": {
+                "couponRate": {
+                  "unscaledValue": "B1M=",
+                  "scale": 3
+                },
+                "couponType": 0,
+                "couponFrequency": 2,
+                "datedDate": {
+                  "year": 2026,
+                  "month": 1,
+                  "day": 15
+                },
+                "faceValue": {
+                  "unscaledValue": "A+g=",
+                  "scale": 0
+                },
+                "maturityDate": {
+                  "year": 2036,
+                  "month": 1,
+                  "day": 15
+                },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 0,
+                "callScheduleList": []
+              },
+              "tipsExtension": {
+                "baseCpi": {
+                  "unscaledValue": "AeqsRg==",
+                  "scale": 5
+                },
+                "inflationIndexType": 1
+              }
+            },
+            "cleanPrice": {
+              "unscaledValue": "DwU3",
+              "scale": 4
+            },
+            "cpi": {
+              "readings": {
+                "readingsList": [
+                  {
+                    "year": 2026,
+                    "month": 7,
+                    "value": {
+                      "unscaledValue": "BP3H",
+                      "scale": 3
+                    }
+                  },
+                  {
+                    "year": 2026,
+                    "month": 8,
+                    "value": {
+                      "unscaledValue": "BQIe",
+                      "scale": 3
+                    }
+                  }
+                ]
+              }
+            },
+            "assumedInflationRate": {
+              "unscaledValue": "Awe7uFe5mgw=",
+              "scale": 17
+            }
+          }
+        }
+      },
+      {
+        "objectType": 132,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "operationType": 3,
+        "measuresList": [20],
+        "positionInput": {
+          "objectType": 9,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": {
+                "unscaledValue": "A+g=",
+                "scale": 0
+              }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": {
+            "seconds": 1792713600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "tips": {
+            "security": {
+              "objectType": 0,
+              "uuid": {
+                "rawUuid": "ChDA/+4AQACAAAAAAAAEIw=="
+              },
+              "isLink": false,
+              "productType": 4,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "",
+              "issuerName": "United States Treasury",
+              "quantityType": 0,
+              "description": "TII 1⅞ 01/15/36 fixture",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "91282CPU9",
+                  "identifierType": 3
+                }
+              ],
+              "bondDetails": {
+                "couponRate": {
+                  "unscaledValue": "B1M=",
+                  "scale": 3
+                },
+                "couponType": 0,
+                "couponFrequency": 2,
+                "datedDate": {
+                  "year": 2026,
+                  "month": 1,
+                  "day": 15
+                },
+                "faceValue": {
+                  "unscaledValue": "A+g=",
+                  "scale": 0
+                },
+                "maturityDate": {
+                  "year": 2036,
+                  "month": 1,
+                  "day": 15
+                },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 0,
+                "callScheduleList": []
+              },
+              "tipsExtension": {
+                "baseCpi": {
+                  "unscaledValue": "AeqsRg==",
+                  "scale": 5
+                },
+                "inflationIndexType": 1
+              }
+            },
+            "cleanPrice": {
+              "unscaledValue": "DwU3",
+              "scale": 4
+            },
+            "cpi": {
+              "readings": {
+                "readingsList": [
+                  {
+                    "year": 2026,
+                    "month": 7,
+                    "value": {
+                      "unscaledValue": "BP3H",
+                      "scale": 3
+                    }
+                  },
+                  {
+                    "year": 2026,
+                    "month": 8,
+                    "value": {
+                      "unscaledValue": "BQIe",
+                      "scale": 3
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "objectType": 132,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "operationType": 3,
+        "measuresList": [28, 29, 11, 2, 7, 12],
+        "positionInput": {
+          "objectType": 9,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": {
+                "unscaledValue": "A+g=",
+                "scale": 0
+              }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": {
+            "seconds": 1792713600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "tips": {
+            "security": {
+              "objectType": 0,
+              "uuid": {
+                "rawUuid": "ChDA/+4AQACAAAAAAAAEIw=="
+              },
+              "isLink": false,
+              "productType": 4,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "",
+              "issuerName": "United States Treasury",
+              "quantityType": 0,
+              "description": "TII 1⅞ 01/15/36 fixture",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "91282CPU9",
+                  "identifierType": 3
+                }
+              ],
+              "bondDetails": {
+                "couponRate": {
+                  "unscaledValue": "B1M=",
+                  "scale": 3
+                },
+                "couponType": 0,
+                "couponFrequency": 2,
+                "datedDate": {
+                  "year": 2026,
+                  "month": 1,
+                  "day": 15
+                },
+                "faceValue": {
+                  "unscaledValue": "A+g=",
+                  "scale": 0
+                },
+                "maturityDate": {
+                  "year": 2036,
+                  "month": 1,
+                  "day": 15
+                },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 0,
+                "callScheduleList": []
+              },
+              "tipsExtension": {
+                "baseCpi": {
+                  "unscaledValue": "AeqsRg==",
+                  "scale": 5
+                },
+                "inflationIndexType": 1
+              }
+            },
+            "cleanPrice": {
+              "unscaledValue": "DwU3",
+              "scale": 4
+            },
+            "cpi": {
+              "readings": {
+                "readingsList": [
+                  {
+                    "year": 2026,
+                    "month": 7,
+                    "value": {
+                      "unscaledValue": "BP3H",
+                      "scale": 3
+                    }
+                  },
+                  {
+                    "year": 2026,
+                    "month": 8,
+                    "value": {
+                      "unscaledValue": "BQIe",
+                      "scale": 3
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "truncated": {
+    "security": [
+      {
+        "objectType": 128,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchSecurityInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 50,
+              "enumValue": 0,
+              "stringValue": "RATES",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1793199600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "nameFilter": "",
+        "lookthrough": false,
+        "limit": 0,
+        "pageToken": ""
+      },
+      {
+        "objectType": 128,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchSecurityInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 50,
+              "enumValue": 0,
+              "stringValue": "RATES",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1793199600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "nameFilter": "",
+        "lookthrough": false,
+        "limit": 0,
+        "pageToken": ""
+      },
+      {
+        "objectType": 128,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchSecurityInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 54,
+              "fieldValuePacked": {
+                "typeUrl": "type.googleapis.com/fintekkers.models.security.IdentifierProto",
+                "value": "Kgk5MTI4MkNQVTkwAw=="
+              },
+              "enumValue": 0,
+              "stringValue": "",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1793199600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "nameFilter": "",
+        "lookthrough": false,
+        "limit": 0,
+        "pageToken": ""
+      }
+    ],
+    "price": [
+      {
+        "objectType": 126,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchPriceInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 53,
+              "fieldValuePacked": {
+                "typeUrl": "type.googleapis.com/fintekkers.models.util.UUIDProto",
+                "value": "ChAKEMD/7gBAAIAAAAAAAAQj"
+              },
+              "enumValue": 0,
+              "stringValue": "",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1476975600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "frequency": 0,
+        "horizon": 0,
+        "limit": 10000,
+        "pageToken": "",
+        "priceSourcesList": [],
+        "priceKindsList": []
+      },
+      {
+        "objectType": 126,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchPriceInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 53,
+              "fieldValuePacked": {
+                "typeUrl": "type.googleapis.com/fintekkers.models.util.UUIDProto",
+                "value": "ChAKEMD/7gBAAIAAAAAAAAQj"
+              },
+              "enumValue": 0,
+              "stringValue": "",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1793199600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "frequency": 0,
+        "horizon": 0,
+        "dateRange": {
+          "objectType": 2,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "start": {
+            "timestamp": {
+              "seconds": 1476975600,
+              "nanos": 0
+            },
+            "timeZone": "America/New_York"
+          },
+          "end": {
+            "timestamp": {
+              "seconds": 1793199600,
+              "nanos": 0
+            },
+            "timeZone": "America/New_York"
+          }
+        },
+        "limit": 10000,
+        "pageToken": "",
+        "priceSourcesList": [],
+        "priceKindsList": []
+      },
+      {
+        "objectType": 126,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchPriceInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 53,
+              "fieldValuePacked": {
+                "typeUrl": "type.googleapis.com/fintekkers.models.util.UUIDProto",
+                "value": "ChAKEMD/7gBAAIAAAAAAAAQj"
+              },
+              "enumValue": 0,
+              "stringValue": "",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1793199600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "frequency": 0,
+        "horizon": 0,
+        "limit": 10000,
+        "pageToken": "",
+        "priceSourcesList": [],
+        "priceKindsList": []
+      },
+      {
+        "objectType": 126,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchPriceInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 53,
+              "fieldValuePacked": {
+                "typeUrl": "type.googleapis.com/fintekkers.models.util.UUIDProto",
+                "value": "ChAKEMD/7gBAAIAAAAAADAQj"
+              },
+              "enumValue": 0,
+              "stringValue": "",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1793199600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "frequency": 0,
+        "horizon": 0,
+        "dateRange": {
+          "objectType": 2,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "start": {
+            "timestamp": {
+              "seconds": 1782864000,
+              "nanos": 0
+            },
+            "timeZone": "America/New_York"
+          },
+          "end": {
+            "timestamp": {
+              "seconds": 1785542400,
+              "nanos": 0
+            },
+            "timeZone": "America/New_York"
+          }
+        },
+        "limit": 0,
+        "pageToken": "",
+        "priceSourcesList": [],
+        "priceKindsList": []
+      },
+      {
+        "objectType": 126,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchPriceInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 53,
+              "fieldValuePacked": {
+                "typeUrl": "type.googleapis.com/fintekkers.models.util.UUIDProto",
+                "value": "ChAKEMD/7gBAAIAAAAAADAQj"
+              },
+              "enumValue": 0,
+              "stringValue": "",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1793199600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "frequency": 0,
+        "horizon": 0,
+        "dateRange": {
+          "objectType": 2,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "start": {
+            "timestamp": {
+              "seconds": 1785542400,
+              "nanos": 0
+            },
+            "timeZone": "America/New_York"
+          },
+          "end": {
+            "timestamp": {
+              "seconds": 1788220800,
+              "nanos": 0
+            },
+            "timeZone": "America/New_York"
+          }
+        },
+        "limit": 0,
+        "pageToken": "",
+        "priceSourcesList": [],
+        "priceKindsList": []
+      },
+      {
+        "objectType": 126,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "uuidsList": [],
+        "searchPriceInput": {
+          "objectType": 10,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "filtersList": [
+            {
+              "field": 53,
+              "fieldValuePacked": {
+                "typeUrl": "type.googleapis.com/fintekkers.models.util.UUIDProto",
+                "value": "ChAKEMD/7gBAAIAAAAAADAQj"
+              },
+              "enumValue": 0,
+              "stringValue": "",
+              "operator": 1
+            }
+          ]
+        },
+        "asOf": {
+          "timestamp": {
+            "seconds": 1793199600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "frequency": 0,
+        "horizon": 8,
+        "limit": 0,
+        "pageToken": "",
+        "priceSourcesList": [],
+        "priceKindsList": []
+      }
+    ],
+    "valuation": [
+      {
+        "objectType": 132,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "operationType": 3,
+        "measuresList": [12],
+        "positionInput": {
+          "objectType": 9,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": {
+                "unscaledValue": "A+g=",
+                "scale": 0
+              }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": {
+            "seconds": 1792713600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "tips": {
+            "security": {
+              "objectType": 0,
+              "uuid": {
+                "rawUuid": "ChDA/+4AQACAAAAAAAAEIw=="
+              },
+              "isLink": false,
+              "productType": 4,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "",
+              "issuerName": "United States Treasury",
+              "quantityType": 0,
+              "description": "TII 1⅞ 01/15/36 fixture",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "91282CPU9",
+                  "identifierType": 3
+                }
+              ],
+              "bondDetails": {
+                "couponRate": {
+                  "unscaledValue": "B1M=",
+                  "scale": 3
+                },
+                "couponType": 0,
+                "couponFrequency": 2,
+                "datedDate": {
+                  "year": 2026,
+                  "month": 1,
+                  "day": 15
+                },
+                "faceValue": {
+                  "unscaledValue": "A+g=",
+                  "scale": 0
+                },
+                "maturityDate": {
+                  "year": 2036,
+                  "month": 1,
+                  "day": 15
+                },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 0,
+                "callScheduleList": []
+              },
+              "tipsExtension": {
+                "baseCpi": {
+                  "unscaledValue": "AeqsRg==",
+                  "scale": 5
+                },
+                "inflationIndexType": 1
+              }
+            },
+            "cleanPrice": {
+              "unscaledValue": "DwU3",
+              "scale": 4
+            },
+            "cpi": {
+              "readings": {
+                "readingsList": [
+                  {
+                    "year": 2026,
+                    "month": 7,
+                    "value": {
+                      "unscaledValue": "BP3H",
+                      "scale": 3
+                    }
+                  },
+                  {
+                    "year": 2026,
+                    "month": 8,
+                    "value": {
+                      "unscaledValue": "BQIe",
+                      "scale": 3
+                    }
+                  }
+                ]
+              }
+            },
+            "assumedInflationRate": {
+              "unscaledValue": "Awe7uFe5mgw=",
+              "scale": 17
+            }
+          }
+        }
+      },
+      {
+        "objectType": 132,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "operationType": 3,
+        "measuresList": [20],
+        "positionInput": {
+          "objectType": 9,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": {
+                "unscaledValue": "A+g=",
+                "scale": 0
+              }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": {
+            "seconds": 1792713600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "tips": {
+            "security": {
+              "objectType": 0,
+              "uuid": {
+                "rawUuid": "ChDA/+4AQACAAAAAAAAEIw=="
+              },
+              "isLink": false,
+              "productType": 4,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "",
+              "issuerName": "United States Treasury",
+              "quantityType": 0,
+              "description": "TII 1⅞ 01/15/36 fixture",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "91282CPU9",
+                  "identifierType": 3
+                }
+              ],
+              "bondDetails": {
+                "couponRate": {
+                  "unscaledValue": "B1M=",
+                  "scale": 3
+                },
+                "couponType": 0,
+                "couponFrequency": 2,
+                "datedDate": {
+                  "year": 2026,
+                  "month": 1,
+                  "day": 15
+                },
+                "faceValue": {
+                  "unscaledValue": "A+g=",
+                  "scale": 0
+                },
+                "maturityDate": {
+                  "year": 2036,
+                  "month": 1,
+                  "day": 15
+                },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 0,
+                "callScheduleList": []
+              },
+              "tipsExtension": {
+                "baseCpi": {
+                  "unscaledValue": "AeqsRg==",
+                  "scale": 5
+                },
+                "inflationIndexType": 1
+              }
+            },
+            "cleanPrice": {
+              "unscaledValue": "DwU3",
+              "scale": 4
+            },
+            "cpi": {
+              "readings": {
+                "readingsList": [
+                  {
+                    "year": 2026,
+                    "month": 7,
+                    "value": {
+                      "unscaledValue": "BP3H",
+                      "scale": 3
+                    }
+                  },
+                  {
+                    "year": 2026,
+                    "month": 8,
+                    "value": {
+                      "unscaledValue": "BQIe",
+                      "scale": 3
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "objectType": 132,
+        "version": {
+          "major": 0,
+          "minor": 0,
+          "patch": 1
+        },
+        "operationType": 3,
+        "measuresList": [28, 29, 11, 2, 7, 12],
+        "positionInput": {
+          "objectType": 9,
+          "version": {
+            "major": 0,
+            "minor": 0,
+            "patch": 1
+          },
+          "positionView": 0,
+          "positionType": 0,
+          "measuresList": [
+            {
+              "measure": 1,
+              "measureDecimalValue": {
+                "unscaledValue": "A+g=",
+                "scale": 0
+              }
+            }
+          ],
+          "fieldsList": [],
+          "warningsList": []
+        },
+        "asofDatetime": {
+          "timestamp": {
+            "seconds": 1792713600,
+            "nanos": 0
+          },
+          "timeZone": "America/New_York"
+        },
+        "productInput": {
+          "tips": {
+            "security": {
+              "objectType": 0,
+              "uuid": {
+                "rawUuid": "ChDA/+4AQACAAAAAAAAEIw=="
+              },
+              "isLink": false,
+              "productType": 4,
+              "instrumentType": 0,
+              "legsList": [],
+              "assetClass": "",
+              "issuerName": "United States Treasury",
+              "quantityType": 0,
+              "description": "TII 1⅞ 01/15/36 fixture",
+              "identifiersList": [
+                {
+                  "objectType": 0,
+                  "identifierValue": "91282CPU9",
+                  "identifierType": 3
+                }
+              ],
+              "bondDetails": {
+                "couponRate": {
+                  "unscaledValue": "B1M=",
+                  "scale": 3
+                },
+                "couponType": 0,
+                "couponFrequency": 2,
+                "datedDate": {
+                  "year": 2026,
+                  "month": 1,
+                  "day": 15
+                },
+                "faceValue": {
+                  "unscaledValue": "A+g=",
+                  "scale": 0
+                },
+                "maturityDate": {
+                  "year": 2036,
+                  "month": 1,
+                  "day": 15
+                },
+                "issuanceInfoList": [],
+                "callable": false,
+                "dayCount": 0,
+                "callScheduleList": []
+              },
+              "tipsExtension": {
+                "baseCpi": {
+                  "unscaledValue": "AeqsRg==",
+                  "scale": 5
+                },
+                "inflationIndexType": 1
+              }
+            },
+            "cleanPrice": {
+              "unscaledValue": "DwU3",
+              "scale": 4
+            },
+            "cpi": {
+              "readings": {
+                "readingsList": [
+                  {
+                    "year": 2026,
+                    "month": 7,
+                    "value": {
+                      "unscaledValue": "BP3H",
+                      "scale": 3
+                    }
+                  },
+                  {
+                    "year": 2026,
+                    "month": 8,
+                    "value": {
+                      "unscaledValue": "BQIe",
+                      "scale": 3
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,8 +1,12 @@
 /**
+ * US-423: the minimum is raised to 1.1.137, the LM-661 release (first where
+ * PriceService.search takes limit, dateRange and horizon options, which the
+ * /free/tips TypeScript sample sends to make the loader's Price.Search
+ * requests).
  * US-422 needed no raise: its /free/btc-vs-spy, /free/tech-vs-sp500 and
  * /free/sigma-moves TypeScript samples call SecurityService.getPriceSeries
  * (LM-636), already in 1.1.127 (checked in its .d.ts).
- * US-424 and US-421: the minimum is raised to 1.1.127, the LM-636 release
+ * US-424 and US-421 had raised it to 1.1.127, the LM-636 release
  * (first with the ValuationService wrapper and SecurityService(apiKey), which
  * the /free/corporate-bond/crwv-2030 TypeScript sample calls, and first where
  * SecurityMetricService takes an apiKey and its default gRPC fetcher sends
@@ -49,7 +53,7 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, test } from "vitest";
 
-const MINIMUM = "1.1.127";
+const MINIMUM = "1.1.137";
 
 const readJson = (file: string) =>
   JSON.parse(fs.readFileSync(path.resolve(file), "utf-8"));
@@ -65,7 +69,7 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-describe("ledger-models minimum is the LM-636 release", () => {
+describe("ledger-models minimum is the LM-661 release", () => {
   test(`package.json declares exactly ">=${MINIMUM}"`, () => {
     expect(
       readJson("package.json").dependencies["@fintekkers/ledger-models"]
