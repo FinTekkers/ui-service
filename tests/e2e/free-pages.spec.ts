@@ -427,22 +427,43 @@ test("/free/soma at 375 px: no page-level horizontal scroll; only the tables scr
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375);
 });
 
-test("the code cards show the sample files verbatim after hydration", async ({
-  page,
-}) => {
-  await page.goto("/free/soma");
-  await page.waitForLoadState("networkidle");
-  for (const [name, file] of [
-    ["Find the portfolio, TypeScript sample", "soma.ts"],
-    ["Find the portfolio, Python sample", "soma.py"],
-  ]) {
-    const source = readFileSync(
-      path.resolve("src/lib/free/samples", file),
-      "utf8"
-    );
-    expect(await page.getByLabel(name).textContent()).toBe(source.trimEnd());
-  }
-});
+// US-420: both routes' "Use it in code" section: the two sample cards,
+// each with the note, the key from $FINTEKKERS_API_KEY, and no "No API key
+// needed" anywhere on the page.
+const SOMA_CODE_NOTE =
+  "The page adds up par by Treasury type and maturity bucket for this week and a year earlier. It walks weekly holdings and builds the maturity mix. These samples stop at the raw positions.";
+
+for (const route of ["/free/soma", "/free"]) {
+  test(`${route}: the code cards show the sample files verbatim after hydration, with the note`, async ({
+    page,
+  }) => {
+    await page.goto(route);
+    await page.waitForLoadState("networkidle");
+    const section = page.getByRole("region", {
+      name: "Pull SOMA data from the API",
+    });
+    for (const [name, file] of [
+      ["The four position searches, TypeScript sample", "soma.ts"],
+      ["The four position searches, Python sample", "soma.py"],
+    ]) {
+      const source = readFileSync(
+        path.resolve("src/lib/free/samples", file),
+        "utf8"
+      );
+      expect(await section.getByLabel(name).textContent()).toBe(
+        source.trimEnd()
+      );
+    }
+    const notes = section.getByText(SOMA_CODE_NOTE);
+    await expect(notes).toHaveCount(2);
+    await expect(notes.first()).toBeVisible();
+    await expect(notes.last()).toBeVisible();
+    await expect(
+      section.locator(".code-intro").getByText("$FINTEKKERS_API_KEY")
+    ).toBeVisible();
+    await expect(page.getByText("No API key needed")).toHaveCount(0);
+  });
+}
 
 // US-253 / US-298: /free/tips, logged out. The 5 DataExplorerTIPS.dc.html
 // sections and the display-only calculator, with live figures from the

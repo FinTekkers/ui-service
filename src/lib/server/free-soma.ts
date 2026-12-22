@@ -41,19 +41,21 @@ import type { FieldMapEntry } from "@fintekkers/ledger-models/node/fintekkers/mo
 import type { LocalDateProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_date_pb";
 import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
-import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
 import { ProductTypeProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/product_type_pb.js";
 import { TransactionTypeProto } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_type_pb.js";
 import { IdentifierTypeProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_type_pb.js";
 import type { IdentifierProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_pb";
-import { PositionFilterOperator } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_util_pb.js";
 import { Position } from "@fintekkers/ledger-models/node/wrappers/models/position/position";
-import { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter";
-import { ZonedDateTime } from "@fintekkers/ledger-models/node/wrappers/models/utils/datetime";
-import { QueryPositionRequest } from "@fintekkers/ledger-models/node/wrappers/requests/position/QueryPositionRequest";
 import { fromDecimalProto } from "$lib/decimal";
 import { formatOneDecimal } from "$lib/free/format";
 import { searchPositions } from "$lib/positions";
+import {
+  PRIOR_WEEK_DAYS,
+  somaProbeSearch,
+  somaRequestOf,
+  somaSearches,
+  type SomaSearch,
+} from "$lib/server/requests/soma";
 import { createWeekCache, type Computed } from "./soma-cache";
 import {
   somaMixView,
@@ -85,48 +87,24 @@ import {
 
 const { FieldProto } = field_pkg;
 const { MeasureProto } = measure_pkg;
-const { PositionTypeProto, PositionViewProto } = position_pkg;
 
-/** The ledger portfolio, as src/lib/treasury_positions.ts names it. */
-export const SOMA_PORTFOLIO_NAME = "Federal Reserve SOMA Holdings";
-
-/** The year-ago week's grouping: its rows feed totals only. */
-export const SOMA_FIELDS = [FieldProto.PRODUCT_TYPE, FieldProto.MATURITY_DATE];
-/** The week's grouping: one row per CUSIP, for Positions by CUSIP and the
- * totals alike. */
-export const SOMA_POSITION_FIELDS = [
-  FieldProto.IDENTIFIER,
-  FieldProto.PRODUCT_TYPE,
-  FieldProto.MATURITY_DATE,
-];
-export const SOMA_MEASURES = [
-  MeasureProto.DIRECTED_QUANTITY,
-  MeasureProto.INFLATION_COMPENSATION,
-];
-
-/** US-317: Holdings over time's grouping, every SOMA trade date at once. */
-export const SOMA_HISTORY_FIELDS = [
-  FieldProto.TRADE_DATE,
-  FieldProto.TRANSACTION_TYPE,
-  FieldProto.PRODUCT_TYPE,
-];
-export const SOMA_HISTORY_MEASURES = [MeasureProto.DIRECTED_QUANTITY];
-
-/** US-365: Maturity mix over time's grouping, every SOMA trade date at
- * once. No TRANSACTION_TYPE: the cash legs are CURRENCY rows, dropped with
- * the other non-Treasury types, and the grouping is about a third faster
- * without it. */
-export const SOMA_MIX_FIELDS = [
-  FieldProto.TRADE_DATE,
-  FieldProto.PRODUCT_TYPE,
-  FieldProto.MATURITY_DATE,
-];
-export const SOMA_MIX_MEASURES = [MeasureProto.DIRECTED_QUANTITY];
-
-/** US-365: the caches' check for a newer week: SOMA's trade dates up to
- * the latest week. (The ledger ignores a TRADE_DATE MORE_THAN_OR_EQUALS
- * filter, so the probe can't ask for only the dates after a week.) */
-export const SOMA_PROBE_FIELDS = [FieldProto.TRADE_DATE];
+// US-420: the searches' values live in $lib/server/requests/soma; these
+// re-exports keep existing importers (scripts, server modules, tests)
+// working.
+// New code imports from there.
+export {
+  PRIOR_WEEK_DAYS,
+  SOMA_FIELDS,
+  SOMA_HISTORY_FIELDS,
+  SOMA_HISTORY_MEASURES,
+  SOMA_MEASURES,
+  SOMA_MIX_FIELDS,
+  SOMA_MIX_MEASURES,
+  SOMA_PORTFOLIO_NAME,
+  SOMA_POSITION_FIELDS,
+  SOMA_PROBE_FIELDS,
+  somaRequest,
+} from "$lib/server/requests/soma";
 
 /** How long the page's Holdings over time waits for its search; Maturity
  * mix over time and the caches' probe wait as long. */
@@ -135,9 +113,6 @@ export const SOMA_HISTORY_TIMEOUT_MS = 10_000;
 /** A trade's cash leg, on the USD security: the opposite sign of its BUY
  * or SELL, so counting it would cancel the holdings. */
 const CASH_LEGS = new Set(["WITHDRAWAL", "DEPOSIT"]);
-
-/** The year-ago week: 52 weeks back, so also a Wednesday. */
-export const PRIOR_WEEK_DAYS = 364;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -769,47 +744,20 @@ function zeroStacks(): Record<SomaStack, Decimal> {
   return { bills: zero, notesBonds: zero, tips: zero, frns: zero };
 }
 
-/** The position search for one week: SOMA trades on or before it, valued
- * as of the end of its UTC day, grouped by `fields`, with `measures`. */
-export function somaRequest(
-  asOf: string,
-  fields = SOMA_FIELDS,
-  measures = SOMA_MEASURES
-): QueryPositionRequest {
-  const [y, m, d] = asOf.split("-").map(Number);
-  const filter = new PositionFilter();
-  filter.addEqualsFilter(FieldProto.PORTFOLIO_NAME, SOMA_PORTFOLIO_NAME);
-  // Local midnight: the filter serialises a Date with local-time getters.
-  filter.addFilter(
-    FieldProto.TRADE_DATE,
-    PositionFilterOperator.LESS_THAN_OR_EQUALS,
-    new Date(y, m - 1, d)
-  );
-  return new QueryPositionRequest(
-    filter,
-    PositionTypeProto.TRANSACTION,
-    PositionViewProto.DEFAULT_VIEW,
-    fields,
-    measures,
-    ZonedDateTime.from(new Date(`${asOf}T23:59:59Z`))
-  );
-}
-
 async function fetchRows(
-  asOf: string,
-  apiKey: string,
-  fields: number[]
+  search: SomaSearch,
+  apiKey: string
 ): Promise<SomaRow[] | null> {
   try {
     const positions = await searchPositions(
-      somaRequest(asOf, fields).toProto(),
+      somaRequestOf(search).toProto(),
       apiKey
     );
     return positions.map(somaRowOf);
   } catch (error) {
     // The message only: the error object can carry request metadata.
     console.log(
-      `Could not fetch SOMA holdings for ${asOf}`,
+      `Could not fetch SOMA holdings for ${search.asOf}`,
       (error as Error)?.message
     );
     return null;
@@ -831,10 +779,11 @@ export async function fetchFreeSoma(
   const asOf = somaWeek(requestedAsOf, today);
   const base = { asOf, asOfLabel: weekLabel(asOf), today };
   if (!apiKey) return { ...base, ...somaRowsToView(null, asOf, null) };
+  // The latest week stands in for history's and mix's upTo: unused here.
+  const searches = somaSearches(asOf, asOf);
   const [rows, prior] = await Promise.all([
-    fetchRows(asOf, apiKey, SOMA_POSITION_FIELDS),
-    // Totals only: the year-ago rows never feed Positions by CUSIP.
-    fetchRows(minusDays(asOf, PRIOR_WEEK_DAYS), apiKey, SOMA_FIELDS),
+    fetchRows(searches.holdings, apiKey),
+    fetchRows(searches.priorWeek, apiKey),
   ]);
   return { ...base, ...somaRowsToView(rows, asOf, prior) };
 }
@@ -882,7 +831,7 @@ export async function fetchSomaHistoryByDate(
   try {
     const positions = await withTimeout(
       searchPositions(
-        somaRequest(upTo, SOMA_HISTORY_FIELDS, SOMA_HISTORY_MEASURES).toProto(),
+        somaRequestOf(somaSearches(upTo, upTo).history).toProto(),
         apiKey
       )
     );
@@ -940,7 +889,7 @@ export async function fetchSomaMixWeeks(
   try {
     const positions = await withTimeout(
       searchPositions(
-        somaRequest(upTo, SOMA_MIX_FIELDS, SOMA_MIX_MEASURES).toProto(),
+        somaRequestOf(somaSearches(upTo, upTo).mix).toProto(),
         apiKey
       )
     );
@@ -972,10 +921,7 @@ export async function fetchSomaLatestTrade(
   upTo: string
 ): Promise<string | null> {
   const positions = await withTimeout(
-    searchPositions(
-      somaRequest(upTo, SOMA_PROBE_FIELDS, SOMA_HISTORY_MEASURES).toProto(),
-      apiKey
-    )
+    searchPositions(somaRequestOf(somaProbeSearch(upTo)).toProto(), apiKey)
   );
   return latestDate(positions.map(somaTradeRowOf));
 }

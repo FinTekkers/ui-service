@@ -20,6 +20,10 @@
   import type { PageData } from "./$types";
 
   export let data: PageData;
+
+  /** US-420: what the page computes from the samples' positions. */
+  const SOMA_CODE_NOTE =
+    "The page adds up par by Treasury type and maturity bucket for this week and a year earlier. It walks weekly holdings and builds the maturity mix. These samples stop at the raw positions.";
 </script>
 
 <svelte:head>
@@ -126,8 +130,9 @@
     <p class="eyebrow">Use it in code</p>
     <h2 id="code-title">Pull SOMA data from the API</h2>
     <p>
-      Find the portfolio, then load its positions as of any date. No API key
-      needed for public data.
+      This page makes four <code>Position.Search</code> calls. The samples make
+      the same calls and return the positions. Put your key in
+      <code>$FINTEKKERS_API_KEY</code>.
     </p>
     <a href="https://github.com/FinTekkers/ledger-models"
       >See the ledger-models docs</a
@@ -135,11 +140,17 @@
   </div>
   <div class="code-cards">
     <FreeCodeCard
-      title="Find the portfolio"
+      title="The four position searches"
       lang="TypeScript"
       source={tsSample}
+      note={SOMA_CODE_NOTE}
     />
-    <FreeCodeCard title="Find the portfolio" lang="Python" source={pySample} />
+    <FreeCodeCard
+      title="The four position searches"
+      lang="Python"
+      source={pySample}
+      note={SOMA_CODE_NOTE}
+    />
   </div>
 </section>
 
@@ -298,6 +309,11 @@
     font-size: 16px;
     line-height: 1.6;
     color: #c3ccd8;
+  }
+  .code-intro code {
+    font-family: var(--mono);
+    font-size: 14px;
+    color: #ffffff;
   }
   .code-intro a {
     color: #8fb8ff;
