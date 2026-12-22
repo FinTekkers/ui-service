@@ -137,14 +137,13 @@ describe("positions load name mapping", () => {
       [MeasureProto.REFERENCE_CPI]: 310.5,
     };
     FetchPosition.mockResolvedValue([row]);
-    // Loads (200), not "Invalid measure" (500); the pinned catalog marks both
-    // implemented: false, so US-242's message shows.
+    // Loads (200), not "Invalid measure" (500). The catalog here marks both
+    // implemented: false, but the server returned values, so they show
+    // with no "not supported" message (US-405).
     const result = await loadFor("INDEX_RATIO,REFERENCE_CPI");
     expect(result.positions).toEqual([row]);
-    expect(result.unsupportedMeasures).toEqual([
-      "INDEX_RATIO",
-      "REFERENCE_CPI",
-    ]);
+    expect(result.unsupportedMeasures).toEqual([]);
+    expect(result.error).toBeNull();
     expect(FetchPosition.mock.calls[0][0].measures).toEqual([
       MeasureProto.INDEX_RATIO,
       MeasureProto.REFERENCE_CPI,

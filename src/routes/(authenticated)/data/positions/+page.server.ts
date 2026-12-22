@@ -21,6 +21,12 @@ import {
 import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
 const { PositionViewProto, PositionTypeProto } = position_pkg;
 import { MEASURES } from "$lib/measureCatalog";
+import {
+  warningsByPosition,
+  type PositionWarning,
+  type RowWarning,
+} from "$lib/positionWarnings";
+import { pnlTotals, type PnlTotals } from "$lib/pnlTotals";
 
 // gRPC status UNIMPLEMENTED.
 const GRPC_UNIMPLEMENTED = 12;
@@ -96,6 +102,9 @@ export async function load({ locals, request }) {
   // the request is as before. Combine (?combine=1) is display only, so the
   // load never reads it.
   const lookthrough = searchParams.get("lookthrough") === "1";
+  // US-405: "Price used" is ?priceUsed=true; anything else is off and the
+  // request asks for neither PRICE nor AS_OF.
+  const priceUsed = searchParams.get("priceUsed") === "true";
 
   // Phase 3 of #226 (PR-A): PortfolioFilter primitive needs the
   // (id, name) universe + the resolved display name for the inbound
@@ -126,6 +135,7 @@ export async function load({ locals, request }) {
       portfolioUniverse,
       businessDate,
       lookthrough,
+      priceUsed,
       warnings: [] as string[],
       user: locals.user,
     };
@@ -141,6 +151,7 @@ export async function load({ locals, request }) {
       portfolioUniverse,
       businessDate,
       lookthrough,
+      priceUsed,
       warnings: [] as string[],
       user: locals.user,
     };
@@ -155,7 +166,7 @@ export async function load({ locals, request }) {
 
   const userFields = stripQuotes(fields).split(",");
   const userMeasures = stripQuotes(measures).split(",");
-  const unsupportedMeasures = userMeasures.filter((m) =>
+  let unsupportedMeasures = userMeasures.filter((m) =>
     unimplementedMeasures.has(m)
   );
 
@@ -170,6 +181,17 @@ export async function load({ locals, request }) {
 
   const requestData = { fields: mappedFields, measures: mappedMeasures };
   console.log({ requestData });
+  // US-405: Price used adds PRICE and AS_OF to the request only. The grid's
+  // columns stay the user's fields (requestData), so nothing misaligns; the
+  // price shows in the grid's own Price used column.
+  const requestFields = priceUsed
+    ? [
+        ...mappedFields,
+        ...[FieldProto.PRICE, FieldProto.AS_OF].filter(
+          (f) => !mappedFields.includes(f)
+        ),
+      ]
+    : mappedFields;
 
   // Sort is now handled client-side, but we optionally support server-side sorting for backward compatibility
   let mappedSortBy: FieldProtoType | undefined = undefined;
@@ -194,11 +216,12 @@ export async function load({ locals, request }) {
   // the rest of the page (autocomplete, header, back link) still renders.
   let positions: any = [];
   let fetchError: string | null = null;
-  // The server's look-through warnings, e.g. no holdings for SPY on the date.
+  // The response's request-level warnings (errors_or_warnings), e.g. no
+  // holdings for SPY on the date. Shown once above the grid.
   const warnings: string[] = [];
   try {
     positions = await FetchPosition(
-      requestData,
+      { fields: requestFields, measures: mappedMeasures },
       positionViewEnumValue,
       positionTypeEnumValue,
       mappedSortBy,
@@ -210,7 +233,7 @@ export async function load({ locals, request }) {
       portfolioId || undefined,
       locals.user?.apiKey,
       identifierType,
-      lookthrough ? { lookthrough: true, warnings } : {}
+      lookthrough ? { lookthrough: true, warnings } : { warnings }
     );
   } catch (e: any) {
     const detail = e?.details || e?.message || String(e);
@@ -227,6 +250,13 @@ export async function load({ locals, request }) {
         : "Could not load positions (backend returned an empty error).";
     }
   }
+  // US-405: a measure the catalog marks unimplemented that the server did
+  // return (e.g. REALIZED_PROFIT_LOSS from ledger-service) shows its values.
+  const rows: any[] = Array.isArray(positions) ? positions : [];
+  unsupportedMeasures = unsupportedMeasures.filter((name) => {
+    const key = toEnum(MeasureProto, name, "measure");
+    return !rows.some((row) => row[key] != null && row[key] !== "");
+  });
   // US-242: an unimplemented measure can also come back as no value at all
   // (or no rows), which would read as a blank cell; say why instead.
   if (!fetchError && unsupportedMeasures.length > 0) {
@@ -235,6 +265,7 @@ export async function load({ locals, request }) {
 
   const metadata = { fields: userFields, measures: userMeasures };
   return {
+    ...rowWarningsAndTotals(rows, mappedFields, userMeasures, lookthrough),
     positions: positions,
     requestData: requestData,
     fieldMeasure: fieldMeasure,
@@ -246,7 +277,59 @@ export async function load({ locals, request }) {
     unsupportedMeasures,
     businessDate,
     lookthrough,
+    priceUsed,
     warnings,
     user: locals.user,
+  };
+}
+
+/**
+ * US-405: each row's warning badges, keyed by rowId (null when no row has
+ * one, so the grid adds no Warnings column), and the P&L totals when
+ * PROFIT_LOSS is requested. Totals only sum returned values: the P&L totals
+ * leave out (and count) a row with no PROFIT_LOSS; the market value total
+ * sums every returned market value, as with look-through on. P&L % is never
+ * derived here, so its total stays blank.
+ * Look-through rows have no P&L total ("n/a with look-through").
+ */
+function rowWarningsAndTotals(
+  rows: any[],
+  fields: FieldProtoType[],
+  measures: string[],
+  lookthrough: boolean
+): {
+  warningsByPosition: Record<string, PositionWarning[]> | null;
+  pnlTotals: PnlTotals | null;
+} {
+  const withWarnings = rows.filter(
+    (row): row is { rowId: string; warnings: RowWarning[] } =>
+      typeof row.rowId === "string" && Array.isArray(row.warnings)
+  );
+  const byRow = warningsByPosition(withWarnings);
+  if (!measures.includes("PROFIT_LOSS") || lookthrough) {
+    return {
+      warningsByPosition: Object.keys(byRow).length > 0 ? byRow : null,
+      pnlTotals: null,
+    };
+  }
+  // "excludes N · …" names a row by its description, else by its first
+  // requested field.
+  const labelField = fields.includes(FieldProto.SECURITY_DESCRIPTION)
+    ? FieldProto.SECURITY_DESCRIPTION
+    : fields[0];
+  const totals = pnlTotals(
+    rows.map((row, i) => ({
+      label: row[labelField] ? String(row[labelField]) : `Position ${i + 1}`,
+      marketValue: row[MeasureProto.MARKET_VALUE],
+      unrealised: row[MeasureProto.PROFIT_LOSS],
+      realised: row[MeasureProto.REALIZED_PROFIT_LOSS],
+    })),
+    // The market value total sums every returned market value; only the
+    // P&L totals leave out rows with no PROFIT_LOSS.
+    { requireMarketValue: false }
+  );
+  return {
+    warningsByPosition: Object.keys(byRow).length > 0 ? byRow : null,
+    pnlTotals: { ...totals, pnlPercent: null },
   };
 }

@@ -24,17 +24,21 @@
   export let onSortChange:
     | ((sortBy: string, sortDirection: "asc" | "desc") => void)
     | undefined = undefined;
-  // US-392 (LM-585 P&L preview). All off by default, so /data/positions
-  // renders as before. showPrice adds a "Price used" column from each
-  // row's `price`; warningsByPosition adds a "Warnings" column of badges
-  // keyed by each row's `rowId`; pnlTotals replaces the total row's P&L
-  // cells and says what it excludes; absentAsDash shows an absent measure as
-  // — instead of formatting it.
+  // US-392 (LM-585 P&L preview), wired to /data/positions by US-405. All
+  // off by default. showPrice adds a "Price used" column from each row's
+  // `price`; warningsByPosition adds a "Warnings" column of badges keyed by
+  // each row's `rowId`, each naming the measures it is about; pnlTotals
+  // replaces the total row's P&L cells and says what it excludes (other
+  // totals, e.g. duration, stay); absentAsDash shows an absent measure as —
+  // instead of formatting it.
   export let showPrice = false;
   export let warningsByPosition: Record<string, PositionWarning[]> | null =
     null;
   export let pnlTotals: PnlTotals | null = null;
   export let absentAsDash = false;
+  // US-405: badges link to a warnings panel's entries (the preview has
+  // one). Without a panel (/data/positions) a badge carries its message.
+  export let warningLinks = true;
   // US-393 ("Look through ETFs"). Off by default, so the grid renders as
   // before. lookthrough adds the "via SPY" badges and the cash & other and
   // premium/discount labels, and the P&L total reads "n/a with
@@ -229,6 +233,13 @@
       : [];
   }
 
+  /** `NO_PRICE · PROFIT_LOSS`, or just the code for a whole-position warning. */
+  function badgeLabel(warning: PositionWarning): string {
+    return warning.measures.length > 0
+      ? `${warning.code} · ${warning.measures.join(", ")}`
+      : warning.code;
+  }
+
   function signClass(value: number | null): string {
     if (value === null) return "";
     return value > 0 ? "text-green-600" : value < 0 ? "text-red-600" : "";
@@ -359,14 +370,26 @@
               </td>
             {/if}
             {#if warningsByPosition}
-              <td class="table-cell px-4 py-2">
+              <td class="table-cell px-4 py-2 warnings-cell">
                 {#each warningsOf(position) as warning}
-                  <a
-                    class="warning-badge"
-                    data-code={warning.code}
-                    href="#{warningAnchor(position.rowId, warning.code)}"
-                    >{warning.code}</a
-                  >
+                  {#if warningLinks}
+                    <a
+                      class="warning-badge"
+                      data-code={warning.code}
+                      title={warning.message || undefined}
+                      href="#{warningAnchor(position.rowId, warning.code)}"
+                      >{badgeLabel(warning)}</a
+                    >
+                  {:else}
+                    <span
+                      class="warning-badge"
+                      data-code={warning.code}
+                      title={warning.message || undefined}
+                      >{badgeLabel(warning)}{#if warning.message}<span
+                          class="sr-only">: {warning.message}</span
+                        >{/if}</span
+                    >
+                  {/if}
                 {/each}
               </td>
             {/if}
@@ -378,11 +401,11 @@
               <td class="table-cell px-4 py-2">
                 {#if fieldIndex === 0}
                   <strong>Portfolio Total</strong>
-                  {#if pnlTotals}
+                  {#if pnlTotals && pnlTotals.excluded > 0}
                     <span class="excludes"
-                      >excludes {pnlTotals.excluded}{pnlTotals.excluded > 0
-                        ? ` · ${pnlTotals.excludedLabels.join(", ")}`
-                        : ""}</span
+                      >excludes {pnlTotals.excluded} · {pnlTotals.excludedLabels.join(
+                        ", "
+                      )}</span
                     >
                   {/if}
                 {:else}
@@ -393,7 +416,11 @@
             {#each requestData.measures as measure, i}
               <td class="table-cell px-4 py-2">
                 {#if pnlTotals}
-                  {#if measures[i] === "MARKET_VALUE"}
+                  {#if measures[i] === "MARKET_VALUE" && pnlTotals.marketValueRows === 0}
+                    —
+                  {:else if measures[i] === "PROFIT_LOSS" && pnlTotals.included === 0}
+                    —
+                  {:else if measures[i] === "MARKET_VALUE"}
                     <strong>{formatAmount(pnlTotals.marketValue)}</strong>
                   {:else if measures[i] === "PROFIT_LOSS"}
                     <strong class={signClass(pnlTotals.unrealised)}
@@ -407,6 +434,8 @@
                     <strong class={signClass(pnlTotals.realised)}
                       >{formatAmount(pnlTotals.realised)}</strong
                     >
+                  {:else if measures[i] === "MODIFIED_DURATION" && summary.weightedMD !== null}
+                    <strong>{summary.weightedMD.toFixed(4)}</strong>
                   {:else}
                     —
                   {/if}
@@ -493,6 +522,13 @@
     font-size: 0.85em;
     opacity: 0.85;
     white-space: normal;
+  }
+
+  // US-405: a row's badges wrap rather than widen the grid.
+  .warnings-cell {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 320px;
   }
 
   // The approved US-392 canvas's warning colours.

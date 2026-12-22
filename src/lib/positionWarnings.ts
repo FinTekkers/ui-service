@@ -5,10 +5,12 @@
  * warning is about one measure, that measure. Rows show one badge per code,
  * so warnings are grouped by code, keeping the measures each code is about.
  *
- * The row warnings are used by the /preview/positions-pnl fixtures only;
- * searchPositions reads page-level texts through pageMessages (US-393).
+ * Rows on /data/positions (elementsToReturn, US-405) and the
+ * /preview/positions-pnl fixtures read them with warningsOfPosition; the
+ * response's request-level texts are read through pageMessages (US-393).
  */
 import type { QueryPositionResponseProto } from "@fintekkers/ledger-models/node/fintekkers/requests/position/query_position_response_pb";
+import type { PositionProto } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
 import error_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/error_pb.js";
 const { MeasureProto } = measure_pkg;
@@ -91,36 +93,21 @@ export function warningAnchor(rowId: string, code: string): string {
 }
 
 /**
- * The parts of a WarningProto on `PositionProto.warnings` read here, without
- * generated types: `measure` is new in the next ledger-models release.
- */
-interface PositionWarningLike {
-  getCode(): number;
-  getMeasure?: () => number | undefined;
-  getDetail?: () => { getMessageForUser?: () => string } | undefined;
-}
-
-/**
  * A position proto's warnings, read from `PositionProto.warnings` (repeated
- * WarningProto) when the installed ledger-models has it, else none. The old
- * index-based shape (a position index on the response's WarningProtos) is
- * gone in the next ledger-models release, so it is not read.
+ * WarningProto, LM-585).
  *
  * Codes are ErrorCode values, matched by name; other codes are skipped. An
- * unset measure (0 or absent) is a whole-position warning. The message is
- * the detail's message_for_user, else the code's default text.
+ * unset measure (0) is a whole-position warning. The message is the
+ * detail's message_for_user, else the code's default text.
  */
-export function warningsOfPosition(position: object): RowWarning[] {
-  const read = (position as { getWarningsList?: () => PositionWarningLike[] })
-    .getWarningsList;
-  if (typeof read !== "function") return [];
+export function warningsOfPosition(position: PositionProto): RowWarning[] {
   const out: RowWarning[] = [];
-  for (const warning of read.call(position) ?? []) {
+  for (const warning of position.getWarningsList()) {
     const code = CODE_BY_VALUE.get(warning.getCode());
     if (!code) continue;
-    const measure = warning.getMeasure?.();
+    const measure = warning.getMeasure();
     const message =
-      warning.getDetail?.()?.getMessageForUser?.() || DEFAULT_MESSAGE[code];
+      warning.getDetail()?.getMessageForUser() || DEFAULT_MESSAGE[code];
     out.push(measure ? { code, measure, message } : { code, message });
   }
   return out;

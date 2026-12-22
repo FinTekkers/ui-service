@@ -225,7 +225,8 @@ describe("the load", () => {
   ])("%s: off, and no flag is sent", async (_name, extra) => {
     mocks.FetchPosition.mockResolvedValue([]);
     const data = await loadAt(pageUrl(extra));
-    expect(optionsSent()).toEqual({});
+    // US-405: request-level warnings are collected with look-through off too.
+    expect(optionsSent()).toEqual({ warnings: [] });
     expect(data.lookthrough).toBe(false);
     expect(data.warnings).toEqual([]);
   });

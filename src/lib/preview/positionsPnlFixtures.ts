@@ -39,18 +39,23 @@ import price_source_pkg from "@fintekkers/ledger-models/node/fintekkers/models/p
 import price_pkg from "@fintekkers/ledger-models/node/fintekkers/models/price/price_pb.js";
 import local_timestamp_pkg from "@fintekkers/ledger-models/node/fintekkers/models/util/local_timestamp_pb.js";
 import any_pkg from "google-protobuf/google/protobuf/any_pb.js";
-import type { Message as JspbMessage } from "google-protobuf";
 import timestamp_pkg from "google-protobuf/google/protobuf/timestamp_pb.js";
 import type { QueryPositionResponseProto as QueryPositionResponseProtoType } from "@fintekkers/ledger-models/node/fintekkers/requests/position/query_position_response_pb";
-import type { FieldMapEntry as FieldMapEntryType } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_util_pb";
 import type { LocalTimestampProto as LocalTimestampProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_timestamp_pb";
-import type { PriceProto as PriceProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/price/price_pb";
 import { fromDecimalProto, toDecimalProto } from "$lib/decimal";
 import {
   warningsOfPosition,
   type PositionWarningCode,
   type RowWarning,
 } from "$lib/positionWarnings";
+import {
+  LOCAL_TIMESTAMP_TYPE,
+  PRICE_TYPE,
+  isoDateOf,
+  priceOfPosition,
+  priceProtoOf,
+  unpacked,
+} from "$lib/positionPrice";
 
 const { QueryPositionResponseProto } = query_position_response_pkg;
 const { PositionProto, PositionTypeProto, PositionViewProto } = position_pkg;
@@ -62,10 +67,6 @@ const { PriceProto } = price_pkg;
 const { LocalTimestampProto } = local_timestamp_pkg;
 const { Any } = any_pkg;
 const { Timestamp } = timestamp_pkg;
-
-// The Any type names ledger-models packs these messages under.
-const PRICE_TYPE = "fintekkers.models.price.PriceProto";
-const LOCAL_TIMESTAMP_TYPE = "fintekkers.models.util.LocalTimestampProto";
 
 export const AS_OF = "2026-10-15";
 
@@ -330,16 +331,6 @@ function localTimestamp(iso: string): LocalTimestampProtoType {
     .setTimeZone("UTC");
 }
 
-/** A LocalTimestampProto's date in its own time zone, as YYYY-MM-DD. */
-function isoDateOf(ts: LocalTimestampProtoType | undefined): string | null {
-  const t = ts?.getTimestamp();
-  if (!ts || !t) return null;
-  const millis = t.getSeconds() * 1000 + Math.floor(t.getNanos() / 1e6);
-  return new Date(millis).toLocaleDateString("sv-SE", {
-    timeZone: ts.getTimeZone() || "UTC",
-  });
-}
-
 function stringField(field: number, value: string) {
   return new FieldMapEntry().setField(field).setStringValue(value);
 }
@@ -440,28 +431,6 @@ function nameOf(enumObject: object, value: number): string {
   return String(value);
 }
 
-/** A packed field's message, or undefined when absent or another type. */
-function unpacked<T extends JspbMessage>(
-  entry: FieldMapEntryType | undefined,
-  deserialize: (bytes: Uint8Array) => T,
-  typeName: string
-): T | undefined {
-  return (
-    entry?.getFieldValuePacked()?.unpack(deserialize, typeName) ?? undefined
-  );
-}
-
-/** `101.25 · 2026-10-15 · MARKET`, or null when there is no price. */
-export function formatPrice(price: PriceProtoType | undefined): string | null {
-  const value = fromDecimalProto(price?.getPrice());
-  const date = isoDateOf(price?.getAsOf());
-  if (!price || !value || !date) return null;
-  return `${value} · ${date} · ${nameOf(
-    PriceSourceProto,
-    price.getPriceSource()
-  )}`;
-}
-
 /**
  * Grid rows from a response, one per position in order, each with the
  * warnings its PositionProto carries (see warningsOfPosition). The shape is what `elementsToReturn` in
@@ -469,8 +438,8 @@ export function formatPrice(price: PriceProtoType | undefined): string | null {
  * opens the gRPC position client. Values are read from the protos, not
  * through the ledger-models Position wrapper: the wrapper's import graph
  * fails in the browser bundle ("Class extends value undefined"), and every
- * fixture field is a string value. Lift one gRPC-free mapper for both when
- * searchPositions is wired.
+ * fixture field is a string value. The price is read by $lib/positionPrice,
+ * which elementsToReturn shares (US-405).
  */
 export function toPreviewRows(
   response: QueryPositionResponseProtoType,
@@ -479,11 +448,7 @@ export function toPreviewRows(
   return response.getPositionsList().map((proto, index) => {
     const fields = proto.getFieldsList();
     const entry = (field: number) => fields.find((f) => f.getField() === field);
-    const price = unpacked(
-      entry(FieldProto.PRICE),
-      PriceProto.deserializeBinary,
-      PRICE_TYPE
-    );
+    const price = priceProtoOf(proto);
     const asOf = isoDateOf(
       unpacked(
         entry(FieldProto.AS_OF),
@@ -494,7 +459,7 @@ export function toPreviewRows(
     const priceDate = isoDateOf(price?.getAsOf());
     const row = {
       rowId: `${prefix}-${index}`,
-      price: formatPrice(price),
+      price: priceOfPosition(proto),
       asOf,
       // ISO dates compare in date order as strings.
       priceStale: !!priceDate && !!asOf && priceDate < asOf,

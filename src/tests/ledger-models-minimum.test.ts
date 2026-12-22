@@ -1,4 +1,7 @@
 /**
+ * US-405 reads PositionProto.warnings, WarningProto.measure and
+ * QueryPositionResponseProto.errors_or_warnings, and requests FieldProto.PRICE
+ * and AS_OF; all are in 1.1.120 (checked in its .d.ts), so it needed no raise.
  * US-394: the minimum is raised to 1.1.120, the first release with both
  * ValuationResponseProto.psa_speed_used (LM-597, 1.1.115), which the MBS
  * calculator labels its model price with, and WEIGHTED_AVERAGE_LIFE in the

@@ -61,7 +61,8 @@
     const measures = data.requestData.measures || [];
     if (measures.length === 0) return true; // No measures to check
 
-    // Check if every measure is zero (or effectively zero)
+    // Check if every measure is zero (or effectively zero). An absent
+    // measure is undefined, never zero, so its row stays (US-405).
     const allZeros = measures.every((m: string) => {
       const val = pos[m];
       return val === 0 || val === "0" || val === 0.0;
@@ -104,8 +105,10 @@
     window.history.pushState({}, "", url.toString());
   }
 
-  // The server's warnings, word for word. A large book can carry one per
-  // security (e.g. stale prices), so the rest fold away after the first few.
+  // The response's request-level warnings (errors_or_warnings), word for
+  // word, once above the grid; each position's own warnings are badges in
+  // the grid (US-405). A large book can carry one per security (e.g. stale
+  // prices), so the rest fold away after the first few.
   const WARNINGS_SHOWN = 3;
   $: warnings = (data.warnings ?? []) as string[];
 
@@ -181,8 +184,8 @@
   </div>
 {/if}
 
-{#if lookthrough && warnings.length > 0}
-  <div class="lookthrough-warning" role="status">
+{#if warnings.length > 0}
+  <div class="request-warning" role="status">
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"
       ><path
         d="M8 1.5L15 14H1z"
@@ -231,7 +234,11 @@
     onSortChange={handleSortChange}
     {lookthrough}
     totalRows={lookthrough ? filteredPositions : null}
-    absentAsDash={lookthrough}
+    absentAsDash
+    showPrice={data.priceUsed === true}
+    warningsByPosition={data.warningsByPosition ?? null}
+    warningLinks={false}
+    pnlTotals={data.pnlTotals ?? null}
   />
 {/if}
 
@@ -385,7 +392,7 @@
     overflow-wrap: anywhere;
   }
 
-  .lookthrough-warning {
+  .request-warning {
     display: flex;
     align-items: flex-start;
     gap: 0.55rem;
