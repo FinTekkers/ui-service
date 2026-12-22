@@ -1,4 +1,3 @@
-import { env } from 'node:process';
 import { PositionService } from '@fintekkers/ledger-models/node/wrappers/services/position-service/PositionService';
 import { PositionFilter } from '@fintekkers/ledger-models/node/wrappers/models/position/positionfilter';
 import { ZonedDateTime } from '@fintekkers/ledger-models/node/wrappers/models/utils/datetime';
@@ -12,6 +11,7 @@ const { MeasureProto } = measure_pkg;
 const { PositionTypeProto, PositionViewProto } = position_pkg;
 
 // Your free API key (Pro register/login).
+const { env } = process;
 const apiKey = env.FINTEKKERS_API_KEY;
 if (!apiKey) throw new Error('Set FINTEKKERS_API_KEY to your API key');
 const service = new PositionService(apiKey);

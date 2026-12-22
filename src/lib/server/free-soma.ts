@@ -55,7 +55,7 @@ import {
   somaRequestOf,
   somaSearches,
   type SomaSearch,
-} from "$lib/free/requests/soma";
+} from "$lib/server/requests/soma";
 import { createWeekCache, type Computed } from "./soma-cache";
 import {
   somaMixView,
@@ -88,7 +88,7 @@ import {
 const { FieldProto } = field_pkg;
 const { MeasureProto } = measure_pkg;
 
-// US-420: the searches' values live in $lib/free/requests/soma; these
+// US-420: the searches' values live in $lib/server/requests/soma; these
 // re-exports keep existing importers (scripts, server modules, tests)
 // working.
 // New code imports from there.
@@ -104,7 +104,7 @@ export {
   SOMA_POSITION_FIELDS,
   SOMA_PROBE_FIELDS,
   somaRequest,
-} from "$lib/free/requests/soma";
+} from "$lib/server/requests/soma";
 
 /** How long the page's Holdings over time waits for its search; Maturity
  * mix over time and the caches' probe wait as long. */

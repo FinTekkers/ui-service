@@ -1,7 +1,7 @@
 /**
  * US-420: every Position.Search request /free/soma's loader sends, recorded
  * through the reusable capture helper. The fixture was recorded against the
- * loader before its searches moved to src/lib/free/requests/soma.ts, and
+ * loader before its searches moved to src/lib/server/requests/soma.ts, and
  * must match it unchanged after: the move changed no request.
  *
  * One cold load for the latest week (holdings, prior week, history, mix),

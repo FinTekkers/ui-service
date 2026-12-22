@@ -5,7 +5,7 @@
  * verbatim on /free/soma, must not bring any of them back.
  *
  * US-420: soma.py makes the page's four data searches, so it must name the
- * values src/lib/free/requests/soma.ts holds: the service and method, the
+ * values src/lib/server/requests/soma.ts holds: the service and method, the
  * portfolio, view, each search's fields and measures, the year-ago days,
  * the 23:59:59 horizon and $FINTEKKERS_API_KEY. The check reads values
  * (string and number literals, enum names, bracketed lists) with comments
@@ -27,7 +27,7 @@ import {
   SOMA_PORTFOLIO_NAME,
   SOMA_VIEW,
   somaSearches,
-} from "$lib/free/requests/soma";
+} from "$lib/server/requests/soma";
 
 const { FieldProto } = field_pkg;
 const { MeasureProto } = measure_pkg;

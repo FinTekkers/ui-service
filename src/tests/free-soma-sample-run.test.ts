@@ -2,7 +2,7 @@
  * US-420: /free/soma's TypeScript sample (src/lib/free/samples/soma.ts),
  * run with the ledger-models PositionService mocked, a fixed clock and the
  * recorded SOMA positions. It must make the page's four data searches from
- * src/lib/free/requests/soma.ts (the same requests the loader sends, and no
+ * src/lib/server/requests/soma.ts (the same requests the loader sends, and no
  * other call), with the key from $FINTEKKERS_API_KEY only, and export the
  * positions those searches return.
  *
@@ -42,7 +42,7 @@ import {
   somaRequestOf,
   somaSearches,
   type SomaSearchName,
-} from "$lib/free/requests/soma";
+} from "$lib/server/requests/soma";
 import { somaWeek } from "$lib/free/soma";
 import { loadFreeSoma, resetSomaCaches } from "$lib/server/free-soma";
 import {
@@ -63,6 +63,9 @@ const { FieldProto } = field_pkg;
 const SAMPLE_KEY = "sentinel-sample-key-420";
 const OTHER_KEY = "sentinel-api-key-env-420";
 const LOADER_KEY = "sentinel-homepage-key-420";
+// Each run re-imports the sample and ledger-models in a child process,
+// which can pass Vitest's 5 s default on a loaded host.
+const RUN_TIMEOUT_MS = 30_000;
 const NAMES: SomaSearchName[] = ["holdings", "priorWeek", "history", "mix"];
 
 /** The recorded positions for each search, by its grouping. */
@@ -170,15 +173,20 @@ describe("SOMA TypeScript sample, run (samples/soma.ts)", () => {
         expect(records).toBeDefined();
         expect(sample.positions[name]).toBe(records);
       });
-    }
+    },
+    RUN_TIMEOUT_MS
   );
 
-  test("with $FINTEKKERS_API_KEY unset, stops and never uses $API_KEY", async () => {
-    restoreClock = fixClock(new Date("2026-11-05T15:00:00Z"));
-    process.env.API_KEY = OTHER_KEY;
+  test(
+    "with $FINTEKKERS_API_KEY unset, stops and never uses $API_KEY",
+    async () => {
+      restoreClock = fixClock(new Date("2026-11-05T15:00:00Z"));
+      process.env.API_KEY = OTHER_KEY;
 
-    await expect(runSample()).rejects.toThrow("FINTEKKERS_API_KEY");
-    expect(mocks.constructed).not.toContain(OTHER_KEY);
-    expect(mocks.search).not.toHaveBeenCalled();
-  });
+      await expect(runSample()).rejects.toThrow("FINTEKKERS_API_KEY");
+      expect(mocks.constructed).not.toContain(OTHER_KEY);
+      expect(mocks.search).not.toHaveBeenCalled();
+    },
+    RUN_TIMEOUT_MS
+  );
 });

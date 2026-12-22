@@ -4,9 +4,9 @@
  * the page's code samples (src/lib/free/samples/soma.ts and soma.py) are
  * tested against the same values, so sample and page can't drift.
  *
- * Server and tests only: it imports the ledger-models gRPC wrappers, so no
- * .svelte file may import it. (Not to be confused with ../request.ts, the
- * "Request a free analysis" form.)
+ * Server and tests only: it imports the ledger-models gRPC wrappers, so it
+ * lives under src/lib/server/, which SvelteKit keeps out of the client, and
+ * outside the Free data explorer's roots (free-mock-guard.test.ts).
  */
 import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
