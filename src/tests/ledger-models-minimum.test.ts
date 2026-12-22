@@ -1,8 +1,7 @@
 /**
  * US-413: the minimum is raised to 1.1.123, the LM-632 release (first with
  * marketPriceDecimal in node/wrappers/models/price/Price, which the curve
- * pages, closes.ts priceValueOf and the positions price-used column read
- * market prices through).
+ * pages and closes.ts priceValueOf read market prices through).
  * US-405 reads PositionProto.warnings, WarningProto.measure and
  * QueryPositionResponseProto.errors_or_warnings, and requests FieldProto.PRICE
  * and AS_OF; all are in 1.1.120 (checked in its .d.ts), so it needed no raise.

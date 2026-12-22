@@ -12,7 +12,6 @@ import type { PositionProto } from "@fintekkers/ledger-models/node/fintekkers/mo
 import type { FieldMapEntry } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_util_pb";
 import type { LocalTimestampProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_timestamp_pb";
 import type { PriceProto as PriceProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/price/price_pb";
-import { marketPriceDecimal } from "@fintekkers/ledger-models/node/wrappers/models/price/Price";
 import { fromDecimalProto } from "$lib/decimal";
 
 const { PriceSourceProto } = price_source_pkg;
@@ -53,12 +52,9 @@ function nameOf(enumObject: object, value: number): string {
   return String(value);
 }
 
-/**
- * `101.25 · 2026-10-15 · MARKET`, or null when there is no price. The value
- * is ledger-models' marketPriceDecimal (US-413): bid/ask mid, one side, price.
- */
+/** `101.25 · 2026-10-15 · MARKET`, or null when there is no price. */
 export function formatPrice(price: PriceProtoType | undefined): string | null {
-  const value = price && fromDecimalProto(marketPriceDecimal(price));
+  const value = fromDecimalProto(price?.getPrice());
   const date = isoDateOf(price?.getAsOf());
   if (!price || !value || !date) return null;
   return `${value} · ${date} · ${nameOf(

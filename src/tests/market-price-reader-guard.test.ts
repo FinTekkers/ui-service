@@ -21,14 +21,15 @@ const ALLOWED: Record<string, string> = {
     "published reference-rate fixings (RATE prices), never quoted as bid/ask",
   "src/routes/(authenticated)/data/cpi_index/+page.server.ts":
     "published CPI index levels, never quoted as bid/ask",
+  // Runs in the /preview/positions-pnl browser bundle, and ledger-models'
+  // Price wrapper (marketPriceDecimal) imports Security and its gRPC
+  // client, which cannot load in a browser (500 on that page).
+  "src/lib/positionPrice.ts":
+    "the price a valuation used, echoed from the position; browser bundle",
 };
 
 /** The readers US-413 routed through marketPriceDecimal. */
-const MARKET_READERS = [
-  "src/lib/curvePrices.ts",
-  "src/lib/server/closes.ts",
-  "src/lib/positionPrice.ts",
-];
+const MARKET_READERS = ["src/lib/curvePrices.ts", "src/lib/server/closes.ts"];
 
 function walk(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
