@@ -7,7 +7,7 @@
  * broker path (`127.0.0.1:8085`) is asserted statically below, and the
  * one live purge of the 11 legacy probes is a Manual check on the item.
  */
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { EventEmitter } from "events";
 import * as fs from "fs";
 import * as os from "os";
@@ -349,13 +349,56 @@ describe("guardrail 4: broker-only routing", () => {
     expect(src).not.toContain(legacyHost);
   });
 
-  it("spec targets the broker and keeps no legacy host", () => {
+  it("spec targets the helper's broker URL and keeps no legacy host", () => {
     const src = fs.readFileSync(
       path.resolve("tests/e2e/portfolios-show-all.spec.ts"),
       "utf-8"
     );
-    expect(src).toContain(BROKER_URL);
+    expect(src).toMatch(
+      /import \{\s*BROKER_URL,[^}]*\} from "\.\.\/\.\.\/src\/tests\/probe-cleanup"/
+    );
+    expect(src).toContain("const LEDGER_URL = BROKER_URL;");
     expect(src).not.toContain(legacyHost);
+  });
+
+  // US-436: e2e.sh points FT_BROKER_URL at its tenant proxy; without it the
+  // helper keeps the broker and the production tenant, as before.
+  describe("broker URL and tenant from the environment", () => {
+    const saved = {
+      url: process.env.FT_BROKER_URL,
+      tenant: process.env.FINTEKKERS_TENANT,
+    };
+    const restore = (name: string, value: string | undefined) => {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    };
+    afterEach(() => {
+      restore("FT_BROKER_URL", saved.url);
+      restore("FINTEKKERS_TENANT", saved.tenant);
+    });
+    // A query makes a fresh module instance, so BROKER_URL is read again.
+    const fresh = (tag: string): Promise<typeof import("./probe-cleanup")> =>
+      import(/* @vite-ignore */ `./probe-cleanup.ts?${tag}`);
+
+    it("defaults to 127.0.0.1:8085 and tenant production when no env is set", async () => {
+      delete process.env.FT_BROKER_URL;
+      delete process.env.FINTEKKERS_TENANT;
+      const helper = await fresh("no-env");
+      expect(helper.BROKER_URL).toBe("127.0.0.1:8085");
+      expect(
+        helper.brokerMetadata(undefined).get("x-fintekkers-tenant")
+      ).toEqual(["production"]);
+    });
+
+    it("uses FT_BROKER_URL and FINTEKKERS_TENANT when e2e.sh sets them", async () => {
+      process.env.FT_BROKER_URL = "127.0.0.1:41234";
+      process.env.FINTEKKERS_TENANT = "test";
+      const helper = await fresh("e2e-env");
+      expect(helper.BROKER_URL).toBe("127.0.0.1:41234");
+      expect(
+        helper.brokerMetadata(undefined).get("x-fintekkers-tenant")
+      ).toEqual(["test"]);
+    });
   });
 
   it("live client sends the app's tenant routing header and API key", () => {

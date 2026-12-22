@@ -27,7 +27,9 @@
 import grpc from "@grpc/grpc-js";
 import { readFileSync } from "fs";
 
-export const BROKER_URL = "127.0.0.1:8085";
+// US-436: scripts/checks/e2e.sh sets FT_BROKER_URL to its tenant proxy, so
+// every probe goes through it with tenant `test`.
+export const BROKER_URL = process.env.FT_BROKER_URL ?? "127.0.0.1:8085";
 export const PROBE_RETENTION_MS = 3_600_000;
 
 // Same routing header the app sends on every outbound gRPC call

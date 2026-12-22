@@ -19,6 +19,7 @@
 import { test, expect } from "@playwright/test";
 import { probeLedger } from "./fixtures/probe";
 import {
+  BROKER_URL,
   createProbe,
   deleteProbe,
   makeProbeName,
@@ -26,9 +27,9 @@ import {
 } from "../../src/tests/probe-cleanup";
 import type { ProbeLedger } from "../../src/tests/probe-cleanup";
 
-// Broker path for every ledger call in this spec (create, delete, sweep).
-// Mirrors BROKER_URL in src/tests/probe-cleanup.ts.
-const LEDGER_URL = "127.0.0.1:8085";
+// Broker path for every ledger call in this spec (create, delete, sweep):
+// e2e.sh's tenant proxy under the check (US-436).
+const LEDGER_URL = BROKER_URL;
 
 test.describe("/data/portfolios index (#221)", () => {
   let ledger: ProbeLedger;
