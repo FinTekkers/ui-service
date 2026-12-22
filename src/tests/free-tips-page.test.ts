@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import TipsPage from "../routes/free/tips/+page.svelte";
-import { UNAVAILABLE, type TipsPageData } from "$lib/free/tips";
+import { TIPS_CODE_NOTE, UNAVAILABLE, type TipsPageData } from "$lib/free/tips";
 import {
   LIVE,
   MOCK_FIGURES,
@@ -210,8 +210,8 @@ describe("/free/tips page", () => {
   test("each code card shows its sample file verbatim", () => {
     renderPage();
     for (const [name, file] of [
-      ["One bond by CUSIP, TypeScript sample", "tips.ts"],
-      ["One bond by CUSIP, Python sample", "tips.py"],
+      ["Security, prices, CPI and valuations, TypeScript sample", "tips.ts"],
+      ["Security, prices, CPI and valuations, Python sample", "tips.py"],
     ]) {
       const source = readFileSync(
         path.resolve("src/lib/free/samples", file),
@@ -219,6 +219,20 @@ describe("/free/tips page", () => {
       );
       expect(screen.getByLabelText(name).textContent).toBe(source.trimEnd());
     }
+  });
+
+  test("US-423: both cards carry the note on what the page computes; the intro names $FINTEKKERS_API_KEY", () => {
+    renderPage();
+    const code = screen.getByRole("region", {
+      name: "Pull TIPS data from the API",
+    });
+    expect(within(code).getAllByText(TIPS_CODE_NOTE)).toHaveLength(2);
+    expect(code.querySelector(".code-intro")).toHaveTextContent(
+      "$FINTEKKERS_API_KEY"
+    );
+    expect(code).not.toHaveTextContent("One bond by CUSIP");
+    expect(code).not.toHaveTextContent("list every TIPS");
+    expect(code).not.toHaveTextContent("No API key needed");
   });
 });
 

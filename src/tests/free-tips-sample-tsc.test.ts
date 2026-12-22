@@ -1,8 +1,8 @@
 /**
  * US-253: /free/tips shows src/lib/free/samples/tips.ts verbatim, so it must
  * compile against the installed @fintekkers/ledger-models and use only real
- * method names (searchSecurity, FieldProto.IDENTIFIER, getCouponRate,
- * getMaturityDate). The mock src/lib/free/mock/tips.ts compiles too, so its
+ * method names (US-423: searchSecurity, PriceService.search's LM-661
+ * options, runValuation). The mock src/lib/free/mock/tips.ts compiles too, so its
  * MeasureProto and SecurityProto enum names are real. Both reuse the
  * compiler options of src/tests/tsconfig.first-call.json.
  */
