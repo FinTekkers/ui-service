@@ -87,7 +87,7 @@ function byMonth(rows: Price[]) {
   }
   return months;
 }
-const level = (p: Price) => toCanonicalString(decodeDecimal(p.proto.getPrice()!));
+const level = (p: Price) => toCanonicalString(decodeDecimal(marketPriceDecimal(p.proto)!));
 
 // 4. CPI-U for months m-3 and m-2, each read as [1st 00:00Z, next 1st 00:00Z].
 const [year, month] = priceDate.split('-').map(Number);
