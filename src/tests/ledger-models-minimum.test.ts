@@ -6,6 +6,10 @@
  * ValuationResponseProto.psa_speed_used (LM-597, 1.1.115), which the MBS
  * calculator labels its model price with, and WEIGHTED_AVERAGE_LIFE in the
  * mbs arm's measuresForArm list (LM-595), which it sends for WAL.
+ * US-396 had raised it to 1.1.105, the LM-592 release (first with
+ * Security.GetPriceSeries and PriceSeriesRequestProto/ResponseProto, which
+ * the /free/btc-vs-spy, /free/tech-vs-sp500 and /free/sigma-moves loaders
+ * read through $lib/server/price-series).
  * US-393 had raised it to 1.1.102, the LM-587 release (first with
  * QueryPositionRequestProto.lookthrough and PositionProto.lookthrough, which
  * the /data/positions "Look through ETFs" toggle sends and reads).

@@ -6,14 +6,22 @@
      (default All, kept in ?chop=) only picks the weeks drawn; the sigma
      chart's range does not drive it. The Latest line and the three cards
      read the full series, so they stay the same in every range. No chop
-     maths here. -->
+     maths here. US-396: `chop` is the page basis's section and `basis`
+     names it in the title, chart label and note, so the panel switches
+     with the page's one toggle. -->
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/stores";
   import PlotlyChart from "../PlotlyChart.svelte";
   import { chopSpec } from "$lib/free/charts";
   import { dateLabel } from "$lib/free/etf";
-  import { SIGMA_BASIS, SIGMA_RANGES, type SigmaRange } from "$lib/free/sigma";
+  import { SIGMA_RANGES, type SigmaRange } from "$lib/free/sigma";
+  import {
+    basisLabel,
+    legendFor,
+    seriesBasis,
+    type PriceBasis,
+  } from "$lib/free/basis";
   import {
     BEAR_FALL,
     BEAR_FALL_LABEL,
@@ -38,6 +46,7 @@
   } from "$lib/free/chop";
 
   export let chop: ChopSection;
+  export let basis: PriceBasis;
 
   $: range = parseChopRange($page.url.searchParams.get("chop"));
 
@@ -46,7 +55,10 @@
   $: summary = chopSummary(all);
   $: spec = weeks.length ? chopSpec(weeks) : null;
   $: label = weeks.length
-    ? `SPY weeks with a ${CHOP_THRESHOLD_LABEL}+ move of the trailing ${CHOP_WINDOW}, ${range}: ${dateLabel(
+    ? `${legendFor(
+        "SPY",
+        basis
+      )}: weeks with a ${CHOP_THRESHOLD_LABEL}+ move of the trailing ${CHOP_WINDOW}, ${range}: ${dateLabel(
         weeks[0][0]
       )} to ${dateLabel(weeks[weeks.length - 1][0])}, latest ${
         weeks[weeks.length - 1][1]
@@ -71,7 +83,10 @@
 
 <section aria-labelledby="chop-title" class="panel" data-testid="chop-panel">
   <div class="head">
-    <h2 id="chop-title" class="panel-title">{CHOP_TITLE}</h2>
+    <h2 id="chop-title" class="panel-title">
+      {CHOP_TITLE}
+      <span class="basis" data-testid="chop-basis">— {basisLabel(basis)}</span>
+    </h2>
     <div class="group" role="group" aria-label="Chop range">
       {#each SIGMA_RANGES as r}
         <button
@@ -157,11 +172,15 @@
     <p>{CHOP_METHOD_WINDOW}</p>
     <p>{CHOP_METHOD_WEEKLY}</p>
     <p>{CHOP_METHOD_BEAR}</p>
-    <p>{SIGMA_BASIS}</p>
+    <p>{seriesBasis(basis)}</p>
   </div>
 </section>
 
 <style>
+  /* US-396: the basis shown, after the title, as the design canvas has it */
+  .basis {
+    color: var(--accent);
+  }
   .panel {
     background: #ffffff;
     border: 1px solid var(--line);

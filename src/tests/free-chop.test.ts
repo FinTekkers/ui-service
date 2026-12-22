@@ -2,11 +2,12 @@
  * US-367 metrics 1 and 2: the chop panel's maths ($lib/free/chop), on a
  * hand-built series and on SPY's stored closes recorded 29 Nov 2026
  * (fixtures/chop-spy-adjusted-2026-11-28.json, dividend-adjusted daily
- * closes through 2026-11-27). Plus the per-request read memo the route uses
- * and chopSpec's shading staying inside the range drawn.
+ * closes through 2026-11-27). Plus chopSpec's shading staying inside the
+ * range drawn. US-396: the route's per-request read memo, memoPriceSeries,
+ * is tested in price-series.test.ts.
  */
 import chopFixture from "./fixtures/chop-spy-adjusted-2026-11-28.json";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   CHOP_BEAR,
   CHOP_MOVE,
@@ -28,7 +29,6 @@ import {
 } from "$lib/free/chop";
 import { chopSpec } from "$lib/free/charts";
 import type { Close } from "$lib/free/sigma";
-import { memoCloses } from "$lib/server/free-chop";
 
 /** The ISO date `n` days after `from`. */
 function plus(from: string, n: number): string {
@@ -193,39 +193,6 @@ describe("metric 2: SPY closes recorded 29 Nov 2026", () => {
       { start: "2020-02-19", end: "2020-08-10" },
       { start: "2022-01-03", end: "2023-12-13" },
     ]);
-  });
-});
-
-describe("memoCloses (guardrail 1)", () => {
-  test("one underlying call per ticker; every caller shares its result", async () => {
-    const rows: Close[] = [{ date: "2026-11-27", close: 1 }];
-    const fetch = vi.fn(async () => rows);
-    const memo = memoCloses(fetch);
-    const [a, b, c] = await Promise.all([
-      memo("SPY", "k"),
-      memo("SPY", "k"),
-      memo("TQQQ", "k"),
-    ]);
-    expect(a).toBe(rows);
-    expect(b).toBe(rows);
-    expect(c).toBe(rows);
-    expect(fetch.mock.calls).toEqual([
-      ["SPY", "k"],
-      ["TQQQ", "k"],
-    ]);
-  });
-
-  test("a rejected read is shared too, never retried", async () => {
-    const fetch = vi.fn(async () => {
-      throw new Error("broker down");
-    });
-    const memo = memoCloses(fetch);
-    const first = memo("SPY", "k");
-    const second = memo("SPY", "k");
-    await expect(first).rejects.toThrow("broker down");
-    await expect(second).rejects.toThrow("broker down");
-    expect(second).toBe(first);
-    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
 

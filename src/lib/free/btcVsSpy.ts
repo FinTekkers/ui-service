@@ -4,9 +4,10 @@
 // first date on or after its start with a close for both BTCUSD and SPY.
 // SPY trades on US market days only, so Bitcoin's weekend and holiday
 // closes drop out of the alignment; there is no holiday table. Pure functions only: the server load
-// (src/lib/server/free-btc-vs-spy.ts) feeds them PriceService closes.
+// (src/lib/server/free-btc-vs-spy.ts) feeds them US-396's
+// Security.GetPriceSeries series, once per basis ($lib/free/basis).
 import { alignCloses, type Close, type Section } from "./techVsSp500";
-import { SIGMA_BASIS } from "./sigma";
+import { basisLabel, legendFor, seriesBasis, type PriceBasis } from "./basis";
 import { dateLabel } from "./etf";
 
 export type { Close, Section } from "./techVsSp500";
@@ -310,21 +311,18 @@ export function summaryLine(points: ReturnPoint[], label: string): string {
   )}, ${SPY_TICKER} ${returnLabel(last.spy)}.`;
 }
 
-export const BTC_LEGEND = `${BTC_TICKER} return`;
-export const SPY_LEGEND = `${SPY_TICKER} return`;
-
-/** The chart's footnote: the closes' basis, worded as on every free page. */
-export const SPY_FOOTNOTE = {
-  text: SIGMA_BASIS,
-};
-
-/** The Method card, one paragraph per entry. */
-export const BTC_VS_SPY_METHOD: readonly string[] = [
-  `Cumulative return = the day's close ÷ the close on the range's first US business day − 1. Both lines start at exactly 0% on that day: the first date on or after the range's start (today minus 1, 3, 5 or 10 calendar years, or the custom start date) with a close for both ${BTC_TICKER} and ${SPY_TICKER}.`,
-  `Only US business days are plotted: dates with a close for both. ${SPY_TICKER} trades on US market days only, so Bitcoin's weekend and holiday closes are dropped. A date missing either close is skipped, never filled.`,
-  "The log scale plots 1 + the return, so equal heights are equal percentage moves; its labels still show the return.",
-  `A range is unavailable when the shared history starts more than ${MAX_START_GAP_DAYS} days after its start.`,
-];
+/** The Method card, one paragraph per entry, for the basis shown. */
+export function btcVsSpyMethod(b: PriceBasis): readonly string[] {
+  return [
+    `Cumulative return (${basisLabel(
+      b
+    )}) = the day's value ÷ the value on the range's first US business day − 1. Both lines start at exactly 0% on that day: the first date on or after the range's start (today minus 1, 3, 5 or 10 calendar years, or the custom start date) with a close for both ${BTC_TICKER} and ${SPY_TICKER}.`,
+    seriesBasis(b),
+    `Only US business days are plotted: dates with a close for both. ${SPY_TICKER} trades on US market days only, so Bitcoin's weekend and holiday closes are dropped. A date missing either close is skipped, never filled.`,
+    "The log scale plots 1 + the return, so equal heights are equal percentage moves; its labels still show the return.",
+    `A range is unavailable when the shared history starts more than ${MAX_START_GAP_DAYS} days after its start.`,
+  ];
+}
 
 /** US-383: the chart's two views, in toggle order. */
 export type BtcVsSpyView = "return" | "growth";
@@ -462,9 +460,15 @@ export function startFlag(s: GrowthSeries): string | null {
     : `No ${s.ticker} close on ${dayLabel(s.from)}. Starts at the next close.`;
 }
 
-/** The note under the $10k view. It names SPY by SPY_LEGEND, so a change to
- * the page's SPY series (LM-558) flows through here. */
-export const GROWTH_NOTE = `Hypothetical, before fees and taxes. ${SPY_TICKER} uses the ${SPY_LEGEND} series, the same ${SPY_TICKER} series as the rest of this page. Each series starts at its first close in the range.`;
+/** The note under the $10k view: it names the basis shown (US-396). */
+export function growthNote(b: PriceBasis): string {
+  return `Hypothetical, before fees and taxes. Both series show ${basisLabel(
+    b
+  )}: ${SPY_TICKER} uses the ${legendFor(
+    SPY_TICKER,
+    b
+  )} series, the same ${SPY_TICKER} series as the rest of this page. Each series starts at its first close in the range.`;
+}
 
 /** The load's payload: today's date, [date, BTCUSD, SPY] closes on the
  * dates both have, and (US-383) BTCUSD's own [date, close] closes, weekends

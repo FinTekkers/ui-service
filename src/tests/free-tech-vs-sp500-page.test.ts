@@ -1,23 +1,24 @@
 /**
- * US-339 metric 3: /free/tech-vs-sp500 from mocked closes. The load turns
- * XLK and SPY closes into the drawdown series, troughs and 'worst since';
+ * US-339 metric 3: /free/tech-vs-sp500 from mocked series. The load turns
+ * XLK and SPY series into the drawdown series, troughs and 'worst since';
  * the page renders both panels, the latest-value and trough figures, the
- * 'worst since' line and the source note (formula, provider-adjusted
- * closes, US-395).
+ * 'worst since' line and the source note (formula, the series' basis).
+ * US-396: the series come from GetPriceSeries in both bases; one toggle
+ * switches every figure, panel and label.
  * Each missing-data case shows "Unavailable" and its own reason.
  *
  * Vitest renders the SSR build, where onMount never runs, so Plotly never
  * loads here: the figures are asserted as the page's text, and the Plotly
  * figure as drawdownSpec builds it.
  */
-import { render, screen, within } from "@testing-library/svelte";
+import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ fetchClosesByTicker: vi.fn() }));
+const mocks = vi.hoisted(() => ({ fetchPriceSeries: vi.fn() }));
 
-// The broker fetch itself (homepage-aapl-chart.test.ts covers its calls).
-vi.mock("$lib/server/closes", () => ({
-  fetchClosesByTicker: mocks.fetchClosesByTicker,
+// The GetPriceSeries read itself (price-series.test.ts covers its calls).
+vi.mock("$lib/server/price-series", () => ({
+  fetchPriceSeries: mocks.fetchPriceSeries,
 }));
 
 import { loadFreeTechVsSp500 } from "$lib/server/free-tech-vs-sp500";
@@ -26,6 +27,7 @@ import Page from "../routes/free/tech-vs-sp500/+page.svelte";
 import { drawdownSpec } from "$lib/free/charts";
 import { dateLabel } from "$lib/free/etf";
 import type { Close, TechVsSp500PageData } from "$lib/free/techVsSp500";
+import { seriesBasis, type ByBasis } from "$lib/free/basis";
 
 const SENTINEL = "sentinel-tech-key";
 
@@ -46,18 +48,29 @@ const XLK: Close[] = [...Array(252).fill(100), ...TAIL].map((close, i) => ({
 }));
 const SPY: Close[] = XLK.map(({ date }) => ({ date, close: 100 }));
 
+/** Both bases of each ticker; total defaults to the price series. */
 const fetchFrom =
-  (xlk: Close[], spy: Close[]) =>
-  async (ticker: string): Promise<Close[]> =>
-    ticker === "XLK" ? xlk : spy;
+  (xlk: Close[], spy: Close[], totalXlk = xlk, totalSpy = spy) =>
+  async (ticker: string): Promise<ByBasis<Close[]>> =>
+    ticker === "XLK"
+      ? { price: xlk, total: totalXlk }
+      : { price: spy, total: totalSpy };
 
+/** The price basis's page data. */
 async function loaded(xlk = XLK, spy = SPY) {
-  return loadFreeTechVsSp500(SENTINEL, fetchFrom(xlk, spy));
+  return (await loadFreeTechVsSp500(SENTINEL, fetchFrom(xlk, spy))).price;
 }
 
-function renderPage(data: TechVsSp500PageData) {
-  return render(Page, { props: { data } });
+/** One basis's data shown under both, unless `total` is given. */
+function renderPage(
+  data: TechVsSp500PageData,
+  total: TechVsSp500PageData = data
+) {
+  return render(Page, { props: { data: { price: data, total } } });
 }
+
+const region = (name: string) =>
+  screen.getByRole("region", { name: new RegExp(`^${name} — `) });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -86,10 +99,11 @@ describe("load", () => {
 
   test("the route reads XLK and SPY with FT_HOMEPAGE_API_KEY through the broker fetch only", async () => {
     process.env.FT_HOMEPAGE_API_KEY = ` ${SENTINEL} `;
-    mocks.fetchClosesByTicker.mockImplementation(fetchFrom(XLK, SPY));
+    mocks.fetchPriceSeries.mockImplementation(fetchFrom(XLK, SPY));
     const data = await load();
-    expect(data.ok).toBe(true);
-    expect(mocks.fetchClosesByTicker.mock.calls.sort()).toEqual([
+    expect(data.price.ok).toBe(true);
+    expect(data.total.ok).toBe(true);
+    expect(mocks.fetchPriceSeries.mock.calls.sort()).toEqual([
       ["SPY", SENTINEL],
       ["XLK", SENTINEL],
     ]);
@@ -100,21 +114,24 @@ describe("load", () => {
     const injected = vi.fn(fetchFrom(XLK, SPY));
     await loadFreeTechVsSp500(SENTINEL, injected);
     expect(injected).toHaveBeenCalledTimes(2);
-    expect(mocks.fetchClosesByTicker).not.toHaveBeenCalled();
+    expect(mocks.fetchPriceSeries).not.toHaveBeenCalled();
   });
 
   test.each([
     [
       "key unset",
-      () => loadFreeTechVsSp500(undefined, fetchFrom(XLK, SPY)),
+      async () =>
+        (await loadFreeTechVsSp500(undefined, fetchFrom(XLK, SPY))).price,
       "Unavailable: price data is not configured on this server.",
     ],
     [
       "the fetch throws",
-      () =>
-        loadFreeTechVsSp500(SENTINEL, async () => {
-          throw new Error("14 UNAVAILABLE: broker down");
-        }),
+      async () =>
+        (
+          await loadFreeTechVsSp500(SENTINEL, async () => {
+            throw new Error("14 UNAVAILABLE: broker down");
+          })
+        ).price,
       "Unavailable: the price service could not be read (14 UNAVAILABLE: broker down).",
     ],
     [
@@ -156,8 +173,7 @@ describe("page", () => {
       ["Full history", "tech-full-plot"],
       ["Since 2004", "tech-2004-plot"],
     ]) {
-      const region = screen.getByRole("region", { name });
-      expect(within(region).getByTestId(testid)).toHaveAttribute(
+      expect(within(region(name)).getByTestId(testid)).toHaveAttribute(
         "aria-label",
         expect.stringContaining("latest −12.0%")
       );
@@ -187,9 +203,7 @@ describe("page", () => {
     expect(note).toHaveTextContent(
       "Drawdown = (XLK close ÷ SPY close) ÷ the highest value of that ratio over the last 252 trading sessions, today included, − 1."
     );
-    expect(note).toHaveTextContent(
-      "Closes are provider-adjusted (Yahoo Finance) as of the day the Fintekkers price service loaded them."
-    );
+    expect(note).toHaveTextContent(seriesBasis("price"));
     expect(note.textContent).not.toMatch(/unadjusted|price return/i);
     expect(note.textContent).not.toMatch(/dividend-adjusted/i);
     expect(container.textContent).not.toMatch(/dividend-adjusted/i);
@@ -240,7 +254,7 @@ describe("page", () => {
     const { container } = renderPage(data);
     for (const name of ["Full history", "Since 2004"]) {
       expect(
-        within(screen.getByRole("region", { name })).getByText(
+        within(region(name)).getByText(
           "Unavailable: no closes are stored for XLK."
         )
       ).toBeInTheDocument();
@@ -264,8 +278,7 @@ describe("late-start caption", () => {
   }
 
   function caption(name: string): string {
-    const region = screen.getByRole("region", { name });
-    const text = region.querySelector(".caption")?.textContent ?? "";
+    const text = region(name).querySelector(".caption")?.textContent ?? "";
     return text.replace(/\s+/g, " ").trim();
   }
 
@@ -317,5 +330,95 @@ describe("drawdownSpec", () => {
       `−20.0%<br>${dateLabel(day(256))}`,
       `Latest −12.0%, ${dateLabel(day(258))}`,
     ]);
+  });
+});
+
+// US-396 metric 2: one Price / Total return toggle switches every series
+// and label on the page together; LM-493 metric 4; guardrail 1.
+describe("US-396 basis toggle", () => {
+  // Total return: XLK's dividends keep it 5 points higher in the open
+  // episode, so its latest drawdown is −7%, not −12%.
+  const TOTAL_TAIL = [85, 90, 100, 95, 85, 89, 93];
+  const XLK_TOTAL: Close[] = [...Array(252).fill(100), ...TOTAL_TAIL].map(
+    (close, i) => ({ date: day(i), close })
+  );
+
+  async function both(): Promise<ByBasis<TechVsSp500PageData>> {
+    return loadFreeTechVsSp500(SENTINEL, fetchFrom(XLK, SPY, XLK_TOTAL, SPY));
+  }
+
+  const totalButton = () =>
+    within(screen.getByRole("group", { name: "Show" })).getByRole("button", {
+      name: "Total return",
+    });
+
+  test("the load returns each basis from its own series", async () => {
+    const data = await both();
+    if (!data.price.ok || !data.total.ok) throw new Error("expected data");
+    expect(data.price.data.latest).toEqual({ date: day(258), dd: -0.12 });
+    expect(data.total.data.latest).toEqual({ date: day(258), dd: -0.07 });
+  });
+
+  test("one click switches both panels, the figures and every label", async () => {
+    const data = await both();
+    render(Page, { props: { data } });
+    expect(region("Full history")).toHaveTextContent("Full history — price");
+    expect(screen.getByTestId("tech-latest")).toHaveTextContent(
+      `Latest: −12.0% on ${dateLabel(day(258))}`
+    );
+
+    await fireEvent.click(totalButton());
+
+    expect(totalButton()).toHaveAttribute("aria-pressed", "true");
+    for (const [name, id] of [
+      ["Full history", "tech-full"],
+      ["Since 2004", "tech-2004"],
+    ]) {
+      expect(screen.getByTestId(`${id}-basis`)).toHaveTextContent(
+        "— total return"
+      );
+      const plot = within(region(name)).getByTestId(`${id}-plot`);
+      expect(plot).toHaveAttribute(
+        "aria-label",
+        expect.stringContaining(`${name}, total return:`)
+      );
+      expect(plot).toHaveAttribute(
+        "aria-label",
+        expect.stringContaining("latest −7.0%")
+      );
+    }
+    expect(screen.getByTestId("tech-latest")).toHaveTextContent(
+      `Latest: −7.0% on ${dateLabel(day(258))}`
+    );
+    expect(screen.getByTestId("tech-note")).toHaveTextContent(
+      seriesBasis("total")
+    );
+    expect(screen.getByTestId("tech-note")).not.toHaveTextContent(
+      seriesBasis("price")
+    );
+    expect(document.body.textContent).not.toMatch(/— price/);
+  });
+
+  test("metric 4: no LM-493 footnote on either basis", async () => {
+    render(Page, { props: { data: await both() } });
+    expect(screen.queryByText(/LM-493/)).toBeNull();
+    await fireEvent.click(totalButton());
+    expect(screen.queryByText(/LM-493/)).toBeNull();
+  });
+
+  test("guardrail 1: total unavailable shows its reason, never the price series", async () => {
+    const data = await both();
+    const total: TechVsSp500PageData = {
+      ok: false,
+      message: "Unavailable: no closes are stored for XLK.",
+    };
+    const { container } = renderPage(data.price, total);
+    await fireEvent.click(totalButton());
+    for (const name of ["Full history", "Since 2004"]) {
+      expect(within(region(name)).getByText(total.message)).toBeInTheDocument();
+    }
+    expect(container.querySelector('[role="img"]')).toBeNull();
+    expect(screen.queryByTestId("tech-latest")).toBeNull();
+    expect(screen.queryByTestId("tech-troughs")).toBeNull();
   });
 });

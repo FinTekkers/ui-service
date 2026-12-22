@@ -69,7 +69,10 @@ else
   echo "e2e: build-local skipped (no build inputs changed)"
 fi
 
-PORT="${E2E_PORT:-4203}"
+# A free port unless E2E_PORT is set: two ui-service checks on the box at
+# once (Horizon runs 2 concurrently) both bound 4203, and the second one's
+# requests went to the first one's server (US-396, 21 Dec).
+PORT="${E2E_PORT:-$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')}"
 BASE_URL="http://127.0.0.1:${PORT}"
 JOURNEY="sidebar-links-after-login.spec.ts"
 SPECS=(
