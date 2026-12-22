@@ -1,0 +1,63 @@
+<script lang="ts">
+  import { goto } from "$app/navigation";
+  import SecurityDetail from "../../../../../components/widgets/SecurityDetail.svelte";
+  import SecurityDeleteFlow from "../../../../../components/widgets/SecurityDeleteFlow.svelte";
+
+  export let data: import("./$types").PageData;
+  export let form: import("./$types").ActionData;
+
+  let deleteFlow: SecurityDeleteFlow;
+</script>
+
+<a class="back-link" href="/data/securities">← Securities</a>
+
+<SecurityDeleteFlow
+  bind:this={deleteFlow}
+  {form}
+  onDeleted={() => goto("/data/securities")}
+/>
+
+{#if data.security}
+  <SecurityDetail
+    security={data.security}
+    on:requestDelete={(e) => deleteFlow.request(e.detail)}
+  />
+{:else}
+  <div class="unavailable" role="alert">
+    <p class="unavailable-banner">Could not load this security.</p>
+    <h2 class="unavailable-title">Security unavailable</h2>
+    <p>The page shows no fields, never default values.</p>
+  </div>
+{/if}
+
+<style lang="scss">
+  @import "../../../../../styles/variables";
+
+  .back-link {
+    display: inline-block;
+    margin: 24px 40px 0;
+    color: $tealwhite;
+    text-decoration: underline;
+  }
+
+  .unavailable {
+    margin: 24px 40px;
+    padding: 20px 24px;
+    background-color: $bgc-color;
+    border: 1px solid $border-color;
+    border-radius: $bd-radius;
+    color: $white;
+  }
+
+  .unavailable-banner {
+    color: $error;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+
+  .unavailable-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+</style>

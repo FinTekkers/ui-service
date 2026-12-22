@@ -25,7 +25,6 @@ import { IdentifierProto } from "@fintekkers/ledger-models/node/fintekkers/model
 // for the migration rationale (#229).
 import { PositionFilterOperator } from "@fintekkers/ledger-models/node/wrappers/models/position/position_filter_operator";
 import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid";
-import { SecurityService } from "@fintekkers/ledger-models/node/wrappers/services/security-service/SecurityService";
 import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-types";
 import type { SecurityProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/security_pb.js";
 
@@ -38,13 +37,13 @@ export interface securityData {
   cusip: string; // deprecated alias for identifier; kept for compatibility
   uuidHex?: string;
   uuidStr?: string; // human-readable UUID (hyphenated)
-  issueDate: string;
-  maturityDate: string;
-  outstandingAmount: string;
+  issueDate: string; // "YYYY/MM/DD", or "" when the security has none
+  maturityDate: string; // "YYYY/MM/DD", or "" when the security has none
+  outstandingAmount?: string; // undefined when there is no issuance quantity
   issuerName: string;
   assetClass: string;
   productType: string;
-  productClass?: string;
+  productClass: string; // ledger-models Security.getProductClass()
   tenor?: string;
   couponRate?: string;
   couponType?: string;
@@ -63,6 +62,9 @@ export interface securityData {
   // vs TREASURY_FRN buckets). `productType: string` above carries the
   // name form for display + URL serialization.
   productTypeEnum?: number;
+  // US-417: which per-type cards SecurityDetail shows, from the wrapper's
+  // own isBond() (bond, TIPS, FRN, MBS, T-bill …), isEquity(), isCash().
+  cards: { fixedIncome: boolean; equity: boolean; cash: boolean };
 }
 
 /**
@@ -461,18 +463,15 @@ export async function FetchSecurity(
         const issuances = bondSec?.getIssuances() ?? [];
         const issuance = issuances.length > 0 ? issuances[0] : null;
 
-        // #302: equity / index / cash / currency securities have no
-        // maturity or issue date — the v0.4.x wrapper returns `null`
-        // for those rather than throwing. Sentinel-default to epoch
-        // 1970 so the per-class checks below still work without
-        // null-guarding every comparison.
-        const maturityDate: Date = security.getMaturityDate() ?? new Date(0);
-        const issueDate: Date = security.getIssueDate() ?? new Date(0);
+        // US-417: equity / index / cash securities have no maturity, and
+        // the wrapper returns null for it. A null maturity keeps the row,
+        // as the old 1970 epoch sentinel did.
+        const maturityDate = security.getMaturityDate();
 
         // Determine whether to include this security based on issuance info.
         // US Treasuries carry issuance auction records; non-US bonds (e.g. Gilts) do not.
         // Non-bond securities have no issuance — include unconditionally.
-        if (issuance) {
+        if (issuance && maturityDate) {
           const qty = issuance.getPostAuctionOutstandingQuantity();
           if (!qty && maturityDate.getFullYear() > 2009) {
             return acc;
@@ -485,163 +484,7 @@ export async function FetchSecurity(
           }
         }
 
-        {
-          const outstandingAmount =
-            issuance?.getPostAuctionOutstandingQuantity()?.toString() ?? "0";
-          // #347: never fall through to the UUID hex. identifierString
-          // returns MISSING_IDENTIFIER_MARKER ('UNKNOWN') when no typed
-          // identifier is present, which keeps the data-quality issue
-          // visible in the grid rather than masquerading as a value.
-          // The UUID stays available on `uuidStr` below for ops paths.
-          const ident = primaryIdentifier(security);
-          const id = identifierString(security);
-          const idTypeNum = ident?.getIdentifierType() ?? 0;
-          const identifierTypeStr =
-            idTypeNum === IdentifierTypeProto.CUSIP
-              ? "CUSIP"
-              : idTypeNum === IdentifierTypeProto.ISIN
-              ? "ISIN"
-              : idTypeNum === IdentifierTypeProto.EXCH_TICKER
-              ? "EXCH_TICKER"
-              : idTypeNum === IdentifierTypeProto.FIGI
-              ? "FIGI"
-              : idTypeNum === IdentifierTypeProto.SERIES_ID
-              ? "SERIES_ID"
-              : idTypeNum === IdentifierTypeProto.OSI
-              ? "OSI"
-              : idTypeNum === IdentifierTypeProto.INDEX_NAME
-              ? "INDEX_NAME"
-              : idTypeNum === IdentifierTypeProto.CASH
-              ? "CASH"
-              : "UNKNOWN";
-
-          // Resolve settlement currency
-          let settlementCurrency = "";
-          try {
-            const settlementSec = (
-              security.proto as any
-            ).getSettlementCurrency?.();
-            settlementCurrency =
-              settlementSec?.getCashDetails?.()?.getCashId?.() ?? "";
-          } catch {
-            /* optional field */
-          }
-
-          // Empty string for non-bond securities — sentinel new Date(0) = 1970-01-01
-          const issueDateStr =
-            issueDate.getTime() === 0
-              ? ""
-              : issueDate.toISOString().slice(0, 10).replace(/-/g, "/");
-          const maturityDateStr =
-            maturityDate.getTime() === 0
-              ? ""
-              : maturityDate.toISOString().slice(0, 10).replace(/-/g, "/");
-          const asOfStr = security.getAsOf().toString().split(" ")[0]; // Format: "YYYY/MM/DD"
-
-          // M5 / #260: bond detection now goes through the wrapper's
-          // type-guard helper, which checks against ProductTypeProto.
-          // TREASURY_NOTE / TIPS / TREASURY_FRN. TBILL and STRIPS have
-          // different pricing mechanics and are intentionally excluded
-          // from the bond-shape getters; surfacing their bond-like
-          // fields here would silently drag the calculator-side
-          // assumptions onto incompatible products.
-          const bondSecurity = bondSec;
-
-          // Serialize UUID for delete support
-          const uuidProto = security.proto.getUuid();
-          const uuidHex = uuidProto
-            ? Buffer.from(uuidProto.serializeBinary()).toString("hex")
-            : undefined;
-          const uuidStr = security.getID().toString();
-
-          const result: securityData = {
-            identifier: id,
-            identifierType: identifierTypeStr,
-            settlementCurrency,
-            cusip: id, // backward-compat alias
-            uuidHex,
-            uuidStr,
-            issueDate: issueDateStr,
-            maturityDate: maturityDateStr,
-            outstandingAmount,
-            issuerName: security.getIssuerName(),
-            assetClass: security.getAssetClass(),
-            // M6 #263 bug 3: resolve from the proto enum directly.
-            // BondSecurity overrides getProductType() to return a
-            // tenor-derived 'BILL' / 'NOTE' / 'BOND' string, which
-            // hides the actual leaf (TREASURY_NOTE, TIPS, TREASURY_FRN)
-            // for ~all bond-shape rows and produces phantom 'BOND'
-            // entries that don't exist on the wire.
-            productType: productTypeNameOf(security),
-            asOf: asOfStr,
-            productTypeEnum: security.proto.getProductType(),
-          };
-
-          try {
-            result.productClass = security.getProductClass();
-          } catch (e) {
-            // Product class might not be available
-          }
-
-          // Add bond-specific fields if available
-          if (bondSecurity) {
-            try {
-              const tenor = bondSecurity.getTenor();
-              result.tenor = tenor?.getTenorDescription() ?? undefined;
-            } catch (e) {
-              // Tenor might not be available
-            }
-
-            try {
-              result.couponRate =
-                bondSecurity.getCouponRate()?.toString() ?? undefined;
-            } catch (e) {
-              // Coupon rate might not be available
-            }
-
-            try {
-              result.couponType = bondSecurity.getCouponType().name();
-            } catch (e) {
-              // Coupon type might not be available
-            }
-
-            try {
-              result.couponFrequency = bondSecurity
-                .getCouponFrequency()
-                ?.toString();
-            } catch (e) {
-              // Coupon frequency might not be available
-            }
-
-            try {
-              result.faceValue =
-                bondSecurity.getFaceValue()?.toString() ?? undefined;
-            } catch (e) {
-              // Face value might not be available
-            }
-
-            try {
-              const datedDate = bondSecurity.getDatedDate();
-              if (datedDate) {
-                // #302: v0.4.x getDatedDate() returns Date | null directly.
-                result.datedDate = datedDate
-                  .toISOString()
-                  .slice(0, 10)
-                  .replace(/-/g, "/");
-              }
-            } catch (e) {
-              // Dated date might not be available
-            }
-
-            // #266 / US-232: TIPS-only base CPI for the calculator
-            // auto-populate. See baseCpiOf for why this avoids a class
-            // identity check.
-            const baseCpi = baseCpiOf(security);
-            if (baseCpi) result.baseCpi = baseCpi;
-          }
-
-          acc.push(result);
-        }
+        acc.push(securityDataOf(security));
       } catch (perRecordErr: any) {
         // Skip individual records that throw during deserialization rather than
         // dropping the whole batch.
@@ -659,86 +502,151 @@ export async function FetchSecurity(
   }
 }
 
-function mapSecuritiesToData(securities: Security[]): securityData[] {
-  return securities.reduce((acc: securityData[], security: Security) => {
-    // #302: v0.4.x getMaturityDate / getIssueDate return Date | null
-    // directly. Sentinel epoch keeps downstream toISOString() safe.
-    const maturityDate = security.getMaturityDate() ?? new Date(0);
-    const issueDate = security.getIssueDate() ?? new Date(0);
-    const ident = primaryIdentifier(security);
-    const idTypeNum = ident?.getIdentifierType() ?? 0;
-    const identifierTypeStr =
-      idTypeNum === IdentifierTypeProto.CUSIP
-        ? "CUSIP"
-        : idTypeNum === IdentifierTypeProto.ISIN
-        ? "ISIN"
-        : idTypeNum === IdentifierTypeProto.EXCH_TICKER
-        ? "EXCH_TICKER"
-        : idTypeNum === IdentifierTypeProto.FIGI
-        ? "FIGI"
-        : idTypeNum === IdentifierTypeProto.SERIES_ID
-        ? "SERIES_ID"
-        : idTypeNum === IdentifierTypeProto.OSI
-        ? "OSI"
-        : idTypeNum === IdentifierTypeProto.INDEX_NAME
-        ? "INDEX_NAME"
-        : idTypeNum === IdentifierTypeProto.CASH
-        ? "CASH"
-        : "UNKNOWN";
-    // #347: never fall through to UUID hex. identifierString emits
-    // MISSING_IDENTIFIER_MARKER for typeless rows so they show as a
-    // data-quality flag in the grid instead of a fake value.
-    const id = identifierString(security);
-    const uuidProto = security.proto.getUuid();
-    const uuidHex = uuidProto
-      ? Buffer.from(uuidProto.serializeBinary()).toString("hex")
-      : undefined;
-    const uuidStr = security.getID().toString();
-    // M5 / #260: same wrapper-driven bond narrowing as above.
-    const bondSecurity = security.isBond() ? security : null;
+// US-417: a wrapper date as "YYYY/MM/DD", or "" when the wrapper has none.
+// Never a placeholder date. The wrapper's dates are local midnight, so
+// read local parts (toISOString would move them a day east of UTC).
+function fmtDate(d: Date | null): string {
+  if (!d) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
+}
 
-    const result: securityData = {
-      identifier: id,
-      identifierType: identifierTypeStr,
-      settlementCurrency: "",
-      cusip: id,
-      uuidHex,
-      uuidStr,
-      issueDate: issueDate.toISOString().slice(0, 10).replace(/-/g, "/"),
-      maturityDate: maturityDate.toISOString().slice(0, 10).replace(/-/g, "/"),
-      outstandingAmount: "0",
-      issuerName: security.getIssuerName(),
-      assetClass: security.getAssetClass(),
-      // M6 #263 bug 3: see productTypeNameOf docs — bypasses the
-      // BondSecurity tenor-derived override.
-      productType: productTypeNameOf(security),
-      asOf: security.getAsOf().toString().split(" ")[0],
-      productTypeEnum: security.proto.getProductType(),
-    };
+function identifierTypeNameOf(ident: Identifier | undefined): string {
+  const idTypeNum = ident?.getIdentifierType() ?? 0;
+  return idTypeNum === IdentifierTypeProto.CUSIP
+    ? "CUSIP"
+    : idTypeNum === IdentifierTypeProto.ISIN
+    ? "ISIN"
+    : idTypeNum === IdentifierTypeProto.EXCH_TICKER
+    ? "EXCH_TICKER"
+    : idTypeNum === IdentifierTypeProto.FIGI
+    ? "FIGI"
+    : idTypeNum === IdentifierTypeProto.SERIES_ID
+    ? "SERIES_ID"
+    : idTypeNum === IdentifierTypeProto.OSI
+    ? "OSI"
+    : idTypeNum === IdentifierTypeProto.INDEX_NAME
+    ? "INDEX_NAME"
+    : idTypeNum === IdentifierTypeProto.CASH
+    ? "CASH"
+    : "UNKNOWN";
+}
 
-    if (bondSecurity) {
-      try {
-        result.couponRate = bondSecurity.getCouponRate()?.toString();
-      } catch {}
-      try {
-        result.couponFrequency = bondSecurity.getCouponFrequency()?.toString();
-      } catch {}
-      try {
-        result.faceValue = bondSecurity.getFaceValue()?.toString();
-      } catch {}
-      try {
-        const dd = bondSecurity.getDatedDate();
-        // #302: v0.4.x getDatedDate() returns Date | null directly.
-        if (dd)
-          result.datedDate = dd.toISOString().slice(0, 10).replace(/-/g, "/");
-      } catch {}
-      const baseCpi = baseCpiOf(security);
-      if (baseCpi) result.baseCpi = baseCpi;
+/**
+ * US-417: the one mapper from a ledger-models Security to a grid / detail
+ * row. Product class and issue date come straight from the wrapper
+ * (getProductClass, getIssueDate — first_trade_date for an equity); a
+ * missing date is "" and a missing outstanding amount is undefined, never
+ * a default. Throws when the wrapper does (e.g. a product type with no
+ * product class); callers decide whether that drops a row or fails a page.
+ */
+export function securityDataOf(security: Security): securityData {
+  // #347: never fall through to the UUID hex. identifierString returns
+  // MISSING_IDENTIFIER_MARKER ('UNKNOWN') when no typed identifier is
+  // present, which keeps the data-quality issue visible in the grid
+  // rather than masquerading as a value. The UUID stays on `uuidStr`.
+  const id = identifierString(security);
+
+  // Resolve settlement currency
+  let settlementCurrency = "";
+  try {
+    const settlementSec = (security.proto as any).getSettlementCurrency?.();
+    settlementCurrency = settlementSec?.getCashDetails?.()?.getCashId?.() ?? "";
+  } catch {
+    /* optional field */
+  }
+
+  // M5 / #260: bond detection goes through the wrapper's type guard.
+  const bondSecurity = security.isBond() ? security : null;
+  const issuances = bondSecurity?.getIssuances() ?? [];
+  const issuance = issuances.length > 0 ? issuances[0] : null;
+
+  // Serialize UUID for delete support
+  const uuidProto = security.proto.getUuid();
+  const uuidHex = uuidProto
+    ? Buffer.from(uuidProto.serializeBinary()).toString("hex")
+    : undefined;
+
+  const result: securityData = {
+    identifier: id,
+    identifierType: identifierTypeNameOf(primaryIdentifier(security)),
+    settlementCurrency,
+    cusip: id, // backward-compat alias
+    uuidHex,
+    uuidStr: security.getID().toString(),
+    issueDate: fmtDate(security.getIssueDate()),
+    maturityDate: fmtDate(security.getMaturityDate()),
+    outstandingAmount: issuance
+      ?.getPostAuctionOutstandingQuantity()
+      ?.toString(),
+    issuerName: security.getIssuerName(),
+    assetClass: security.getAssetClass(),
+    // M6 #263 bug 3: resolve from the proto enum directly.
+    // BondSecurity overrides getProductType() to return a
+    // tenor-derived 'BILL' / 'NOTE' / 'BOND' string, which
+    // hides the actual leaf (TREASURY_NOTE, TIPS, TREASURY_FRN)
+    // for ~all bond-shape rows and produces phantom 'BOND'
+    // entries that don't exist on the wire.
+    productType: productTypeNameOf(security),
+    productClass: security.getProductClass(),
+    asOf: security.getAsOf().toString().split(" ")[0], // "YYYY/MM/DD"
+    productTypeEnum: security.proto.getProductType(),
+    cards: {
+      fixedIncome: security.isBond(),
+      equity: security.isEquity(),
+      cash: security.isCash(),
+    },
+  };
+
+  // Add bond-specific fields if available
+  if (bondSecurity) {
+    try {
+      const tenor = bondSecurity.getTenor();
+      result.tenor = tenor?.getTenorDescription() ?? undefined;
+    } catch (e) {
+      // Tenor might not be available
     }
 
-    acc.push(result);
-    return acc;
-  }, []);
+    try {
+      result.couponRate = bondSecurity.getCouponRate()?.toString() ?? undefined;
+    } catch (e) {
+      // Coupon rate might not be available
+    }
+
+    try {
+      result.couponType = bondSecurity.getCouponType().name();
+    } catch (e) {
+      // Coupon type might not be available
+    }
+
+    try {
+      result.couponFrequency = bondSecurity.getCouponFrequency()?.toString();
+    } catch (e) {
+      // Coupon frequency might not be available
+    }
+
+    try {
+      result.faceValue = bondSecurity.getFaceValue()?.toString() ?? undefined;
+    } catch (e) {
+      // Face value might not be available
+    }
+
+    try {
+      // #302: v0.4.x getDatedDate() returns Date | null directly.
+      const datedDate = fmtDate(bondSecurity.getDatedDate());
+      if (datedDate) result.datedDate = datedDate;
+    } catch (e) {
+      // Dated date might not be available
+    }
+
+    // #266 / US-232: TIPS-only base CPI for the calculator
+    // auto-populate. See baseCpiOf for why this avoids a class
+    // identity check.
+    const baseCpi = baseCpiOf(security);
+    if (baseCpi) result.baseCpi = baseCpi;
+  }
+
+  return result;
 }
 
 export interface UniverseEntry {
@@ -918,18 +826,38 @@ export async function FetchSecurityUniverse(
   return universe;
 }
 
+/**
+ * US-417: every stored version of the security with this hyphenated UUID,
+ * mapped by securityDataOf. Asks the security search for the UUID list
+ * (QuerySecurityRequestProto.uuids), over the same broker channel as
+ * FetchSecurity. Rejects when the broker call fails or a row can't be
+ * mapped, so a caller can tell "unavailable" from "not found" ([]).
+ */
 export async function FetchSecurityByUuid(
   uuidStr: string,
   apiKey?: string
 ): Promise<securityData[]> {
-  try {
-    const service = new SecurityService(apiKey);
-    const securities = await service.searchByUuid(uuidStr);
-    return mapSecuritiesToData(securities);
-  } catch (error: any) {
-    console.error("Error fetching security by UUID:", error.message);
-    return [];
-  }
+  const searchRequest = new QuerySecurityRequestProto();
+  stampOwn(searchRequest);
+  searchRequest.setAsOf(ZonedDateTime.now().toProto());
+  searchRequest.addUuids(new UUID(UUID.fromString(uuidStr)).toUUIDProto());
+  const protos = await streamSearch(searchRequest, apiKey);
+  return protos.map((proto) => securityDataOf(Security.create(proto)));
+}
+
+/**
+ * US-417: the security for /data/securities/<uuid>: the latest stored
+ * version by as-of, or undefined when no security has that UUID.
+ */
+export async function fetchSecurityDetail(
+  uuidStr: string,
+  apiKey?: string
+): Promise<securityData | undefined> {
+  const versions = await FetchSecurityByUuid(uuidStr, apiKey);
+  return versions.reduce<securityData | undefined>(
+    (latest, s) => (!latest || s.asOf >= latest.asOf ? s : latest),
+    undefined
+  );
 }
 
 /**
@@ -984,15 +912,22 @@ async function searchByIdentifier(
     new Identifier(identifierProto)
   );
 
+  const searchRequest = new QuerySecurityRequestProto();
+  stampOwn(searchRequest);
+  searchRequest.setAsOf(ZonedDateTime.now().toProto());
+  searchRequest.setSearchSecurityInput(filter.toProto());
+  return streamSearch(searchRequest, apiKey);
+}
+
+function streamSearch(
+  searchRequest: QuerySecurityRequestProto,
+  apiKey?: string
+): Promise<SecurityProto[]> {
   const conn = getServiceConnection(apiKey);
   const client = new SecurityClient(conn.url, conn.credentials, {
     interceptors: conn.interceptors,
     ...conn.clientOptions,
   });
-  const searchRequest = new QuerySecurityRequestProto();
-  stampOwn(searchRequest);
-  searchRequest.setAsOf(ZonedDateTime.now().toProto());
-  searchRequest.setSearchSecurityInput(filter.toProto());
 
   return new Promise<SecurityProto[]>((resolve, reject) => {
     const list: SecurityProto[] = [];

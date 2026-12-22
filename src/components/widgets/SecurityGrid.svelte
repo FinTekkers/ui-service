@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatAmount } from "$lib/formatUtils";
+  import { goto } from "$app/navigation";
   import {
     sortData,
     getSortIndicator,
@@ -14,9 +14,10 @@
     settlementCurrency: string;
     cusip: string; // deprecated alias kept for compatibility
     uuidHex?: string;
+    uuidStr?: string;
     issueDate: string;
     maturityDate: string;
-    outstandingAmount: string;
+    outstandingAmount?: string;
     issuerName: string;
     assetClass: string;
     // M5 / #260: numeric proto enum value (ProductTypeProto). Kept
@@ -24,7 +25,7 @@
     // below for display.
     productTypeEnum?: number;
     productType: string;
-    productClass?: string;
+    productClass: string;
     tenor?: string;
     couponRate?: string;
     couponType?: string;
@@ -49,22 +50,15 @@
   let sortField: keyof SecurityData | null = null;
   let sortDirection: SortDirection = "asc";
 
+  // US-417: the same generic columns for every product type. Type-specific
+  // fields (maturity, coupon, outstanding …) live on /data/securities/<uuid>.
   const columns: Array<{ label: string; key: keyof SecurityData }> = [
     { label: "Identifier", key: "identifier" },
-    { label: "ID Type", key: "identifierType" },
     { label: "Issuer Name", key: "issuerName" },
     { label: "Asset Class", key: "assetClass" },
     { label: "Product Type", key: "productType" },
     { label: "Product Class", key: "productClass" },
     { label: "Issue Date", key: "issueDate" },
-    { label: "Maturity Date", key: "maturityDate" },
-    { label: "Dated Date", key: "datedDate" },
-    { label: "Tenor", key: "tenor" },
-    { label: "Coupon Rate", key: "couponRate" },
-    { label: "Coupon Type", key: "couponType" },
-    { label: "Coupon Frequency", key: "couponFrequency" },
-    { label: "Face Value", key: "faceValue" },
-    { label: "Outstanding Amount", key: "outstandingAmount" },
     { label: "As Of", key: "asOf" },
   ];
 
@@ -80,12 +74,23 @@
     return getSortIndicator(sortField, fieldKey, sortDirection);
   }
 
+  // A missing value ("" or undefined) renders "-", never a default.
   function formatCellValue(row: SecurityData, key: keyof SecurityData): string {
     const value = row[key];
-    if (key === "faceValue" || key === "outstandingAmount") {
-      return value ? formatAmount(String(value)) : "-";
-    }
-    return value != null ? String(value) : "-";
+    return value != null && value !== "" ? String(value) : "-";
+  }
+
+  function detailHref(row: SecurityData): string | undefined {
+    return row.uuidStr ? `/data/securities/${row.uuidStr}` : undefined;
+  }
+
+  // US-417: a click anywhere on the row opens its page. Selecting text in
+  // a cell doesn't navigate; the Identifier link handles keyboard and
+  // middle-click, and Delete stops propagation.
+  function openRow(row: SecurityData) {
+    const href = detailHref(row);
+    if (!href || window.getSelection()?.toString()) return;
+    goto(href);
   }
 
   function handleDeleteClick(row: SecurityData) {
@@ -122,7 +127,11 @@
       </thead>
       <tbody>
         {#each sortedRows as row}
-          <tr class="table-row border-b border-slate-400">
+          <!-- The Identifier link is the keyboard path to the same page. -->
+          <tr
+            class="table-row border-b border-slate-400"
+            on:click={() => openRow(row)}
+          >
             <td class="table-cell px-4 py-2 action-col">
               <button
                 class="delete-btn"
@@ -134,7 +143,16 @@
             </td>
             {#each columns as column}
               <td class="table-cell px-4 py-2">
-                {formatCellValue(row, column.key)}
+                {#if column.key === "identifier" && detailHref(row)}
+                  <a
+                    class="row-link"
+                    href={detailHref(row)}
+                    on:click|stopPropagation
+                    >{formatCellValue(row, column.key)}</a
+                  >
+                {:else}
+                  {formatCellValue(row, column.key)}
+                {/if}
               </td>
             {/each}
           </tr>
@@ -178,6 +196,11 @@
       outline: 2px solid #3b82f6;
       outline-offset: -2px;
     }
+  }
+
+  .row-link {
+    color: inherit;
+    text-decoration: underline;
   }
 
   .action-col {

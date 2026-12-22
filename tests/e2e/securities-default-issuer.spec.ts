@@ -39,6 +39,26 @@ const ROUTE_TITLES: { url: string; expected: string }[] = [
 // the worker that ran the hook.
 test.describe.configure({ mode: "default" });
 
+// US-417: the grid's columns changed (ID Type is gone), so find the
+// Issuer column by its header text, as securities-product-type-leaf does,
+// never by a fixed position.
+async function issuerCells(page: Page): Promise<string[]> {
+  const labels = (await page.locator("thead th").allTextContents()).map((s) =>
+    s
+      .trim()
+      .replace(/[▲▼↕↑↓]\s*$/, "")
+      .trim()
+  );
+  const index = labels.indexOf("Issuer Name");
+  expect(index, "Issuer Name column present").toBeGreaterThanOrEqual(0);
+  // One evaluate reads every row; per-row locators would take minutes.
+  // nth-child is 1-indexed.
+  return page.$$eval(
+    `table tbody tr.table-row td:nth-child(${index + 1})`,
+    (cells) => cells.map((c) => (c.textContent ?? "").trim())
+  );
+}
+
 let ledgerContext: BrowserContext;
 let ledgerPage: Page;
 let ledgerStatus: number | undefined;
@@ -70,12 +90,7 @@ test.describe("/data/securities default issuer filter (#306)", () => {
     ).toBeDefined();
     expect(ledgerStatus!, "no 5xx — load() must not throw").toBeLessThan(500);
 
-    // Issuer column is index 3 in SecurityGrid (nth-child is 1-indexed).
-    // One evaluate reads every row; per-row locators would take minutes.
-    const issuers: string[] = await ledgerPage.$$eval(
-      "table tbody tr.table-row td:nth-child(4)",
-      (cells) => cells.map((c) => (c.textContent ?? "").trim())
-    );
+    const issuers = await issuerCells(ledgerPage);
     const distinct = new Set(issuers.filter(Boolean));
     expect(
       distinct.size,
@@ -112,11 +127,7 @@ test.describe("/data/securities default issuer filter (#306)", () => {
     // Same 50-row sample — assert every sampled issuer is exactly
     // 'US Government'. US-225: one evaluate reads the sample; 50
     // per-row locators took ~4 s.
-    const issuers: string[] = (
-      await page.$$eval("table tbody tr.table-row td:nth-child(4)", (cells) =>
-        cells.map((c) => (c.textContent ?? "").trim())
-      )
-    ).slice(0, 50);
+    const issuers = (await issuerCells(page)).slice(0, 50);
     const distinct = new Set(issuers.filter(Boolean));
     expect(
       [...distinct],

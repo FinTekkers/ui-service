@@ -3,9 +3,9 @@
  * the rows `FetchSecurity` returns. It used to sit behind a class
  * identity check against an imported TIPSBond, which is always false at
  * runtime (the class Security.create instantiates is a different copy),
- * so `baseCpi` was never set. Covers both mapping paths in security.ts:
- * `FetchSecurity` (the calculators page) and `FetchSecurityByUuid`
- * (`mapSecuritiesToData`).
+ * so `baseCpi` was never set. Covers both callers of the one mapper in
+ * security.ts, `securityDataOf` (US-417): `FetchSecurity` (the calculators
+ * page) and `FetchSecurityByUuid` (/data/securities/<uuid>).
  *
  * @vitest-environment node
  */
@@ -111,25 +111,6 @@ vi.mock(
   }
 );
 
-// FetchSecurityByUuid goes through the wrapper SecurityService; stub its
-// lookup so the returned rows run through mapSecuritiesToData.
-vi.mock(
-  "@fintekkers/ledger-models/node/wrappers/services/security-service/SecurityService",
-  async () => {
-    const Security = (
-      await import(
-        "@fintekkers/ledger-models/node/wrappers/models/security/security"
-      )
-    ).default;
-    return {
-      SecurityService: vi.fn().mockImplementation(() => ({
-        searchByUuid: async () =>
-          searchProtos().map((proto) => Security.create(proto)),
-      })),
-    };
-  }
-);
-
 // Reproduce the SSR build: a TIPSBond imported by app code is a
 // different class from the one Security.create instantiates inside the
 // wrapper, so any class identity check on it is false.
@@ -175,7 +156,7 @@ describe("US-232: baseCpi from tips_extension.base_cpi", () => {
     expect(byCusip(rows, NOTE_CUSIP).baseCpi).toBeUndefined();
   });
 
-  test("FetchSecurityByUuid (mapSecuritiesToData) sets baseCpi on the TIPS only", async () => {
+  test("FetchSecurityByUuid (securityDataOf) sets baseCpi on the TIPS only", async () => {
     const rows = await FetchSecurityByUuid(
       "00000000-0000-4000-8000-000000000000",
       "test-api-key"

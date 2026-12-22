@@ -160,45 +160,63 @@ describe("security-delete.ts — security delete wrapper", () => {
 // =============================================================================
 // 4. Delete buttons on entity pages
 // =============================================================================
+// US-417: the securities delete flow moved into SecurityDeleteFlow.svelte
+// and securityDeleteActions.ts, shared by /data/securities and
+// /data/securities/<uuid>.
 describe("Securities page — delete button and actions", () => {
   const pageSvelte = fs.readFileSync(
     path.resolve("src/routes/(authenticated)/data/securities/+page.svelte"),
     "utf-8"
   );
-  const pageServer = fs.readFileSync(
-    path.resolve("src/routes/(authenticated)/data/securities/+page.server.ts"),
+  const flowSvelte = fs.readFileSync(
+    path.resolve("src/components/widgets/SecurityDeleteFlow.svelte"),
     "utf-8"
   );
+  const actions = fs.readFileSync(
+    path.resolve("src/lib/server/securityDeleteActions.ts"),
+    "utf-8"
+  );
+  const routeServers = [
+    "src/routes/(authenticated)/data/securities/+page.server.ts",
+    "src/routes/(authenticated)/data/securities/[id=uuid]/+page.server.ts",
+  ].map((f) => fs.readFileSync(path.resolve(f), "utf-8"));
 
   test("page handles requestDelete event", () => {
     expect(pageSvelte).toContain("requestDelete");
+    expect(pageSvelte).toContain("SecurityDeleteFlow");
   });
 
-  test("page tracks deleteTarget state", () => {
-    expect(pageSvelte).toContain("deleteTarget");
+  test("flow tracks deleteTarget state", () => {
+    expect(flowSvelte).toContain("deleteTarget");
   });
 
-  test("page has delete loading state", () => {
-    expect(pageSvelte).toContain("deleteLoading");
+  test("flow has delete loading state", () => {
+    expect(flowSvelte).toContain("deleteLoading");
   });
 
-  test("page has dryRun result binding", () => {
-    expect(pageSvelte).toContain("dryRunResult");
+  test("flow has dryRun result binding", () => {
+    expect(flowSvelte).toContain("dryRunResult");
   });
 
-  test("page has delete confirmation modal", () => {
-    expect(pageSvelte).toContain("showModal");
-    expect(pageSvelte).toContain("confirmInput");
+  test("flow has delete confirmation modal", () => {
+    expect(flowSvelte).toContain("showModal");
+    expect(flowSvelte).toContain("confirmInput");
   });
 
-  test("server has dryRun action", () => {
-    expect(pageServer).toContain("dryRun:");
-    expect(pageServer).toContain("deleteSecurity(uuidHex, true)");
+  test("shared actions have dryRun", () => {
+    expect(actions).toContain("dryRun:");
+    expect(actions).toContain("deleteSecurity(uuidHex, true)");
   });
 
-  test("server has confirmDelete action", () => {
-    expect(pageServer).toContain("confirmDelete:");
-    expect(pageServer).toContain("deleteSecurity(uuidHex, false");
+  test("shared actions have confirmDelete", () => {
+    expect(actions).toContain("confirmDelete:");
+    expect(actions).toContain("deleteSecurity(uuidHex, false");
+  });
+
+  test("both securities routes export the shared actions", () => {
+    for (const server of routeServers) {
+      expect(server).toContain("export const actions = securityDeleteActions;");
+    }
   });
 });
 

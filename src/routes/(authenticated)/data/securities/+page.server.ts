@@ -1,7 +1,6 @@
-import { error } from "@sveltejs/kit";
+import { error, redirect } from "@sveltejs/kit";
 import {
   FetchSecurity,
-  FetchSecurityByUuid,
   IDENTIFIER_TYPE_NAMES,
   PRODUCT_TYPE_NAMES,
 } from "$lib/security";
@@ -9,7 +8,7 @@ import {
   INSTRUMENT_TYPE_NAMES,
   ASSET_CLASS_NAMES,
 } from "$lib/securityFilterTypes";
-import { deleteSecurity } from "$lib/security-delete";
+import { securityDeleteActions } from "$lib/server/securityDeleteActions";
 
 // #306: no default for issuerName either. Same reasoning as the
 // post-M5 (#260) drop of the 'Fixed Income' asset class default —
@@ -22,8 +21,12 @@ import { deleteSecurity } from "$lib/security-delete";
 /** @type {import('../../../../../.svelte-kit/types/src/routes').PageServerLoad} */
 export async function load({ locals, request }) {
   const searchParams = new URLSearchParams(request.url.split("?")[1]);
-  // Accept both 'identifier' (new) and 'cusip' (old) param names during migration
+  // US-417: an old ?uuid= link opens the security's own page.
   const uuid = searchParams.get("uuid");
+  if (uuid) {
+    throw redirect(308, `/data/securities/${encodeURIComponent(uuid)}`);
+  }
+  // Accept both 'identifier' (new) and 'cusip' (old) param names during migration
   const identifier =
     searchParams.get("identifier") ?? searchParams.get("cusip");
   const rawIdType = searchParams.get("identifierType");
@@ -76,19 +79,17 @@ export async function load({ locals, request }) {
       ? rawInstrumentType
       : undefined;
 
-  const security = uuid
-    ? await FetchSecurityByUuid(uuid, locals.user?.apiKey)
-    : await FetchSecurity(
-        assetClass,
-        issuerName || null,
-        identifier || undefined,
-        identifierType,
-        issueDate || undefined,
-        issueDateOperator,
-        locals.user?.apiKey,
-        productType,
-        instrumentType
-      );
+  const security = await FetchSecurity(
+    assetClass,
+    issuerName || null,
+    identifier || undefined,
+    identifierType,
+    issueDate || undefined,
+    issueDateOperator,
+    locals.user?.apiKey,
+    productType,
+    instrumentType
+  );
 
   return {
     security: security,
@@ -96,44 +97,4 @@ export async function load({ locals, request }) {
   };
 }
 
-export const actions = {
-  dryRun: async ({ request, locals }) => {
-    const formData = await request.formData();
-    const uuidHex = formData.get("uuidHex") as string;
-    if (!uuidHex)
-      return {
-        deleteResult: {
-          success: false,
-          totalCount: 0,
-          affectedEntities: [],
-          warnings: [],
-          error: "Missing UUID",
-        },
-      };
-    const result = await deleteSecurity(uuidHex, true);
-    return { deleteResult: result, uuidHex };
-  },
-
-  confirmDelete: async ({ request, locals }) => {
-    const formData = await request.formData();
-    const uuidHex = formData.get("uuidHex") as string;
-    const force = formData.get("force") === "true";
-    if (!uuidHex)
-      return {
-        deleteResult: {
-          success: false,
-          totalCount: 0,
-          affectedEntities: [],
-          warnings: [],
-          error: "Missing UUID",
-        },
-      };
-    const result = await deleteSecurity(
-      uuidHex,
-      false,
-      force,
-      locals.user?.apiKey
-    );
-    return { deleteResult: result };
-  },
-};
+export const actions = securityDeleteActions;
