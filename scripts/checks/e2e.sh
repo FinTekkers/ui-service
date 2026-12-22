@@ -143,6 +143,10 @@ REGRESSION_SPECS=(
 KNOWN_FAILING=()
 PHASE1_REPORT="$(mktemp -t e2e-phase1-report.XXXXXX.json)"
 PHASE2_REPORT="$(mktemp -t e2e-phase2-report.XXXXXX.json)"
+# US-436: each phase's skipped test ids (e2e-report.mjs), diffed against
+# main's list below.
+E2E_SKIPPED_FILE="$(mktemp -t e2e-skipped.XXXXXX.txt)"
+export E2E_SKIPPED_FILE
 LOG="$(mktemp -t e2e-server.XXXXXX.log)"
 # The chromium project's storageState (playwright.config.ts): a temp file
 # under the gitignored /playwright/.auth/, deleted on exit.
@@ -195,7 +199,7 @@ cleanup() {
     kill "$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
   done
-  rm -f "$PHASE1_REPORT" "$PHASE2_REPORT" "$LOG" "$TENANT_LOG" "$PROXY_OUT"
+  rm -f "$PHASE1_REPORT" "$PHASE2_REPORT" "$E2E_SKIPPED_FILE" "$LOG" "$TENANT_LOG" "$PROXY_OUT"
   # The session written below is gitignored but not prettier-clean, and it
   # holds the API key; never leave it behind.
   rm -f "$AUTH_STATE"
@@ -361,6 +365,13 @@ if ! node scripts/checks/tenant-proxy.mjs --check "$TENANT_LOG" \
   --require seed,server,e2e \
   --require-methods e2e:Portfolio/Search,Security/Search,Position/Search; then
   echo "e2e: FAIL a broker call was refused or not tenant test (see tenant-proxy above)" >&2
+  exit 1
+fi
+
+# US-436: no test is skipped here that main's run, which the checks run first
+# in this workspace, did not skip (metric 3). Prints both lists.
+if ! node scripts/checks/e2e-report.mjs --new-skips "$E2E_SKIPPED_FILE"; then
+  echo "e2e: FAIL a test skipped here is not skipped on main (see above)" >&2
   exit 1
 fi
 
