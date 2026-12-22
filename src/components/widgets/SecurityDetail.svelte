@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
   import { formatAmount } from "$lib/formatUtils";
+  import { CORPORATE_ACTION_TYPES } from "$lib/securityExtras";
 
   type SecurityData = {
     identifier: string;
@@ -41,10 +42,10 @@
   const PRODUCT_TYPE_BADGE_CLASSES: Record<string, string> = {
     CURRENCY: "badge-cash",
     MONEY_MARKET_FUND: "badge-cash",
-    COMMON_STOCK: "badge-equity",
-    PREFERRED_STOCK: "badge-equity",
-    ADR: "badge-equity",
-    ETF: "badge-equity",
+    // US-418: the equity leaves are the ones with dividends and splits.
+    ...Object.fromEntries(
+      CORPORATE_ACTION_TYPES.map((t) => [t, "badge-equity"])
+    ),
     TREASURY_NOTE: "badge-bond",
     TREASURY_BOND: "badge-bond",
     TBILL: "badge-bond",

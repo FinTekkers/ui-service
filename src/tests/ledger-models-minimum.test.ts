@@ -1,8 +1,10 @@
 /**
- * US-421: the minimum is raised to 1.1.127, the LM-636 release (first where
+ * US-424 and US-421: the minimum is raised to 1.1.127, the LM-636 release
+ * (first with the ValuationService wrapper and SecurityService(apiKey), which
+ * the /free/corporate-bond/crwv-2030 TypeScript sample calls, and first where
  * SecurityMetricService takes an apiKey and its default gRPC fetcher sends
- * it as x-api-key), which the /free/etf samples construct their service
- * with.
+ * it as x-api-key, which the /free/etf samples construct their service
+ * with).
  * US-417 had raised it to 1.1.126, the LM-634 release (first where
  * Security.getProductClass() returns the product class instead of throwing;
  * 1.1.124, LM-633, first read an equity's issue date from

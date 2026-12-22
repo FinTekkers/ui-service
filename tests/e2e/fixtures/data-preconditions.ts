@@ -14,6 +14,7 @@ import {
   BROKER_URL,
   apiKeyFromStorageState,
   ledgerHasTransactions as grpcLedgerHasTransactions,
+  ledgerHasSplit as grpcLedgerHasSplit,
   ledgerLookthrough as grpcLedgerLookthrough,
   priceServiceHasCloses,
 } from "../../../src/tests/probe-cleanup";
@@ -65,4 +66,24 @@ export function priceServiceHasAaplCloses(
   brokerUrl: string = BROKER_URL
 ): Promise<boolean> {
   return priceServiceHasCloses("AAPL", brokerUrl, apiKey);
+}
+
+/**
+ * US-418: does the ledger hold `ticker`'s `to`-for-`from` split on
+ * `exDate`? Asked through the broker with the run's session key, every
+ * page of SearchCorporateActions. Throws on a broker error.
+ */
+export function ledgerHasSplit(
+  ticker: string,
+  exDate: string,
+  ratio: { from: number; to: number },
+  brokerUrl: string = BROKER_URL
+): Promise<boolean> {
+  return grpcLedgerHasSplit(
+    ticker,
+    exDate,
+    ratio,
+    brokerUrl,
+    apiKeyFromStorageState(STORAGE_STATE_PATH)
+  );
 }

@@ -2,6 +2,7 @@
   import { goto } from "$app/navigation";
   import SecurityDetail from "../../../../../components/widgets/SecurityDetail.svelte";
   import SecurityDeleteFlow from "../../../../../components/widgets/SecurityDeleteFlow.svelte";
+  import SecurityExtrasSections from "../../../../../components/widgets/SecurityExtrasSections.svelte";
 
   export let data: import("./$types").PageData;
   export let form: import("./$types").ActionData;
@@ -22,6 +23,7 @@
     security={data.security}
     on:requestDelete={(e) => deleteFlow.request(e.detail)}
   />
+  <SecurityExtrasSections extras={data.extras} />
 {:else}
   <div class="unavailable" role="alert">
     <p class="unavailable-banner">Could not load this security.</p>

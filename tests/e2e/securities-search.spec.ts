@@ -11,8 +11,26 @@
  *   2. The pre-existing URL shape (?identifier=...&identifierType=CUSIP)
  *      keeps rendering the old default scope (Fixed Income / US Government)
  *      so existing bookmarks don't regress.
+ *   3. US-418: the AAPL ticker search, the path a user takes, shows the
+ *      dividends and splits and price-history sections under the detail,
+ *      and the stored 2020-08-31 4-for-1 split, across a reload.
  */
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import { ledgerHasSplit } from "./fixtures/data-preconditions";
+
+const AAPL_SEARCH =
+  "/data/securities?identifier=AAPL&identifierType=EXCH_TICKER&issuerName=";
+
+async function expectAaplSections(page: Page) {
+  await expect(
+    page.getByRole("heading", { name: "Dividends and splits" })
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Corporate actions unavailable")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Price history" })
+  ).toBeVisible();
+  await expect(page.getByText("Price history unavailable")).toHaveCount(0);
+}
 
 test.describe("/data/securities filter extension", () => {
   test("search by EXCH_TICKER returns AAPL", async ({ page }) => {
@@ -302,5 +320,37 @@ test.describe("/data/securities filter extension", () => {
         "MORE_THAN",
       ])
     );
+  });
+
+  test("US-418: AAPL ticker search shows dividends and splits and price history", async ({
+    page,
+  }) => {
+    await page.goto(AAPL_SEARCH);
+    await expectAaplSections(page);
+    await page.reload();
+    await expectAaplSections(page);
+  });
+
+  test("US-418: AAPL ticker search lists the 2020-08-31 4-for-1 split", async ({
+    page,
+  }) => {
+    // Data precondition (US-225 pattern), asked of the ledger, never the
+    // page: a missing row with the split stored still fails.
+    test.skip(
+      !(await ledgerHasSplit("AAPL", "2020-08-31", { from: 1, to: 4 })),
+      "US-418 data gap: the ledger holds no AAPL 2020-08-31 4-for-1 split"
+    );
+    for (const load of [() => page.goto(AAPL_SEARCH), () => page.reload()]) {
+      await load();
+      const row = page
+        .getByRole("table", { name: "Splits" })
+        .getByRole("row")
+        .filter({ hasText: "2020-08-31" });
+      await expect(row).toBeVisible({ timeout: 30_000 });
+      await expect(row).toContainText("4-for-1");
+      await expect(page.getByText("Corporate actions unavailable")).toHaveCount(
+        0
+      );
+    }
   });
 });
