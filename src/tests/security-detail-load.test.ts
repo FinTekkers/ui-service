@@ -33,7 +33,12 @@ describe("US-417: /data/securities/<uuid> load", () => {
     const security = { identifier: "91282CJL6" };
     lookup.impl = async () => security;
     lookup.calls = [];
-    await expect(load(event())).resolves.toEqual({ security, user });
+    // US-418: no uuidStr here, so securityExtras makes no calls.
+    await expect(load(event())).resolves.toEqual({
+      security,
+      user,
+      extras: {},
+    });
     expect(lookup.calls).toEqual([[ID, "key"]]);
   });
 
@@ -50,6 +55,10 @@ describe("US-417: /data/securities/<uuid> load", () => {
     lookup.impl = async () => {
       throw new Error("UNAVAILABLE");
     };
-    await expect(load(event())).resolves.toEqual({ security: null, user });
+    await expect(load(event())).resolves.toEqual({
+      security: null,
+      user,
+      extras: {},
+    });
   });
 });

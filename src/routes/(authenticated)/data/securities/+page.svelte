@@ -3,6 +3,7 @@
   import SecurityDetail from "../../../../components/widgets/SecurityDetail.svelte";
   import SecuritySelect from "../../../../components/widgets/SecuritySelect.svelte";
   import SecurityDeleteFlow from "../../../../components/widgets/SecurityDeleteFlow.svelte";
+  import SecurityExtrasSections from "../../../../components/widgets/SecurityExtrasSections.svelte";
 
   export let data: import("./$types").PageData;
   export let form: import("./$types").ActionData;
@@ -23,6 +24,7 @@
     security={data.security[0]}
     on:requestDelete={(e) => deleteFlow.request(e.detail)}
   />
+  <SecurityExtrasSections extras={data.extras} />
 {:else}
   <Security
     rows={Array.isArray(data.security) ? data.security : [data.security]}
