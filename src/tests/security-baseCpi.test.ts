@@ -96,6 +96,12 @@ vi.mock(
     const { EventEmitter } = await import("events");
     return {
       SecurityClient: vi.fn().mockImplementation(() => ({
+        getByIds: (_request: unknown, callback: any) =>
+          setTimeout(
+            () =>
+              callback(null, { getSecurityResponseList: () => searchProtos() }),
+            0
+          ),
         search: () => {
           const stream = new EventEmitter();
           setTimeout(() => {

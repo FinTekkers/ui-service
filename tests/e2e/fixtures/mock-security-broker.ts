@@ -5,8 +5,9 @@
  *
  *   GetFieldValues  the fixtures' distinct issuer names (the no-filter
  *                   landing fans out one search per issuer)
- *   Search          by uuid list (/data/securities/<uuid>) or by the
- *                   SECURITY_ISSUER_NAME filter; otherwise every fixture
+ *   GetByIds        by uuid list (/data/securities/<uuid>, US-419)
+ *   Search          by uuid list or by the SECURITY_ISSUER_NAME filter;
+ *                   otherwise every fixture
  *   Delete          never deletes anything; counts the calls and fails
  *
  * Every other RPC is UNIMPLEMENTED. ledger-models and grpc-js are CommonJS,
@@ -120,6 +121,19 @@ export async function startMockSecurityBroker(
         )
       );
       call.end();
+    },
+    getByIds(call: any, callback: any) {
+      const uuids: string[] = call.request
+        .getUuidsList()
+        .map((u: any) => UUID.fromU8Array(u.getRawUuid_asU8()).toString());
+      callback(
+        null,
+        new QuerySecurityResponseProto().setSecurityResponseList(
+          fixtures
+            .filter((f) => uuids.includes(f.uuid))
+            .map((f) => buildUs417Proto(f, LEDGER_MODELS))
+        )
+      );
     },
     getFieldValues(_call: any, callback: any) {
       const values = issuers.map((issuer) => {
