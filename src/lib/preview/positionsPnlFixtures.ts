@@ -55,6 +55,7 @@ import {
   priceOfPosition,
   priceProtoOf,
   unpacked,
+  type PriceReader,
 } from "$lib/positionPrice";
 
 const { QueryPositionResponseProto } = query_position_response_pkg;
@@ -69,6 +70,11 @@ const { Any } = any_pkg;
 const { Timestamp } = timestamp_pkg;
 
 export const AS_OF = "2026-10-15";
+
+// Fixture prices carry `price` only, so the preview reads that field. The
+// browser bundle cannot load ledger-models' marketPriceDecimal (see
+// $lib/positionPrice); /data/positions passes that reader instead.
+const fixturePrice: PriceReader = (p) => p.getPrice();
 
 export type PreviewViewName = "TAX_LOT" | "TRANSACTION";
 
@@ -459,7 +465,7 @@ export function toPreviewRows(
     const priceDate = isoDateOf(price?.getAsOf());
     const row = {
       rowId: `${prefix}-${index}`,
-      price: priceOfPosition(proto),
+      price: priceOfPosition(proto, fixturePrice),
       asOf,
       // ISO dates compare in date order as strings.
       priceStale: !!priceDate && !!asOf && priceDate < asOf,

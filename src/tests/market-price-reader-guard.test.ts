@@ -24,12 +24,17 @@ const ALLOWED: Record<string, string> = {
   // Runs in the /preview/positions-pnl browser bundle, and ledger-models'
   // Price wrapper (marketPriceDecimal) imports Security and its gRPC
   // client, which cannot load in a browser (500 on that page).
-  "src/lib/positionPrice.ts":
-    "the price a valuation used, echoed from the position; browser bundle",
+  "src/lib/preview/positionsPnlFixtures.ts":
+    "design-preview fixtures that set `price` only; browser bundle",
 };
 
 /** The readers US-413 routed through marketPriceDecimal. */
-const MARKET_READERS = ["src/lib/curvePrices.ts", "src/lib/server/closes.ts"];
+const MARKET_READERS = [
+  "src/lib/curvePrices.ts",
+  "src/lib/server/closes.ts",
+  // Passes marketPriceDecimal to $lib/positionPrice's formatPrice.
+  "src/lib/positions.ts",
+];
 
 function walk(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -67,10 +72,11 @@ describe("market prices are read only through marketPriceDecimal", () => {
     }
   });
 
-  test("the market-price readers call marketPriceDecimal", () => {
+  test("the market-price readers use marketPriceDecimal", () => {
     for (const file of MARKET_READERS) {
+      // A call, or the reader passed as an argument; not just the import.
       expect(fs.readFileSync(file, "utf8"), file).toMatch(
-        /\bmarketPriceDecimal\s*\(/
+        /\bmarketPriceDecimal\s*[(),]/
       );
     }
   });

@@ -2,7 +2,9 @@
  * US-405: the price a position's values used, read from its PRICE field (a
  * packed PriceProto). Shared by /data/positions (elementsToReturn in
  * $lib/positions) and the /preview/positions-pnl fixtures, so the two show
- * it the same way. gRPC-free, so the preview bundle can import it.
+ * it the same way. gRPC-free, so the preview bundle can import it: the
+ * caller passes the price reader, since ledger-models' Price wrapper
+ * (marketPriceDecimal) opens a gRPC client and cannot load in a browser.
  */
 import price_source_pkg from "@fintekkers/ledger-models/node/fintekkers/models/price/price_source_pb.js";
 import price_pkg from "@fintekkers/ledger-models/node/fintekkers/models/price/price_pb.js";
@@ -12,6 +14,7 @@ import type { PositionProto } from "@fintekkers/ledger-models/node/fintekkers/mo
 import type { FieldMapEntry } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_util_pb";
 import type { LocalTimestampProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_timestamp_pb";
 import type { PriceProto as PriceProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/price/price_pb";
+import type { DecimalValueProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/decimal_value_pb";
 import { fromDecimalProto } from "$lib/decimal";
 
 const { PriceSourceProto } = price_source_pkg;
@@ -52,9 +55,17 @@ function nameOf(enumObject: object, value: number): string {
   return String(value);
 }
 
+/** Reads a price's value: marketPriceDecimal on the server (US-413). */
+export type PriceReader = (
+  price: PriceProtoType
+) => DecimalValueProto | undefined;
+
 /** `101.25 · 2026-10-15 · MARKET`, or null when there is no price. */
-export function formatPrice(price: PriceProtoType | undefined): string | null {
-  const value = fromDecimalProto(price?.getPrice());
+export function formatPrice(
+  price: PriceProtoType | undefined,
+  readPrice: PriceReader
+): string | null {
+  const value = price ? fromDecimalProto(readPrice(price)) : null;
   const date = isoDateOf(price?.getAsOf());
   if (!price || !value || !date) return null;
   return `${value} · ${date} · ${nameOf(
@@ -75,6 +86,9 @@ export function priceProtoOf(
 }
 
 /** The price a position used, as formatPrice shows it, or null. */
-export function priceOfPosition(position: PositionProto): string | null {
-  return formatPrice(priceProtoOf(position));
+export function priceOfPosition(
+  position: PositionProto,
+  readPrice: PriceReader
+): string | null {
+  return formatPrice(priceProtoOf(position), readPrice);
 }
