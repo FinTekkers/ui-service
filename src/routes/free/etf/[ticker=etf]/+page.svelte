@@ -285,6 +285,15 @@
     flex-direction: column;
     gap: 16px;
   }
+  /* On a phone, nothing on this page may reach past the viewport, so the
+     samples' long lines wrap (line breaks and text kept) instead of
+     scrolling inside the card. */
+  @media (max-width: 600px) {
+    .code-section .code-cards :global(pre) {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
   .stale {
     padding: 10px 12px;
     border-left: 4px solid #e8a33d;
