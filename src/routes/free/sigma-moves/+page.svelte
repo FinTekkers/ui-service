@@ -15,6 +15,7 @@
   import SigmaPanel from "../../../components/free/sigma/SigmaPanel.svelte";
   import ChopPanel from "../../../components/free/sigma/ChopPanel.svelte";
   import BasisToggle from "../../../components/free/BasisToggle.svelte";
+  import FreeCodeCard from "../../../components/free/FreeCodeCard.svelte";
   import type { ChopSection } from "$lib/free/chop";
   import {
     DEFAULT_BASIS,
@@ -27,6 +28,7 @@
     DEFAULT_METHOD,
     DEFAULT_RANGE,
     SIGMA_BAND,
+    SIGMA_CODE_NOTE,
     SIGMA_COMPARES,
     SIGMA_FORMULA,
     SIGMA_FORMULA_EWMA,
@@ -47,6 +49,8 @@
     type SigmaPoint,
     type SigmaRange,
   } from "$lib/free/sigma";
+  import pySample from "$lib/free/samples/sigma-moves.py?raw";
+  import tsSample from "$lib/free/samples/sigma-moves.ts?raw";
 
   // US-367: the chop panel's sections; the route's load always sets them.
   export let data: SigmaPageData & { chop?: ByBasis<ChopSection> };
@@ -165,6 +169,37 @@
   </div>
 </section>
 
+<!-- 4. US-422: Code -->
+<section aria-labelledby="sigma-code-title" class="code-section">
+  <div class="code-intro">
+    <p class="eyebrow-code">Use it in code</p>
+    <h2 id="sigma-code-title">Pull SPY and TQQQ from the API</h2>
+    <p>
+      This page searches each ticker, then makes one
+      <code>Security.GetPriceSeries</code> call for it. The samples make the
+      same calls and return the points. Put your key in
+      <code>$FINTEKKERS_API_KEY</code>.
+    </p>
+    <a href="https://github.com/FinTekkers/ledger-models"
+      >See the ledger-models docs</a
+    >
+  </div>
+  <div class="code-cards">
+    <FreeCodeCard
+      title="Ticker search and price series"
+      lang="TypeScript"
+      source={tsSample}
+      note={SIGMA_CODE_NOTE}
+    />
+    <FreeCodeCard
+      title="Ticker search and price series"
+      lang="Python"
+      source={pySample}
+      note={SIGMA_CODE_NOTE}
+    />
+  </div>
+</section>
+
 <style>
   .card {
     background: #ffffff;
@@ -265,5 +300,61 @@
     line-height: 1.6;
     color: var(--muted);
     overflow-wrap: anywhere;
+  }
+
+  .code-section {
+    background: var(--ink);
+    color: #e6eaf0;
+    border-radius: 12px;
+    padding: clamp(24px, 4vw, 40px);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 32px;
+  }
+  .code-intro {
+    flex: 1 1 280px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .code-intro .eyebrow-code {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #8fb8ff;
+  }
+  .code-intro h2 {
+    margin: 0;
+    font-weight: 700;
+    font-size: clamp(24px, 2.6vw, 30px);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+  }
+  .code-intro p {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.6;
+    color: #c3ccd8;
+  }
+  .code-intro code {
+    font-family: var(--mono);
+    font-size: 14px;
+    color: #ffffff;
+  }
+  .code-intro a {
+    color: #8fb8ff;
+    font-weight: 600;
+  }
+  .code-cards {
+    flex: 2 1 480px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
   }
 </style>

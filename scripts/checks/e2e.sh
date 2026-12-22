@@ -95,6 +95,9 @@ REGRESSION_SPECS=(
   # US-417: grid rows open /data/securities/<uuid>, ?uuid= redirects there,
   # Delete doesn't navigate. Its own mock broker and server, never 8085.
   tests/e2e/securities-detail-page.spec.ts
+  # US-419: a Treasury note's page shows its cashflow schedule from the host
+  # broker (valuation at its latest stored price); skips with no stored price.
+  tests/e2e/securities-cashflows.spec.ts
   tests/e2e/transactions-*.spec.ts
   tests/e2e/portfolio*.spec.ts
   tests/e2e/curves-*.spec.ts

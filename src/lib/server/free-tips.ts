@@ -48,6 +48,7 @@ import {
   createPriceSearch,
   readAllPrices,
 } from "$lib/server/closes";
+import { latestBy } from "$lib/server/latest-price";
 import { RunTipsMeasures, type CashflowEntry } from "$lib/valuation";
 import {
   UNAVAILABLE,
@@ -336,12 +337,11 @@ export async function fetchLatestRealCleanPrice(
     .toISOString()
     .slice(0, 10);
 
-  let latest: { value: string; date: string; at: number } | null = null;
-  for (const price of prices) {
-    if (price.date < start || price.date > end) continue;
-    if (!latest || price.at > latest.at) latest = price;
-  }
-  return latest && { value: latest.value, date: latest.date };
+  const latest = latestBy(
+    prices.filter((price) => price.date >= start && price.date <= end),
+    (price) => price.at
+  );
+  return latest ? { value: latest.value, date: latest.date } : null;
 }
 
 function priceView(price: { value: string; date: string }): TipsPriceView {

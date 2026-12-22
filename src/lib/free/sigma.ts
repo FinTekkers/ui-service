@@ -243,6 +243,10 @@ export const SIGMA_FORMULA_EWMA = `σ move = today's daily return ÷ an exponent
 export const SIGMA_SOURCE_EWMA =
   "Source: J.P. Morgan/Reuters, RiskMetrics Technical Document, 4th ed., 1996.";
 
+/** US-422: what the page computes, under both code samples. */
+export const SIGMA_CODE_NOTE =
+  "The page turns each fund's daily returns into moves measured in standard deviations, and counts SPY's choppy weeks. The samples make the same calls and stop at the points.";
+
 /** The narrative's "each day's return is divided by …", per method. */
 export const SIGMA_INTRO: Record<SigmaMethod, string> = {
   ewma: "an exponentially weighted volatility of its earlier daily returns, which weights recent days more",

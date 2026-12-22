@@ -212,8 +212,23 @@ const FRN_VALUATION_MEASURES = [
   MEASURE_PRESENT_VALUE_CASHFLOWS,
 ];
 
-function parseCashflows(response: any): CashflowEntry[] {
-  const cashflows: CashflowEntry[] = [];
+/**
+ * US-419: one CashflowProto as the service sent it. An absent amount stays
+ * absent (an unset decimal reads as ""), never "0". `coupon` is
+ * coupon_rate's presence: set on a coupon row, unset on a principal row
+ * (LM-489).
+ */
+export interface CashflowRow {
+  date: string;
+  coupon: boolean;
+  fvAmount?: string;
+  pvAmount?: string;
+  couponRate?: string;
+  indexRatio?: string;
+}
+
+function cashflowRowsOf(response: any): CashflowRow[] {
+  const rows: CashflowRow[] = [];
   const cfList = response.getCashflowsList?.() ?? [];
   for (const cf of cfList) {
     const d = cf.getCashflowDate?.();
@@ -222,19 +237,31 @@ function parseCashflows(response: any): CashflowEntry[] {
       2,
       "0"
     )}-${String(d.getDay()).padStart(2, "0")}`;
-    const fvAmount = fromDecimalProto(cf.getFvAmount()) ?? "0";
-    const pvAmount = fromDecimalProto(cf.getPvAmount()) ?? "0";
+    const fvAmount = fromDecimalProto(cf.getFvAmount());
+    const pvAmount = fromDecimalProto(cf.getPvAmount());
     const couponRate = fromDecimalProto(cf.getCouponRate?.());
     const indexRatio = fromDecimalProto(cf.getIndexRatio?.());
-    cashflows.push({
+    rows.push({
       date,
-      fvAmount,
-      pvAmount,
+      coupon: couponRate != null,
+      ...(fvAmount != null ? { fvAmount } : {}),
+      ...(pvAmount != null ? { pvAmount } : {}),
       ...(couponRate != null ? { couponRate } : {}),
       ...(indexRatio ? { indexRatio } : {}),
     });
   }
-  return cashflows;
+  return rows;
+}
+
+/** The calculators' cashflows: an unset amount reads as "0", as before. */
+function parseCashflows(response: any): CashflowEntry[] {
+  return cashflowRowsOf(response).map((row) => ({
+    date: row.date,
+    fvAmount: row.fvAmount ?? "0",
+    pvAmount: row.pvAmount ?? "0",
+    ...(row.couponRate != null ? { couponRate: row.couponRate } : {}),
+    ...(row.indexRatio ? { indexRatio: row.indexRatio } : {}),
+  }));
 }
 
 function frequency(
@@ -385,7 +412,7 @@ function mapValuationError(
 
 /** A gRPC error as "<STATUS>: <details>", e.g. "INVALID_ARGUMENT: ...";
  * any other error's message as it is. */
-function serviceErrorText(error: any): string {
+export function serviceErrorText(error: any): string {
   const message = error?.details ?? error?.message ?? "Valuation failed";
   const code = typeof error?.code === "number" ? grpc.status[error.code] : null;
   return code && !message.startsWith(`${code}:`)
@@ -677,6 +704,112 @@ export async function RunCorporateBondMeasures(
     values,
     cashflows: parseCashflows(response),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Cashflow schedule (US-419)
+// ---------------------------------------------------------------------------
+
+/** A stored price as read: its value, never rounded, and its UTC date. */
+export interface StoredPrice {
+  value: string;
+  date: string;
+}
+
+/**
+ * One schedule table row: a date, the fv_amount of its coupon row and of
+ * its principal row, each exactly as returned. Either is absent when the
+ * service sent no such row or no amount; nothing is added or split here.
+ */
+export interface ScheduleRow {
+  date: string;
+  coupon?: string;
+  principal?: string;
+}
+
+/** The security page's Cashflows card. */
+export type CashflowSchedule =
+  /** Equity, cash or an unmapped product: no card, no valuation call. */
+  | { state: "not-applicable" }
+  /** No stored price, or the newest has no value: no valuation call. */
+  | { state: "no-price" }
+  /** "not-computed": the arm's catalog list lacks PRESENT_VALUE_CASHFLOWS,
+   * so no call was sent. "none-returned": the call gave no cashflows. */
+  | {
+      state: "unavailable";
+      reason: "not-computed" | "none-returned";
+      price?: StoredPrice;
+    }
+  | { state: "error"; message: string }
+  | { state: "rows"; price: StoredPrice; rows: ScheduleRow[] };
+
+/** Arms that have no cashflow schedule at all. */
+const NO_SCHEDULE_ARMS = ["equity", "cash"];
+
+/**
+ * Whether the security's page shows a cashflow schedule: "none" for an
+ * equity, cash or unmapped product; "computed" when ledger-models' measure
+ * list for its arm has PRESENT_VALUE_CASHFLOWS; "not-computed" otherwise.
+ * Product types are never named here, so an arm that gains the measure in
+ * a ledger-models release is "computed" with no change.
+ */
+export function cashflowScheduleSupport(
+  security: SecurityProto
+): "none" | "not-computed" | "computed" {
+  let arm: string;
+  try {
+    arm = armFor(security);
+  } catch {
+    return "none";
+  }
+  if (NO_SCHEDULE_ARMS.includes(arm)) return "none";
+  const supported: number[] = measuresForArm(arm);
+  return supported.includes(MEASURE_PRESENT_VALUE_CASHFLOWS)
+    ? "computed"
+    : "not-computed";
+}
+
+/**
+ * The security's cashflows at `price`, the stored price exactly as read,
+ * through priceSecurity with PRESENT_VALUE_CASHFLOWS only. Its face is sent
+ * as DIRECTED_QUANTITY, as RunBondValuation does; with no face, no position
+ * is sent. Rejects on any failure.
+ */
+export async function RunCashflowSchedule(
+  security: SecurityProto,
+  price: string,
+  apiKey?: string
+): Promise<CashflowRow[]> {
+  const face = fromDecimalProto(security.getBondDetails()?.getFaceValue());
+  const response = await priceSecurity(
+    security,
+    price,
+    [MEASURE_PRESENT_VALUE_CASHFLOWS],
+    apiKey,
+    face ? { position: directedQuantityInput(face) } : {}
+  );
+  return cashflowRowsOf(response);
+}
+
+/**
+ * The table rows for `rows`, one per date in the service's order. A row
+ * with coupon_rate set fills its date's coupon, one without fills the
+ * principal (LM-489). A second row for a filled cell starts a new table
+ * row on the same date, so amounts are never summed.
+ */
+export function scheduleRowsOf(rows: CashflowRow[]): ScheduleRow[] {
+  const out: { row: ScheduleRow; filled: Set<"coupon" | "principal"> }[] = [];
+  for (const cf of rows) {
+    const cell = cf.coupon ? "coupon" : "principal";
+    let slot = out.find((o) => o.row.date === cf.date && !o.filled.has(cell));
+    if (!slot) {
+      slot = { row: { date: cf.date }, filled: new Set() };
+      out.push(slot);
+    }
+    slot.filled.add(cell);
+    if (cf.fvAmount) slot.row[cell] = cf.fvAmount;
+  }
+  return out.map((o) => o.row);
 }
 
 /**

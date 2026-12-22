@@ -575,12 +575,14 @@ export async function ledgerHasTransactions(
  * exchange ticker? Same two calls as the homepage chart
  * (src/lib/server/homepage-chart.ts, US-250): one security search by
  * EXCH_TICKER, then one price search by SECURITY_ID. False when the ticker
- * is unknown or has no prices.
+ * is unknown or has no prices. US-419: `identifierType` "CUSIP" asks the
+ * same for a CUSIP.
  */
 export async function priceServiceHasCloses(
   ticker: string,
   brokerUrl: string = BROKER_URL,
-  apiKey?: string
+  apiKey?: string,
+  identifierType: "EXCH_TICKER" | "CUSIP" = "EXCH_TICKER"
 ): Promise<boolean> {
   const mods = await ledgerModules();
   const securityGrpc: AnyModule = await import(
@@ -613,7 +615,7 @@ export async function priceServiceHasCloses(
     mods.FieldProto.IDENTIFIER,
     new (pick(identifierMod, "Identifier"))(
       new (pick(identifierProtoMod, "IdentifierProto"))()
-        .setIdentifierType(IdentifierTypeProto.EXCH_TICKER)
+        .setIdentifierType(IdentifierTypeProto[identifierType])
         .setIdentifierValue(ticker)
     )
   );

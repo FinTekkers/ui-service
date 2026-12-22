@@ -311,6 +311,10 @@ export function summaryLine(points: ReturnPoint[], label: string): string {
   )}, ${SPY_TICKER} ${returnLabel(last.spy)}.`;
 }
 
+/** US-422: what the page computes, under both code samples. */
+export const BTC_VS_SPY_CODE_NOTE =
+  "The page lines BTCUSD and SPY up on the dates both have, then grows $10,000 in each over the range you pick. The samples make the same calls and stop at the points.";
+
 /** The Method card, one paragraph per entry, for the basis shown. */
 export function btcVsSpyMethod(b: PriceBasis): readonly string[] {
   return [

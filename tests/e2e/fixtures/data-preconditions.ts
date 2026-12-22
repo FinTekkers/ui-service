@@ -69,6 +69,23 @@ export function priceServiceHasAaplCloses(
 }
 
 /**
+ * US-419: does the price service hold a stored price for the security with
+ * this CUSIP? Asked with the session's key, as the security page reads it.
+ * A broker error throws, so an outage fails the test rather than skipping.
+ */
+export function priceServiceHasCusipPrices(
+  cusip: string,
+  brokerUrl: string = BROKER_URL
+): Promise<boolean> {
+  return priceServiceHasCloses(
+    cusip,
+    brokerUrl,
+    apiKeyFromStorageState(STORAGE_STATE_PATH),
+    "CUSIP"
+  );
+}
+
+/**
  * US-418: does the ledger hold `ticker`'s `to`-for-`from` split on
  * `exDate`? Asked through the broker with the run's session key, every
  * page of SearchCorporateActions. Throws on a broker error.
