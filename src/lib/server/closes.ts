@@ -130,13 +130,17 @@ function priceKey(p: PriceProto): string {
  *
  * US-373: with `floor`, step 1 reads [floor, upper] instead, no window
  * starts before `floor`, and the read stops once a window reaches it.
+ *
+ * US-458: with `priceKinds` (PriceKindProto values), every request asks
+ * for those kinds only. An empty list sends exactly the requests as before.
  */
 export async function readAllPrices(
   search: PriceSearch,
   filter: PositionFilterProto,
   now: Date,
   maxRows = MAX_SEARCH_RESULTS,
-  floor?: Date
+  floor?: Date,
+  priceKinds: readonly number[] = []
 ): Promise<PriceProto[]> {
   const rows = new Map<string, PriceProto>();
   let requests = 0;
@@ -155,6 +159,7 @@ export async function readAllPrices(
     request.setAsOf(timestampAt(upperS));
     request.setSearchPriceInput(filter);
     request.setLimit(maxRows);
+    if (priceKinds.length) request.setPriceKindsList([...priceKinds]);
     if (lowerS !== undefined) {
       const range = new DateRangeProto();
       stampOwn(range);

@@ -187,6 +187,44 @@ describe("readAllPrices", () => {
     }
   });
 
+  test("US-458: priceKinds sets price_kinds on every request", async () => {
+    const rows = dailyRows("2010-01-04", 2_500);
+    const fake = fakeSearch(rows);
+    const kinds: number[][] = [];
+    const recorded: PriceSearch = (request) => {
+      kinds.push(request.getPriceKindsList());
+      return fake.search(request);
+    };
+
+    await readAllPrices(recorded, FILTER, NOW, 1_000, undefined, [3]);
+
+    expect(kinds.length).toBeGreaterThan(1);
+    for (const k of kinds) expect(k).toEqual([3]);
+  });
+
+  test("US-458: no priceKinds, or an empty list, sends byte-identical requests as before", async () => {
+    const rows = dailyRows("2010-01-04", 2_500);
+    const floor = new Date("2012-01-02T00:00:00Z");
+    const bytes = async (...extra: [Date?, number[]?]) => {
+      const sent: string[] = [];
+      const fake = fakeSearch(rows);
+      await readAllPrices(
+        (request) => {
+          sent.push(Buffer.from(request.serializeBinary()).toString("hex"));
+          expect(request.getPriceKindsList()).toEqual([]);
+          return fake.search(request);
+        },
+        FILTER,
+        NOW,
+        1_000,
+        ...extra
+      );
+      return sent;
+    };
+    expect(await bytes(undefined, [])).toEqual(await bytes());
+    expect(await bytes(floor, [])).toEqual(await bytes(floor));
+  });
+
   test("more rows on one timestamp than a request can hold rejects", async () => {
     const at = Date.parse("2026-11-24T20:00:00Z") / 1000;
     const rows = Array.from({ length: 30 }, (_, i) => row(at, "1", i + 1));

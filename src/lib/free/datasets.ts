@@ -12,6 +12,7 @@ export interface FreeDataset {
     | "tech-vs-sp500"
     | "sigma-moves"
     | "btc-vs-spy"
+    | "ant-vs-big-tech"
     | "corporate-bond-crwv-2030";
   label: string;
   href: string;
@@ -53,6 +54,12 @@ export const FREE_DATASETS: readonly FreeDataset[] = [
     id: "btc-vs-spy",
     label: "Bitcoin vs the S&P 500: cumulative return",
     href: "/free/btc-vs-spy",
+  },
+  // US-458: Anthropic's average daily move against the ten big tech names.
+  {
+    id: "ant-vs-big-tech",
+    label: "Anthropic vs big tech: average daily move",
+    href: "/free/ant-vs-big-tech",
   },
   // US-354: one corporate bond, valued live by valuation-service.
   {

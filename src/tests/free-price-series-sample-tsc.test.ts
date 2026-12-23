@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 const ROOT = resolve(__dirname, "../..");
 const TSCONFIG = join(ROOT, "src/tests/tsconfig.first-call.json");
 const TSC = join(ROOT, "node_modules/typescript/bin/tsc");
-const PAGES = ["btc-vs-spy", "tech-vs-sp500", "sigma-moves"];
+const PAGES = ["btc-vs-spy", "tech-vs-sp500", "sigma-moves", "ant-vs-big-tech"];
 
 function tsc(project: string) {
   const run = spawnSync(process.execPath, [TSC, "--noEmit", "-p", project], {
