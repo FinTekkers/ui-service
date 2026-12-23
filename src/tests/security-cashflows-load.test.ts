@@ -406,7 +406,7 @@ describe("US-419 metric 4: MBS with no cashflows is unavailable, not an error", 
     });
   });
 
-  test("today's catalog (unmocked): unavailable, with no price read and no call", async () => {
+  test("today's catalog (unmocked, LM-635 in ledger-models 1.1.146): one cashflows call at the stored price; none back is unavailable with the price", async () => {
     mocks.securities = [stored(lookedUp("MBS"), ID)];
     mocks.prices = [storedPrice("2026-12-21T21:00:00Z", "99.406")];
 
@@ -414,10 +414,14 @@ describe("US-419 metric 4: MBS with no cashflows is unavailable, not an error", 
 
     expect(data.cashflows).toEqual({
       state: "unavailable",
-      reason: "not-computed",
+      reason: "none-returned",
+      price: { value: "99.406", date: "2026-12-21" },
     });
-    expect(mocks.priceSearches).toBe(0);
-    expect(mocks.requests).toHaveLength(0);
+    expect(mocks.priceSearches).toBe(1);
+    expect(mocks.requests).toHaveLength(1);
+    expect(mocks.requests[0].getMeasuresList()).toEqual([
+      measure_pkg.MeasureProto.PRESENT_VALUE_CASHFLOWS,
+    ]);
   });
 });
 
