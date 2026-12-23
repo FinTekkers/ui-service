@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Unit tests, run to completion (CI=1 stops vitest from starting watch mode).
 # svelte-kit sync generates .svelte-kit/ types some tests import.
-# The ledger-models cutover check (US-220) runs first. Horizon runs this
+# The ledger-models cutover check (US-220) runs first, then the sign-up
+# code literal check (US-446). Horizon runs this
 # script's text with `bash -c` from the repo root, so BASH_SOURCE is empty:
 # call the check by its repo-root path.
 # It logs the ledger-models version under test: install.sh refreshes it
@@ -14,6 +15,7 @@ set -euo pipefail
 export CI=1
 npm ls @fintekkers/ledger-models
 bash scripts/checks/ledger-models-cutover.sh
+bash scripts/checks/signup-code-literal.sh
 npx svelte-kit sync
 selection="$(node scripts/checks/select-tests.mjs unit)" ||
   selection="$(printf 'reason\tunit: all tests, one run: select-tests.mjs failed\nmode\tall')"

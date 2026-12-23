@@ -21,8 +21,15 @@ async function ensureBrokerApiKey(
   email: string,
   name: string
 ): Promise<void> {
+  // US-446: the sign-up code comes from the host env file only. Unset, the
+  // sign-in goes ahead with no API key: there is no default code.
+  const signupCode = process.env.FINTEKKERS_SIGNUP_CODE?.trim();
+  if (!signupCode) {
+    console.error("FINTEKKERS_SIGNUP_CODE is not set; no API key provisioned");
+    return;
+  }
   try {
-    const result = await brokerProvisionApiKey(email, name, "S1GNUP");
+    const result = await brokerProvisionApiKey(email, name, signupCode);
     if (result.success && result.apiKey) {
       setApiKeyCookie(event.cookies, result.apiKey);
     } else {

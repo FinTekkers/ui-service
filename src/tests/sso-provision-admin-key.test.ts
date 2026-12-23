@@ -66,6 +66,7 @@ beforeAll(async () => {
   );
   vi.stubEnv("BROKER_HOST", `127.0.0.1:${port}`);
   vi.stubEnv("BROKER_PROTO_PATH", protoPath);
+  vi.stubEnv("FINTEKKERS_SIGNUP_CODE", "fake-signup-code-for-tests");
 });
 
 afterEach(() => {
@@ -83,7 +84,7 @@ async function provision() {
   return brokerProvisionApiKey(
     "returning@example.com",
     "Returning User",
-    "S1GNUP"
+    process.env.FINTEKKERS_SIGNUP_CODE ?? ""
   );
 }
 

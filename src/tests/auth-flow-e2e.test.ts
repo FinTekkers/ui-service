@@ -31,7 +31,8 @@ const PROTO_PATH = path.resolve(
   "projects/broker-service/proto"
 );
 const AUTH_PROTO = "auth.proto";
-const SIGNUP_CODE = "S1GNUP";
+// US-446: the sign-up code comes from env only, never from source.
+const SIGNUP_CODE = process.env.FINTEKKERS_SIGNUP_CODE?.trim() ?? "";
 
 const RUN_ID = Date.now();
 const REG_EMAIL = `e2e-flow-${RUN_ID}@example.invalid`;
@@ -210,6 +211,18 @@ function grpcService(
 // shared broker: they run only with FT_AUTH_REGISTER_TESTS=1, meant for a
 // disposable local broker.
 const REGISTER_TESTS_ENABLED = process.env.FT_AUTH_REGISTER_TESTS === "1";
+
+/**
+ * US-446: a test that sends the sign-up code fails loudly when
+ * FINTEKKERS_SIGNUP_CODE is unset, instead of quietly sending no code.
+ */
+function requireSignupCode(): void {
+  if (REGISTER_TESTS_ENABLED && !SIGNUP_CODE) {
+    throw new Error(
+      "FINTEKKERS_SIGNUP_CODE is not set: load the host env file before running these tests"
+    );
+  }
+}
 let uiAvailable = false;
 let brokerAvailable = false;
 
@@ -305,6 +318,8 @@ describe("AC1: Logged-out user redirect to login", () => {
 // 2. REGISTRATION E2E FLOW
 // =============================================================================
 describe("AC2: Email/password registration", () => {
+  beforeAll(requireSignupCode);
+
   test("POST /register?/register with valid data succeeds and sets API key cookie", async () => {
     if (!uiAvailable || !brokerAvailable) return;
 
@@ -590,6 +605,7 @@ describe("AC5: All backend gRPC requests include API key", () => {
   });
 
   test("valid API key is accepted by broker for gRPC service calls", async () => {
+    requireSignupCode();
     if (!brokerAvailable) return;
 
     // Register a dedicated user via gRPC for this test
