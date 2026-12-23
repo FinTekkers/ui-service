@@ -101,7 +101,10 @@
     </p>
     {#each notes as note}
       <p>
-        {note.text}{#each note.codes as code}{" "}<code>{code}</code>{/each}
+        {note.text}{#each note.codes as code}{" "}<code>{code}</code
+          >{/each}{#if note.link}{" "}<a href={note.link.href}
+            >{note.link.label}</a
+          >{/if}
       </p>
     {/each}
   </div>
@@ -212,11 +215,13 @@
     flex-wrap: wrap;
     gap: 12px 24px;
   }
-  .sources a {
+  .sources a,
+  .why a {
     color: var(--accent);
     text-decoration: underline;
   }
-  .sources a:hover {
+  .sources a:hover,
+  .why a:hover {
     color: var(--accent-hover);
   }
 </style>
