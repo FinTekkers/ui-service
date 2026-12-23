@@ -596,3 +596,6 @@ export const ANT_LISTING_NOTE =
   "Anthropic listed on 19 November 2026, so its history is short; SpaceX listed on 12 June 2026. A company that listed inside the timeframe is measured from its first close.";
 
 export const PAST_ONLY_NOTE = "This page describes past moves only.";
+
+export const ANT_VS_BIG_TECH_CODE_NOTE =
+  "The page reads the split-adjusted closes over the chosen timeframe, skips any return that touches a missing close, then averages the absolute daily returns. The samples make the same calls over five years and stop at the closes.";
