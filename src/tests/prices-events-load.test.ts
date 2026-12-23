@@ -56,7 +56,10 @@ vi.mock("$lib/valuation", async (importOriginal) => ({
   },
 }));
 vi.mock("$lib/grpc-auth", () => ({
-  getServiceConnection: () => ({ url: "broker.sentinel:8085", credentials: {} }),
+  getServiceConnection: () => ({
+    url: "broker.sentinel:8085",
+    credentials: {},
+  }),
 }));
 vi.mock("$lib/server/closes", async (importOriginal) => ({
   ...(await importOriginal<typeof import("$lib/server/closes")>()),
@@ -428,7 +431,10 @@ describe("metric 3: a failed events read leaves the prices and chart", () => {
     );
     expect(data.priceError).toBe("");
     const pricesBefore = JSON.stringify(data.prices);
-    await expect(data.streamed.events).resolves.toEqual({ status: "error", message });
+    await expect(data.streamed.events).resolves.toEqual({
+      status: "error",
+      message,
+    });
     expect(JSON.stringify(data.prices)).toBe(pricesBefore);
     expect(data.prices.length).toBeGreaterThan(0);
   });
@@ -453,7 +459,10 @@ describe("metric 3: a failed events read leaves the prices and chart", () => {
   test("no stored events: no checkbox, legend, table or no-events text", async () => {
     mocks.actions = { dividends: [], splits: [], sharesHeld: null };
     const data = await loadPage("type=ticker&id=AAPL");
-    expect(await data.streamed.events).toMatchObject({ status: "ok", events: [] });
+    expect(await data.streamed.events).toMatchObject({
+      status: "ok",
+      events: [],
+    });
     const { container } = renderPage(data);
 
     await waitFor(() => expect(mocks.newPlot).toHaveBeenCalledTimes(1));

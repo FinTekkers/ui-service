@@ -85,7 +85,11 @@ test.describe("/data/prices events on the host (US-460 metric 5)", () => {
       expect(
         rows.find((r) => r[0] === dateText(iso)),
         `a coupon row on ${iso}`
-      ).toEqual([dateText(iso), "Coupon", expect.stringMatching(/ per \$100$/)]);
+      ).toEqual([
+        dateText(iso),
+        "Coupon",
+        expect.stringMatching(/ per \$100$/),
+      ]);
     }
     await expect(
       page.getByText(/^Next coupon: \d{1,2} [A-Z][a-z]{2} \d{4}/)

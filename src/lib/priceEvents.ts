@@ -172,9 +172,9 @@ export function corporateActionEvents(
         : undefined;
     const ratio = later ? splitRatio(later) : null;
     const note = later
-      ? `As stored. A ${ratio ? `${ratio} ` : ""}split followed on ${eventDateText(
-          later.exDate
-        )}.`
+      ? `As stored. A ${
+          ratio ? `${ratio} ` : ""
+        }split followed on ${eventDateText(later.exDate)}.`
       : undefined;
     events.push(event("D", exDate, amountText, note));
   }

@@ -229,7 +229,8 @@
       displayModeBar: false,
     });
     // US-460: the events arrive after the prices; the line is drawn first.
-    const events = await (data.streamed?.events as Promise<PriceEvents | null> | null);
+    const pending = data.streamed?.events as Promise<PriceEvents | null> | null;
+    const events = await pending;
     if (events) await drawEvents(Plotly, events);
   });
 
@@ -275,7 +276,8 @@
     // line, "All" and the range slider span what they did before.
     await Plotly.relayout(chartEl, {
       "xaxis.autorangeoptions.clipmin": chartPrices[0].date,
-      "xaxis.autorangeoptions.clipmax": chartPrices[chartPrices.length - 1].date,
+      "xaxis.autorangeoptions.clipmax":
+        chartPrices[chartPrices.length - 1].date,
       // A second trace would turn Plotly's legend on; the chart had none.
       showlegend: false,
       yaxis2: {

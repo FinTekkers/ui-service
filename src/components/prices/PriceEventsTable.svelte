@@ -11,8 +11,7 @@
   /** Already newest first. */
   export let events: PriceEvent[];
 
-  $: title =
-    family === "coupons" ? "Coupon payments" : "Dividends and splits";
+  $: title = family === "coupons" ? "Coupon payments" : "Dividends and splits";
 </script>
 
 <div class="events-table-wrapper">

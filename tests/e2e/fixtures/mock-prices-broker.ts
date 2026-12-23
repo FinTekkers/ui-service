@@ -97,7 +97,9 @@ const {
   encodeDecimal,
   parseDecimalString,
 } = require(`${LM}/wrappers/models/utils/decimal.js`);
-const { Timestamp } = require("google-protobuf/google/protobuf/timestamp_pb.js");
+const {
+  Timestamp,
+} = require("google-protobuf/google/protobuf/timestamp_pb.js");
 
 const LEDGER_MODELS = {
   SecurityProto: security_pb.SecurityProto,
@@ -153,7 +155,8 @@ function weekdays(from: string, to: string): string[] {
     t += 86_400_000
   ) {
     const day = new Date(t).getUTCDay();
-    if (day !== 0 && day !== 6) out.push(new Date(t).toISOString().slice(0, 10));
+    if (day !== 0 && day !== 6)
+      out.push(new Date(t).toISOString().slice(0, 10));
   }
   return out;
 }
@@ -326,15 +329,11 @@ export async function startMockPricesBroker(): Promise<MockPricesBroker> {
         new PriceProto()
           .setAsOf(
             new LocalTimestampProto().setTimestamp(
-              new Timestamp().setSeconds(
-                Date.parse(`${d}T20:00:00Z`) / 1000
-              )
+              new Timestamp().setSeconds(Date.parse(`${d}T20:00:00Z`) / 1000)
             )
           )
           .setPrice(decimal(close(i, 99, 0.004)))
-      ).filter(
-        (p) => p.getAsOf().getTimestamp().getSeconds() <= upperS
-      );
+      ).filter((p) => p.getAsOf().getTimestamp().getSeconds() <= upperS);
       call.write(new QueryPriceResponseProto().setPriceResponseList(rows));
       call.end();
     },

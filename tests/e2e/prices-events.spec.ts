@@ -246,7 +246,9 @@ for (const width of [1280, 390]) {
         const box = page.getByRole("checkbox", { name: "Show events" });
         await expect(box).toBeChecked();
         await expect(
-          page.getByRole("list", { name: "Chart markers" }).getByRole("listitem")
+          page
+            .getByRole("list", { name: "Chart markers" })
+            .getByRole("listitem")
         ).toHaveText([...c.legend]);
         if (c.nextCoupon) {
           await expect(page.getByText(c.nextCoupon)).toBeVisible();
@@ -299,8 +301,7 @@ for (const width of [1280, 390]) {
           await expect
             .poll(() =>
               page.evaluate(
-                () =>
-                  document.documentElement.scrollWidth <= window.innerWidth
+                () => document.documentElement.scrollWidth <= window.innerWidth
               )
             )
             .toBe(true);

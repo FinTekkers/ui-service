@@ -94,12 +94,16 @@ test.describe("/data/prices", () => {
     // Table renders the price rows. AAPL has 10k+ daily bars; just confirm
     // many are present rather than pinning an exact count (the upstream price
     // service can grow).
-    const rowCount = await page.locator(".table-wrapper table tbody tr").count();
+    const rowCount = await page
+      .locator(".table-wrapper table tbody tr")
+      .count();
     expect(rowCount).toBeGreaterThan(100);
 
     // US-450: one close per day (GetPriceSeries), never a date twice.
     const dates = (
-      await page.locator(".table-wrapper table tbody tr td:first-child").allTextContents()
+      await page
+        .locator(".table-wrapper table tbody tr td:first-child")
+        .allTextContents()
     ).map((d) => d.trim());
     const repeated = dates.filter((d, i) => dates.indexOf(d) !== i);
     expect(repeated, "dates listed more than once").toEqual([]);
