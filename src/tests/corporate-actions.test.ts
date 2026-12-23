@@ -3,10 +3,16 @@
  * It follows every page (guardrail 3), sends the hyphenated security UUID,
  * maps an unset date or amount to null, never a default (guardrail 4), and
  * never calls CreateOrUpdateCorporateActions (guardrail 1).
+ *
+ * US-453: each dividend's stored tax split (LM-676) is read as sent, and
+ * the Dividends table shows it: "not known yet" for an empty split, never 0
+ * or $0.00 (metric 3), and per share times the shares held today for a
+ * split (metric 4).
  */
 import fs from "fs";
 import path from "path";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/svelte";
 
 const mocks = vi.hoisted(() => ({
   SecurityClient: vi.fn(),
@@ -23,7 +29,12 @@ vi.mock(
 
 import { QueryCorporateActionsResponseProto } from "@fintekkers/ledger-models/node/fintekkers/requests/security/query_corporate_actions_response_pb.js";
 import type { QueryCorporateActionsRequestProto } from "@fintekkers/ledger-models/node/fintekkers/requests/security/query_corporate_actions_request_pb.js";
-import { DividendProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/corporate_action/dividend_pb.js";
+import {
+  DividendProto,
+  DividendTaxSplitProto,
+  DividendTaxSplitStatusProto,
+  DividendTaxTypeProto,
+} from "@fintekkers/ledger-models/node/fintekkers/models/security/corporate_action/dividend_pb.js";
 import { SplitProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/corporate_action/split_pb.js";
 import {
   CashDetailsProto,
@@ -38,6 +49,8 @@ import {
   searchCorporateActions,
   type SearchCorporateActions,
 } from "$lib/server/corporate-actions";
+import { splitAmount, type Dividend } from "$lib/securityExtras";
+import CorporateActionsSection from "../components/widgets/CorporateActionsSection.svelte";
 
 const KEY = "sentinel-corporate-actions-key";
 const AAPL_ID = "41800000-0000-4000-8000-0000000aa9e1";
@@ -146,7 +159,7 @@ describe("fetchCorporateActions: request and fields", () => {
     });
     const { dividends } = await fetchCorporateActions(AAPL_ID, KEY, call);
     expect(dividends).toEqual([
-      { exDate: "2020-08-07", amount: "0.82", currency: "USD" },
+      { exDate: "2020-08-07", amount: "0.82", currency: "USD", taxSplits: [] },
     ]);
   });
 
@@ -164,8 +177,8 @@ describe("fetchCorporateActions: request and fields", () => {
       call
     );
     expect(dividends).toEqual([
-      { exDate: "2024-11-08", amount: null, currency: "USD" },
-      { exDate: null, amount: "0.25", currency: "USD" },
+      { exDate: "2024-11-08", amount: null, currency: "USD", taxSplits: [] },
+      { exDate: null, amount: "0.25", currency: "USD", taxSplits: [] },
     ]);
     expect(splits).toEqual([{ exDate: null, from: "1", to: "4" }]);
   });
@@ -201,5 +214,162 @@ describe("read only (guardrail 1)", () => {
       "utf-8"
     );
     expect(src).not.toContain("createOrUpdateCorporateActions");
+  });
+});
+
+describe("fetchCorporateActions: tax splits (US-453)", () => {
+  test("each stored split is read with its type, per-share amount and status", async () => {
+    const d = dividend("2026-12-01", "0.40906");
+    d.setTaxSplitsList([
+      new DividendTaxSplitProto()
+        .setTaxType(DividendTaxTypeProto.QUALIFIED)
+        .setAmountPerShare(toDecimalProto("0.066227"))
+        .setStatus(DividendTaxSplitStatusProto.FINAL),
+      new DividendTaxSplitProto()
+        .setTaxType(DividendTaxTypeProto.ORDINARY)
+        .setAmountPerShare(toDecimalProto("0.342833"))
+        .setStatus(DividendTaxSplitStatusProto.ESTIMATED),
+      new DividendTaxSplitProto().setTaxType(
+        DividendTaxTypeProto.RETURN_OF_CAPITAL
+      ),
+    ]);
+    const { call } = pagedCall({ "": page("", [d]) });
+    const { dividends, sharesHeld } = await fetchCorporateActions(
+      AAPL_ID,
+      KEY,
+      call
+    );
+    expect(dividends[0].taxSplits).toEqual([
+      { taxType: "QUALIFIED", perShare: "0.066227", status: "FINAL" },
+      { taxType: "ORDINARY", perShare: "0.342833", status: "ESTIMATED" },
+      { taxType: "RETURN_OF_CAPITAL", perShare: null, status: null },
+    ]);
+    // The reader never reads holdings: securityExtras fills sharesHeld.
+    expect(sharesHeld).toBeNull();
+  });
+});
+
+describe("splitAmount: per share times shares, to cents (display only)", () => {
+  test.each([
+    ["0.066227", "1000", "66.23"],
+    ["0.342833", "1000", "342.83"],
+    ["0.40906", "1000", "409.06"],
+    ["0", "1000", "0.00"],
+    ["0.005", "1", "0.01"],
+    ["0.004999999", "1", "0.00"],
+    ["-0.066227", "1000", "-66.23"],
+    ["0.0662271234", "1000.5", "66.26"],
+    ["1.5", "3", "4.50"],
+  ])("%s on %s shares is %s", (perShare, shares, expected) => {
+    expect(splitAmount(perShare, shares)).toBe(expected);
+  });
+
+  test("a value that is not a plain decimal is null, never a guess", () => {
+    expect(splitAmount("", "1000")).toBeNull();
+    expect(splitAmount("0.06", "1e3")).toBeNull();
+  });
+});
+
+describe("CorporateActionsSection: tax split columns (US-453)", () => {
+  afterEach(() => cleanup());
+
+  const JEPI_DEC: Dividend = {
+    exDate: "2026-12-01",
+    amount: "0.40906",
+    currency: "USD",
+    taxSplits: [
+      { taxType: "QUALIFIED", perShare: "0.066227", status: "FINAL" },
+      { taxType: "ORDINARY", perShare: "0.342833", status: "FINAL" },
+    ],
+  };
+  const JEPI_OCT: Dividend = {
+    exDate: "2026-10-01",
+    amount: "0.388",
+    currency: "USD",
+    taxSplits: [],
+  };
+
+  function renderDividends(dividends: Dividend[], sharesHeld: string | null) {
+    render(CorporateActionsSection, {
+      props: {
+        section: { status: "ok", data: { dividends, splits: [], sharesHeld } },
+      },
+    });
+    const table = screen.getByRole("table", { name: "Dividends" });
+    const headers = within(table)
+      .getAllByRole("columnheader")
+      .map((th) => (th.textContent ?? "").trim());
+    return within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((tr) => {
+        const cells = Array.from(tr.querySelectorAll("td")).map((td) =>
+          (td.textContent ?? "").trim()
+        );
+        return Object.fromEntries(headers.map((h, i) => [h, cells[i]]));
+      });
+  }
+
+  test("a record with no tax split shows not known yet, never 0 or $0.00 (metric 3)", () => {
+    const [row] = renderDividends([JEPI_OCT], "1000");
+    expect(row.Qualified).toBe("not known yet");
+    expect(row.Ordinary).toBe("not known yet");
+    for (const cell of [row.Qualified, row.Ordinary]) {
+      expect(cell).not.toMatch(/\$|^0/);
+    }
+  });
+
+  test("0.066227 and 0.342833 on 1,000 shares show $66.23 and $342.83 (metric 4)", () => {
+    const rows = renderDividends([JEPI_DEC, JEPI_OCT], "1000");
+    expect(rows[0].Qualified).toBe("$66.23");
+    expect(rows[0].Ordinary).toBe("$342.83");
+    expect(
+      screen.getByText("Tax split on 1,000 shares held today")
+    ).toBeTruthy();
+  });
+
+  test("with no shares held, the split shows per share with no dollar sign", () => {
+    const [row] = renderDividends([JEPI_DEC], null);
+    expect(row.Qualified).toBe("0.066227/sh");
+    expect(row.Ordinary).toBe("0.342833/sh");
+    expect(screen.getByText("Tax split per share")).toBeTruthy();
+    cleanup();
+    const [zero] = renderDividends([JEPI_DEC], "0.0000");
+    expect(zero.Qualified).toBe("0.066227/sh");
+  });
+
+  test("an estimated split says est.; Other shows only when a record has one", () => {
+    const rows = renderDividends(
+      [
+        {
+          ...JEPI_DEC,
+          taxSplits: [
+            { taxType: "QUALIFIED", perShare: "0.066227", status: "ESTIMATED" },
+          ],
+        },
+      ],
+      "1000"
+    );
+    expect(rows[0].Qualified).toBe("$66.23 est.");
+    // A split with no ordinary part: that cell is missing, not 0.
+    expect(rows[0].Ordinary).toBe("—");
+    expect(rows[0]).not.toHaveProperty("Other");
+    cleanup();
+    const [other] = renderDividends(
+      [
+        {
+          ...JEPI_DEC,
+          taxSplits: [
+            {
+              taxType: "RETURN_OF_CAPITAL",
+              perShare: "0.01",
+              status: "FINAL",
+            },
+          ],
+        },
+      ],
+      "1000"
+    );
+    expect(other.Other).toBe("Return of capital $10.00");
   });
 });

@@ -2,11 +2,14 @@
  * US-418: the extra sections of one security's page, read in parallel
  * through the broker with the caller's key:
  *  - dividends and splits (SearchCorporateActions), equities and ETFs only;
- *  - price history (the existing getPriceSeries path), every type.
+ *  - price history (the existing getPriceSeries path), every type;
+ *  - US-453: the shares held today (Position/Search by the security's
+ *    UUID), equities and ETFs only, for the dividends' tax-split amounts.
  *
  * An absent key means no section. A failed read is "unavailable" for that
  * section only, never an empty list. A security with no stored closes has
- * no price-history section.
+ * no price-history section. A failed shares read only leaves sharesHeld
+ * null: the tax split then shows per share.
  */
 import grpc from "@grpc/grpc-js";
 import {
@@ -28,27 +31,62 @@ import {
   type Close,
   type GetPriceSeries,
 } from "$lib/server/price-series";
+import { searchPositions } from "$lib/positions";
+import { fromDecimalProto } from "$lib/decimal";
+import { sharesHeldRequest } from "$lib/server/requests/income";
+import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
+
+const { MeasureProto } = measure_pkg;
 
 export type SecurityExtrasDeps = {
   searchCorporateActions: SearchCorporateActions;
   getPriceSeries: GetPriceSeries;
+  searchPositions: typeof searchPositions;
 };
 
 const DEFAULT_DEPS: SecurityExtrasDeps = {
   searchCorporateActions,
   getPriceSeries,
+  searchPositions,
 };
+
+/**
+ * The security's DIRECTED_QUANTITY across the caller's portfolios, as
+ * sent; null when the read fails or does not come back as exactly one row
+ * (never a sum).
+ */
+async function sharesHeldOf(
+  uuidStr: string,
+  apiKey: string,
+  call: typeof searchPositions
+): Promise<string | null> {
+  try {
+    const rows = await call(sharesHeldRequest(uuidStr), apiKey);
+    if (rows.length !== 1) return null;
+    const quantity = rows[0]
+      .getMeasures()
+      .find((m) => m.getMeasure() === MeasureProto.DIRECTED_QUANTITY);
+    return fromDecimalProto(quantity?.getMeasureDecimalValue()) || null;
+  } catch (e: any) {
+    console.error(
+      `Shares held search failed for ${uuidStr}:`,
+      e?.details ?? e?.message ?? e
+    );
+    return null;
+  }
+}
 
 async function corporateActionsSection(
   uuidStr: string,
   apiKey: string,
-  call: SearchCorporateActions
+  deps: SecurityExtrasDeps
 ): Promise<Section<CorporateActions>> {
   try {
-    return {
-      status: "ok",
-      data: await fetchCorporateActions(uuidStr, apiKey, call),
-    };
+    const [actions, sharesHeld] = await Promise.all([
+      fetchCorporateActions(uuidStr, apiKey, deps.searchCorporateActions),
+      sharesHeldOf(uuidStr, apiKey, deps.searchPositions),
+    ]);
+    return { status: "ok", data: { ...actions, sharesHeld } };
   } catch (e: any) {
     console.error(
       `SearchCorporateActions failed for ${uuidStr}:`,
@@ -103,7 +141,7 @@ export async function securityExtras(
   if (!uuidStr || !apiKey) return {};
   const [corporateActions, priceHistory] = await Promise.all([
     CORPORATE_ACTION_TYPES.includes(security.productType)
-      ? corporateActionsSection(uuidStr, apiKey, deps.searchCorporateActions)
+      ? corporateActionsSection(uuidStr, apiKey, deps)
       : Promise.resolve(undefined),
     priceHistorySection(
       uuidStr,

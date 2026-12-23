@@ -11,12 +11,14 @@
  *    written. A test-only security holding a live security's identifier
  *    (ledger-service test junk, e.g. 17 TSLAs) is deleted first with
  *    Security/Delete, as the ledger refuses a duplicate identifier; no
- *    other security is ever deleted.
+ *    other security is ever deleted. Those deletes and the writes run after
+ *    step 2's junk portfolios are deleted, so no junk transaction still
+ *    references a security being deleted.
  * 2. Portfolios: ValuationTest and the SOMA portfolio, each under a UUID
  *    derived from its name, so overlapping runs converge on one row. Any
  *    other portfolio is junk and deleted with its transactions, except a
- *    qa-*-probe-* the specs created that is not yet stale, and any
- *    portfolio under an hour old (an overlapping run's).
+ *    qa-*-probe-* the specs created that is not yet stale, any portfolio
+ *    under an hour old (an overlapping run's), and FIXTURE_PORTFOLIOS.
  * 3. Transactions, each under a UUID derived from portfolio and trade key:
  *    ValuationTest's 4 golden buys (seed-e2e/valuationtest.json), and SOMA
  *    at two H.4.1 weeks from the US-309 recording: 2025-11-05 (the `prior`
@@ -82,6 +84,16 @@ export const VALUATION_TEST = "ValuationTest";
  * extensionless wrappers; the seed's unit test checks the two agree. */
 export const SOMA_PORTFOLIO = "Federal Reserve SOMA Holdings";
 export const SEEDED_PORTFOLIOS = [VALUATION_TEST, SOMA_PORTFOLIO] as const;
+
+/**
+ * Fixtures another item seeded in tenant `test` and its probe reads: never
+ * junk, whatever their UUID. US-453's JEPI golden portfolios (owner ruling,
+ * 23 Dec 2026), read by src/tests/dividend-income-e2e.test.ts.
+ */
+export const FIXTURE_PORTFOLIOS: readonly string[] = [
+  "JEPI golden owed",
+  "JEPI golden settled",
+];
 
 /** The fixed namespace of every UUID the seed derives (RFC 4122 v5). */
 export const SEED_NS = "5b0e4c9e-3f0a-4d5e-9c1b-2a7f6e436436";
@@ -244,8 +256,8 @@ export interface PortfolioPlan {
  * Which portfolios to create, keep and delete in `test`. Kept: each seeded
  * name under uuid5(name); a qa-*-probe-* that isStaleProbe says is not
  * stale; any other portfolio stored within PROBE_RETENTION_MS of `nowMs`,
- * which may be an overlapping run's. Deleted: everything else, including
- * a seeded name under any other UUID.
+ * which may be an overlapping run's; each FIXTURE_PORTFOLIOS name. Deleted:
+ * everything else, including a seeded name under any other UUID.
  */
 export function planPortfolios(
   found: PortfolioRow[],
@@ -262,6 +274,8 @@ export function planPortfolios(
       plan.keep.push({ row, why: "seeded" });
     } else if ((SEEDED_PORTFOLIOS as readonly string[]).includes(row.name)) {
       plan.remove.push(row);
+    } else if (FIXTURE_PORTFOLIOS.includes(row.name)) {
+      plan.keep.push({ row, why: "fixture" });
     } else if (isProbeName(row.name)) {
       if (isStaleProbe(row, nowMs)) plan.remove.push(row);
       else plan.keep.push({ row, why: "fresh probe" });
@@ -659,7 +673,7 @@ export async function main(
   const tag = verify ? "seed-e2e-tenant --verify" : "seed-e2e-tenant";
   const due: string[] = [];
   try {
-    // 1. Securities.
+    // 1. Securities: planned here, deleted and written after step 2.
     const [live, test] = await Promise.all([
       deps.liveSecurities(),
       deps.testSecurities(),
@@ -680,28 +694,6 @@ export async function main(
       );
     }
     const securityWrites = [...securities.create, ...securities.update];
-    if (verify) {
-      if (securityWrites.length)
-        due.push(`${securityWrites.length} securities`);
-      if (securities.remove.length)
-        due.push(`${securities.remove.length} securities to delete`);
-    } else {
-      const removed = await pool(securities.remove, deps.deleteSecurity);
-      if (removed.failed.length) {
-        throw new Error(
-          `${removed.failed.length} securities not deleted: ${removed.firstError}`
-        );
-      }
-      const written = await createInRankOrder(
-        securityWrites,
-        deps.writeSecurity
-      );
-      if (written.failed) {
-        throw new Error(
-          `${written.failed} securities not written: ${written.firstError}`
-        );
-      }
-    }
 
     // 2. Portfolios.
     const found = (await deps.portfolios()).map(portfolioRowOf);
@@ -731,6 +723,32 @@ export async function main(
       if (removed.failed.length) {
         throw new Error(
           `${removed.failed.length} junk portfolios not deleted: ${removed.firstError}`
+        );
+      }
+    }
+
+    // 1, written after the junk portfolios are gone: the ledger refuses to
+    // delete a security a transaction still references, and a test-only
+    // security is often held only by junk portfolios' transactions.
+    if (verify) {
+      if (securityWrites.length)
+        due.push(`${securityWrites.length} securities`);
+      if (securities.remove.length)
+        due.push(`${securities.remove.length} securities to delete`);
+    } else {
+      const removed = await pool(securities.remove, deps.deleteSecurity);
+      if (removed.failed.length) {
+        throw new Error(
+          `${removed.failed.length} securities not deleted: ${removed.firstError}`
+        );
+      }
+      const written = await createInRankOrder(
+        securityWrites,
+        deps.writeSecurity
+      );
+      if (written.failed) {
+        throw new Error(
+          `${written.failed} securities not written: ${written.firstError}`
         );
       }
     }

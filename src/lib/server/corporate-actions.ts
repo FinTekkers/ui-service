@@ -10,14 +10,23 @@
  */
 import { getServiceConnection } from "$lib/grpc-auth";
 import { fromDecimalProto } from "$lib/decimal";
-import type { CorporateActions, Dividend, Split } from "$lib/securityExtras";
+import type {
+  CorporateActions,
+  Dividend,
+  Split,
+  TaxSplit,
+} from "$lib/securityExtras";
 import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid";
 import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-types";
 import { SecurityClient } from "@fintekkers/ledger-models/node/fintekkers/services/security-service/security_service_grpc_pb.js";
 import { QueryCorporateActionsRequestProto } from "@fintekkers/ledger-models/node/fintekkers/requests/security/query_corporate_actions_request_pb.js";
 import type { QueryCorporateActionsResponseProto } from "@fintekkers/ledger-models/node/fintekkers/requests/security/query_corporate_actions_response_pb.js";
+import dividend_pkg from "@fintekkers/ledger-models/node/fintekkers/models/security/corporate_action/dividend_pb.js";
+import type { DividendTaxSplitProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/corporate_action/dividend_pb.js";
 import type { DecimalValueProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/decimal_value_pb.js";
 import type { LocalDateProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_date_pb.js";
+
+const { DividendTaxTypeProto, DividendTaxSplitStatusProto } = dividend_pkg;
 
 /** Pages read before the loop gives up. */
 export const MAX_PAGES = 100;
@@ -80,6 +89,29 @@ function decimalOf(d: DecimalValueProto | undefined): string | null {
   return fromDecimalProto(d) || null;
 }
 
+// jspb enums are plain name → number objects, with no reverse mapping.
+function enumName(enumObject: object, value: number): string {
+  for (const [name, v] of Object.entries(enumObject)) {
+    if (v === value) return name;
+  }
+  return String(value);
+}
+
+/** US-453: one stored tax split (LM-676), names and amount as sent. */
+function taxSplitOf(t: DividendTaxSplitProto): TaxSplit {
+  const status = t.getStatus();
+  return {
+    taxType: enumName(DividendTaxTypeProto, t.getTaxType()),
+    perShare: decimalOf(t.getAmountPerShare()),
+    status:
+      status === DividendTaxSplitStatusProto.ESTIMATED
+        ? "ESTIMATED"
+        : status === DividendTaxSplitStatusProto.FINAL
+        ? "FINAL"
+        : null,
+  };
+}
+
 function newestFirst<T extends { exDate: string | null }>(a: T, b: T): number {
   // Undated rows sort last.
   if (a.exDate === b.exDate) return 0;
@@ -88,7 +120,8 @@ function newestFirst<T extends { exDate: string | null }>(a: T, b: T): number {
   return a.exDate < b.exDate ? 1 : -1;
 }
 
-/** Every page of `securityId`'s dividends and splits, newest first. */
+/** Every page of `securityId`'s dividends and splits, newest first. The
+ * shares held are not read here: `sharesHeld` is null. */
 export async function fetchCorporateActions(
   securityId: string,
   apiKey: string,
@@ -114,6 +147,7 @@ export async function fetchCorporateActions(
         amount: decimalOf(d.getAmount()),
         currency:
           d.getSettlementCurrency()?.getCashDetails()?.getCashId() || null,
+        taxSplits: d.getTaxSplitsList().map(taxSplitOf),
       });
     }
     for (const s of response.getSplitsList()) {
@@ -134,5 +168,5 @@ export async function fetchCorporateActions(
   }
   dividends.sort(newestFirst);
   splits.sort(newestFirst);
-  return { dividends, splits };
+  return { dividends, splits, sharesHeld: null };
 }
