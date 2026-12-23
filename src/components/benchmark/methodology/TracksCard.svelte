@@ -1,7 +1,13 @@
 <!-- US-389: the two tracks, closed-book and analyst, and what comparing
-     them shows. Copy from $lib/benchmark/methodology. -->
+     them shows, then (US-462) the Analyst track's two kits. Copy from
+     $lib/benchmark/methodology. -->
 <script lang="ts">
-  import { TRACKS, TRACKS_COMPARED } from "$lib/benchmark/methodology";
+  import {
+    KITS_COMPARED,
+    KIT_BLOCKS,
+    TRACKS,
+    TRACKS_COMPARED,
+  } from "$lib/benchmark/methodology";
   import MethodCard from "./MethodCard.svelte";
 </script>
 
@@ -15,6 +21,16 @@
     {/each}
   </div>
   <p class="compare">{TRACKS_COMPARED}</p>
+  <h3 class="kits-title">Kits</h3>
+  <div class="blocks">
+    {#each KIT_BLOCKS as k (k.id)}
+      <div class="block">
+        <h4>{k.title}</h4>
+        <p>{k.text}</p>
+      </div>
+    {/each}
+  </div>
+  <p class="compare">{KITS_COMPARED}</p>
 </MethodCard>
 
 <style>
@@ -29,10 +45,15 @@
     border-radius: 8px;
     background: #f8f9fb;
   }
-  h3 {
+  h3,
+  h4 {
     margin: 0 0 4px;
     font-size: 15px;
     font-weight: 600;
+  }
+  .kits-title {
+    margin: 20px 0 10px;
+    font-size: 16px;
   }
   p {
     margin: 0;

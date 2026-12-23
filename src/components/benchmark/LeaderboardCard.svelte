@@ -1,15 +1,20 @@
 <!-- US-386: /benchmark's Leaderboard card, from the approved design (Option
      B): one tab per track, Reasoning and Break down by selectors, and a
      ranked table whose Model-cell button selects a row. The page holds the
-     state; every value here comes from leaderboard.json. -->
+     state; every value here comes from leaderboard.json. US-462: once a row
+     names its kit, the Analyst tab gets a Kit column (each kit is its own
+     row) and the plain vs ledger-models table under the ranking. -->
 <script lang="ts">
+  import AnalystKitsTable from "./AnalystKitsTable.svelte";
   import {
     ALL,
     TRACKS,
     breakdownColumns,
     breakdownValue,
     formatScore,
+    kitLabel,
     missingOn,
+    onTrack,
     rankRows,
     reasoningLabel,
     reasoningLevels,
@@ -17,6 +22,7 @@
     type BenchRow,
     type Breakdown,
     type LeaderboardView,
+    type RunKey,
     type Track,
   } from "$lib/benchmark/leaderboard";
 
@@ -24,7 +30,7 @@
   export let track: Track;
   export let reasoning: string;
   export let by: Breakdown;
-  export let selected: { model: string; reasoning: string } | null;
+  export let selected: RunKey | null;
 
   const BREAKDOWNS: { id: Breakdown; label: string }[] = [
     { id: "area", label: "Area" },
@@ -38,9 +44,16 @@
   $: rows = rankRows(view, track, reasoning);
   $: columns = breakdownColumns(by);
   $: missing = missingOn(view, track);
+  // Kits are Analyst sandboxes, and files from before kits show none.
+  $: showKit = view.hasKits && track === "analyst";
 
-  const isSelected = (row: BenchRow, pick: typeof selected) =>
-    pick !== null && sameRun(row, pick);
+  const isSelected = (row: BenchRow, pick: typeof selected, on: Track) =>
+    pick !== null && sameRun(row, onTrack(on, pick));
+
+  const runName = (row: BenchRow, kits: boolean) =>
+    kits
+      ? ` (${reasoningLabel(row.reasoning)}, ${kitLabel(row.kit)})`
+      : ` (${reasoningLabel(row.reasoning)})`;
 
   // Arrow keys move between the tabs (and choose one), as a tablist does.
   function onTabKey(event: KeyboardEvent, i: number) {
@@ -126,6 +139,7 @@
             <th scope="col" class="l">#</th>
             <th scope="col" class="l">Model</th>
             <th scope="col" class="l">Reasoning</th>
+            {#if showKit}<th scope="col" class="l">Kit</th>{/if}
             <th scope="col" class="l">Overall</th>
             {#each columns as c, j (c.id)}
               <th scope="col" class:first-bd={j === 0}>{c.label}</th>
@@ -134,24 +148,26 @@
         </thead>
         <tbody>
           {#each rows as row, i}
-            <tr class:sel={isSelected(row, selected)}>
+            <tr class:sel={isSelected(row, selected, track)}>
               <td class="l rank">{i + 1}</td>
               <td class="l model">
                 <button
                   type="button"
-                  aria-pressed={isSelected(row, selected)}
+                  aria-pressed={isSelected(row, selected, track)}
                   on:click={() =>
                     (selected = {
                       model: row.model,
                       reasoning: row.reasoning,
+                      kit: row.kit,
                     })}
                   >{row.model}<span class="visually-hidden"
-                    >{` (${reasoningLabel(row.reasoning)})`}</span
+                    >{runName(row, showKit)}</span
                   ></button
                 >
                 {#if row.maker}<small>{row.maker}</small>{/if}
               </td>
               <td class="l">{reasoningLabel(row.reasoning)}</td>
+              {#if showKit}<td class="l kit">{kitLabel(row.kit)}</td>{/if}
               <td class="l overall">
                 {formatScore(row.overall)}
                 <span class="bar" aria-hidden="true"
@@ -168,12 +184,17 @@
             </tr>
           {:else}
             <tr class="empty-row">
-              <td colspan={4 + columns.length}>No results on this track.</td>
+              <td colspan={(showKit ? 5 : 4) + columns.length}
+                >No results on this track.</td
+              >
             </tr>
           {/each}
         </tbody>
       </table>
     </div>
+    {#if showKit}
+      <AnalystKitsTable {view} {reasoning} />
+    {/if}
     {#if missing.length}
       <div class="table-notes">
         {#each missing as m}
@@ -384,6 +405,9 @@
     display: block;
     height: 100%;
     background: var(--accent);
+  }
+  .kit {
+    font-family: var(--sans);
   }
   .first-bd {
     border-left: 1px solid var(--line);

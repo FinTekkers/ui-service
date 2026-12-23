@@ -19,6 +19,7 @@
     reasoningLevels,
     type Breakdown,
     type LeaderboardView,
+    type RunKey,
     type Track,
   } from "$lib/benchmark/leaderboard";
 
@@ -33,7 +34,7 @@
 
   $: view = data.leaderboard;
   // The top-ranked row on the first tab is selected on arrival.
-  let selected: { model: string; reasoning: string } | null = data.leaderboard
+  let selected: RunKey | null = data.leaderboard
     ? rankRows(data.leaderboard, track, ALL)[0] ?? null
     : null;
 
@@ -63,7 +64,12 @@
   />
   {#if view}
     <LeaderboardCard {view} bind:track bind:reasoning bind:by bind:selected />
-    <ConventionErrorsCard {track} {selected} row={selectedRow} />
+    <ConventionErrorsCard
+      {track}
+      {selected}
+      row={selectedRow}
+      showKit={view.hasKits && track === "analyst"}
+    />
   {:else}
     <section class="card" aria-labelledby="leaderboard-title">
       <div class="card-head">

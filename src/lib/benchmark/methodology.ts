@@ -1,18 +1,27 @@
 /**
  * US-389: the copy for /benchmark/methodology ("How the Valuation Bench
  * works"). Wording, figures and product examples come from
- * FinTekkers/Valuation-bench docs/site/methodology-page.md at commit
- * 12aa2f679fd6fe9d1e3aae30ddbf9dc191e0ad34 (owner-approved, 19 Dec 2026).
- * When that doc changes, update this file to match. The page is static: no
- * load, no fetch, no form.
+ * FinTekkers/Valuation-bench docs/site/methodology-page.md at
+ * MD_SOURCE_COMMIT below; US-462 re-synced it for the two kits and the Fed
+ * P&L task. When that doc changes, update this file and the commit to
+ * match. The page is static: no load, no fetch, no form.
  */
 
 export const REPO_URL = "https://github.com/FinTekkers/Valuation-bench";
+
+/** The Valuation-bench commit whose methodology-page.md this file copies. */
+export const MD_SOURCE_COMMIT = "10823c411f7e834bfea6e82cf6d6cadaa3ebc382";
+export const MD_SOURCE_PATH = "docs/site/methodology-page.md";
+export const MD_SOURCE_URL = `${REPO_URL}/blob/${MD_SOURCE_COMMIT}/${MD_SOURCE_PATH}`;
 
 export const METHOD_LEDE =
   "A score is the share of tasks a model gets right, in one of two ways of working: closed-book or as an analyst. This page explains the tracks, the tasks and how answers are checked.";
 
 export type TextBlock = { title: string; text: string };
+
+/** The Analyst track's text, also shown on /benchmark. */
+export const ANALYST_TEXT =
+  "The model may run Python in a sandbox, with one of two kits: no internet, no FinTekkers services and at most a fixed number of runs. On data tasks it also gets the raw files. Earlier results called this track tool-use.";
 
 export const TRACKS: readonly TextBlock[] = [
   {
@@ -21,12 +30,31 @@ export const TRACKS: readonly TextBlock[] = [
   },
   {
     title: "Analyst",
-    text: "The model may run Python with numpy in a sandbox: no internet, no finance libraries and at most a fixed number of runs. On data tasks it also gets the raw files. Earlier results called this track tool-use.",
+    text: ANALYST_TEXT,
   },
 ];
 
 export const TRACKS_COMPARED =
   "Comparing the two shows the kind of mistake. A task that is wrong closed-book but right as an analyst points to the arithmetic; a task that is wrong in both points to the method or a convention. Tasks with data files are scored on the analyst track only.";
+
+/** The Analyst track's two kits, by the ids leaderboard.json rows carry. */
+export const KIT_BLOCKS: readonly (TextBlock & {
+  id: "plain" | "ledger-models";
+})[] = [
+  {
+    id: "plain",
+    title: "Plain",
+    text: "Python with numpy only. No finance libraries.",
+  },
+  {
+    id: "ledger-models",
+    title: "Ledger-models",
+    text: "Python with numpy and the FinTekkers ledger-models package, the open data models behind FinTekkers, with their proto comments and design records. Each run installs the newest release.",
+  },
+];
+
+export const KITS_COMPARED =
+  "Both kits get the same task: the same files, question, limits and tolerances. Only the sandbox and its description differ. Each row records its kit and package version; rows from before kits existed used the plain kit. Compare kits only between rows with the same test set and task count.";
 
 export const LEVELS_INTRO =
   "Both tracks get the same tasks at every level, across bonds, equities, rates and FX, and options. The analyst track also gets data tasks: raw files to turn into a report.";
@@ -110,6 +138,12 @@ export const PRODUCTS: readonly Product[] = [
     product: "Bond portfolios and accounts",
     example:
       "From the Federal Reserve's raw SOMA holdings file, prices and CPI, produce a position report: market value, accrued interest, DV01 and duration.",
+    level: "Messy data",
+  },
+  {
+    product: "Fed P&L",
+    example:
+      "From the Fed's raw records of its Treasury holdings, purchases, sales and auctions, with prices and CPI, work out what the portfolio made or lost over a period, split into interest, maturities, sales and change in market value.",
     level: "Messy data",
   },
   {
