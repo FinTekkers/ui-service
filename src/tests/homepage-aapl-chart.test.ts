@@ -4,10 +4,13 @@
  * server-held FT_HOMEPAGE_API_KEY, never the visitor's key, and the page
  * draws them oldest first or shows the empty state.
  *
- * The security search and the broker PriceClient stream are stubbed; the
- * e2e journey in tests/e2e/home-sections.spec.ts covers the real backend.
+ * US-450: the closes are AAPL's split-adjusted (PRICE_RETURN) series from
+ * Security.GetPriceSeries, never the stored Price.Search rows, so there is
+ * no false drop at the 31 Aug 2020 4-for-1 split.
+ *
+ * The security search and the broker SecurityClient are stubbed; the e2e
+ * journey in tests/e2e/home-sections.spec.ts covers the real backend.
  */
-import { EventEmitter } from "events";
 import { render, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -17,7 +20,8 @@ const mocks = vi.hoisted(() => ({
   BROKER: { url: "broker.sentinel:8085", credentials: { broker: true } },
   getServiceConnection: vi.fn(),
   PriceClient: vi.fn(),
-  search: vi.fn(),
+  SecurityClient: vi.fn(),
+  getPriceSeries: vi.fn(),
   SecurityService: vi.fn(),
   newPlot: vi.fn(),
 }));
@@ -32,6 +36,10 @@ vi.mock("$lib/grpc-auth", () => ({
 vi.mock(
   "@fintekkers/ledger-models/node/fintekkers/services/price-service/price_service_grpc_pb.js",
   () => ({ PriceClient: mocks.PriceClient })
+);
+vi.mock(
+  "@fintekkers/ledger-models/node/fintekkers/services/security-service/security_service_grpc_pb.js",
+  () => ({ SecurityClient: mocks.SecurityClient })
 );
 vi.mock(
   "@fintekkers/ledger-models/node/wrappers/services/security-service/SecurityService",
@@ -57,6 +65,14 @@ import { load } from "../routes/+page.server";
 import HomePage from "../routes/+page.svelte";
 import LiveData from "../components/home/LiveData.svelte";
 import { toDecimalProto } from "$lib/decimal";
+import { PriceSeriesResponseProto } from "@fintekkers/ledger-models/node/fintekkers/requests/price/price_series_response_pb.js";
+import type { PriceSeriesRequestProto } from "@fintekkers/ledger-models/node/fintekkers/requests/price/price_series_request_pb.js";
+import price_series_pkg from "@fintekkers/ledger-models/node/fintekkers/models/price/price_series_pb.js";
+import { LocalDateProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_date_pb.js";
+import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid";
+
+const { PriceSeriesBasisProto, PriceSeriesProto, PriceSeriesPointProto } =
+  price_series_pkg;
 
 const SENTINEL = "sentinel-homepage-key-xyz";
 const VISITOR_KEY = "visitor-key";
@@ -66,47 +82,32 @@ const AAPL = {
   uuidStr: "0a10c0ff-ee00-4000-8000-000000000001",
 };
 
-function price(date: string, close: number) {
-  const seconds = Date.parse(`${date}T20:00:00Z`) / 1000;
-  return {
-    getUuid: () => ({ getRawUuid_asB64: () => date }),
-    getAsOf: () => ({
-      getTimestamp: () => ({ getSeconds: () => seconds, getNanos: () => 0 }),
-    }),
-    getPrice: () => toDecimalProto(String(close)),
-    // Unset sides, as a PriceProto with no bid or ask reads them: closes.ts
-    // resolves price → bid/ask midpoint → one side (resolvedPriceDecimal).
-    getBid: () => undefined,
-    getAsk: () => undefined,
-  };
+function point(date: string, close: string) {
+  const [y, m, d] = date.split("-").map(Number);
+  return new PriceSeriesPointProto()
+    .setDate(new LocalDateProto().setYear(y).setMonth(m).setDay(d))
+    .setValue(toDecimalProto(close));
 }
 
-/** The PriceClient stream: one response with the rows `search` gives. */
-function priceStream(request: unknown) {
-  const stream = new EventEmitter();
-  Promise.resolve(mocks.search(request)).then(
-    (rows: unknown[]) => {
-      stream.emit("data", {
-        getPriceResponseList: () => rows,
-        getErrorsOrWarnings: () => undefined,
-        getTruncated: () => false,
-      });
-      stream.emit("end");
-    },
-    (err: unknown) => stream.emit("error", err)
-  );
-  return stream;
+/** A GetPriceSeries response holding one PRICE_RETURN series. */
+function priceReturn(points: ReturnType<typeof point>[]) {
+  return new PriceSeriesResponseProto().setSeriesList([
+    new PriceSeriesProto()
+      .setBasis(PriceSeriesBasisProto.PRICE_RETURN)
+      .setPointsList(points),
+  ]);
 }
 
-// Shuffled on purpose: the loader must sort, not just reverse.
+// Shuffled on purpose: the reader must sort, not just reverse. The 2020
+// values are AAPL's split-adjusted closes around the 31 Aug 2020 split.
 const SHUFFLED = [
-  price("2026-04-15", 201.5),
-  price("2026-10-13", 247.66),
-  price("2025-10-13", 227.1),
-  price("2026-07-01", 214.2),
+  point("2020-08-31", "129.039993"),
+  point("2026-10-13", "247.66"),
+  point("2020-08-28", "124.80750275"),
+  point("2026-07-01", "214.2"),
 ];
-const SORTED_DATES = ["2025-10-13", "2026-04-15", "2026-07-01", "2026-10-13"];
-const SORTED_CLOSES = [227.1, 201.5, 214.2, 247.66];
+const SORTED_DATES = ["2020-08-28", "2020-08-31", "2026-07-01", "2026-10-13"];
+const SORTED_CLOSES = [124.80750275, 129.039993, 214.2, 247.66];
 
 type LoadEvent = { locals?: { user?: { apiKey: string } } };
 const loggedOut: LoadEvent = {};
@@ -131,9 +132,19 @@ beforeEach(() => {
   vi.clearAllMocks();
   process.env.FT_HOMEPAGE_API_KEY = SENTINEL;
   mocks.FetchSecurity.mockResolvedValue([AAPL]);
-  mocks.search.mockResolvedValue(SHUFFLED);
+  mocks.getPriceSeries.mockResolvedValue(priceReturn(SHUFFLED));
   mocks.getServiceConnection.mockReturnValue(mocks.BROKER);
-  mocks.PriceClient.mockImplementation(() => ({ search: priceStream }));
+  mocks.SecurityClient.mockImplementation(() => ({
+    getPriceSeries: (
+      request: PriceSeriesRequestProto,
+      cb: (err: unknown, response?: unknown) => void
+    ) => {
+      Promise.resolve(mocks.getPriceSeries(request)).then(
+        (response) => cb(null, response),
+        (err) => cb(err)
+      );
+    },
+  }));
 });
 
 afterEach(() => {
@@ -154,7 +165,19 @@ describe("homepage AAPL chart, logged out", () => {
     expect(traces[0].y).toEqual(SORTED_CLOSES);
   });
 
-  test("one price search with FT_HOMEPAGE_API_KEY, no universe load, key not in the data", async () => {
+  test("US-450 metric 4: the split-adjusted close, 124.80750275 on 2020-08-28", async () => {
+    const data = await callLoad();
+    expect(data.closes).toContainEqual({
+      date: "2020-08-28",
+      close: 124.80750275,
+    });
+    expect(data.closes).toContainEqual({
+      date: "2020-08-31",
+      close: 129.039993,
+    });
+  });
+
+  test("one GetPriceSeries call for PRICE_RETURN with FT_HOMEPAGE_API_KEY, no Price.Search, no universe load, key not in the data", async () => {
     const data = await callLoad();
 
     expect(mocks.FetchSecurity).toHaveBeenCalledTimes(1);
@@ -163,12 +186,17 @@ describe("homepage AAPL chart, logged out", () => {
     expect(args[6]).toBe(SENTINEL);
     expect(mocks.getServiceConnection).toHaveBeenCalledTimes(1);
     expect(mocks.getServiceConnection).toHaveBeenCalledWith(SENTINEL);
-    expect(mocks.PriceClient).toHaveBeenCalledTimes(1);
-    expect(mocks.search).toHaveBeenCalledTimes(1);
-    // US-347: an unset limit would bring back the service's 1,000-row cap.
-    const limit = mocks.search.mock.calls[0][0].getLimit();
-    expect(limit).toBeGreaterThanOrEqual(1);
-    expect(limit).toBeLessThanOrEqual(10_000);
+    expect(mocks.SecurityClient).toHaveBeenCalledTimes(1);
+    expect(mocks.getPriceSeries).toHaveBeenCalledTimes(1);
+    const request = mocks.getPriceSeries.mock
+      .calls[0][0] as PriceSeriesRequestProto;
+    expect(UUID.fromUUIDProto(request.getSecurityId()!)?.toString()).toBe(
+      AAPL.uuidStr
+    );
+    expect(request.getBasesList()).toEqual([
+      PriceSeriesBasisProto.PRICE_RETURN,
+    ]);
+    expect(mocks.PriceClient).not.toHaveBeenCalled();
     expect(mocks.SecurityService).not.toHaveBeenCalled();
     expect(mocks.FetchSecurityUniverse).not.toHaveBeenCalled();
 
@@ -179,19 +207,33 @@ describe("homepage AAPL chart, logged out", () => {
 
   test.each([
     [
-      "the price search rejects",
-      () => mocks.search.mockRejectedValue(new Error("14 UNAVAILABLE")),
+      "GetPriceSeries rejects",
+      () =>
+        mocks.getPriceSeries.mockRejectedValue(
+          Object.assign(new Error("14 UNAVAILABLE"), { code: 14 })
+        ),
     ],
     [
-      "the price search returns no closes",
-      () => mocks.search.mockResolvedValue([]),
+      "GetPriceSeries finds no closes (NOT_FOUND)",
+      () =>
+        mocks.getPriceSeries.mockRejectedValue(
+          Object.assign(new Error("5 NOT_FOUND: no closes"), { code: 5 })
+        ),
     ],
-  ])("empty state when %s", async (_, arrange) => {
-    arrange();
-    const data = await callLoad();
-    expect(data).toEqual({ closes: [] });
-    expectEmptyState(renderHome(data).container);
-  });
+    [
+      "the series has no points",
+      () => mocks.getPriceSeries.mockResolvedValue(priceReturn([])),
+    ],
+  ])(
+    "empty state, and no Price.Search fallback, when %s",
+    async (_, arrange) => {
+      arrange();
+      const data = await callLoad();
+      expect(data).toEqual({ closes: [] });
+      expect(mocks.PriceClient).not.toHaveBeenCalled();
+      expectEmptyState(renderHome(data).container);
+    }
+  );
 
   test.each([
     [
@@ -203,11 +245,11 @@ describe("homepage AAPL chart, logged out", () => {
       "no AAPL match has a UUID",
       () => mocks.FetchSecurity.mockResolvedValue([{ identifier: "AAPL" }]),
     ],
-  ])("empty state, and no price search, when %s", async (_, arrange) => {
+  ])("empty state, and no series read, when %s", async (_, arrange) => {
     arrange();
     const data = await callLoad();
     expect(data).toEqual({ closes: [] });
-    expect(mocks.search).not.toHaveBeenCalled();
+    expect(mocks.getPriceSeries).not.toHaveBeenCalled();
     expectEmptyState(renderHome(data).container);
   });
 });
@@ -230,8 +272,8 @@ describe("homepage AAPL chart, signed in", () => {
     const data = await callLoad(signedIn);
     expect(data).toEqual({ closes: [] });
     expect(mocks.FetchSecurity).not.toHaveBeenCalled();
-    expect(mocks.PriceClient).not.toHaveBeenCalled();
-    expect(mocks.search).not.toHaveBeenCalled();
+    expect(mocks.SecurityClient).not.toHaveBeenCalled();
+    expect(mocks.getPriceSeries).not.toHaveBeenCalled();
     expectEmptyState(renderHome(data).container);
   });
 });

@@ -35,7 +35,9 @@ import { toDecimalProto } from "$lib/decimal";
 import {
   FULL_HISTORY_START,
   PriceSeriesError,
+  fetchCloseSeries,
   fetchPriceSeries,
+  parseCloseView,
   getPriceSeries,
   memoPriceSeries,
   type GetPriceSeries,
@@ -215,6 +217,142 @@ describe("fetchPriceSeries (guardrail 2)", () => {
         idOf
       )
     ).rejects.toThrow("5 NOT_FOUND: security");
+  });
+});
+
+describe("seriesOf, one close per date (US-450)", () => {
+  test("two price points on one date throw PriceSeriesError", async () => {
+    const twice = response(
+      [
+        PriceSeriesBasisProto.PRICE_RETURN,
+        [...PRICE, point("2026-12-17", "723")],
+      ],
+      [PriceSeriesBasisProto.TOTAL_RETURN, TOTAL]
+    );
+    await expect(
+      fetchPriceSeries("SPY", KEY, RANGE, async () => twice, idOf)
+    ).rejects.toThrow(
+      new PriceSeriesError(
+        "GetPriceSeries returned two price points for SPY on 2026-12-17"
+      )
+    );
+  });
+});
+
+describe("fetchCloseSeries (US-450)", () => {
+  const AAPL_ID = "0a10c0ff-ee00-4000-8000-000000000001";
+  // AAPL around its 4-for-1 split, ex-date 2020-08-31, out of date order.
+  const ADJUSTED = [
+    point("2020-08-31", "129.039993"),
+    point("2020-08-28", "124.80750275"),
+  ];
+  const RAW = [
+    point("2020-08-31", "129.039993"),
+    point("2020-08-28", "499.230011"),
+  ];
+
+  test.each([
+    ["split-adjusted", PriceSeriesBasisProto.PRICE_RETURN],
+    ["as-traded", PriceSeriesBasisProto.RAW],
+  ] as const)(
+    "%s: one call for that basis only, over the range",
+    async (view, basis) => {
+      const call = vi.fn<
+        Parameters<GetPriceSeries>,
+        ReturnType<GetPriceSeries>
+      >(async () => response([basis, ADJUSTED]));
+      await fetchCloseSeries(AAPL_ID, view, KEY, RANGE, call);
+      expect(call).toHaveBeenCalledTimes(1);
+      const [request, key] = call.mock.calls[0];
+      expect(key).toBe(KEY);
+      expect(UUID.fromUUIDProto(request.getSecurityId()!)?.toString()).toBe(
+        AAPL_ID
+      );
+      expect(request.getStartDate()?.getYear()).toBe(2016);
+      expect(request.getBasesList()).toEqual([basis]);
+    }
+  );
+
+  test("values pass through unchanged, oldest first: no split maths", async () => {
+    const both = response(
+      [PriceSeriesBasisProto.PRICE_RETURN, ADJUSTED],
+      [PriceSeriesBasisProto.RAW, RAW]
+    );
+    expect(
+      await fetchCloseSeries(
+        AAPL_ID,
+        "split-adjusted",
+        KEY,
+        RANGE,
+        async () => both
+      )
+    ).toEqual([
+      { date: "2020-08-28", close: 124.80750275 },
+      { date: "2020-08-31", close: 129.039993 },
+    ]);
+    expect(
+      await fetchCloseSeries(AAPL_ID, "as-traded", KEY, RANGE, async () => both)
+    ).toEqual([
+      { date: "2020-08-28", close: 499.230011 },
+      { date: "2020-08-31", close: 129.039993 },
+    ]);
+  });
+
+  test("no range: the whole history, FULL_HISTORY_START to today", async () => {
+    const call = vi.fn<Parameters<GetPriceSeries>, ReturnType<GetPriceSeries>>(
+      async () => response([PriceSeriesBasisProto.PRICE_RETURN, ADJUSTED])
+    );
+    await fetchCloseSeries(AAPL_ID, "split-adjusted", KEY, undefined, call);
+    const start = call.mock.calls[0][0].getStartDate()!;
+    expect(start.getYear()).toBe(Number(FULL_HISTORY_START.slice(0, 4)));
+  });
+
+  test("two points on one date throw PriceSeriesError", async () => {
+    const twice = response([
+      PriceSeriesBasisProto.PRICE_RETURN,
+      [...ADJUSTED, point("2020-08-31", "129.04")],
+    ]);
+    await expect(
+      fetchCloseSeries(AAPL_ID, "split-adjusted", KEY, RANGE, async () => twice)
+    ).rejects.toThrow(
+      new PriceSeriesError(
+        `GetPriceSeries returned two split-adjusted points for ${AAPL_ID} on 2020-08-31`
+      )
+    );
+  });
+
+  test("the requested basis missing from the response throws PriceSeriesError", async () => {
+    const onlyAdjusted = response([
+      PriceSeriesBasisProto.PRICE_RETURN,
+      ADJUSTED,
+    ]);
+    await expect(
+      fetchCloseSeries(
+        AAPL_ID,
+        "as-traded",
+        KEY,
+        RANGE,
+        async () => onlyAdjusted
+      )
+    ).rejects.toThrow(PriceSeriesError);
+  });
+
+  test("a gRPC error propagates", async () => {
+    await expect(
+      fetchCloseSeries(AAPL_ID, "split-adjusted", KEY, RANGE, async () => {
+        throw new Error("14 UNAVAILABLE");
+      })
+    ).rejects.toThrow("14 UNAVAILABLE");
+  });
+
+  test.each([
+    ["as-traded", "as-traded"],
+    [null, "split-adjusted"],
+    ["", "split-adjusted"],
+    ["AS-TRADED", "split-adjusted"],
+    ["junk", "split-adjusted"],
+  ] as const)("parseCloseView(%j) is %s", (raw, view) => {
+    expect(parseCloseView(raw)).toBe(view);
   });
 });
 

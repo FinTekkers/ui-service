@@ -5,8 +5,8 @@
  * ($lib/server/price-series): no page module imports fetchClosesByTicker
  * or $lib/server/closes, or calls Price.Search, so no page computes
  * returns from raw closes. ledger-models is a minimum version only, at
- * least the first release with LM-592. /free/etf and the AAPL homepage
- * chart stay off the new reader until the owner rules (open question 4).
+ * least the first release with LM-592. /free/etf stays off the new
+ * reader; US-450 moved the AAPL homepage chart onto it.
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
@@ -99,17 +99,27 @@ describe("guardrail 3: ledger-models is a minimum version only", () => {
   });
 });
 
-describe("guardrail 4: /free/etf and the AAPL homepage chart are unchanged", () => {
-  test.each(["src/lib/server/free-etf.ts", "src/lib/server/homepage-chart.ts"])(
-    "%s does not use the GetPriceSeries reader",
-    (file) => {
-      expect(source(file)).not.toMatch(/price-series/);
-    }
-  );
+describe("guardrail 4: /free/etf is unchanged", () => {
+  test("src/lib/server/free-etf.ts does not use the GetPriceSeries reader", () => {
+    expect(source("src/lib/server/free-etf.ts")).not.toMatch(/price-series/);
+  });
+});
 
-  test("the homepage chart still reads its closes with fetchClosesByTicker", () => {
-    expect(source("src/lib/server/homepage-chart.ts")).toMatch(
-      /\bfetchClosesByTicker\b/
-    );
+// US-450: the owner's ruling on open question 4. The AAPL homepage chart
+// reads split-adjusted closes through the reader, never Price.Search.
+describe("US-450: the AAPL homepage chart reads GetPriceSeries", () => {
+  const chart = source("src/lib/server/homepage-chart.ts");
+
+  test("it reads its closes with fetchCloseSeries, split-adjusted", () => {
+    expect(chart).toMatch(/\bfetchCloseSeries\b/);
+    expect(chart).toMatch(/["']\$lib\/server\/price-series["']/);
+    expect(chart).toMatch(/"split-adjusted"/);
+  });
+
+  // It still imports securityIdByTicker from $lib/server/closes.
+  const PRICE_SEARCH = BANNED.filter(([name]) => !/closes/.test(name));
+
+  test.each(PRICE_SEARCH)("it never uses %s", (_, pattern) => {
+    expect(chart).not.toMatch(pattern);
   });
 });
