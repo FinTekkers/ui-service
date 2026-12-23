@@ -3,6 +3,7 @@
   import DeleteConfirmModal from "../../../../components/widgets/DeleteConfirmModal.svelte";
   import TransactionHistoryGrid from "../../../../components/widgets/TransactionHistoryGrid.svelte";
   import ElectionsPanel from "../../../../components/widgets/ElectionsPanel.svelte";
+  import IncomeSummary from "../../../../components/widgets/IncomeSummary.svelte";
   import { enhance } from "$app/forms";
   export let data: import("./$types").PageData;
   export let form: import("./$types").ActionData;
@@ -17,6 +18,12 @@
   $: rows = Array.isArray(data.portfolioData)
     ? data.portfolioData
     : [data.portfolioData];
+  // US-453: names for the income card's owed payments.
+  $: portfolioNames = Object.fromEntries(
+    rows
+      .filter((r) => r.portfolioId && r.portfolioName)
+      .map((r) => [r.portfolioId, r.portfolioName])
+  );
   $: selectedName =
     rows.find((r) => r.portfolioId === data.selectedPortfolioId)
       ?.portfolioName ?? "";
@@ -80,6 +87,10 @@
     />
   {/if}
 </div>
+
+{#if data.income}
+  <IncomeSummary section={data.income} {portfolioNames} />
+{/if}
 
 <TransactionHistoryGrid
   transactions={data.transactions ?? []}

@@ -9,11 +9,16 @@
  *   Search          by uuid list or by the SECURITY_ISSUER_NAME filter;
  *                   otherwise every fixture
  *   Delete          never deletes anything; counts the calls and fails
+ *   SearchCorporateActions  US-453: the `dividends` option's records for
+ *                   the requested security; none otherwise
+ *   Position/Search US-453: the `sharesHeld` option's DIRECTED_QUANTITY row
+ *                   for a SECURITY_ID filter; no rows otherwise
  *
  * Every other RPC is UNIMPLEMENTED. ledger-models and grpc-js are CommonJS,
  * so they load through createRequire (this package is "type": "module").
  */
 import { createRequire } from "module";
+import type { Us453DividendModels } from "../../../src/tests/fixtures/income-us453";
 import {
   US417_SECURITIES,
   buildUs417Proto,
@@ -55,6 +60,26 @@ const {
 const {
   GetFieldValuesResponseProto,
 } = require(`${LM}/fintekkers/requests/security/get_field_values_response_pb.js`);
+const {
+  PositionService,
+} = require(`${LM}/fintekkers/services/position-service/position_service_grpc_pb.js`);
+const dividend_pb = require(`${LM}/fintekkers/models/security/corporate_action/dividend_pb.js`);
+const {
+  PositionProto,
+} = require(`${LM}/fintekkers/models/position/position_pb.js`);
+const {
+  MeasureMapEntry,
+} = require(`${LM}/fintekkers/models/position/position_util_pb.js`);
+const {
+  MeasureProto,
+} = require(`${LM}/fintekkers/models/position/measure_pb.js`);
+const {
+  QueryCorporateActionsResponseProto,
+} = require(`${LM}/fintekkers/requests/security/query_corporate_actions_response_pb.js`);
+const {
+  QueryPositionResponseProto,
+} = require(`${LM}/fintekkers/requests/position/query_position_response_pb.js`);
+const { UUIDProto } = require(`${LM}/fintekkers/models/util/uuid_pb.js`);
 const { UUID } = require(`${LM}/wrappers/models/utils/uuid.js`);
 const { ZonedDateTime } = require(`${LM}/wrappers/models/utils/datetime.js`);
 const {
@@ -84,6 +109,24 @@ const LEDGER_MODELS = {
   parseDecimalString,
 };
 
+/** US-453: the ledger-models pieces a `dividends` builder gets. */
+const DIVIDEND_MODELS: Us453DividendModels = {
+  DividendProto: dividend_pb.DividendProto,
+  DividendTaxSplitProto: dividend_pb.DividendTaxSplitProto,
+  DividendTaxTypeProto: dividend_pb.DividendTaxTypeProto,
+  DividendTaxSplitStatusProto: dividend_pb.DividendTaxSplitStatusProto,
+  LocalDateProto,
+  encodeDecimal,
+  parseDecimalString,
+};
+
+export interface MockSecurityExtras {
+  /** DividendProtos by security UUID, built from the ledger-models classes. */
+  dividends?: Record<string, (lm: Us453DividendModels) => any[]>;
+  /** Shares held today (DIRECTED_QUANTITY) by security UUID. */
+  sharesHeld?: Record<string, string>;
+}
+
 export interface MockSecurityBroker {
   /** host:port for BROKER_HOST. */
   address: string;
@@ -93,7 +136,8 @@ export interface MockSecurityBroker {
 }
 
 export async function startMockSecurityBroker(
-  fixtures: Us417Fixture[] = Object.values(US417_SECURITIES)
+  fixtures: Us417Fixture[] = Object.values(US417_SECURITIES),
+  extras: MockSecurityExtras = {}
 ): Promise<MockSecurityBroker> {
   let deletes = 0;
   const issuers = [...new Set(fixtures.map((f) => f.issuerName))];
@@ -146,12 +190,60 @@ export async function startMockSecurityBroker(
       });
       callback(null, new GetFieldValuesResponseProto().setValuesList(values));
     },
+    searchCorporateActions(call: any, callback: any) {
+      const ids: string[] = call.request
+        .getSecurityIdsList()
+        .map((u: any) => UUID.fromU8Array(u.getRawUuid_asU8()).toString());
+      const dividends = ids.flatMap((id) =>
+        Object.prototype.hasOwnProperty.call(extras.dividends ?? {}, id)
+          ? extras.dividends![id](DIVIDEND_MODELS)
+          : []
+      );
+      callback(
+        null,
+        new QueryCorporateActionsResponseProto().setDividendsList(dividends)
+      );
+    },
     delete(_call: any, callback: any) {
       deletes += 1;
       callback({
         code: grpc.status.PERMISSION_DENIED,
         details: "US-417 mock broker: deletes are not allowed",
       });
+    },
+  });
+
+  server.addService(PositionService, {
+    search(call: any) {
+      const filter = (
+        call.request.getFilterFields()?.getFiltersList() ?? []
+      ).find((f: any) => f.getField() === FieldProto.SECURITY_ID);
+      const packed = filter?.getFieldValuePacked();
+      const id = packed
+        ? UUID.fromU8Array(
+            UUIDProto.deserializeBinary(packed.getValue()).getRawUuid_asU8()
+          ).toString()
+        : null;
+      const shares =
+        id && Object.prototype.hasOwnProperty.call(extras.sharesHeld ?? {}, id)
+          ? extras.sharesHeld![id]
+          : null;
+      call.write(
+        new QueryPositionResponseProto().setPositionsList(
+          shares === null
+            ? []
+            : [
+                new PositionProto().setMeasuresList([
+                  new MeasureMapEntry()
+                    .setMeasure(MeasureProto.DIRECTED_QUANTITY)
+                    .setMeasureDecimalValue(
+                      encodeDecimal(parseDecimalString(shares))
+                    ),
+                ]),
+              ]
+        )
+      );
+      call.end();
     },
   });
 

@@ -6,6 +6,7 @@ import type Portfolio from "@fintekkers/ledger-models/node/wrappers/models/portf
 import { deleteEntity } from "$lib/entity-delete";
 import { FetchTransactionByPortfolio } from "$lib/transactions";
 import { primePortfolioUniverseCache } from "$lib/portfolios";
+import { loadIncome } from "$lib/server/income";
 import { fail } from "@sveltejs/kit";
 import {
   fetchElections,
@@ -30,6 +31,13 @@ export async function load({ locals, url }) {
   // hardcoded. Page is the portfolios index; it should list every
   // portfolio the API returns.
   const filter: PositionFilter = new PositionFilter();
+
+  // US-453: dividend income and owed cash, read alongside the list. A
+  // failure only marks the card unavailable; the list still renders.
+  const incomePromise = loadIncome(locals.user?.apiKey).catch((err: any) => {
+    console.error("Income load error:", err?.message ?? err);
+    return { status: "unavailable" as const };
+  });
 
   const portfolioData = await portfolioService
     .searchPortfolio(now.toProto(), filter)
@@ -152,6 +160,7 @@ export async function load({ locals, url }) {
 
   return {
     portfolioData,
+    income: await incomePromise,
     transactions,
     selectedPortfolioId,
     elections,

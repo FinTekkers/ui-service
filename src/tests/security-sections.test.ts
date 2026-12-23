@@ -14,7 +14,12 @@ import CorporateActionsSection from "../components/widgets/CorporateActionsSecti
 import SecurityExtrasSections from "../components/widgets/SecurityExtrasSections.svelte";
 import type { CorporateActions, SecurityExtras } from "$lib/securityExtras";
 
-const ok = (data: CorporateActions) => ({ status: "ok" as const, data });
+const ok = (
+  data: Omit<CorporateActions, "sharesHeld"> & { sharesHeld?: string | null }
+) => ({
+  status: "ok" as const,
+  data: { sharesHeld: null, ...data },
+});
 
 function rows(name: string): string[][] {
   return within(screen.getByRole("table", { name }))
@@ -35,16 +40,26 @@ describe("CorporateActionsSection", () => {
       props: {
         section: ok({
           dividends: [
-            { exDate: "2020-11-06", amount: "0.205", currency: "USD" },
-            { exDate: "2020-08-07", amount: "0.82", currency: "USD" },
+            {
+              exDate: "2020-11-06",
+              amount: "0.205",
+              currency: "USD",
+              taxSplits: [],
+            },
+            {
+              exDate: "2020-08-07",
+              amount: "0.82",
+              currency: "USD",
+              taxSplits: [],
+            },
           ],
           splits: [{ exDate: "2020-08-31", from: "1.000000", to: "4.000000" }],
         }),
       },
     });
     expect(rows("Dividends")).toEqual([
-      ["2020-11-06", "USD 0.205"],
-      ["2020-08-07", "USD 0.82"],
+      ["2020-11-06", "USD 0.205", "not known yet", "not known yet"],
+      ["2020-08-07", "USD 0.82", "not known yet", "not known yet"],
     ]);
     expect(rows("Splits")).toEqual([["2020-08-31", "4-for-1"]]);
     expect(
@@ -80,16 +95,21 @@ describe("CorporateActionsSection", () => {
       props: {
         section: ok({
           dividends: [
-            { exDate: "2024-11-08", amount: null, currency: "USD" },
-            { exDate: null, amount: "0.25", currency: null },
+            {
+              exDate: "2024-11-08",
+              amount: null,
+              currency: "USD",
+              taxSplits: [],
+            },
+            { exDate: null, amount: "0.25", currency: null, taxSplits: [] },
           ],
           splits: [{ exDate: "2014-06-09", from: null, to: "7" }],
         }),
       },
     });
     expect(rows("Dividends")).toEqual([
-      ["2024-11-08", "—"],
-      ["—", "0.25"],
+      ["2024-11-08", "—", "not known yet", "not known yet"],
+      ["—", "0.25", "not known yet", "not known yet"],
     ]);
     expect(rows("Splits")).toEqual([["2014-06-09", "—"]]);
   });
