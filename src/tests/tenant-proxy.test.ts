@@ -15,6 +15,9 @@
  * - checkLog judges each line by its own role, never by its section, and
  *   fails a refused call, an empty log, an empty required step and a
  *   missing required method.
+ * - US-447: a seed proxy with `target` giftgrove forwards giftgrove (and
+ *   production Security/Search) only; no proxy takes production, and
+ *   main takes test only.
  */
 import http2 from "node:http2";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -66,6 +69,7 @@ let dir: string;
 let log: string;
 let mainClient: grpc.Client;
 let seedClient: grpc.Client;
+let upstreamTarget: string;
 
 beforeAll(async () => {
   upstream = http2.createServer();
@@ -126,6 +130,7 @@ beforeAll(async () => {
   dir = mkdtempSync(path.join(os.tmpdir(), "tenant-proxy-test-"));
   log = path.join(dir, "calls.jsonl");
   const target = `127.0.0.1:${upstreamPort}`;
+  upstreamTarget = target;
   mainProxy = await startProxy({ upstream: target, log, role: "main" });
   seedProxy = await startProxy({ upstream: target, log, role: "seed" });
   const insecure = grpc.credentials.createInsecure();
@@ -379,6 +384,95 @@ describe("tenant-proxy.mjs, seed role (the seed step only)", () => {
         refused: true,
       },
     ]);
+  });
+});
+
+describe("tenant-proxy.mjs, seed role for a customer tenant (US-447)", () => {
+  let giftgrove: Proxy;
+  let client: grpc.Client;
+
+  beforeAll(async () => {
+    giftgrove = await startProxy({
+      upstream: upstreamTarget,
+      log,
+      role: "seed",
+      target: "giftgrove",
+    });
+    client = new grpc.Client(
+      `127.0.0.1:${giftgrove.port}`,
+      grpc.credentials.createInsecure()
+    );
+  });
+
+  afterAll(async () => {
+    client?.close();
+    await giftgrove?.close();
+  });
+
+  test("forwards giftgrove and production Security/Search, and the log checks OK", async () => {
+    expect(
+      (await unary(client, CREATE, metadata("giftgrove"))).error
+    ).toBeNull();
+    expect(
+      (await unary(client, SEARCH, metadata("production"))).error
+    ).toBeNull();
+    expect(upstreamStreams).toEqual([
+      { method: CREATE, tenant: "giftgrove" },
+      { method: SEARCH, tenant: "production" },
+    ]);
+    expect(logLines()[0]).toEqual({
+      role: "seed",
+      method: CREATE,
+      tenant: "giftgrove",
+      stamped: false,
+      refused: false,
+      target: "giftgrove",
+    });
+    expect(checkLog(log).ok).toBe(true);
+  });
+
+  test("refuses test, and production writes, before the upstream", async () => {
+    const test_ = await unary(client, CREATE, metadata("test"));
+    expect(test_.error?.code).toBe(grpc.status.FAILED_PRECONDITION);
+    expect(test_.error?.details).toBe("tenant must be giftgrove");
+    for (const method of [CREATE, GET_BY_IDS]) {
+      const { error } = await unary(client, method, metadata("production"));
+      expect(error?.details).toBe(
+        "production is read-only: Security/Search only"
+      );
+    }
+    expect(upstreamStreams).toEqual([]);
+    expect(checkLog(log).bad).toHaveLength(3);
+  });
+
+  test.each([
+    ["seed", "production"],
+    ["seed", ""],
+    ["seed", "Giftgrove"],
+    ["main", "giftgrove"],
+  ])("refuses to start a %s proxy for tenant %j", async (role, target) => {
+    await expect(
+      startProxy({ upstream: upstreamTarget, log, role, target })
+    ).rejects.toThrow(/tenant-proxy:/);
+  });
+
+  test("checkLog judges a line by its own target", () => {
+    const line = (tenant: string, target?: string) =>
+      JSON.stringify({
+        role: "seed",
+        method: CREATE,
+        tenant,
+        stamped: false,
+        refused: false,
+        ...(target ? { target } : {}),
+      });
+    writeFileSync(
+      log,
+      [line("giftgrove", "giftgrove"), line("test")].join("\n")
+    );
+    expect(checkLog(log).ok).toBe(true);
+    writeFileSync(log, line("giftgrove") + "\n");
+    expect(checkLog(log).ok).toBe(false);
   });
 });
 

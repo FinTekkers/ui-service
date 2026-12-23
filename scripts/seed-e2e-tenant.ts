@@ -16,7 +16,6 @@ import grpc from "@grpc/grpc-js";
 import { SecurityClient } from "@fintekkers/ledger-models/node/fintekkers/services/security-service/security_service_grpc_pb.js";
 import { PortfolioClient } from "@fintekkers/ledger-models/node/fintekkers/services/portfolio-service/portfolio_service_grpc_pb.js";
 import { TransactionClient } from "@fintekkers/ledger-models/node/fintekkers/services/transaction-service/transaction_service_grpc_pb.js";
-import { QuerySecurityRequestProto } from "@fintekkers/ledger-models/node/fintekkers/requests/security/query_security_request_pb.js";
 import { CreateSecurityRequestProto } from "@fintekkers/ledger-models/node/fintekkers/requests/security/create_security_request_pb.js";
 import { QueryPortfolioRequestProto } from "@fintekkers/ledger-models/node/fintekkers/requests/portfolio/query_portfolio_request_pb.js";
 import { CreatePortfolioRequestProto } from "@fintekkers/ledger-models/node/fintekkers/requests/portfolio/create_portfolio_request_pb.js";
@@ -28,9 +27,16 @@ import type { SecurityProto } from "@fintekkers/ledger-models/node/fintekkers/mo
 import type { PortfolioProto } from "@fintekkers/ledger-models/node/fintekkers/models/portfolio/portfolio_pb.js";
 import type { TransactionProto } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb.js";
 import { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter.js";
-import { allAssetClasses } from "@fintekkers/ledger-models/node/wrappers/models/security/product_hierarchy.js";
 import { ZonedDateTime } from "@fintekkers/ledger-models/node/wrappers/models/utils/datetime.js";
 import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-types.js";
+import {
+  ASSET_CLASSES,
+  CHANNEL_OPTIONS,
+  assetClassSearchRequest,
+  collect,
+  metadata as tenantMetadata,
+  unary,
+} from "./lib/seed-broker";
 import {
   main,
   uuidProtoOf,
@@ -41,46 +47,11 @@ import {
 const { DeleteRequestProto, EntityTypeProto } = delete_pkg;
 const { FieldProto } = field_pkg;
 
-// Security/Search rejects an empty filter, so the securities are read one
-// asset class at a time: every code, plus the legacy labels some rows
-// still carry (the same set as src/lib/security.ts's universe).
-const ASSET_CLASSES = [
-  ...allAssetClasses(),
-  "Fixed Income",
-  "Equity",
-  "Index",
-  "Cash",
-  "Currency",
-];
-// A whole asset class can exceed grpc-js's 4 MB default.
-const CHANNEL_OPTIONS = { "grpc.max_receive_message_length": -1 };
 const TRANSACTION_SEARCH_LIMIT = 1_000_000;
 
+/** This seed's two tenants only: any other is a type error. */
 function metadata(tenant: "test" | "production", apiKey: string) {
-  const md = new grpc.Metadata();
-  md.add("x-fintekkers-tenant", tenant);
-  md.add("x-api-key", apiKey);
-  return md;
-}
-
-function collect<T, R>(
-  stream: grpc.ClientReadableStream<R>,
-  rows: (response: R) => T[]
-): Promise<T[]> {
-  return new Promise((resolve, reject) => {
-    const out: T[] = [];
-    stream.on("data", (response: R) => out.push(...rows(response)));
-    stream.on("end", () => resolve(out));
-    stream.on("error", reject);
-  });
-}
-
-function unary(
-  call: (done: (error: grpc.ServiceError | null) => void) => void
-): Promise<void> {
-  return new Promise((resolve, reject) =>
-    call((error) => (error ? reject(error) : resolve()))
-  );
+  return tenantMetadata(tenant, apiKey);
 }
 
 function brokerDeps({ brokerUrl, apiKey }: SeedConfig): SeedDeps {
@@ -122,12 +93,7 @@ function brokerDeps({ brokerUrl, apiKey }: SeedConfig): SeedDeps {
   const searchSecurities = async (tenant: "test" | "production") => {
     const all: SecurityProto[] = [];
     for (const assetClass of ASSET_CLASSES) {
-      const filter = new PositionFilter();
-      filter.addEqualsFilter(FieldProto.ASSET_CLASS, assetClass);
-      const request = new QuerySecurityRequestProto();
-      stampOwn(request);
-      request.setAsOf(ZonedDateTime.now().toProto());
-      request.setSearchSecurityInput(filter.toProto());
+      const request = assetClassSearchRequest(assetClass, new Date());
       all.push(
         ...(await collect(
           securities.search(request, metadata(tenant, apiKey)),

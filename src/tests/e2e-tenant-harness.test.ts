@@ -218,6 +218,10 @@ describe("no bypass: nothing in the run dials the broker or a backend directly",
       "src/tests/probe-cleanup.ts",
       "scripts/seed-e2e-tenant.ts",
       "scripts/lib/seed-e2e-tenant.ts",
+      "scripts/lib/seed-securities.ts",
+      "scripts/lib/seed-broker.ts",
+      "scripts/seed-tenant-securities.ts",
+      "scripts/lib/seed-tenant-securities.ts",
       "playwright.config.ts",
     ];
     const hits: string[] = [];

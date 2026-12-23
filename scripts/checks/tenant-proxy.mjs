@@ -15,6 +15,10 @@
  *   `production` only for the read-only Security/Search the seed mirrors
  *   live securities with. Every other call is refused, writes above all.
  *   e2e.sh stops this proxy before the server starts.
+ *   With `--tenant <name>` (US-447, scripts/seed-tenant.sh) the seed role
+ *   forwards that tenant instead of `test`, and still `production` only
+ *   for Security/Search. The `main` role is always `test`, and no proxy
+ *   ever takes `production` as its tenant.
  *
  * A refused call is answered here with FAILED_PRECONDITION and never
  * reaches the broker, so a run that lost its tenant fails instead of
@@ -22,14 +26,15 @@
  *
  * Every call is logged as one JSONL line,
  * `{"role","method","tenant","stamped","refused"}`, with `tenant` as the
- * caller sent it (null when absent). Nothing else from the request is
+ * caller sent it (null when absent), plus `"target"` when the proxy's
+ * tenant is not `test`. Nothing else from the request is
  * logged: never x-api-key (guardrail 3). Response headers, messages and
  * trailers are copied as they come, so server streams and upstream errors
  * reach the caller unchanged.
  *
  * CLI:
  *   node scripts/checks/tenant-proxy.mjs --role main|seed --log <file>
- *       [--upstream 127.0.0.1:8085]
+ *       [--tenant <name>] [--upstream 127.0.0.1:8085]
  *     prints `tenant-proxy: listening <port>` once it accepts calls.
  *   node scripts/checks/tenant-proxy.mjs --check <file> [--require a,b,…]
  *       [--require-methods <section>:<Service/Method>,…]
@@ -49,6 +54,8 @@ export const PRODUCTION_TENANT = "production";
 export const SEED_PRODUCTION_METHOD =
   "/fintekkers.services.security_service.Security/Search";
 export const ROLES = ["main", "seed"];
+/** A tenant a proxy may take as its target. */
+export const TENANT_NAME = /^[a-z0-9][a-z0-9_-]*$/;
 const GRPC_FAILED_PRECONDITION = "9";
 const GRPC_UNAVAILABLE = "14";
 const END_STREAM = http2.constants.NGHTTP2_FLAG_END_STREAM;
@@ -61,16 +68,18 @@ const DROPPED_REQUEST_HEADERS = new Set([":authority", ":scheme"]);
 /**
  * What the proxy does with a call: "forward" it as sent, "stamp" it with
  * tenant `test` and forward it, or "refuse" it. `tenant` is the header as
- * sent, null when absent. Exact matches only: `Test`, `test ` and
+ * sent, null when absent; `target` the proxy's tenant, `test` unless a
+ * seed proxy was given another. Exact matches only: `Test`, `test ` and
  * `production, test` are refused, as is any path but Security/Search.
  * @param {string} role
  * @param {string} method
  * @param {string | null} tenant
+ * @param {string} [target]
  * @returns {"forward" | "stamp" | "refuse"}
  */
-export function decide(role, method, tenant) {
-  if (!ROLES.includes(role)) return "refuse";
-  if (tenant === REQUIRED_TENANT) return "forward";
+export function decide(role, method, tenant, target = REQUIRED_TENANT) {
+  if (!ROLES.includes(role) || targetRefusal(role, target)) return "refuse";
+  if (tenant === target) return "forward";
   if (role === "main" && tenant === null) return "stamp";
   if (
     role === "seed" &&
@@ -87,20 +96,41 @@ export function decide(role, method, tenant) {
  * @param {string} role
  * @param {string} method
  * @param {string | null} tenant
+ * @param {string} [target]
  */
-export function isAllowed(role, method, tenant) {
-  return decide(role, method, tenant) !== "refuse";
+export function isAllowed(role, method, tenant, target = REQUIRED_TENANT) {
+  return decide(role, method, tenant, target) !== "refuse";
+}
+
+/**
+ * Why `role` may not take `target` as its tenant, or null: never
+ * `production`, a malformed name, or anything but `test` for `main`.
+ * @param {string} role
+ * @param {string} target
+ */
+export function targetRefusal(role, target) {
+  if (typeof target !== "string" || !TENANT_NAME.test(target)) {
+    return `tenant-proxy: bad tenant ${JSON.stringify(target)}`;
+  }
+  if (target === PRODUCTION_TENANT) {
+    return "tenant-proxy: production is never a proxy's tenant";
+  }
+  if (role === "main" && target !== REQUIRED_TENANT) {
+    return `tenant-proxy: the main role is always tenant ${REQUIRED_TENANT}`;
+  }
+  return null;
 }
 
 /**
  * @param {string} role
  * @param {string | null} tenant
+ * @param {string} target
  */
-function refusal(role, tenant) {
+function refusal(role, tenant, target) {
   if (role === "seed" && tenant === PRODUCTION_TENANT) {
     return "production is read-only: Security/Search only";
   }
-  return `tenant must be ${REQUIRED_TENANT}`;
+  return `tenant must be ${target}`;
 }
 
 /** grpc-message's percent-encoding: only '%' and bytes outside printable
@@ -141,10 +171,11 @@ function grpcError(stream, code, message) {
 
 /**
  * Starts the proxy. `upstream` is `host:port` of the broker, `log` the JSONL
- * file, `role` "main" or "seed". Resolves once listening, with the bound
- * port and a close().
+ * file, `role` "main" or "seed", `target` the tenant it forwards (`test`
+ * unless given; see targetRefusal). Resolves once listening, with the
+ * bound port and a close().
  * @param {{ upstream: string, log: string, role: string, port?: number,
- *   host?: string }} options
+ *   host?: string, target?: string }} options
  * @returns {Promise<{ port: number, close(): Promise<void> }>}
  */
 export function startProxy({
@@ -153,10 +184,13 @@ export function startProxy({
   role,
   port = 0,
   host = "127.0.0.1",
+  target = REQUIRED_TENANT,
 }) {
   if (!ROLES.includes(role)) {
     return Promise.reject(new Error(`tenant-proxy: unknown role ${role}`));
   }
+  const badTarget = targetRefusal(role, target);
+  if (badTarget) return Promise.reject(new Error(badTarget));
   /** @type {http2.ClientHttp2Session | null} */
   let session = null;
   /** @returns {http2.ClientHttp2Session} */
@@ -189,7 +223,7 @@ export function startProxy({
         : Array.isArray(raw)
         ? raw.join(", ")
         : String(raw);
-    const action = decide(role, method, tenant);
+    const action = decide(role, method, tenant, target);
     appendFileSync(
       log,
       JSON.stringify({
@@ -198,6 +232,7 @@ export function startProxy({
         tenant,
         stamped: action === "stamp",
         refused: action === "refuse",
+        ...(target === REQUIRED_TENANT ? {} : { target }),
       }) + "\n"
     );
     // A caller that goes away mid-call surfaces as an error: nothing to do.
@@ -206,7 +241,11 @@ export function startProxy({
     if (action === "refuse") {
       // Drain and drop the request body; the broker never sees this call.
       stream.resume();
-      grpcError(stream, GRPC_FAILED_PRECONDITION, refusal(role, tenant));
+      grpcError(
+        stream,
+        GRPC_FAILED_PRECONDITION,
+        refusal(role, tenant, target)
+      );
       return;
     }
 
@@ -290,14 +329,14 @@ export function startProxy({
 
 /**
  * Judges a proxy log. A call is bad when it was refused or its own `role`
- * may not make it (`isAllowed`); the section it sits in never makes a call
- * good. `require` lists marker sections that must each hold at least one
+ * may not make it to its own `target` (`isAllowed`; `test` when the line
+ * has none); the section it sits in never makes a call good. `require` lists marker sections that must each hold at least one
  * call. `requireMethods` maps a section to methods (a `Service/Method`
  * suffix of the path) it must hold an allowed call of. Returns `ok`, the
  * call count, the bad calls, per-method and per-section counts and the
  * problems found.
  * @typedef {{ role: string, method: string, tenant: string | null,
- *   stamped?: boolean, refused?: boolean }} LogCall
+ *   stamped?: boolean, refused?: boolean, target?: string }} LogCall
  * @param {string} path
  * @param {{ require?: string[], requireMethods?: Record<string, string[]> }}
  *   [options]
@@ -340,7 +379,8 @@ export function checkLog(path, { require = [], requireMethods = {} } = {}) {
       typeof entry.method !== "string" ||
       typeof entry.role !== "string" ||
       !Object.hasOwn(entry, "tenant") ||
-      (entry.tenant !== null && typeof entry.tenant !== "string")
+      (entry.tenant !== null && typeof entry.tenant !== "string") ||
+      (Object.hasOwn(entry, "target") && typeof entry.target !== "string")
     ) {
       problems.push(`line ${index + 1} has no role, method or tenant`);
       return;
@@ -352,7 +392,12 @@ export function checkLog(path, { require = [], requireMethods = {} } = {}) {
     }
     if (
       entry.refused !== false ||
-      !isAllowed(entry.role, entry.method, entry.tenant)
+      !isAllowed(
+        entry.role,
+        entry.method,
+        entry.tenant,
+        entry.target ?? REQUIRED_TENANT
+      )
     ) {
       bad.push(entry);
     } else if (section !== null) {
@@ -367,7 +412,11 @@ export function checkLog(path, { require = [], requireMethods = {} } = {}) {
       `${bad.length} of ${calls.length} calls refused or not allowed: ` +
         bad
           .slice(0, 10)
-          .map((c) => `${c.role} ${c.method} tenant=${c.tenant}`)
+          .map(
+            (c) =>
+              `${c.role} ${c.method} tenant=${c.tenant}` +
+              (c.target ? ` target=${c.target}` : "")
+          )
           .join(", ")
     );
   }
@@ -436,10 +485,16 @@ async function cli(argv) {
   }
   const log = argValue(argv, "--log");
   const role = argValue(argv, "--role");
+  const target = argValue(argv, "--tenant") ?? REQUIRED_TENANT;
   if (!log || !role || !ROLES.includes(role)) {
     console.error(
-      "tenant-proxy: pass --role main|seed --log <file>, or --check <file>"
+      "tenant-proxy: pass --role main|seed --log <file> [--tenant <name>], or --check <file>"
     );
+    return 2;
+  }
+  const badTarget = targetRefusal(role, target);
+  if (badTarget) {
+    console.error(badTarget);
     return 2;
   }
   const upstream = argValue(argv, "--upstream") ?? "127.0.0.1:8085";
@@ -447,6 +502,7 @@ async function cli(argv) {
     upstream,
     log,
     role,
+    target,
     port: Number(argValue(argv, "--port") ?? 0),
   });
   console.log(`tenant-proxy: listening ${proxy.port}`);

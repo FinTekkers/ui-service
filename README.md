@@ -51,6 +51,43 @@ never in the repo; `scripts/checks/signup-code-literal.sh` fails the checks on
 a sign-up code literal in source. The `/register` form still sends the code the
 user typed.
 
+## Seeding a customer tenant's securities
+
+`scripts/seed-tenant-securities.ts` (US-447) copies named securities from
+tenant `production` into a customer tenant, with the same UUIDs. Run it with
+`scripts/seed-tenant.sh`, which puts a seed-role tenant proxy in front of the
+broker. The proxy forwards only that tenant, plus `production` for the
+read-only `Security/Search`. It checks the proxy's log afterwards and prints
+the log's path for audit.
+
+```sh
+set -a; . /etc/fintekkers/ui-seed-tenant.env; set +a
+bash scripts/seed-tenant.sh --tenant giftgrove --securities TBIL,USD
+bash scripts/seed-tenant.sh --tenant giftgrove --file giftgrove.txt
+```
+
+- `--tenant <name>`: required. `production`, `test` (the e2e seed's tenant,
+  `npm run seed:e2e`) and a name not matching `^[a-z0-9][a-z0-9_-]*$` are
+  refused with exit 2 before any broker call.
+- `--securities A,B` or `--file <path>`: pass exactly one. A file has one
+  entry per line; blank lines and `#` comments are skipped. Both give the same
+  requests for the same list.
+- An entry is `[TYPE:]VALUE`, where TYPE is an `IdentifierTypeProto` name, e.g.
+  `CUSIP:912797SU2`. A bare ISO 4217 code such as `USD` is `CASH`; any other bare
+  value, such as `TBIL`, is `EXCH_TICKER`.
+- `FT_SEED_API_KEY`: the key, from env only. It must be an `internal` key,
+  because a `customer` key cannot read `production`. On the Horizon host it
+  lives in `/etc/fintekkers/ui-seed-tenant.env`; it is never in the repo.
+
+It makes one `Security/Search` per entry in `production`, then one in the
+target tenant. It stops before writing if an entry matches no security or
+more than one, or if the target holds a listed identifier under another
+UUID. It also stops if a security to copy links one the target lacks, such as
+an issuer or look-through holding, and lists those links without copying
+them. Otherwise it creates only what the target lacks. It never updates or
+deletes, so a second run writes nothing. Exit codes: 0 done, 1 failed or
+stopped, 2 refused.
+
 ## Publishing
 
 Currently this code is deployed periodically to AWS. We may automate if there is reason to (e.g. publish when a new release version in Github is created)
