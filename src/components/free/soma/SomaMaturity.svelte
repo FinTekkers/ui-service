@@ -1,8 +1,10 @@
 <!-- Section 4 of /free/soma: remaining maturity by bucket, Treasuries only,
      from DataExplorer.dc.html. US-307: the server load buckets the ledger's
-     holdings, inflation compensation included, as H.4.1 Table 2 does; bar
-     widths are its shares. US-327: each bar is stacked by Holdings over
-     time's groups, in its colours, with the same legend. -->
+     holdings, inflation compensation included, as H.4.1 Table 2 does.
+     US-449: the biggest bucket's bar fills the track and the others are
+     drawn in proportion to it; the printed percentages stay shares of the
+     total. US-327: each bar is stacked by Holdings over time's groups, in
+     its colours, with the same legend. -->
 <script lang="ts">
   import { formatMillionsAsBillions } from "$lib/free/format";
   import {
@@ -17,6 +19,16 @@
 
   export let maturity: Section<SomaMaturityView>;
   export let asOfLabel: string;
+
+  $: maxValueM = maturity.ok
+    ? Math.max(0, ...maturity.data.buckets.map((b) => b.valueM))
+    : 0;
+
+  /** Bar width, %, relative to the biggest bucket; 0 when there is none. */
+  function barWidth(valueM: number, max: number): number {
+    const pct = (valueM / max) * 100;
+    return max > 0 && Number.isFinite(pct) ? pct : 0;
+  }
 
   /** e.g. "TIPS: $10.0B, 1.9% of bucket". */
   function segmentLabel(seg: SomaSegment): string {
@@ -42,7 +54,10 @@
         <div class="bucket">
           <span class="label">{SOMA_BUCKET_LABELS[i]}</span>
           <div class="track">
-            <div class="fill" style="width: {bucket.sharePct}%">
+            <div
+              class="fill"
+              style="width: {barWidth(bucket.valueM, maxValueM)}%"
+            >
               {#each bucket.segments as seg}
                 <div
                   class="segment"

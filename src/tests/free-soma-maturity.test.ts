@@ -172,4 +172,29 @@ describe("SomaMaturity stacked bars", () => {
     expect(container.querySelector(".legend")).toBeNull();
     expect(container.textContent).toContain(message);
   });
+
+  test("metric 3 (US-449): every bucket at zero draws 0% bars, never NaN or Infinity", () => {
+    const view = maturity();
+    if (!view.ok) throw new Error(view.message);
+    const { container } = renderMaturity({
+      ok: true,
+      data: {
+        ...view.data,
+        totalM: 0,
+        buckets: view.data.buckets.map((b) => ({
+          ...b,
+          valueM: 0,
+          sharePct: 0,
+          segments: [],
+        })),
+      },
+    });
+    const fills = [...container.querySelectorAll<HTMLElement>(".fill")];
+    expect(fills).toHaveLength(SOMA_BUCKET_LABELS.length);
+    for (const fill of fills) {
+      // jsdom drops an invalid width, which parses to NaN and fails here.
+      expect(parseFloat(fill.style.width)).toBe(0);
+      expect(fill.getAttribute("style") ?? "").not.toMatch(/NaN|Infinity/);
+    }
+  });
 });

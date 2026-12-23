@@ -8,7 +8,7 @@
  * SOMA portfolio, or not that week, so each check accepts live figures or
  * the unavailable text, both naming the week, and records which branch ran.
  * The deleted SOMA mock is imported nowhere and ships in no client script.
- * Each bar's rendered width equals the share its label shows.
+ * The biggest bucket's bar fills its track; the others scale to it (US-449).
  *
  * US-309: Positions by CUSIP is live too: search and paging work after
  * hydration, and at 375 px the page itself never scrolls sideways.
@@ -213,48 +213,71 @@ test("/free/soma returns 200 with the 8 artboard sections", async ({
   await expect(page.locator(".ft-free .content h2")).toHaveText(H2S);
 });
 
-test("the maturity profile shows Treasuries only, with no Asset type toggle", async ({
-  page,
-}) => {
-  await page.goto("/free/soma");
-  await page.waitForLoadState("networkidle");
+for (const viewport of [null, { width: 375, height: 812 }]) {
+  const at = viewport ? ` at ${viewport.width} px` : "";
+  test(`the maturity profile shows Treasuries only, with no Asset type toggle${at}`, async ({
+    page,
+  }) => {
+    if (viewport) await page.setViewportSize(viewport);
+    await page.goto("/free/soma");
+    await page.waitForLoadState("networkidle");
 
-  const maturity = page.getByRole("region", {
-    name: "When the holdings come due",
-  });
-  await expect(maturity.getByRole("group", { name: "Asset type" })).toHaveCount(
-    0
-  );
-  await expect(maturity.getByRole("button")).toHaveCount(0);
+    const maturity = page.getByRole("region", {
+      name: "When the holdings come due",
+    });
+    await expect(
+      maturity.getByRole("group", { name: "Asset type" })
+    ).toHaveCount(0);
+    await expect(maturity.getByRole("button")).toHaveCount(0);
 
-  const buckets = maturity.locator(".bucket");
-  const live = (await buckets.count()) > 0;
-  test.info().annotations.push({
-    type: "live-data",
-    description: live ? "SOMA buckets from the ledger" : "unavailable branch",
-  });
-  if (!live) {
-    await expect(maturity).toContainText(/Unavailable for /);
-    return;
-  }
-  await expect(buckets).toHaveCount(BUCKET_LABELS.length);
-  for (const [i, label] of BUCKET_LABELS.entries()) {
-    const row = buckets.nth(i);
-    await expect(row).toContainText(label);
-    const share = /· (\d+\.\d)%/.exec(
-      (await row.locator(".share").textContent()) ?? ""
-    );
-    expect(share).not.toBeNull();
-    const track = await row.locator(".track").boundingBox();
-    const fill = await row.locator(".fill").boundingBox();
-    expect(track).not.toBeNull();
-    // A zero-width bar has no box.
-    const fillWidth = fill?.width ?? 0;
+    const buckets = maturity.locator(".bucket");
+    const live = (await buckets.count()) > 0;
+    test.info().annotations.push({
+      type: "live-data",
+      description: live ? "SOMA buckets from the ledger" : "unavailable branch",
+    });
+    if (!live) {
+      await expect(maturity).toContainText(/Unavailable for /);
+      return;
+    }
+    await expect(buckets).toHaveCount(BUCKET_LABELS.length);
+    const rows = [];
+    for (const [i, label] of BUCKET_LABELS.entries()) {
+      const row = buckets.nth(i);
+      await expect(row).toContainText(label);
+      const share = /· (\d+\.\d)%/.exec(
+        (await row.locator(".share").textContent()) ?? ""
+      );
+      expect(share).not.toBeNull();
+      // The leading "$1,625.3B" (or "$0"), not the nested share text.
+      const value = /^\$([\d,.]+)B?/.exec(
+        ((await row.locator(".value").textContent()) ?? "").trim()
+      );
+      expect(value).not.toBeNull();
+      const track = await row.locator(".track").boundingBox();
+      const fill = await row.locator(".fill").boundingBox();
+      expect(track).not.toBeNull();
+      rows.push({
+        value: Number(value?.[1].replace(/,/g, "")),
+        trackWidth: track?.width ?? 0,
+        // A zero-width bar has no box.
+        fillWidth: fill?.width ?? 0,
+      });
+    }
+    // US-449: the biggest bucket fills its track; the others scale to it.
+    const max = Math.max(...rows.map((r) => r.value));
+    expect(max).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(
+        Math.abs(row.fillWidth - (row.trackWidth * row.value) / max)
+      ).toBeLessThanOrEqual(1.5);
+    }
+    const biggest = rows.find((r) => r.value === max);
     expect(
-      Math.abs(fillWidth - ((track?.width ?? 0) * Number(share?.[1])) / 100)
+      Math.abs((biggest?.fillWidth ?? 0) - (biggest?.trackWidth ?? 0))
     ).toBeLessThanOrEqual(1.5);
-  }
-});
+  });
+}
 
 for (const route of ["/free/soma", "/free"]) {
   test(`${route} shows live SOMA figures or says they are unavailable, never excluded securities`, async ({
