@@ -16,6 +16,8 @@
  *   { "model": "<adapter, e.g. claude-cli:opus>", "name"?: "...",
  *     "maker"?: "...", "track": "closed-book" | "analyst",
  *     "reasoning": "high" | ... | "default", "set": "test", "tasks": 400,
+ *     "kit"?: "plain" | "ledger-models" (analyst only; none = plain),
+ *     "task_set"?: "<64 hex: a one-way fingerprint of the scored tasks>",
  *     "score": 71.25 (% of tasks correct, null if none),
  *     "by_area": { "bonds" | "equities" | "rates-fx" | "options": % | null },
  *     "by_level": { "1" | "2" | "3" | "4": % | null },
@@ -26,12 +28,20 @@
  * parseLeaderboard copies only those fields, so nothing else in the file
  * (a task, an answer, a prompt) can reach the page. Files written before the
  * track was renamed say "tool-use" for "analyst"; both are read as Analyst.
+ *
+ * US-462: a row that breaks the schema (an unknown kit, track or score) is
+ * left off and the rest of the file still shows. A row is one run of a
+ * model at a reasoning level with a kit, so a plain and a ledger-models row
+ * never replace each other. task_set is only compared, never shown.
  */
+
+import { ANALYST_TEXT } from "./methodology";
 
 export type Track = "closed-book" | "analyst";
 export type AreaId = "bonds" | "equities" | "rates-fx" | "options";
 export type LevelId = "1" | "2" | "3" | "4";
 export type Breakdown = "area" | "level";
+export type Kit = "plain" | "ledger-models";
 
 export const ALL = "All";
 
@@ -44,8 +54,13 @@ export const TRACKS: readonly { id: Track; label: string; line: string }[] = [
   {
     id: "analyst",
     label: "Analyst",
-    line: "Analyst: the model may run Python (numpy only) in a sandbox, with any data files the task provides. It has no internet and no finance libraries.",
+    line: ANALYST_TEXT,
   },
+];
+
+export const KITS: readonly { id: Kit; label: string }[] = [
+  { id: "plain", label: "Plain" },
+  { id: "ledger-models", label: "Ledger-models" },
 ];
 
 export const AREAS: readonly { id: AreaId; label: string }[] = [
@@ -104,6 +119,14 @@ export interface BenchRow {
   /** The file's reasoning level, e.g. "high" or "default". */
   reasoning: string;
   track: Track;
+  /** The file's kit; a row without one ran before kits and is plain. */
+  kit: Kit;
+  /** Whether the file names the kit (false for rows from before kits). */
+  kitExplicit: boolean;
+  /** The file's test set, e.g. "test", or null. */
+  set: string | null;
+  /** The scored tasks' fingerprint (64 hex), or null. Never shown. */
+  taskSet: string | null;
   overall: number;
   byArea: Record<AreaId, number | null>;
   byLevel: Record<LevelId, number | null>;
@@ -116,7 +139,26 @@ export interface LeaderboardView {
   generated: string;
   /** The most tasks any row was scored on, or null with no counts. */
   taskCount: number | null;
+  /** Whether any row names its kit: only then does the page show kits. */
+  hasKits: boolean;
   rows: BenchRow[];
+}
+
+/** One run: a model at a reasoning level with a kit. */
+export interface RunKey {
+  model: string;
+  reasoning: string;
+  kit: Kit;
+}
+
+/** A model and reasoning level's Analyst scores with each kit. */
+export interface KitPair {
+  model: string;
+  reasoning: string;
+  plain: number | null;
+  ledgerModels: number | null;
+  /** Ledger-models minus plain, or null when the two can't be compared. */
+  gap: number | null;
 }
 
 export interface Column {
@@ -172,9 +214,13 @@ function parseErrors(raw: unknown): ConventionError[] | null {
   return out;
 }
 
+const isKit = (v: unknown): v is Kit => KITS.some((k) => k.id === v);
+
+const TASK_SET = /^[0-9a-f]{64}$/;
+
 function parseRow(raw: unknown): BenchRow | null {
   if (!isRecord(raw)) return null;
-  const { model, name, maker, track, reasoning, score } = raw;
+  const { model, name, maker, track, reasoning, score, kit, set } = raw;
   if (!nonEmpty(model)) return null;
   if (track !== "closed-book" && track !== "analyst" && track !== "tool-use") {
     return null;
@@ -183,6 +229,11 @@ function parseRow(raw: unknown): BenchRow | null {
   if (reasoning !== undefined && !nonEmpty(reasoning)) return null;
   if (name !== undefined && !nonEmpty(name)) return null;
   if (maker !== undefined && typeof maker !== "string") return null;
+  const kitExplicit = kit !== undefined && kit !== null;
+  if (kitExplicit && !isKit(kit)) return null;
+  // Kits are Analyst sandboxes: a closed-book run has no tools to kit out.
+  if (kit === "ledger-models" && track === "closed-book") return null;
+  const taskSet = raw.task_set;
   const byArea = scores(raw.by_area, AREAS);
   const byLevel = scores(raw.by_level, LEVELS);
   const conventionErrors = parseErrors(raw.convention_misses);
@@ -192,6 +243,11 @@ function parseRow(raw: unknown): BenchRow | null {
     maker: maker ? maker : null,
     reasoning: reasoning ?? "default",
     track: track === "tool-use" ? "analyst" : track,
+    kit: kitExplicit ? (kit as Kit) : "plain",
+    kitExplicit,
+    set: nonEmpty(set) ? set : null,
+    taskSet:
+      typeof taskSet === "string" && TASK_SET.test(taskSet) ? taskSet : null,
     overall: score,
     byArea,
     byLevel,
@@ -200,8 +256,9 @@ function parseRow(raw: unknown): BenchRow | null {
 }
 
 /**
- * The leaderboard view of a parsed leaderboard.json, or null when it does
- * not match the schema above. Only the listed fields are copied.
+ * The leaderboard view of a parsed leaderboard.json, or null when the file
+ * itself (or every row in it) does not match the schema above. A bad row is
+ * left off. Only the listed fields are copied.
  */
 export function parseLeaderboard(raw: unknown): LeaderboardView | null {
   if (!isRecord(raw)) return null;
@@ -209,19 +266,41 @@ export function parseLeaderboard(raw: unknown): LeaderboardView | null {
   if (!nonEmpty(version) || !nonEmpty(generated)) return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(generated)) return null;
   if (!Array.isArray(rows)) return null;
-  const parsed: BenchRow[] = [];
-  let taskCount: number | null = null;
+  const parsed: { row: BenchRow; tasks: unknown }[] = [];
+  let bad = 0;
   for (const r of rows) {
     // A run with no scored tasks has score null: it has no result on its
     // track, so it is left off that tab rather than failing the file.
     if (isRecord(r) && own(r, "score") && r.score === null) continue;
     const row = parseRow(r);
-    if (!row) return null;
-    parsed.push(row);
-    const tasks = (r as Record<string, unknown>).tasks;
+    if (!row) {
+      bad++;
+      continue;
+    }
+    parsed.push({ row, tasks: (r as Record<string, unknown>).tasks });
+  }
+  if (bad > 0 && parsed.length === 0) return null;
+  // A model with both a row from before kits and an explicit plain row on
+  // a track shows only the explicit one.
+  const kept = parsed.filter(
+    ({ row }) =>
+      row.kitExplicit ||
+      !parsed.some(
+        (p) =>
+          p.row.kitExplicit && p.row.track === row.track && sameRun(p.row, row)
+      )
+  );
+  let taskCount: number | null = null;
+  for (const { tasks } of kept) {
     if (isScore(tasks)) taskCount = Math.max(taskCount ?? 0, tasks);
   }
-  return { version, generated, taskCount, rows: parsed };
+  return {
+    version,
+    generated,
+    taskCount,
+    hasKits: kept.some(({ row }) => row.kitExplicit),
+    rows: kept.map(({ row }) => row),
+  };
 }
 
 export function reasoningLabel(reasoning: string): string {
@@ -232,6 +311,10 @@ export function reasoningLabel(reasoning: string): string {
 
 export function trackLabel(track: Track): string {
   return TRACKS.find((t) => t.id === track)?.label ?? track;
+}
+
+export function kitLabel(kit: Kit): string {
+  return KITS.find((k) => k.id === kit)?.label ?? kit;
 }
 
 export function areaLabel(area: string): string {
@@ -282,18 +365,26 @@ export function breakdownValue(
   return own(scores, id) ? scores[id] : null;
 }
 
-export const sameRun = (
+export const sameRun = (a: RunKey, b: RunKey): boolean =>
+  a.model === b.model && a.reasoning === b.reasoning && a.kit === b.kit;
+
+const sameModel = (
   a: { model: string; reasoning: string },
   b: { model: string; reasoning: string }
 ): boolean => a.model === b.model && a.reasoning === b.reasoning;
+
+/** The run `pick` names on `track`: closed-book has no kits, so plain. */
+export const onTrack = (track: Track, pick: RunKey): RunKey =>
+  track === "analyst" ? pick : { ...pick, kit: "plain" };
 
 /** The model's row on `track`, or null when it has no result there. */
 export function findRow(
   view: LeaderboardView,
   track: Track,
-  pick: { model: string; reasoning: string }
+  pick: RunKey
 ): BenchRow | null {
-  return view.rows.find((r) => r.track === track && sameRun(r, pick)) ?? null;
+  const key = onTrack(track, pick);
+  return view.rows.find((r) => r.track === track && sameRun(r, key)) ?? null;
 }
 
 /**
@@ -306,8 +397,11 @@ export function missingOn(view: LeaderboardView, track: Track): Missing[] {
   const out: Missing[] = [];
   for (const r of view.rows) {
     if (r.track === track) continue;
-    if (here.some((h) => sameRun(h, r))) continue;
-    if (out.some((m) => sameRun(m, r))) continue;
+    // A ledger-models run has no closed-book counterpart to miss. On
+    // Analyst, a result with either kit counts.
+    if (track === "closed-book" && r.kit === "ledger-models") continue;
+    if (here.some((h) => sameModel(h, r))) continue;
+    if (out.some((m) => sameModel(m, r))) continue;
     const name = `${r.model} (${reasoningLabel(r.reasoning)})`;
     out.push({
       model: r.model,
@@ -318,6 +412,63 @@ export function missingOn(view: LeaderboardView, track: Track): Missing[] {
     });
   }
   return out;
+}
+
+/**
+ * Ledger-models minus plain, or null unless both rows name their kit and
+ * share a test set and a task_set fingerprint: only then were both runs
+ * scored on the same tasks.
+ */
+export function kitGap(
+  plain: BenchRow | null,
+  ledgerModels: BenchRow | null
+): number | null {
+  if (!plain || !ledgerModels) return null;
+  if (!plain.kitExplicit || plain.kit !== "plain") return null;
+  if (!ledgerModels.kitExplicit || ledgerModels.kit !== "ledger-models") {
+    return null;
+  }
+  if (plain.set === null || plain.set !== ledgerModels.set) return null;
+  if (plain.taskSet === null || plain.taskSet !== ledgerModels.taskSet) {
+    return null;
+  }
+  return ledgerModels.overall - plain.overall;
+}
+
+/**
+ * One pair per model and reasoning level on the Analyst track at
+ * `reasoning` (or every level for ALL): its plain and ledger-models scores
+ * and their gap. Best ledger-models score first, then best plain; a pair
+ * without a score sorts after every pair with one.
+ */
+export function analystKitPairs(
+  view: LeaderboardView,
+  reasoning: string
+): KitPair[] {
+  const rows = view.rows.filter(
+    (r) =>
+      r.track === "analyst" && (reasoning === ALL || r.reasoning === reasoning)
+  );
+  const out: KitPair[] = [];
+  for (const r of rows) {
+    if (out.some((p) => sameModel(p, r))) continue;
+    const pick = (kit: Kit) =>
+      rows.find((o) => sameModel(o, r) && o.kit === kit) ?? null;
+    const plain = pick("plain");
+    const lm = pick("ledger-models");
+    out.push({
+      model: r.model,
+      reasoning: r.reasoning,
+      plain: plain ? plain.overall : null,
+      ledgerModels: lm ? lm.overall : null,
+      gap: kitGap(plain, lm),
+    });
+  }
+  const desc = (a: number | null, b: number | null) =>
+    (b ?? -Infinity) - (a ?? -Infinity) || 0;
+  return out.sort(
+    (a, b) => desc(a.ledgerModels, b.ledgerModels) || desc(a.plain, b.plain)
+  );
 }
 
 const MONTHS = [
@@ -347,4 +498,12 @@ export function formatMeta(view: LeaderboardView): string {
 
 export function formatScore(score: number | null): string {
   return score === null ? "—" : score.toFixed(1);
+}
+
+/** A gap in points, signed: "+4.2", "−1.8", "0.0", or "—" for none. */
+export function formatGap(gap: number | null): string {
+  if (gap === null) return "—";
+  const tenths = Math.round(gap * 10);
+  if (tenths === 0) return "0.0";
+  return `${tenths > 0 ? "+" : "−"}${(Math.abs(tenths) / 10).toFixed(1)}`;
 }

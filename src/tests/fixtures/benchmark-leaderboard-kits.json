@@ -1,0 +1,196 @@
+{
+  "benchmark": "FinTekkers Valuation Bench",
+  "version": "0.2.0",
+  "generated": "2026-12-30",
+  "rows": [
+    {
+      "model": "fake:alpha",
+      "name": "Model Alpha",
+      "track": "analyst",
+      "reasoning": "high",
+      "kit": "ledger-models",
+      "set": "test",
+      "task_set": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tasks": 25,
+      "score": 79.5
+    },
+    {
+      "model": "fake:alpha",
+      "name": "Model Alpha",
+      "track": "analyst",
+      "reasoning": "high",
+      "kit": "plain",
+      "set": "test",
+      "task_set": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tasks": 25,
+      "score": 66.0
+    },
+    {
+      "model": "fake:alpha",
+      "name": "Model Alpha",
+      "track": "analyst",
+      "reasoning": "high",
+      "set": "test",
+      "tasks": 25,
+      "score": 60.0
+    },
+    {
+      "model": "fake:alpha",
+      "name": "Model Alpha",
+      "track": "analyst",
+      "reasoning": "low",
+      "set": "test",
+      "tasks": 25,
+      "score": 57.4
+    },
+    {
+      "model": "fake:beta",
+      "name": "Model Beta",
+      "track": "analyst",
+      "reasoning": "high",
+      "kit": "plain",
+      "set": "test",
+      "task_set": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tasks": 25,
+      "score": 52.3
+    },
+    {
+      "model": "fake:beta",
+      "name": "Model Beta",
+      "track": "analyst",
+      "reasoning": "high",
+      "kit": "ledger-models",
+      "set": "test",
+      "task_set": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "tasks": 25,
+      "score": 55.1
+    },
+    {
+      "model": "fake:delta",
+      "name": "Model Delta",
+      "track": "analyst",
+      "reasoning": "high",
+      "kit": "plain",
+      "set": "test",
+      "task_set": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tasks": 25,
+      "score": 48.7
+    },
+    {
+      "model": "fake:delta",
+      "name": "Model Delta",
+      "track": "analyst",
+      "reasoning": "high",
+      "kit": "ledger-models",
+      "set": "test",
+      "task_set": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tasks": 25,
+      "score": 46.9
+    },
+    {
+      "model": "fake:gamma",
+      "name": "Model Gamma",
+      "track": "analyst",
+      "reasoning": "default",
+      "kit": "ledger-models",
+      "set": "test",
+      "task_set": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tasks": 25,
+      "score": 41.0
+    },
+    {
+      "model": "fake:epsilon",
+      "name": "Model Epsilon",
+      "track": "analyst",
+      "reasoning": "medium",
+      "kit": "plain",
+      "set": "test",
+      "task_set": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tasks": 25,
+      "score": 50.0
+    },
+    {
+      "model": "fake:epsilon",
+      "name": "Model Epsilon",
+      "track": "analyst",
+      "reasoning": "medium",
+      "kit": "ledger-models",
+      "set": "dev",
+      "task_set": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tasks": 25,
+      "score": 54.0
+    },
+    {
+      "model": "fake:zeta",
+      "name": "Model Zeta",
+      "track": "analyst",
+      "reasoning": "medium",
+      "kit": "plain",
+      "set": "test",
+      "tasks": 25,
+      "score": 45.0
+    },
+    {
+      "model": "fake:zeta",
+      "name": "Model Zeta",
+      "track": "analyst",
+      "reasoning": "medium",
+      "kit": "ledger-models",
+      "set": "test",
+      "task_set": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tasks": 25,
+      "score": 47.0
+    },
+    {
+      "model": "fake:eta",
+      "name": "Model Eta",
+      "track": "analyst",
+      "reasoning": "medium",
+      "set": "test",
+      "tasks": 25,
+      "score": 44.0
+    },
+    {
+      "model": "fake:eta",
+      "name": "Model Eta",
+      "track": "analyst",
+      "reasoning": "medium",
+      "kit": "ledger-models",
+      "set": "test",
+      "task_set": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tasks": 25,
+      "score": 49.0
+    },
+    {
+      "model": "fake:alpha",
+      "name": "Model Alpha",
+      "track": "closed-book",
+      "reasoning": "high",
+      "set": "test",
+      "tasks": 25,
+      "score": 70.0
+    },
+    {
+      "model": "fake:alpha",
+      "name": "Model Alpha",
+      "track": "closed-book",
+      "reasoning": "high",
+      "kit": "ledger-models",
+      "set": "test",
+      "task_set": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tasks": 25,
+      "score": 99.9
+    },
+    {
+      "model": "fake:beta",
+      "name": "Model Beta",
+      "track": "closed-book",
+      "reasoning": "high",
+      "kit": "plain",
+      "set": "test",
+      "task_set": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tasks": 25,
+      "score": 50.0
+    }
+  ]
+}

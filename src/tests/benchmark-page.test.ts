@@ -6,6 +6,13 @@
  * the repo and (US-389) to /benchmark/methodology; Contact us links to /contactus; the nav has exactly one new
  * link; no form; and with no results the page says "Results unavailable"
  * and keeps How it works and Contact us. File text is never raw HTML.
+ *
+ * US-462 metrics 1-4 at render level: a file from before kits renders the
+ * cells, order and notes captured from main before this change
+ * (fixtures/benchmark-page-before-kits.json); with kit rows, the Analyst
+ * tab labels each row's kit, a click picks exactly one run, and the plain
+ * vs ledger-models table shows a gap only for comparable runs. A bad row
+ * is left off; a file of only bad rows shows Results unavailable.
  */
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { readFileSync } from "node:fs";
@@ -127,13 +134,14 @@ describe("/benchmark with results", () => {
     ]) {
       for (const phrase of [
         "Python",
-        "numpy",
-        "data files",
+        "one of two kits",
+        "raw files",
         "no internet",
-        "no finance libraries",
+        "no FinTekkers services",
       ]) {
         expect(text).toContain(phrase);
       }
+      expect(text).not.toContain("numpy only");
     }
   });
 
@@ -394,5 +402,288 @@ describe("/benchmark without results", () => {
     ).toHaveAttribute("href", "/contactus");
     expect(container.querySelector("form")).toBeNull();
     expect(container.textContent).not.toContain("Test set");
+  });
+});
+
+type Captured = Record<
+  string,
+  { headers: string[]; rows: string[][]; notes: string[]; tables: number }
+>;
+
+/** What the page shows on one tab and breakdown, as the capture recorded it. */
+function snapshot() {
+  const tables = screen.getAllByRole("table");
+  const table = tables[0];
+  return {
+    headers: within(table)
+      .getAllByRole("columnheader")
+      .map((th) => th.textContent?.trim() ?? ""),
+    rows: within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((tr) =>
+        within(tr)
+          .getAllByRole("cell")
+          .map((c) => c.textContent?.trim() ?? "")
+      ),
+    notes: [
+      ...screen.getByRole("tabpanel").querySelectorAll(".table-notes p"),
+    ].map((p) => p.textContent?.trim() ?? ""),
+    tables: tables.length,
+  };
+}
+
+describe("/benchmark with rows from before kits", () => {
+  test("renders exactly the cells, order and notes main rendered, on both tabs", async () => {
+    const want: Captured = JSON.parse(
+      readFileSync(
+        path.resolve("src/tests/fixtures/benchmark-page-before-kits.json"),
+        "utf8"
+      )
+    );
+    renderWith();
+    for (const tab of ["Closed-book", "Analyst"]) {
+      await fireEvent.click(screen.getByRole("tab", { name: tab }));
+      for (const by of ["Area", "Level"]) {
+        await fireEvent.click(
+          within(group("Break down by")).getByRole("button", { name: by })
+        );
+        expect(snapshot()).toEqual(want[`${tab}/${by}`]);
+        expect(headers()).not.toContain("Kit");
+      }
+    }
+    expect(
+      screen.queryByRole("table", { name: "Analyst scores by kit" })
+    ).toBeNull();
+  });
+});
+
+function kitsFixture(): Record<string, unknown> & {
+  rows: Record<string, unknown>[];
+} {
+  return JSON.parse(
+    readFileSync(
+      path.resolve("src/tests/fixtures/benchmark-leaderboard-kits.json"),
+      "utf8"
+    )
+  );
+}
+
+const rankTable = () => screen.getAllByRole("table")[0];
+
+/** The ranked table's body rows as [model, reasoning, kit, overall]. */
+function kitRows(): string[][] {
+  return within(rankTable())
+    .getAllByRole("row")
+    .slice(1)
+    .map((tr) => {
+      const cells = within(tr).getAllByRole("cell");
+      const button = within(cells[1]).getByRole("button");
+      return [
+        button.firstChild?.textContent?.trim() ?? "",
+        cells[2].textContent?.trim() ?? "",
+        cells[3].textContent?.trim() ?? "",
+        cells[4].textContent?.trim() ?? "",
+      ];
+    });
+}
+
+function kitsTableRows(): string[][] {
+  const table = screen.getByRole("table", { name: "Analyst scores by kit" });
+  return within(table)
+    .getAllByRole("row")
+    .slice(1)
+    .map((tr) =>
+      [
+        ...within(tr).getAllByRole("rowheader"),
+        ...within(tr).getAllByRole("cell"),
+      ].map((c) => c.textContent?.trim() ?? "")
+    );
+}
+
+async function openAnalyst(raw: unknown = kitsFixture()) {
+  const result = renderWith(raw);
+  await fireEvent.click(screen.getByRole("tab", { name: "Analyst" }));
+  return result;
+}
+
+describe("/benchmark with kit rows", () => {
+  test("a no-kit row and a ledger-models row for one model and level both show, each with its kit", async () => {
+    await openAnalyst();
+    const head = within(rankTable())
+      .getAllByRole("columnheader")
+      .map((th) => th.textContent?.trim());
+    expect(head.slice(0, 5)).toEqual([
+      "#",
+      "Model",
+      "Reasoning",
+      "Kit",
+      "Overall",
+    ]);
+    expect(kitRows().filter(([m]) => m === "Model Eta")).toEqual([
+      ["Model Eta", "Medium", "Ledger-models", "49.0"],
+      ["Model Eta", "Medium", "Plain", "44.0"],
+    ]);
+    expect(
+      screen.getByRole("button", { name: "Model Eta (Medium, Plain)" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Model Eta (Medium, Ledger-models)" })
+    ).toBeInTheDocument();
+  });
+
+  test("clicking one kit's row picks only that run; the heading names its kit", async () => {
+    await openAnalyst();
+    const lm = screen.getByRole("button", {
+      name: "Model Alpha (High, Ledger-models)",
+    });
+    const plain = screen.getByRole("button", {
+      name: "Model Alpha (High, Plain)",
+    });
+    await fireEvent.click(lm);
+    expect(lm).toHaveAttribute("aria-pressed", "true");
+    expect(plain).toHaveAttribute("aria-pressed", "false");
+    expect(
+      within(rankTable()).getAllByRole("button", { pressed: true })
+    ).toEqual([lm]);
+    expect(
+      screen.getByRole("heading", {
+        name: "Why Model Alpha (High, Ledger-models) misses",
+      })
+    ).toBeInTheDocument();
+
+    await fireEvent.click(plain);
+    expect(plain).toHaveAttribute("aria-pressed", "true");
+    expect(lm).toHaveAttribute("aria-pressed", "false");
+    expect(plain.closest("tr")).toHaveClass("sel");
+    expect(lm.closest("tr")).not.toHaveClass("sel");
+    expect(
+      screen.getByRole("heading", {
+        name: "Why Model Alpha (High, Plain) misses",
+      })
+    ).toBeInTheDocument();
+  });
+
+  test("the button's name and the heading agree, as the live e2e joins them", async () => {
+    await openAnalyst();
+    for (const button of within(rankTable()).getAllByRole("button")) {
+      const joined = [
+        button.firstChild?.textContent,
+        button.querySelector("span")?.textContent,
+      ]
+        .map((t) => (t ?? "").replace(/\s+/g, " ").trim())
+        .join(" ");
+      await fireEvent.click(button);
+      expect(
+        screen.getByRole("heading", { level: 2, name: `Why ${joined} misses` })
+      ).toBeInTheDocument();
+    }
+  });
+
+  test("an old no-kit row beside an explicit plain row: only the explicit one shows", async () => {
+    await openAnalyst();
+    const alphaHigh = kitRows().filter(
+      ([m, r]) => m === "Model Alpha" && r === "High"
+    );
+    expect(alphaHigh).toEqual([
+      ["Model Alpha", "High", "Ledger-models", "79.5"],
+      ["Model Alpha", "High", "Plain", "66.0"],
+    ]);
+    expect(kitRows().some(([, , , o]) => o === "60.0")).toBe(false);
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Model Alpha (High, Plain)" })
+    );
+    expect(
+      within(rankTable()).getAllByRole("button", { pressed: true })
+    ).toHaveLength(1);
+  });
+
+  test("Closed-book shows no Kit column, no ledger-models row and no note for a ledger-models-only model", () => {
+    renderWith(kitsFixture());
+    expect(headers()).not.toContain("Kit");
+    expect(rows()).toEqual([
+      ["Model Alpha", "High", "70.0"],
+      ["Model Beta", "High", "50.0"],
+    ]);
+    const panel = screen.getByRole("tabpanel");
+    expect(panel).toHaveTextContent(
+      "Model Delta (High) is not on this tab: it has no closed-book result in this run."
+    );
+    expect(panel.textContent).not.toContain("Model Gamma");
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(
+      screen.getByRole("heading", { name: "Why Model Alpha (High) misses" })
+    ).toBeInTheDocument();
+  });
+
+  test("the kits table: plain, ledger-models and a gap only for comparable runs", async () => {
+    await openAnalyst();
+    expect(
+      within(screen.getByRole("table", { name: "Analyst scores by kit" }))
+        .getAllByRole("columnheader")
+        .map((th) => th.textContent?.trim())
+    ).toEqual(["Model", "Reasoning", "Plain", "Ledger-models", "Gap"]);
+    expect(kitsTableRows()).toEqual([
+      ["Model Alpha", "High", "66.0", "79.5", "+13.5"],
+      // Different task_set.
+      ["Model Beta", "High", "52.3", "55.1", "—"],
+      // Different set.
+      ["Model Epsilon", "Medium", "50.0", "54.0", "—"],
+      // The plain row has no kit.
+      ["Model Eta", "Medium", "44.0", "49.0", "—"],
+      // The plain row has no task_set.
+      ["Model Zeta", "Medium", "45.0", "47.0", "—"],
+      ["Model Delta", "High", "48.7", "46.9", "−1.8"],
+      // One kit only.
+      ["Model Gamma", "Default", "—", "41.0", "—"],
+      ["Model Alpha", "Low", "57.4", "—", "—"],
+    ]);
+    await fireEvent.click(
+      within(group("Reasoning")).getByRole("button", { name: "High" })
+    );
+    expect(kitsTableRows().map((r) => r[0])).toEqual([
+      "Model Alpha",
+      "Model Beta",
+      "Model Delta",
+    ]);
+  });
+
+  test("no numpy only, task_set, scored windows or CUSIP subset on the page", async () => {
+    const { container } = await openAnalyst();
+    const text = container.textContent ?? "";
+    expect(text).not.toContain("numpy only");
+    expect(text).not.toContain("a".repeat(64));
+    expect(text).not.toContain("b".repeat(64));
+    expect(text).not.toMatch(/scored windows|CUSIP subset/i);
+  });
+
+  test("a row with an unknown kit is left off; the rest renders", async () => {
+    const raw = kitsFixture();
+    // rows[5]: Model Beta (high), ledger-models, 55.1.
+    raw.rows[5].kit = "open-kit";
+    await openAnalyst(raw);
+    expect(screen.queryByText("Results unavailable")).toBeNull();
+    expect(kitRows().filter(([m]) => m === "Model Beta")).toEqual([
+      ["Model Beta", "High", "Plain", "52.3"],
+    ]);
+    expect(kitsTableRows().filter(([m]) => m === "Model Beta")).toEqual([
+      ["Model Beta", "High", "52.3", "—", "—"],
+    ]);
+  });
+
+  test("a file of only bad rows shows Results unavailable, How it works and Contact us", () => {
+    const raw = kitsFixture();
+    for (const r of raw.rows) r.kit = "open-kit";
+    const leaderboard = parseLeaderboard(raw);
+    expect(leaderboard).toBeNull();
+    render(BenchmarkPage, { props: { data: { leaderboard } } });
+    expect(screen.getByText("Results unavailable")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(
+      screen.getByRole("region", { name: "How it works" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Contact us" })
+    ).toBeInTheDocument();
   });
 });

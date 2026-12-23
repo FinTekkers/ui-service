@@ -4,18 +4,28 @@
  * (FinTekkers/Valuation-bench, src/valuation_bench/cli.py). Ranking per
  * track, the Reasoning filter, the Area/Level columns, models missing from
  * a track, and parseLeaderboard's schema checks and field whitelist.
+ *
+ * US-462 metrics 2-4 and guardrail 1: rows with a kit. A file from before
+ * kits reads as today's, every row plain; a bad row (e.g. an unknown kit)
+ * is left off, not the file; kitGap pairs only explicit kits on the same
+ * set and task_set; analystKitPairs gives one pair per model and level.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   ALL,
+  analystKitPairs,
   breakdownColumns,
+  findRow,
+  formatGap,
   formatMeta,
+  kitGap,
   missingOn,
   parseLeaderboard,
   rankRows,
   reasoningLevels,
+  type BenchRow,
   type LeaderboardView,
 } from "$lib/benchmark/leaderboard";
 
@@ -125,13 +135,13 @@ describe("parseLeaderboard", () => {
     expect(sonnet?.byLevel["4"]).toBeNull();
   });
 
+  test("rejects a file with no rows", () => {
+    const f = fixture();
+    delete (f as Record<string, unknown>).rows;
+    expect(parseLeaderboard(f)).toBeNull();
+  });
+
   test.each([
-    [
-      "no rows",
-      (f: ReturnType<typeof fixture>) => {
-        delete (f as Record<string, unknown>).rows;
-      },
-    ],
     [
       "overall as a string",
       (f: ReturnType<typeof fixture>) => {
@@ -150,9 +160,43 @@ describe("parseLeaderboard", () => {
         delete f.rows[0].model;
       },
     ],
-  ])("rejects %s", (_, mutate) => {
+    [
+      "a bad convention miss",
+      (f: ReturnType<typeof fixture>) => {
+        f.rows[0].convention_misses = [{ area: "bonds", count: 2 }];
+      },
+    ],
+    [
+      "an unknown kit",
+      (f: ReturnType<typeof fixture>) => {
+        f.rows[0].kit = "open-kit";
+      },
+    ],
+    [
+      "a numeric kit",
+      (f: ReturnType<typeof fixture>) => {
+        f.rows[0].kit = 5;
+      },
+    ],
+  ])(
+    "leaves off a row with %s; the rest of the file still reads",
+    (_, mutate) => {
+      const f = fixture();
+      mutate(f);
+      const v = parseLeaderboard(f);
+      expect(v).not.toBeNull();
+      expect(v?.rows).toHaveLength(f.rows.length - 1);
+      // rows[0] is Claude Opus 5.5 (high) on Analyst, scored 82.6.
+      expect(v?.rows.some((r) => r.overall === 82.6)).toBe(false);
+      expect(rankRows(v as LeaderboardView, "closed-book", ALL)).toHaveLength(
+        5
+      );
+    }
+  );
+
+  test("a file whose every row is bad does not read", () => {
     const f = fixture();
-    mutate(f);
+    for (const r of f.rows) r.kit = "open-kit";
     expect(parseLeaderboard(f)).toBeNull();
   });
 
@@ -172,12 +216,9 @@ describe("parseLeaderboard", () => {
     ).toBe(false);
   });
 
-  test("rejects a non-object and a bad convention miss", () => {
+  test("rejects a non-object", () => {
     expect(parseLeaderboard(null)).toBeNull();
     expect(parseLeaderboard([])).toBeNull();
-    const f = fixture();
-    f.rows[0].convention_misses = [{ area: "bonds", count: 2 }];
-    expect(parseLeaderboard(f)).toBeNull();
   });
 
   test("drops every field it doesn't list (tasks, answers, prompts)", () => {
@@ -196,6 +237,7 @@ describe("parseLeaderboard", () => {
     expect(v).not.toBeNull();
     expect(Object.keys(v as object).sort()).toEqual([
       "generated",
+      "hasKits",
       "rows",
       "taskCount",
       "version",
@@ -205,13 +247,263 @@ describe("parseLeaderboard", () => {
         "byArea",
         "byLevel",
         "conventionErrors",
+        "kit",
+        "kitExplicit",
         "maker",
         "model",
         "overall",
         "reasoning",
+        "set",
+        "taskSet",
         "track",
       ]);
     }
     expect(JSON.stringify(v)).not.toMatch(/SECRET|private-task/);
+  });
+});
+
+describe("rows from before kits (no kit field)", () => {
+  test("read as today's: same order and scores, every row plain, no kits shown", () => {
+    const v = view();
+    expect(v.hasKits).toBe(false);
+    expect(v.rows.every((r) => r.kit === "plain" && !r.kitExplicit)).toBe(true);
+    expect(v.rows.every((r) => r.set === "test" && r.taskSet === null)).toBe(
+      true
+    );
+    // The order and scores of every row, as parsed before this change.
+    expect(
+      v.rows.map((r) => [r.model, r.track, r.reasoning, r.overall])
+    ).toEqual([
+      ["Claude Opus 5.5", "analyst", "high", 82.6],
+      ["Claude Opus 5.5", "closed-book", "high", 71.25],
+      ["Claude Sonnet 5.5", "analyst", "default", 76.1],
+      ["Claude Opus 5.5", "analyst", "medium", 75.0],
+      ["Claude Opus 5.5", "closed-book", "medium", 66.8],
+      ["Claude Sonnet 5.5", "closed-book", "default", 63.9],
+      ["Muse Spark 1.3", "closed-book", "default", 58.0],
+      ["Claude Haiku 4.5", "closed-book", "low", 49.7],
+    ]);
+  });
+});
+
+function kitsFixture(): Record<string, unknown> & {
+  rows: Record<string, unknown>[];
+} {
+  return JSON.parse(
+    readFileSync(
+      path.resolve("src/tests/fixtures/benchmark-leaderboard-kits.json"),
+      "utf8"
+    )
+  );
+}
+
+function kitsView(): LeaderboardView {
+  const v = parseLeaderboard(kitsFixture());
+  if (!v) throw new Error("kits fixture does not parse");
+  return v;
+}
+
+const HEX_A = "a".repeat(64);
+const HEX_B = "b".repeat(64);
+
+describe("rows with a kit", () => {
+  test("a plain and a ledger-models row for one model and level are both kept", () => {
+    const v = kitsView();
+    expect(v.hasKits).toBe(true);
+    const eta = v.rows.filter(
+      (r) => r.model === "Model Eta" && r.track === "analyst"
+    );
+    expect(eta.map((r) => [r.kit, r.kitExplicit, r.overall])).toEqual([
+      ["plain", false, 44.0],
+      ["ledger-models", true, 49.0],
+    ]);
+  });
+
+  test("kit null reads as plain; a missing set and a numeric task_set read as null", () => {
+    const f = kitsFixture();
+    // rows[8]: Model Gamma's only Analyst row (ledger-models, 41.0).
+    Object.assign(f.rows[8], { kit: null, task_set: 12 });
+    delete f.rows[8].set;
+    const v = parseLeaderboard(f);
+    expect(v?.rows).toHaveLength(kitsView().rows.length);
+    expect(v?.rows.find((r) => r.model === "Model Gamma")).toMatchObject({
+      kit: "plain",
+      kitExplicit: false,
+      set: null,
+      taskSet: null,
+      overall: 41.0,
+    });
+  });
+
+  test("a task_set that is not 64 lowercase hex reads as null", () => {
+    for (const bad of [HEX_A.toUpperCase(), HEX_A.slice(1), `${HEX_A}0`, ""]) {
+      const f = kitsFixture();
+      f.rows[0].task_set = bad;
+      expect(parseLeaderboard(f)?.rows[0].taskSet).toBeNull();
+    }
+  });
+
+  test("an old no-kit row is dropped when the same model and level has an explicit plain row", () => {
+    const v = kitsView();
+    const alphaHigh = v.rows.filter(
+      (r) =>
+        r.model === "Model Alpha" &&
+        r.reasoning === "high" &&
+        r.track === "analyst"
+    );
+    expect(alphaHigh.map((r) => [r.kit, r.overall])).toEqual([
+      ["ledger-models", 79.5],
+      ["plain", 66.0],
+    ]);
+    expect(v.rows.some((r) => r.overall === 60.0)).toBe(false);
+    expect(
+      findRow(v, "analyst", {
+        model: "Model Alpha",
+        reasoning: "high",
+        kit: "plain",
+      })?.overall
+    ).toBe(66.0);
+    expect(
+      findRow(v, "analyst", {
+        model: "Model Alpha",
+        reasoning: "high",
+        kit: "ledger-models",
+      })?.overall
+    ).toBe(79.5);
+  });
+
+  test("a ledger-models row filed under closed-book is left off", () => {
+    const v = kitsView();
+    expect(rankRows(v, "closed-book", ALL).map((r) => r.overall)).toEqual([
+      70.0, 50.0,
+    ]);
+    expect(v.rows.some((r) => r.overall === 99.9)).toBe(false);
+    // A ledger-models pick on closed-book finds the model's plain run.
+    expect(
+      findRow(v, "closed-book", {
+        model: "Model Alpha",
+        reasoning: "high",
+        kit: "ledger-models",
+      })?.overall
+    ).toBe(70.0);
+  });
+
+  test("the closed-book note leaves out ledger-models-only models", () => {
+    const notes = missingOn(kitsView(), "closed-book").map((m) => m.note);
+    expect(notes).toEqual([
+      "Model Alpha (Low) is not on this tab: it has no closed-book result in this run.",
+      "Model Delta (High) is not on this tab: it has no closed-book result in this run.",
+      "Model Epsilon (Medium) is not on this tab: it has no closed-book result in this run.",
+      "Model Zeta (Medium) is not on this tab: it has no closed-book result in this run.",
+      "Model Eta (Medium) is not on this tab: it has no closed-book result in this run.",
+    ]);
+    expect(notes.join(" ")).not.toContain("Gamma");
+    expect(missingOn(kitsView(), "analyst")).toEqual([]);
+  });
+
+  test("Analyst ranks every kit's row on its own", () => {
+    expect(
+      rankRows(kitsView(), "analyst", "high").map((r) => [
+        r.model,
+        r.kit,
+        r.overall,
+      ])
+    ).toEqual([
+      ["Model Alpha", "ledger-models", 79.5],
+      ["Model Alpha", "plain", 66.0],
+      ["Model Beta", "ledger-models", 55.1],
+      ["Model Beta", "plain", 52.3],
+      ["Model Delta", "plain", 48.7],
+      ["Model Delta", "ledger-models", 46.9],
+    ]);
+  });
+});
+
+function row(over: Partial<BenchRow>): BenchRow {
+  return {
+    model: "Model Alpha",
+    maker: null,
+    reasoning: "high",
+    track: "analyst",
+    kit: "plain",
+    kitExplicit: true,
+    set: "test",
+    taskSet: HEX_A,
+    overall: 60,
+    byArea: { bonds: null, equities: null, "rates-fx": null, options: null },
+    byLevel: { "1": null, "2": null, "3": null, "4": null },
+    conventionErrors: [],
+    ...over,
+  };
+}
+
+describe("kitGap", () => {
+  const plain = row({ overall: 66.0 });
+  const lm = row({ kit: "ledger-models", overall: 79.5 });
+
+  test("ledger-models minus plain for explicit kits on the same set and task_set", () => {
+    expect(kitGap(plain, lm)).toBeCloseTo(13.5, 10);
+    expect(formatGap(kitGap(plain, lm))).toBe("+13.5");
+    const worse = row({ kit: "ledger-models", overall: 46.9 });
+    const better = row({ overall: 48.7 });
+    expect(kitGap(better, worse)).toBeCloseTo(-1.8, 10);
+    expect(formatGap(kitGap(better, worse))).toBe("−1.8");
+    expect(formatGap(0)).toBe("0.0");
+    expect(formatGap(null)).toBe("—");
+  });
+
+  test.each([
+    ["a different set", { set: "dev" }, {}],
+    ["a missing set on both", { set: null }, { set: null }],
+    ["a different task_set", { taskSet: HEX_B }, {}],
+    ["a missing task_set", { taskSet: null }, {}],
+    ["a missing task_set on both", { taskSet: null }, { taskSet: null }],
+    ["a no-kit plain row", {}, { kitExplicit: false }],
+  ] as [string, Partial<BenchRow>, Partial<BenchRow>][])(
+    "is null for %s",
+    (_, lmOver, plainOver) => {
+      expect(
+        kitGap(
+          row({ overall: 66, ...plainOver }),
+          row({ kit: "ledger-models", overall: 79.5, ...lmOver })
+        )
+      ).toBeNull();
+    }
+  );
+
+  test("is null for one kit only", () => {
+    expect(kitGap(plain, null)).toBeNull();
+    expect(kitGap(null, lm)).toBeNull();
+  });
+});
+
+describe("analystKitPairs", () => {
+  test("All: one pair per model and level, best ledger-models then best plain first", () => {
+    expect(
+      analystKitPairs(kitsView(), ALL).map((p) => [
+        p.model,
+        p.reasoning,
+        p.plain,
+        p.ledgerModels,
+        formatGap(p.gap),
+      ])
+    ).toEqual([
+      ["Model Alpha", "high", 66.0, 79.5, "+13.5"],
+      ["Model Beta", "high", 52.3, 55.1, "—"],
+      ["Model Epsilon", "medium", 50.0, 54.0, "—"],
+      ["Model Eta", "medium", 44.0, 49.0, "—"],
+      ["Model Zeta", "medium", 45.0, 47.0, "—"],
+      ["Model Delta", "high", 48.7, 46.9, "−1.8"],
+      ["Model Gamma", "default", null, 41.0, "—"],
+      ["Model Alpha", "low", 57.4, null, "—"],
+    ]);
+  });
+
+  test("a reasoning level keeps only its pairs", () => {
+    expect(analystKitPairs(kitsView(), "medium").map((p) => p.model)).toEqual([
+      "Model Epsilon",
+      "Model Eta",
+      "Model Zeta",
+    ]);
   });
 });

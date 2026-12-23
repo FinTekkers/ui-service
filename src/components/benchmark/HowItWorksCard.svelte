@@ -1,16 +1,18 @@
 <!-- US-386: how the Valuation Bench works, from the approved design: four
      short blocks, the four difficulty levels by name, and the repo link. It
      renders with or without results. US-389 adds the link to
-     /benchmark/methodology. -->
+     /benchmark/methodology. US-462: the Analyst text comes from
+     $lib/benchmark/methodology. -->
 <script lang="ts">
   import { LEVELS } from "$lib/benchmark/leaderboard";
+  import { ANALYST_TEXT } from "$lib/benchmark/methodology";
 
   const REPO_URL = "https://github.com/FinTekkers/Valuation-bench";
 
   const BLOCKS = [
     {
       title: "Two tracks",
-      text: "Closed-book: the model answers on its own. Analyst: it may run Python (numpy only) in a sandbox, with any data files the task provides; no internet and no finance libraries. Each track has its own tab.",
+      text: `Closed-book: the model answers on its own. Analyst: ${ANALYST_TEXT} Each track has its own tab.`,
     },
     {
       title: "Checked twice",

@@ -1,26 +1,32 @@
 <!-- US-386: why the selected model misses on the selected track: the
      grader's convention misses, each with its area and count, in the
      file's order (most common first). `row` is null when the model has no
-     result on this track. -->
+     result on this track. US-462: on a tab that shows kits the heading
+     names the run's kit too. -->
 <script lang="ts">
   import {
     areaLabel,
+    kitLabel,
     reasoningLabel,
     trackLabel,
     type BenchRow,
+    type RunKey,
     type Track,
   } from "$lib/benchmark/leaderboard";
 
   export let track: Track;
-  export let selected: { model: string; reasoning: string } | null;
+  export let selected: RunKey | null;
   export let row: BenchRow | null;
+  export let showKit = false;
 </script>
 
 <section class="card" aria-labelledby="errors-title">
   <div class="card-head">
     <h2 id="errors-title" class="panel-title">
       {#if selected}
-        Why {selected.model} ({reasoningLabel(selected.reasoning)}) misses
+        Why {selected.model} ({reasoningLabel(selected.reasoning)}{showKit
+          ? `, ${kitLabel(selected.kit)}`
+          : ""}) misses
       {:else}
         Convention errors
       {/if}

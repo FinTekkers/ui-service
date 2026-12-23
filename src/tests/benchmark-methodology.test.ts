@@ -5,6 +5,11 @@
  * table of 14; the back, practice-set and Contact us links; the figures 141
  * and 24; no banned words and no max-width on any paragraph; and a static
  * page (no form, no load file). FreeHeader keeps its lede cap by default.
+ *
+ * US-462 metric 5: the copy names the 40-char Valuation-bench commit of
+ * docs/site/methodology-page.md it comes from (shown and linked), has the
+ * Fed P&L product row and both kits, and the Analyst text no longer says
+ * numpy only (only the Plain kit, as the md says).
  */
 import { render, screen, within } from "@testing-library/svelte";
 import { existsSync } from "node:fs";
@@ -13,9 +18,14 @@ import { describe, expect, test } from "vitest";
 import MethodologyPage from "../routes/benchmark/methodology/+page.svelte";
 import FreeHeader from "../components/free/FreeHeader.svelte";
 import {
+  ANALYST_TEXT,
+  KITS_COMPARED,
+  KIT_BLOCKS,
+  MD_SOURCE_COMMIT,
   METHOD_LEVELS,
   PRACTICE_SET,
   PRODUCTS,
+  TRACKS,
 } from "$lib/benchmark/methodology";
 
 const REPO = "https://github.com/FinTekkers/Valuation-bench";
@@ -100,15 +110,15 @@ describe("/benchmark/methodology", () => {
     }
   });
 
-  test("products table: 14 rows, each with an example and a level", () => {
+  test("products table: 15 rows, each with an example and a level", () => {
     render(MethodologyPage);
     const name = "Products covered";
     expect(headers(name)).toEqual(["Product", "Example task", "Level"]);
     const rows = bodyRows(name);
-    expect(rows).toHaveLength(14);
+    expect(rows).toHaveLength(15);
     expect(rows).toHaveLength(PRODUCTS.length);
     expect(rows[0][0]).toBe("US Treasury bills");
-    expect(rows[13][0]).toBe("Option strategies");
+    expect(rows[14][0]).toBe("Option strategies");
     for (const [product, example, level] of rows) {
       expect(product).not.toBe("");
       expect(example).not.toBe("");
@@ -149,7 +159,12 @@ describe("/benchmark/methodology", () => {
 
   test("no private, hidden or test set; no paragraph has a max-width", () => {
     const { container } = render(MethodologyPage);
-    expect(container.textContent).not.toMatch(/private|hidden|test set/i);
+    // The md's kits paragraph (US-462) is the one place it says "test set".
+    const text = container.textContent ?? "";
+    expect(text).toContain(KITS_COMPARED);
+    expect(text.replace(KITS_COMPARED, "")).not.toMatch(
+      /private|hidden|test set/i
+    );
     const paragraphs = [...container.querySelectorAll("p")];
     expect(paragraphs.length).toBeGreaterThan(0);
     for (const p of paragraphs) {
@@ -179,5 +194,64 @@ describe("FreeHeader", () => {
     const lede = container.querySelector(".lede");
     expect(lede).not.toBeNull();
     expect(lede).not.toHaveClass("full");
+  });
+});
+
+describe("/benchmark/methodology, synced for kits and Fed P&L (US-462)", () => {
+  const MD_URL = `${REPO}/blob/${MD_SOURCE_COMMIT}/docs/site/methodology-page.md`;
+
+  test("names and links the 40-char md commit it was copied from", () => {
+    expect(MD_SOURCE_COMMIT).toMatch(/^[0-9a-f]{40}$/);
+    render(MethodologyPage);
+    const link = screen.getByRole("link", { name: MD_SOURCE_COMMIT });
+    expect(link).toHaveAttribute("href", MD_URL);
+    expect(link.closest("p")).toHaveTextContent(
+      `Text from docs/site/methodology-page.md at commit ${MD_SOURCE_COMMIT}`
+    );
+  });
+
+  test("the products table has the Fed P&L row, from the Fed's raw records", () => {
+    const fed = PRODUCTS.find((p) => p.product === "Fed P&L");
+    expect(fed).toEqual({
+      product: "Fed P&L",
+      example:
+        "From the Fed's raw records of its Treasury holdings, purchases, sales and auctions, with prices and CPI, work out what the portfolio made or lost over a period, split into interest, maturities, sales and change in market value.",
+      level: "Messy data",
+    });
+    render(MethodologyPage);
+    const rows = bodyRows("Products covered");
+    const i = rows.findIndex((r) => r[0] === "Fed P&L");
+    expect(rows[i]).toEqual([fed?.product, fed?.example, fed?.level]);
+    // Where the md puts it: after bond portfolios, before common stock.
+    expect(rows[i - 1][0]).toBe("Bond portfolios and accounts");
+    expect(rows[i + 1][0]).toBe("Common stock");
+  });
+
+  test("Tracks shows both kits and the kits paragraph", () => {
+    expect(KIT_BLOCKS.map((k) => k.id)).toEqual(["plain", "ledger-models"]);
+    render(MethodologyPage);
+    const tracks = region("Tracks");
+    expect(
+      within(tracks).getByRole("heading", { name: "Kits" })
+    ).toBeInTheDocument();
+    for (const k of KIT_BLOCKS) {
+      const heading = within(tracks).getByRole("heading", { name: k.title });
+      expect(heading.parentElement).toHaveTextContent(k.text);
+    }
+    expect(tracks).toHaveTextContent(KITS_COMPARED);
+  });
+
+  test("the Analyst text no longer says numpy only; only the Plain kit does", () => {
+    expect(TRACKS.find((t) => t.title === "Analyst")?.text).toBe(ANALYST_TEXT);
+    expect(ANALYST_TEXT).not.toMatch(/numpy/);
+    const { container } = render(MethodologyPage);
+    const plain = KIT_BLOCKS.find((k) => k.id === "plain")?.text ?? "";
+    const text = (container.textContent ?? "").replace(plain, "");
+    expect(text).not.toContain("numpy only");
+  });
+
+  test("no scored windows or CUSIP subset", () => {
+    const { container } = render(MethodologyPage);
+    expect(container.textContent).not.toMatch(/scored windows|CUSIP subset/i);
   });
 });
