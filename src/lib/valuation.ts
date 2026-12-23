@@ -438,9 +438,6 @@ async function brokerCpi(
 
 export const NO_MEASURES_APPLY =
   "None of this calculator's measures apply to this security.";
-/** LM-604: the mbs input type computes only MARKET_VALUE and YIELD_TO_MATURITY. */
-export const MBS_NOT_AVAILABLE =
-  "This calculator's measures are not available for an MBS: only market value and yield to maturity are computed for mortgage-backed securities.";
 
 /**
  * Value `security` (US-303). ledger-models' forSecurity picks the arm from
@@ -510,8 +507,7 @@ async function priceSecurity(
   const supported: number[] = measuresForArm(armFor(security));
   const sent = measures.filter((m) => supported.includes(m));
   if (sent.length === 0) {
-    // LM-604: an MBS is valued for market value and yield to maturity only.
-    throw new Error(arm === "mbs" ? MBS_NOT_AVAILABLE : NO_MEASURES_APPLY);
+    throw new Error(NO_MEASURES_APPLY);
   }
   return runValuationCore(productInput, sent, apiKey, asOf, opts.position, {
     settlement: opts.settlement,

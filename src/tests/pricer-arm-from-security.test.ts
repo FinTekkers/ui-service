@@ -77,7 +77,6 @@ import {
 import { MbsProgramProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/mbs_program_pb.js";
 import { fromDecimalProto, toDecimalProto } from "$lib/decimal";
 import { measuresForArm } from "$lib/productInputs";
-import { MBS_NOT_AVAILABLE } from "$lib/valuation";
 import { UnmappedProductTypeError } from "@fintekkers/ledger-models/node/wrappers/models/errors";
 import { load } from "../routes/(authenticated)/data/calculators/+page.server";
 import {
@@ -134,7 +133,7 @@ beforeEach(() => {
 });
 
 const TYPES: ReturnedType[] = ["TBILL", "STRIPS", "MBS", "FRN", "TIPS"];
-// LM-604: none of the FRN tab's measures apply to an MBS; that row has its
+// Only cashflows of the FRN tab's measures apply to an MBS; that row has its
 // own test below.
 const ROWS = (Object.keys(TABS) as Tab[])
   .flatMap((tab) => TYPES.map((type) => [tab, type] as [Tab, ReturnedType]))
@@ -180,13 +179,16 @@ describe("metric 1: the arm comes from the looked-up security, on every tab", ()
     expect(mbs.getProgram()).toBe(MbsProgramProto.UMBS);
   });
 
-  test("an MBS on the FRN tab shows the not-available-for-MBS message, with no request (LM-604)", async () => {
+  test("an MBS on the FRN tab asks for its cashflows only (LM-635)", async () => {
     mocks.FetchSecurityProtoByCusip.mockResolvedValue(lookedUp("MBS"));
 
     const result = await loadTab("frn");
 
-    expect(result.error).toBe(MBS_NOT_AVAILABLE);
-    expect(mocks.requests).toHaveLength(0);
+    expect(result.error).toBeUndefined();
+    expect(mocks.requests).toHaveLength(1);
+    expect(mocks.requests[0].getMeasuresList()).toEqual([
+      MeasureProto.PRESENT_VALUE_CASHFLOWS,
+    ]);
   });
 
   test("the FRN arm carries the fetched fixings; no other arm asks for them", async () => {
@@ -208,10 +210,11 @@ describe("cross-type measures: a page sends only what the built arm computes", (
 
     const result = await loadTab("tips");
 
-    // LM-604: the mbs input type computes MARKET_VALUE and YIELD_TO_MATURITY
-    // only; of the TIPS tab's measures that leaves YIELD_TO_MATURITY.
+    // The mbs input type computes MARKET_VALUE, YIELD_TO_MATURITY (LM-604) and
+    // PRESENT_VALUE_CASHFLOWS (LM-635); the TIPS tab asks for the last two.
     expect(mocks.requests[0].getMeasuresList()).toEqual([
       MeasureProto.YIELD_TO_MATURITY,
+      MeasureProto.PRESENT_VALUE_CASHFLOWS,
     ]);
     expect(result.error).toBeUndefined();
     expect(result.referenceCpi).toBeUndefined();

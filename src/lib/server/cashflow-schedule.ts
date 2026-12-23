@@ -2,8 +2,8 @@
  * US-419: the Cashflows card's state for /data/securities/<uuid>. Each step
  * returns early, so a later one never runs:
  * 1. Equity, cash or unmapped: not-applicable. No price read, no call.
- * 2. The arm's measure list lacks PRESENT_VALUE_CASHFLOWS: unavailable
- *    (an MBS until VS-250). No price read, no call.
+ * 2. The arm's measure list lacks PRESENT_VALUE_CASHFLOWS: unavailable.
+ *    No price read, no call.
  * 3. No stored price: no-price. No call; never a default price.
  * 4. RunCashflowSchedule at the stored price: rows, or unavailable when it
  *    returns none, or error when it fails.
