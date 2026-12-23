@@ -122,10 +122,12 @@ const REGISTER_TESTS_ENABLED = process.env.FT_AUTH_REGISTER_TESTS === "1";
 
 /**
  * US-446: a test that sends the sign-up code fails loudly when
- * FINTEKKERS_SIGNUP_CODE is unset, instead of quietly sending no code.
+ * FINTEKKERS_SIGNUP_CODE is unset, instead of quietly sending no code. This
+ * holds even without FT_AUTH_REGISTER_TESTS=1, so a green run of this file
+ * always means the code was read from env.
  */
 function requireSignupCode(): void {
-  if (REGISTER_TESTS_ENABLED && !SIGNUP_CODE) {
+  if (!SIGNUP_CODE) {
     throw new Error(
       "FINTEKKERS_SIGNUP_CODE is not set: load the host env file before running these tests"
     );
