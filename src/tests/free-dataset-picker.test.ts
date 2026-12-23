@@ -5,7 +5,8 @@
  * vs S&P 500 drawdown after them, US-341 sigma moves, US-373 Bitcoin vs
  * the S&P 500, and US-354 the CoreWeave 2030 corporate bond last), reports its open state with aria-expanded and marks the
  * current dataset with aria-current. US-352: after the datasets, a last
- * item links to /free/request.
+ * item links to /free/request. US-444: SOMA profit and loss follows SOMA
+ * Holdings.
  */
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { describe, expect, test } from "vitest";
@@ -14,6 +15,7 @@ import { FREE_DATASETS, isCurrentDataset } from "$lib/free/datasets";
 import { ETF_FUNDS } from "$lib/free/etf/funds";
 
 const SOMA = "Federal Reserve SOMA Holdings";
+const SOMA_PNL = "Federal Reserve SOMA profit and loss";
 const TIPS = "Treasury Inflation Protected Securities";
 const SPY = "SPDR S&P 500 ETF Trust (SPY)";
 const TQQQ = "ProShares UltraPro QQQ (TQQQ)";
@@ -24,7 +26,7 @@ const CRWV = "CoreWeave 9.25% 2030 corporate bond";
 const REQUEST = "+ Request a free analysis";
 
 describe("DatasetPicker", () => {
-  test("opening it lists exactly SOMA, TIPS, SPY, TQQQ, tech vs S&P 500, sigma moves, Bitcoin vs the S&P 500 and the CoreWeave 2030 bond, then the request link, and sets aria-expanded", async () => {
+  test("opening it lists exactly SOMA, SOMA profit and loss, TIPS, SPY, TQQQ, tech vs S&P 500, sigma moves, Bitcoin vs the S&P 500 and the CoreWeave 2030 bond, then the request link, and sets aria-expanded", async () => {
     render(DatasetPicker, { props: { currentPath: "/free/tips" } });
     const toggle = screen.getByRole("button");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -42,6 +44,7 @@ describe("DatasetPicker", () => {
       links.map((link) => [link.textContent?.trim(), link.getAttribute("href")])
     ).toEqual([
       [SOMA, "/free/soma"],
+      [SOMA_PNL, "/free/soma-pnl"],
       [TIPS, "/free/tips"],
       [SPY, "/free/etf/spy"],
       [TQQQ, "/free/etf/tqqq"],

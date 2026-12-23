@@ -120,6 +120,10 @@ REGRESSION_SPECS=(
   # US-252: /free/soma logged out: its 7 sections, the MBS toggle and the
   # code cards.
   tests/e2e/free-pages.spec.ts
+  # US-444: /free/soma-pnl logged out, desktop and 390 px: the top
+  # sentence, period picker, four parts, notes, source links, and the links
+  # to and from /free/soma and /free's dataset list.
+  tests/e2e/free-soma-pnl.spec.ts
   # US-300: a page served on localhost loads no GA tag and calls no
   # googletagmanager.com.
   tests/e2e/no-analytics-on-localhost.spec.ts

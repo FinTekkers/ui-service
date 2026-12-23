@@ -12,7 +12,8 @@
  * SPY and TQQQ closes from its own one. US-352's /free/request has one form
  * action, which only emails a request. US-354's
  * /free/corporate-bond/crwv-2030 values its bond through its own one, and
- * US-373's /free/btc-vs-spy reads BTCUSD and SPY closes through its own one. US-337: one component,
+ * US-373's /free/btc-vs-spy reads BTCUSD and SPY closes through its own one,
+ * and US-444's /free/soma-pnl the SOMA P&L searches through its own one. US-337: one component,
  * PlotlyChart.svelte, may load plotly.js-dist, and only with a dynamic
  * import() (a chart library, not a backend call).
  *
@@ -39,7 +40,7 @@ const FREE_ROOTS = ["src/routes/free", "src/lib/free", "src/components/free"];
 // which US-338 moved to /free/etf/[ticker], leaving /free/spy's redirect;
 // US-339 /free/tech-vs-sp500's; US-341 /free/sigma-moves's; US-352
 // /free/request's form action; US-354 /free/corporate-bond/crwv-2030's;
-// US-373 /free/btc-vs-spy's.
+// US-373 /free/btc-vs-spy's; US-444 /free/soma-pnl's.
 const ALLOWED_SERVER_FILES = new Set<string>([
   "src/routes/free/tips/+page.server.ts",
   "src/routes/free/soma/+page.server.ts",
@@ -51,6 +52,7 @@ const ALLOWED_SERVER_FILES = new Set<string>([
   "src/routes/free/request/+page.server.ts",
   "src/routes/free/corporate-bond/crwv-2030/+page.server.ts",
   "src/routes/free/btc-vs-spy/+page.server.ts",
+  "src/routes/free/soma-pnl/+page.server.ts",
 ]);
 
 const SERVER_FILE = /^\+(page\.server|layout\.server|server)\.(ts|js)$/;
@@ -203,7 +205,7 @@ describe("Free data explorer stays mock-only", () => {
       return scanFreeTree(repoRoot);
     }
 
-    test("only the /free/tips, /free/soma, /free/etf/[ticker], /free/tech-vs-sp500, /free/sigma-moves, /free/request, /free/corporate-bond/crwv-2030, /free/btc-vs-spy and /free +page.server.ts, and /free/spy's redirect, are allowed server files", () => {
+    test("only the /free/tips, /free/soma, /free/etf/[ticker], /free/tech-vs-sp500, /free/sigma-moves, /free/request, /free/corporate-bond/crwv-2030, /free/btc-vs-spy, /free/soma-pnl and /free +page.server.ts, and /free/spy's redirect, are allowed server files", () => {
       expect(
         fixture({
           "src/routes/free/tips/+page.server.ts": `import { fetchFreeTips } from "$lib/server/free-tips";`,
@@ -216,11 +218,12 @@ describe("Free data explorer stays mock-only", () => {
           "src/routes/free/request/+page.server.ts": `import { getGmailTransport } from "$lib/server/gmail";`,
           "src/routes/free/corporate-bond/crwv-2030/+page.server.ts": `import { fetchFreeCorporateBond } from "$lib/server/free-corporate-bond";`,
           "src/routes/free/btc-vs-spy/+page.server.ts": `import { loadFreeBtcVsSpy } from "$lib/server/free-btc-vs-spy";`,
+          "src/routes/free/soma-pnl/+page.server.ts": `import { loadSomaPnlPage } from "$lib/server/free-soma-pnl";`,
         })
       ).toEqual([]);
     });
 
-    test("US-307 adds exactly two allowed server files to US-298's one, US-334 one more (moved by US-338), US-338 the redirect, US-339 one more, US-341 one more, US-352 one more, US-354 one more and US-373 one more", () => {
+    test("US-307 adds exactly two allowed server files to US-298's one, US-334 one more (moved by US-338), US-338 the redirect, US-339 one more, US-341 one more, US-352 one more, US-354 one more, US-373 one more and US-444 one more", () => {
       expect([...ALLOWED_SERVER_FILES].sort()).toEqual(
         [
           "src/routes/free/tips/+page.server.ts",
@@ -233,6 +236,7 @@ describe("Free data explorer stays mock-only", () => {
           "src/routes/free/request/+page.server.ts",
           "src/routes/free/corporate-bond/crwv-2030/+page.server.ts",
           "src/routes/free/btc-vs-spy/+page.server.ts",
+          "src/routes/free/soma-pnl/+page.server.ts",
         ].sort()
       );
     });

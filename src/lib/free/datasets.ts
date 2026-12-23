@@ -6,6 +6,7 @@ import { ETF_FUNDS } from "./etf/funds";
 export interface FreeDataset {
   id:
     | "soma"
+    | "soma-pnl"
     | "tips"
     | `etf-${string}`
     | "tech-vs-sp500"
@@ -18,6 +19,12 @@ export interface FreeDataset {
 
 export const FREE_DATASETS: readonly FreeDataset[] = [
   { id: "soma", label: "Federal Reserve SOMA Holdings", href: "/free/soma" },
+  // US-444: the same portfolio's profit and loss, a tab beside Holdings.
+  {
+    id: "soma-pnl",
+    label: "Federal Reserve SOMA profit and loss",
+    href: "/free/soma-pnl",
+  },
   {
     id: "tips",
     label: "Treasury Inflation Protected Securities",

@@ -54,6 +54,12 @@ import {
   moveLabel,
   type ChopWeek,
 } from "./chop";
+import {
+  SOMA_PNL_PARTS,
+  tableBillions,
+  type SomaPnlYearBar,
+  type SomaPnlYearEndGain,
+} from "./somaPnl";
 
 /** One date's extent on a fitted axis. `x` is an ISO date. */
 export interface FitRow {
@@ -1197,5 +1203,119 @@ export function priceHistorySpec(closes: Close[]): PlotSpec {
     layout: layoutFor("", DAY_FORMAT, { yaxis: yAxis("", ranges.yaxis) }),
     config: CONFIG,
     fit,
+  };
+}
+
+/** A category (year) chart's layout: no range buttons, no zoom. */
+function yearLayout(
+  ticktext: string[],
+  tickvals: string[],
+  extra: Record<string, unknown> = {}
+): Record<string, any> {
+  return {
+    height: 360,
+    margin: { l: 8, r: 8, t: 16, b: 8 },
+    paper_bgcolor: "#ffffff",
+    plot_bgcolor: "#ffffff",
+    font: { family: MONO, size: 12, color: MUTED },
+    showlegend: false,
+    hovermode: "x unified",
+    hoverlabel: { font: { family: MONO, size: 12, color: INK } },
+    dragmode: false,
+    xaxis: axis("", {
+      type: "category",
+      fixedrange: true,
+      tickvals,
+      ticktext,
+      gridcolor: "rgba(0,0,0,0)",
+    }),
+    yaxis: axis("", { fixedrange: true, zerolinecolor: MUTED }),
+    ...extra,
+  };
+}
+
+const billionsOrNull = (v: number | null) => (v === null ? null : v / 1e9);
+
+/** A year's result under its label: "+165", "−132", "n/a", or why. */
+function resultTick(bar: SomaPnlYearBar): string {
+  if (!bar.loaded) return "Didn't load";
+  if (bar.result === null) return "n/a";
+  const text = tableBillions(bar.result, 0);
+  return bar.result > 0 ? `+${text}` : text;
+}
+
+/**
+ * US-444 /free/soma-pnl Year by year: each year's four parts as stacked
+ * bars (gains up, losses down) and its result as a white dot, $ billions.
+ * A part that isn't available draws no bar; the year's result under its
+ * label then reads "n/a".
+ */
+export function somaPnlYearsSpec(bars: SomaPnlYearBar[]): PlotSpec {
+  const x = bars.map((b) => String(b.year));
+  const parts = SOMA_PNL_PARTS.map((part) => ({
+    type: "bar",
+    name: part.label,
+    x,
+    y: bars.map((b) => billionsOrNull(b.parts[part.key])),
+    marker: { color: part.color },
+    hovertemplate: `${part.label}: %{y:,.1f}<extra></extra>`,
+  }));
+  const result = {
+    type: "scatter",
+    mode: "markers",
+    name: "Result for the year",
+    x,
+    y: bars.map((b) => billionsOrNull(b.result)),
+    marker: {
+      color: "#ffffff",
+      size: 10,
+      line: { color: INK, width: 2 },
+    },
+    hovertemplate: "Result for the year: %{y:,.1f}<extra></extra>",
+  };
+  return {
+    data: [...parts, result],
+    layout: yearLayout(
+      bars.map((b) => `${b.year}<br><b>${resultTick(b)}</b>`),
+      x,
+      { barmode: "relative", bargap: 0.35 }
+    ),
+    config: CONFIG,
+    fit: [],
+  };
+}
+
+export const SOMA_PNL_MARKET_COLOR = "#1b3a7a";
+
+/**
+ * US-444 /free/soma-pnl Market value against cost: PROFIT_LOSS at each
+ * year-end, $ billions, labelled on its bar. A year-end without a figure
+ * draws no bar.
+ */
+export function somaPnlMarketSpec(points: SomaPnlYearEndGain[]): PlotSpec {
+  const x = points.map((p) => String(p.year));
+  return {
+    data: [
+      {
+        type: "bar",
+        name: "Market value less cost",
+        x,
+        y: points.map((p) => billionsOrNull(p.profitLoss)),
+        text: points.map((p) =>
+          p.profitLoss === null ? "" : tableBillions(p.profitLoss, 0)
+        ),
+        textposition: "outside",
+        cliponaxis: false,
+        marker: { color: SOMA_PNL_MARKET_COLOR },
+        hovertemplate: "Market value less cost: %{y:,.1f}<extra></extra>",
+      },
+    ],
+    layout: yearLayout(
+      points.map((p) => `\u2019${String(p.year).slice(2)}`),
+      x,
+      { bargap: 0.25 }
+    ),
+    config: CONFIG,
+    fit: [],
   };
 }

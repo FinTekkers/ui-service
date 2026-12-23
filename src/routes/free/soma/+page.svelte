@@ -6,7 +6,7 @@
      search. US-317: Holdings over time is the ledger's weekly SOMA par,
      streamed after the rest of the page (data.streamed.history). US-365:
      Maturity mix over time, below it, is streamed from its own search
-     (data.streamed.mix). -->
+     (data.streamed.mix). US-444: the tabs link to Profit and loss. -->
 <script lang="ts">
   import FreeCodeCard from "../../../components/free/FreeCodeCard.svelte";
   import SomaHistory from "../../../components/free/soma/SomaHistory.svelte";
@@ -14,6 +14,7 @@
   import SomaMaturityMix from "../../../components/free/soma/SomaMaturityMix.svelte";
   import SomaPositions from "../../../components/free/soma/SomaPositions.svelte";
   import SomaSnapshot from "../../../components/free/soma/SomaSnapshot.svelte";
+  import SomaTabs from "../../../components/free/soma/SomaTabs.svelte";
   import SomaWeekPicker from "../../../components/free/soma/SomaWeekPicker.svelte";
   import pySample from "$lib/free/samples/soma.py?raw";
   import tsSample from "$lib/free/samples/soma.ts?raw";
@@ -29,6 +30,8 @@
 <svelte:head>
   <title>Federal Reserve SOMA Holdings · Free data explorer · Fintekkers</title>
 </svelte:head>
+
+<SomaTabs current="holdings" />
 
 <!-- 1. Narrative -->
 <article class="card narrative">
