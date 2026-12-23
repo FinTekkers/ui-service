@@ -28,7 +28,8 @@ const PROTO_PATH = path.resolve(
   "projects/broker-service/proto"
 );
 const AUTH_PROTO = "auth.proto";
-const SIGNUP_CODE = "S1GNUP";
+// US-446: the sign-up code comes from env only, never from source.
+const SIGNUP_CODE = process.env.FINTEKKERS_SIGNUP_CODE?.trim() ?? "";
 
 // Unique email per test run to avoid collisions
 const RUN_ID = Date.now();
@@ -118,6 +119,18 @@ function grpcService(
 // shared broker: they run only with FT_AUTH_REGISTER_TESTS=1, meant for a
 // disposable local broker.
 const REGISTER_TESTS_ENABLED = process.env.FT_AUTH_REGISTER_TESTS === "1";
+
+/**
+ * US-446: a test that sends the sign-up code fails loudly when
+ * FINTEKKERS_SIGNUP_CODE is unset, instead of quietly sending no code.
+ */
+function requireSignupCode(): void {
+  if (REGISTER_TESTS_ENABLED && !SIGNUP_CODE) {
+    throw new Error(
+      "FINTEKKERS_SIGNUP_CODE is not set: load the host env file before running these tests"
+    );
+  }
+}
 let brokerAvailable = false;
 
 beforeAll(() => {
@@ -141,6 +154,8 @@ beforeAll(() => {
 // 1. REGISTRATION TESTS
 // =============================================================================
 describe("Auth.Register", () => {
+  beforeAll(requireSignupCode);
+
   test("valid registration succeeds", () => {
     if (!brokerAvailable) return;
 
@@ -393,6 +408,7 @@ describe("API Key lifecycle", () => {
   });
 
   test("each user gets a unique API key", () => {
+    requireSignupCode();
     if (!brokerAvailable) return;
 
     // Register a second user

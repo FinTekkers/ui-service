@@ -50,7 +50,8 @@ const PROTO_PATH = path.resolve(
   process.env.HOME!,
   "projects/broker-service/proto"
 );
-const SIGNUP_CODE = "S1GNUP";
+// US-446: the sign-up code comes from env only, never from source.
+const SIGNUP_CODE = process.env.FINTEKKERS_SIGNUP_CODE?.trim() ?? "";
 
 const RUN_ID = Date.now();
 const TEST_EMAIL = `e2e-prices-${RUN_ID}@example.invalid`;
@@ -218,6 +219,12 @@ beforeAll(async () => {
   }
 
   if (brokerAvailable) {
+    // US-446: fail loudly rather than register with no sign-up code.
+    if (!SIGNUP_CODE) {
+      throw new Error(
+        "FINTEKKERS_SIGNUP_CODE is not set: load the host env file before running these tests"
+      );
+    }
     // Register + login a test user
     grpc("fintekkers.services.auth.Auth", "Register", {
       email: TEST_EMAIL,

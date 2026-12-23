@@ -43,6 +43,14 @@ On the Horizon host both services read it from `/etc/fintekkers/admin-key.env`
 and `fintekkers-broker.service.d/admin-key.conf`). To rotate it, write a new
 random value there (e.g. `openssl rand -hex 32`) and restart both services.
 
+Google SSO also sends the sign-up code, read from `FINTEKKERS_SIGNUP_CODE`
+(US-446). It has no default: unset, Google SSO users sign in with no API key.
+On the Horizon host it lives in `/etc/fintekkers/ui-signup.env` (root-only),
+loaded by the drop-in `fintekkers-ui.service.d/signup-code.conf`. The code is
+never in the repo; `scripts/checks/signup-code-literal.sh` fails the checks on
+a sign-up code literal in source. The `/register` form still sends the code the
+user typed.
+
 ## Publishing
 
 Currently this code is deployed periodically to AWS. We may automate if there is reason to (e.g. publish when a new release version in Github is created)
