@@ -24,7 +24,8 @@
  *
  * No I/O here: every call goes through the SeedDeps it is given, all as
  * tenant `test` but liveSecurities(). The entry point is
- * scripts/seed-e2e-tenant.ts.
+ * scripts/seed-e2e-tenant.ts. Write order, the write pool and the port rule
+ * are shared with the customer tenant seed: scripts/lib/seed-securities.ts.
  */
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
@@ -33,7 +34,6 @@ import type { SecurityProto } from "@fintekkers/ledger-models/node/fintekkers/mo
 import { PortfolioProto } from "@fintekkers/ledger-models/node/fintekkers/models/portfolio/portfolio_pb.js";
 import type { TransactionProto } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb.js";
 import { PositionProto } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
-import { UUIDProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/uuid_pb.js";
 import type { LocalDateProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_date_pb.js";
 import { IdentifierTypeProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_type_pb.js";
 import { ProductTypeProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/product_type_pb.js";
@@ -59,6 +59,17 @@ import {
   isProbeName,
   isStaleProbe,
 } from "../../src/tests/probe-cleanup";
+import {
+  asOfSeconds,
+  brokerUrlRefusal,
+  createInRankOrder,
+  identifierKeys,
+  latestByUuid,
+  pool,
+  rank,
+  uuidHexOf,
+  uuidProtoOf,
+} from "./seed-securities";
 import valuationTest from "./seed-e2e/valuationtest.json";
 import somaRecording from "../../src/tests/fixtures/soma-2026-11-04.positions.json";
 import somaLedgerPar from "../../src/tests/fixtures/soma-2026-11-04.ledger-par.json";
@@ -75,21 +86,13 @@ export const SEEDED_PORTFOLIOS = [VALUATION_TEST, SOMA_PORTFOLIO] as const;
 /** The fixed namespace of every UUID the seed derives (RFC 4122 v5). */
 export const SEED_NS = "5b0e4c9e-3f0a-4d5e-9c1b-2a7f6e436436";
 
-/** Writes in flight at once, per kind. */
-const CONCURRENCY = 16;
-
-/** Ports the seed must never dial: it reaches the broker only through
- * e2e.sh's seed proxy. The backend ports market-data-inputs'
- * campaign/book_campaign.py refuses, plus the broker's own (80, 8085). */
-export const REFUSED_PORTS = [
-  "80",
-  "8080",
-  "8082",
-  "8083",
-  "8085",
-  "8090",
-  "8092",
-];
+// Shared with the customer tenant seed (US-447).
+export {
+  REFUSED_PORTS,
+  latestByUuid,
+  uuidHexOf,
+  uuidProtoOf,
+} from "./seed-securities";
 
 /** The RFC 4122 version-5 UUID of `name` in SEED_NS, as 32 hex digits. */
 export function uuid5(name: string): string {
@@ -102,18 +105,6 @@ export function uuid5(name: string): string {
   bytes[6] = (bytes[6] & 0x0f) | 0x50;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   return bytes.toString("hex");
-}
-
-export function uuidHexOf(uuid: UUIDProto | undefined): string {
-  return uuid ? Buffer.from(uuid.getRawUuid_asU8()).toString("hex") : "";
-}
-
-export function uuidProtoOf(hex: string): UUIDProto {
-  return new UUIDProto().setRawUuid(new Uint8Array(Buffer.from(hex, "hex")));
-}
-
-function asOfSeconds(s: { getAsOf(): any }): number {
-  return s.getAsOf()?.getTimestamp()?.getSeconds() ?? 0;
 }
 
 /** One stored version of a security: its UUID and as_of. */
@@ -140,32 +131,6 @@ function withoutStamps(value: unknown): unknown {
 export function securityFingerprint(s: SecurityProto): string {
   const { asOf: _asOf, ...fields } = s.toObject();
   return JSON.stringify(withoutStamps(fields));
-}
-
-function identifierKeys(s: SecurityProto): string[] {
-  return s
-    .getIdentifiersList()
-    .map((id) => `${id.getIdentifierType()}:${id.getIdentifierValue().trim()}`)
-    .filter((key) => !key.endsWith(":"));
-}
-
-/** Write order: what others point at first. Cash (settlement currencies),
- * then index and rate series, FX and crypto, then the rest; ETFs and
- * anything with legs last. */
-function rank(s: SecurityProto): number {
-  const type = s.getProductType();
-  if (type === ProductTypeProto.CURRENCY) return 0;
-  if (
-    (type >= ProductTypeProto.EQUITY_INDEX &&
-      type <= ProductTypeProto.FED_FUNDS_SERIES) ||
-    type === ProductTypeProto.FX_SPOT ||
-    type === ProductTypeProto.CRYPTOCURRENCY ||
-    type === ProductTypeProto.STABLECOIN
-  ) {
-    return 1;
-  }
-  if (type === ProductTypeProto.ETF || s.getLegsList().length > 0) return 3;
-  return 2;
 }
 
 export interface SecurityPlan {
@@ -231,19 +196,6 @@ export function planSecurities(
     conflicts: [...conflicts].sort(),
     remove: [...remove].sort(),
   };
-}
-
-/** The latest version of each live security, by UUID. */
-export function latestByUuid(
-  securities: SecurityProto[]
-): Map<string, SecurityProto> {
-  const out = new Map<string, SecurityProto>();
-  for (const s of securities) {
-    const uuid = uuidHexOf(s.getUuid());
-    const held = out.get(uuid);
-    if (uuid && (!held || asOfSeconds(s) > asOfSeconds(held))) out.set(uuid, s);
-  }
-  return out;
 }
 
 function cusipOf(s: SecurityProto): string | null {
@@ -664,31 +616,6 @@ export interface SeedConfig {
   apiKey: string;
 }
 
-/** Runs `work` over `items`, `CONCURRENCY` at a time; resolves to the
- * items that failed, with the first error's message. */
-async function pool<T>(
-  items: T[],
-  work: (item: T) => Promise<void>
-): Promise<{ failed: T[]; firstError: string | null }> {
-  const failed: T[] = [];
-  let firstError: string | null = null;
-  let next = 0;
-  const run = async () => {
-    while (next < items.length) {
-      const item = items[next++];
-      try {
-        await work(item);
-      } catch (error) {
-        failed.push(item);
-        // The message only: the error object can carry request metadata.
-        firstError ??= (error as Error)?.message ?? String(error);
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: CONCURRENCY }, run));
-  return { failed, firstError };
-}
-
 /** The seed's refusal to run, or null when it may. */
 export function guard(env: Record<string, string | undefined>): string | null {
   if (env.FINTEKKERS_TENANT !== "test") {
@@ -696,16 +623,8 @@ export function guard(env: Record<string, string | undefined>): string | null {
   }
   const url = env.FT_SEED_BROKER_URL?.trim();
   if (!url) return "set FT_SEED_BROKER_URL to e2e.sh's seed proxy";
-  const port =
-    url
-      .replace(/^[a-z]+:\/\//, "")
-      .split(":")
-      .pop() ?? "";
-  if (!/^\d+$/.test(port) || REFUSED_PORTS.includes(port)) {
-    return `FT_SEED_BROKER_URL must be the seed proxy, never a broker or backend port (got port ${
-      port || "none"
-    })`;
-  }
+  const portRefusal = brokerUrlRefusal(url);
+  if (portRefusal) return portRefusal;
   if (!env.FT_SEED_API_KEY?.trim()) return "set FT_SEED_API_KEY";
   return null;
 }
@@ -773,17 +692,13 @@ export async function main(
           `${removed.failed.length} securities not deleted: ${removed.firstError}`
         );
       }
-      // In rank order, a rank at a time: a bond's settlement currency
-      // exists before the bond. A failure gets one more try at the end.
-      const retry: SecurityProto[] = [];
-      for (const r of [0, 1, 2, 3]) {
-        const batch = securityWrites.filter((s) => rank(s) === r);
-        retry.push(...(await pool(batch, deps.writeSecurity)).failed);
-      }
-      const last = await pool(retry, deps.writeSecurity);
-      if (last.failed.length) {
+      const written = await createInRankOrder(
+        securityWrites,
+        deps.writeSecurity
+      );
+      if (written.failed) {
         throw new Error(
-          `${last.failed.length} securities not written: ${last.firstError}`
+          `${written.failed} securities not written: ${written.firstError}`
         );
       }
     }
