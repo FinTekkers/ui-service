@@ -13,11 +13,21 @@
  *   gap, "Not available yet" and "Not reported" for missing figures, and
  *   market value without accrued interest.
  * - Guardrail 1: the sentences' numbers are the fixture's sums.
+ * - US-457 metric 1: the cost-method note gives ours and our recalculation
+ *   on the Fed's method for 2011 and 2012, links the Fed's 2012 statements,
+ *   and shows only when ours is available and above the Fed's both years.
+ * - US-457 metric 2: a bills row of explicit zeros (as LS-323 sends) gives
+ *   its years a number; the same row with those measures absent stays
+ *   Not available yet.
  */
-import { cleanup, render, within } from "@testing-library/svelte";
+import { cleanup, render, screen, within } from "@testing-library/svelte";
 import { afterEach, describe, expect, test } from "vitest";
 import SomaPnlCompare from "../components/free/soma/SomaPnlCompare.svelte";
-import type { FedFigure, FedMeasure } from "$lib/free/fedPublishedPnl";
+import {
+  FED_SOURCES,
+  type FedFigure,
+  type FedMeasure,
+} from "$lib/free/fedPublishedPnl";
 import {
   NOT_AVAILABLE,
   SOMA_PNL_PARTS,
@@ -34,6 +44,7 @@ import {
   somaPnlDateViews,
   somaPnlPeriods,
   splitByType,
+  tableBillions,
   yearBars,
   yearSentence,
   type SomaPnlPageData,
@@ -45,6 +56,7 @@ import {
   LATEST_WEEK,
   NOTE_PL,
   pageData,
+  row,
   withMeasure,
   yearRows,
 } from "./fixtures/soma-pnl";
@@ -369,5 +381,202 @@ describe("our figures beside the Fed's (metric 3, fixture)", () => {
         /Our year-end market value isn't available yet for 2013: some TIPS have no inflation index/
       )
     ).toBeTruthy();
+  });
+});
+
+/** Our realised gain at year-ends 2010 to 2012, $ billions, on Notes (Bonds
+ * add k, so the sales are R2011 + 1 - R2010 and R2012 + 2 - R2011 - 1). */
+function withSales(notes: Record<string, number | null>, warn = false) {
+  return pageData((asOf, rows) => ({
+    asOf,
+    ok: true,
+    rows:
+      asOf in notes
+        ? withMeasure(
+            rows,
+            "TREASURY_NOTE",
+            "REALIZED_PROFIT_LOSS",
+            notes[asOf] === null ? null : notes[asOf]! * B,
+            warn && notes[asOf] === null
+              ? [{ code: "LOT_INCOMPLETE", measure: "REALIZED_PROFIT_LOSS" }]
+              : []
+          )
+        : rows,
+  }));
+}
+
+/** 2011: 1.81 + 1 - 0 = 2.81; 2012: 16.26 + 2 - 2.81 = 15.45. */
+const LIVE_SALES = {
+  "2010-12-31": 0,
+  "2011-12-31": 1.81,
+  "2012-12-31": 16.26,
+};
+
+const BOARD_2012 = FED_SOURCES.find((s) => s.id === "board-2012")!.url;
+
+function notesOf(data: SomaPnlPageData) {
+  const views = somaPnlDateViews(data.dates);
+  const rows = comparisonRows(views);
+  return { rows, notes: comparisonNotes(rows, views) };
+}
+
+const costNote = (notes: ReturnType<typeof notesOf>["notes"]) =>
+  notes.find((n) => n.text.includes("different cost method"));
+
+describe("US-457: why our gains on sales differ (metric 1)", () => {
+  test("the note gives ours and our recalculation on the Fed's method, with the 2012 link", () => {
+    const note = costNote(notesOf(withSales(LIVE_SALES)).notes)!;
+    expect(note).toBeTruthy();
+    expect(note.text).toContain("Ours: 2.81 for 2011 and 15.45 for 2012.");
+    expect(note.text).toContain(
+      "Our recalculation of the same sales on the Fed's method: 2.13 and 13.84."
+    );
+    expect(note.text).toContain("average cost");
+    expect(note.link).toEqual({
+      label: "Fed combined statements, 2012: accounting policies",
+      href: BOARD_2012,
+    });
+    expect(BOARD_2012).toBe(
+      "https://www.federalreserve.gov/monetarypolicy/files/BSTcombinedfinstmt2012.pdf"
+    );
+  });
+
+  test("it renders under Why they differ with its link; the table still reads 2.81 and 15.45", () => {
+    const { rows, notes } = notesOf(withSales(LIVE_SALES));
+    render(SomaPnlCompare, { props: { rows, notes } });
+    const why = screen.getByRole("heading", { name: "Why they differ" })
+      .parentElement as HTMLElement;
+    const link = within(why).getByRole("link", {
+      name: "Fed combined statements, 2012: accounting policies",
+    });
+    expect(link.getAttribute("href")).toBe(BOARD_2012);
+    expect(why.textContent).toContain("2.13 and 13.84");
+    expect(document.querySelector(".sources")!.textContent).not.toContain(
+      "2.13"
+    );
+    const salesOf = (year: string) => {
+      const tr = [...document.querySelectorAll("tbody tr")].find(
+        (r) => r.querySelector("th")?.textContent === year
+      )!;
+      return tr.querySelectorAll("td")[6].textContent?.trim();
+    };
+    expect(salesOf("2011")).toBe("2.81");
+    expect(salesOf("2012")).toBe("15.45");
+  });
+
+  test("no note when ours isn't above the Fed's in 2011 (2.00 against 2.26)", () => {
+    const { rows, notes } = notesOf(
+      withSales({ ...LIVE_SALES, "2011-12-31": 1, "2012-12-31": 15.45 + 1 })
+    );
+    expect(rows.find((r) => r.year === 2011)!.sales.ours).toEqual({
+      ok: true,
+      value: 2 * B,
+    });
+    expect(costNote(notes)).toBeUndefined();
+  });
+
+  test("no note when ours isn't above the Fed's in 2012 (13.00 against 13.26)", () => {
+    const { rows, notes } = notesOf(
+      withSales({ ...LIVE_SALES, "2012-12-31": 13.81 })
+    );
+    const sales = rows.find((r) => r.year === 2012)!.sales.ours;
+    expect(sales?.ok && tableBillions(sales.value, 2)).toBe("13.00");
+    expect(costNote(notes)).toBeUndefined();
+  });
+
+  test.each([
+    ["2011", "2010-12-31"],
+    ["2012", "2012-12-31"],
+  ])(
+    "no note when our %s sales aren't available; the unavailable note shows",
+    (year, asOf) => {
+      const { notes } = notesOf(
+        withSales({ ...LIVE_SALES, [asOf]: null }, true)
+      );
+      expect(costNote(notes)).toBeUndefined();
+      const unavailable = notes.find((n) =>
+        n.text.startsWith("Our gain or loss on sales isn't available yet for")
+      )!;
+      expect(unavailable.text).toContain(year);
+      expect(unavailable.codes).toEqual(["LOT_INCOMPLETE"]);
+    }
+  );
+});
+
+describe("US-457: a closed bills row from the ledger (metric 2)", () => {
+  const BILLS_END = "2012-12-31";
+  function withBills(value: 0 | null) {
+    return pageData((asOf, rows) => ({
+      asOf,
+      ok: true,
+      rows:
+        asOf === BILLS_END
+          ? [
+              ...rows,
+              row(
+                "TBILL",
+                {
+                  DIRECTED_QUANTITY: 0,
+                  MARKET_VALUE: value,
+                  ACCRUED_INTEREST: value,
+                  PROFIT_LOSS: value,
+                },
+                value === null
+                  ? [{ code: "UNSUPPORTED_IN_VIEW", measure: "" }]
+                  : []
+              ),
+            ]
+          : rows,
+    }));
+  }
+  const baseline = notesOf(pageData()).rows;
+  const baseBars = yearBars(somaPnlDateViews(pageData().dates));
+
+  test("explicit zeros give 2012 and 2013 a number in the table and the chart", () => {
+    const data = withBills(0);
+    const { rows } = notesOf(data);
+    const bars = yearBars(somaPnlDateViews(data.dates));
+    for (const year of [2012, 2013]) {
+      const r = rows.find((x) => x.year === year)!;
+      expect(r.result.ours?.ok).toBe(true);
+      expect(bars.find((b) => b.year === year)!.result).not.toBeNull();
+    }
+    expect(rows.find((x) => x.year === 2012)!.marketValue.ours?.ok).toBe(true);
+    // A row of zeros adds nothing: every year matches the fixture without it.
+    expect(rows).toEqual(baseline);
+    expect(bars).toEqual(baseBars);
+  });
+
+  test("the same row with those measures absent stays Not available yet", () => {
+    const data = withBills(null);
+    const { rows, notes } = notesOf(data);
+    const bars = yearBars(somaPnlDateViews(data.dates));
+    for (const year of [2012, 2013]) {
+      expect(rows.find((x) => x.year === year)!.result.ours?.ok).toBe(false);
+      expect(bars.find((b) => b.year === year)!.result).toBeNull();
+    }
+    expect(rows.find((x) => x.year === 2012)!.marketValue.ours?.ok).toBe(false);
+    // The neighbours are unaffected.
+    for (const year of [2011, 2014]) {
+      expect(rows.find((x) => x.year === year)).toEqual(
+        baseline.find((x) => x.year === year)
+      );
+      expect(bars.find((b) => b.year === year)).toEqual(
+        baseBars.find((b) => b.year === year)
+      );
+    }
+    const result = notes.find((n) =>
+      n.text.startsWith("Our result for the year isn't available yet for")
+    )!;
+    expect(result.text).toContain("2012 and 2013");
+    expect(result.codes).toEqual(["UNSUPPORTED_IN_VIEW"]);
+
+    render(SomaPnlCompare, { props: { rows, notes } });
+    const tr = [...document.querySelectorAll("tbody tr")].find(
+      (r) => r.querySelector("th")?.textContent === "2012"
+    )!;
+    expect(tr.querySelectorAll("td")[0].textContent?.trim()).toBe(
+      NOT_AVAILABLE
+    );
   });
 });

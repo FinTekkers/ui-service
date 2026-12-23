@@ -52,17 +52,19 @@ const LATEST = somaWeek(null, "2026-12-17");
 
 const YEAR_ENDS = Array.from({ length: 16 }, (_, i) => `${2010 + i}-12-31`);
 
-/** A Treasury note position with the given measures ("" is an unset
- * decimal; a measure left out is absent). */
+/** A Treasury position, a note unless `productType` says otherwise, with
+ * the given measures ("" is an unset decimal; a measure left out is
+ * absent). */
 function position(
   measures: Partial<Record<keyof typeof MeasureProto, string>>,
-  warnings: [number, number][] = []
+  warnings: [number, number][] = [],
+  productType = "TREASURY_NOTE"
 ): Position {
   const proto = new PositionProto();
   proto.addFields(
     new FieldMapEntry()
       .setField(FieldProto.PRODUCT_TYPE)
-      .setStringValue("TREASURY_NOTE")
+      .setStringValue(productType)
   );
   for (const [name, value] of Object.entries(measures)) {
     proto.addMeasures(
@@ -190,6 +192,28 @@ describe("a position as a row", () => {
         { code: "LOT_INCOMPLETE", measure: "COUPON_INCOME" },
         { code: "STALE_PRICE", measure: "" },
       ],
+    });
+  });
+
+  test('US-457: a closed bills position\'s "0" measures stay 0, never null', () => {
+    const row = somaPnlRowOf(
+      position(
+        {
+          DIRECTED_QUANTITY: "0",
+          MARKET_VALUE: "0",
+          ACCRUED_INTEREST: "0",
+          PROFIT_LOSS: "0",
+        },
+        [],
+        "TBILL"
+      )
+    );
+    expect(row.productType).toBe("TBILL");
+    expect(row.measures).toMatchObject({
+      DIRECTED_QUANTITY: 0,
+      MARKET_VALUE: 0,
+      ACCRUED_INTEREST: 0,
+      PROFIT_LOSS: 0,
     });
   });
 });

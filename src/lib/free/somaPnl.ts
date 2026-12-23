@@ -785,6 +785,49 @@ export function yearList(years: number[]): string {
 export interface SomaPnlCompareNote {
   text: string;
   codes: string[];
+  /** A source to read, shown after the text. */
+  link?: { label: string; href: string };
+}
+
+/** US-457: our recalculation of the 2011 and 2012 gains on sales on the
+ * Fed's cost method (average cost by issue, premiums and discounts written
+ * down, TIPS inflation counted as interest; its 2012 combined statements,
+ * accounting policies), in dollars. Worked out offline from the same sales:
+ * fixed text, not computed here. */
+export const FED_METHOD_SALES: Readonly<Record<2011 | 2012, number>> = {
+  2011: 2.13e9,
+  2012: 13.84e9,
+};
+
+const FED_METHOD_LINK = {
+  label: "Fed combined statements, 2012: accounting policies",
+  href: FED_SOURCES.find((s) => s.id === "board-2012")!.url,
+};
+
+/** Why our 2011 and 2012 gains on sales are above the Fed's: the cost
+ * method. Only when both years' figures are ours and above the Fed's. */
+function costMethodNote(
+  rows: SomaPnlComparisonRow[]
+): SomaPnlCompareNote | null {
+  const ours: Partial<Record<2011 | 2012, number>> = {};
+  for (const year of [2011, 2012] as const) {
+    const sales = rows.find((r) => r.year === year)?.sales;
+    if (!sales?.ours?.ok || sales.fed === null) return null;
+    if (sales.ours.value <= sales.fed) return null;
+    ours[year] = sales.ours.value;
+  }
+  const t = (v: number) => tableBillions(v, 2);
+  return {
+    text: `Our gains on sales for 2011 and 2012 are above the Fed's because we use a different cost method. We count what was paid for the oldest holding first. The Fed uses average cost for each issue, writes premiums and discounts down over time, and counts TIPS inflation as interest. Ours: ${t(
+      ours[2011]!
+    )} for 2011 and ${t(
+      ours[2012]!
+    )} for 2012. Our recalculation of the same sales on the Fed's method: ${t(
+      FED_METHOD_SALES[2011]
+    )} and ${t(FED_METHOD_SALES[2012])}. $ billions.`,
+    codes: [],
+    link: FED_METHOD_LINK,
+  };
 }
 
 /** The comparison's notes, worked out from its rows: our unavailable
@@ -822,6 +865,8 @@ export function comparisonNotes(
       });
     }
   }
+  const costMethod = costMethodNote(rows);
+  if (costMethod) notes.push(costMethod);
   const failed = rows.filter((r) => !r.loaded).map((r) => r.year);
   if (failed.length) {
     notes.push({
