@@ -23,8 +23,8 @@ const mocks = vi.hoisted(() => ({
   valuationError: null as Error | null,
   fixingsCalls: 0,
   cpiCalls: 0,
-  // Metric 4: the MBS arm with PRESENT_VALUE_CASHFLOWS, as after VS-250.
-  mbsComputesCashflows: false,
+  // Metric 4: the MBS arm without PRESENT_VALUE_CASHFLOWS, as before LM-635.
+  mbsLacksCashflows: false,
 }));
 
 vi.mock("$lib/grpc-auth", () => ({
@@ -106,11 +106,13 @@ vi.mock("$lib/productInputs", async (importOriginal) => {
   return {
     ...real,
     measuresForArm: (arm: string) =>
-      arm === "mbs" && mocks.mbsComputesCashflows
-        ? [
-            ...real.measuresForArm(arm),
-            measure_pkg.MeasureProto.PRESENT_VALUE_CASHFLOWS,
-          ]
+      arm === "mbs" && mocks.mbsLacksCashflows
+        ? real
+            .measuresForArm(arm)
+            .filter(
+              (measure: number) =>
+                measure !== measure_pkg.MeasureProto.PRESENT_VALUE_CASHFLOWS
+            )
         : real.measuresForArm(arm),
   };
 });
@@ -228,7 +230,7 @@ beforeEach(() => {
   mocks.valuationError = null;
   mocks.fixingsCalls = 0;
   mocks.cpiCalls = 0;
-  mocks.mbsComputesCashflows = false;
+  mocks.mbsLacksCashflows = false;
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
@@ -298,7 +300,6 @@ describe("US-419 metric 2: TIPS, FRN and MBS through the same path", () => {
   ] as const)(
     "a %s sends one PRESENT_VALUE_CASHFLOWS request and renders its rows",
     async (type, arm) => {
-      mocks.mbsComputesCashflows = true;
       mocks.securities = [stored(lookedUp(type), ID)];
       mocks.prices = [storedPrice("2026-12-21T21:00:00Z", "101.25")];
       mocks.respond = () => ROWS.map(cashflow);
@@ -390,8 +391,7 @@ describe("US-419 metric 3: no stored price", () => {
 });
 
 describe("US-419 metric 4: MBS with no cashflows is unavailable, not an error", () => {
-  test("measure on (after VS-250), 0 cashflows returned: unavailable with the price", async () => {
-    mocks.mbsComputesCashflows = true;
+  test("0 cashflows returned: unavailable with the price", async () => {
     mocks.securities = [stored(lookedUp("MBS"), ID)];
     mocks.prices = [storedPrice("2026-12-21T21:00:00Z", "99.406")];
     mocks.respond = () => [];
@@ -406,7 +406,8 @@ describe("US-419 metric 4: MBS with no cashflows is unavailable, not an error", 
     });
   });
 
-  test("today's catalog (unmocked, LM-635 in ledger-models 1.1.146): one cashflows call at the stored price; none back is unavailable with the price", async () => {
+  test("measure not in the arm's list: unavailable, with no price read and no call", async () => {
+    mocks.mbsLacksCashflows = true;
     mocks.securities = [stored(lookedUp("MBS"), ID)];
     mocks.prices = [storedPrice("2026-12-21T21:00:00Z", "99.406")];
 
@@ -414,14 +415,10 @@ describe("US-419 metric 4: MBS with no cashflows is unavailable, not an error", 
 
     expect(data.cashflows).toEqual({
       state: "unavailable",
-      reason: "none-returned",
-      price: { value: "99.406", date: "2026-12-21" },
+      reason: "not-computed",
     });
-    expect(mocks.priceSearches).toBe(1);
-    expect(mocks.requests).toHaveLength(1);
-    expect(mocks.requests[0].getMeasuresList()).toEqual([
-      measure_pkg.MeasureProto.PRESENT_VALUE_CASHFLOWS,
-    ]);
+    expect(mocks.priceSearches).toBe(0);
+    expect(mocks.requests).toHaveLength(0);
   });
 });
 

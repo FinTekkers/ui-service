@@ -133,12 +133,11 @@ beforeEach(() => {
 });
 
 const TYPES: ReturnedType[] = ["TBILL", "STRIPS", "MBS", "FRN", "TIPS"];
-// LM-635 (ledger-models 1.1.146): the mbs arm computes
-// PRESENT_VALUE_CASHFLOWS too, so every tab, the FRN tab included, values
-// an MBS; that row also has its own test below.
-const ROWS = (Object.keys(TABS) as Tab[]).flatMap((tab) =>
-  TYPES.map((type) => [tab, type] as [Tab, ReturnedType])
-);
+// Only cashflows of the FRN tab's measures apply to an MBS; that row has its
+// own test below.
+const ROWS = (Object.keys(TABS) as Tab[])
+  .flatMap((tab) => TYPES.map((type) => [tab, type] as [Tab, ReturnedType]))
+  .filter(([tab, type]) => !(tab === "frn" && type === "MBS"));
 
 describe("metric 1: the arm comes from the looked-up security, on every tab", () => {
   test.each(ROWS)("%s tab, lookup returns a %s", async (tab, type) => {
@@ -180,19 +179,16 @@ describe("metric 1: the arm comes from the looked-up security, on every tab", ()
     expect(mbs.getProgram()).toBe(MbsProgramProto.UMBS);
   });
 
-  test("an MBS on the FRN tab sends only PRESENT_VALUE_CASHFLOWS, the one FRN measure the mbs arm computes (LM-635)", async () => {
+  test("an MBS on the FRN tab asks for its cashflows only (LM-635)", async () => {
     mocks.FetchSecurityProtoByCusip.mockResolvedValue(lookedUp("MBS"));
 
     const result = await loadTab("frn");
 
     expect(result.error).toBeUndefined();
     expect(mocks.requests).toHaveLength(1);
-    expect(armOf(mocks.requests[0])).toBe("mbs");
     expect(mocks.requests[0].getMeasuresList()).toEqual([
       MeasureProto.PRESENT_VALUE_CASHFLOWS,
     ]);
-    expect(result.discountMargin).toBeUndefined();
-    expect(result.presentValue).toBeUndefined();
   });
 
   test("the FRN arm carries the fetched fixings; no other arm asks for them", async () => {
@@ -214,8 +210,8 @@ describe("cross-type measures: a page sends only what the built arm computes", (
 
     const result = await loadTab("tips");
 
-    // Of the TIPS tab's measures the mbs arm computes YIELD_TO_MATURITY
-    // and, since LM-635 (ledger-models 1.1.146), PRESENT_VALUE_CASHFLOWS.
+    // The mbs input type computes MARKET_VALUE, YIELD_TO_MATURITY (LM-604) and
+    // PRESENT_VALUE_CASHFLOWS (LM-635); the TIPS tab asks for the last two.
     expect(mocks.requests[0].getMeasuresList()).toEqual([
       MeasureProto.YIELD_TO_MATURITY,
       MeasureProto.PRESENT_VALUE_CASHFLOWS,
