@@ -1,5 +1,11 @@
 /**
- * US-423: the minimum is raised to 1.1.137, the LM-661 release (first where
+ * US-453: the minimum is raised to 1.1.143, the LM-676 release (first with
+ * MeasureProto.DIVIDEND_INCOME, FieldProto.SETTLEMENT_STATUS,
+ * SettlementStatusProto, TransactionProto.dividend_id and
+ * DividendProto.tax_splits, which the portfolios income card and the
+ * security page's tax-split columns read, src/lib/server/requests/income.ts
+ * and src/lib/server/corporate-actions.ts).
+ * US-423 had raised it to 1.1.137, the LM-661 release (first where
  * PriceService.search takes limit, dateRange and horizon options, which the
  * /free/tips TypeScript sample sends to make the loader's Price.Search
  * requests).
@@ -56,7 +62,7 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, test } from "vitest";
 
-const MINIMUM = "1.1.137";
+const MINIMUM = "1.1.143";
 
 const readJson = (file: string) =>
   JSON.parse(fs.readFileSync(path.resolve(file), "utf-8"));
@@ -72,7 +78,7 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-describe("ledger-models minimum is the LM-661 release", () => {
+describe("ledger-models minimum is the LM-676 release", () => {
   test(`package.json declares exactly ">=${MINIMUM}"`, () => {
     expect(
       readJson("package.json").dependencies["@fintekkers/ledger-models"]
