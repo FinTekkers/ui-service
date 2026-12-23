@@ -4,8 +4,7 @@
  * price-service-rust's grpc.rs and fails every call whose limit is unset
  * (the service's silent 1,000-row default), 0 or over 10,000.
  */
-import { EventEmitter } from "events";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   BROKER: { url: "broker.sentinel:8085", credentials: { broker: true } },
@@ -28,7 +27,6 @@ import { QueryPriceRequestProto } from "@fintekkers/ledger-models/node/fintekker
 import { PositionFilterProto } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_filter_pb.js";
 import {
   MAX_SEARCH_RESULTS,
-  fetchClosesByTicker,
   readAllPrices,
   type PriceSearch,
 } from "$lib/server/closes";
@@ -42,11 +40,6 @@ import {
 } from "./helpers/fakePriceSearch";
 
 const NOW = new Date("2026-11-25T15:00:00Z");
-const SPY = {
-  identifier: "SPY",
-  uuidHex: "0a10c0ffee",
-  uuidStr: "0a10c0ff-ee00-4000-8000-000000000005",
-};
 
 /** 8,500 closes from 1993-01-29 to Nov 2026, as SPY holds after MDI-162. */
 function spyRows(): Row[] {
@@ -85,134 +78,6 @@ function recordRanges(search: PriceSearch) {
   };
   return { ranges, search: recorded };
 }
-
-describe("fetchClosesByTicker, through the broker PriceClient", () => {
-  let fake: ReturnType<typeof fakeSearch>;
-  let streamError: Error | null;
-
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(NOW);
-    streamError = null;
-    mocks.FetchSecurity.mockReset().mockResolvedValue([SPY]);
-    mocks.getServiceConnection.mockReset().mockReturnValue(mocks.BROKER);
-    mocks.PriceClient.mockReset().mockImplementation(() => ({
-      search: (request: QueryPriceRequestProto) => {
-        const stream = new EventEmitter();
-        setImmediate(async () => {
-          try {
-            for (const r of await fake.search(request)) stream.emit("data", r);
-            if (streamError) stream.emit("error", streamError);
-            else stream.emit("end");
-          } catch (e) {
-            stream.emit("error", e);
-          }
-        });
-        return stream;
-      },
-    }));
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  test("8,500 closes from 1993: all of them, ascending, one request", async () => {
-    const rows = spyRows();
-    fake = fakeSearch(rows);
-
-    const closes = await fetchClosesByTicker("SPY", "key-123");
-
-    expect(closes).toHaveLength(8_500);
-    expect(new Set(closes.map((c) => c.date)).size, "distinct dates").toBe(
-      8_500
-    );
-    expect(closes[0]).toEqual({ date: "1993-01-29", close: 100.25 });
-    expect(closes.at(-1)!.date).toBe("2026-11-22");
-    expect(closes.at(-1)!.close).toBe(8_599.25);
-    const dates = closes.map((c) => c.date);
-    for (let i = 1; i < dates.length; i++) {
-      expect(dates[i] > dates[i - 1], `${dates[i - 1]} < ${dates[i]}`).toBe(
-        true
-      );
-    }
-    expect(fake.calls).toEqual([
-      { limit: MAX_SEARCH_RESULTS, returned: 8_500 },
-    ]);
-    expect(mocks.getServiceConnection).toHaveBeenCalledWith("key-123");
-    expect(mocks.PriceClient).toHaveBeenCalledWith(
-      mocks.BROKER.url,
-      mocks.BROKER.credentials,
-      expect.anything()
-    );
-  });
-
-  test("a warning in errors_or_warnings rejects, with no partial closes", async () => {
-    fake = fakeSearch(spyRows(), {
-      summaryOnCall: {
-        call: 1,
-        summary: warning("Results limited to 1000 records"),
-      },
-    });
-    let closes: unknown = "not returned";
-    await expect(
-      fetchClosesByTicker("SPY", "key-123").then((c) => (closes = c))
-    ).rejects.toThrow(/Results limited to 1000 records/);
-    expect(closes, "no partial closes").toBe("not returned");
-  });
-
-  test("a stream error after some data rejects", async () => {
-    fake = fakeSearch(spyRows());
-    streamError = new Error("14 UNAVAILABLE");
-    await expect(fetchClosesByTicker("SPY", "key-123")).rejects.toThrow(
-      "14 UNAVAILABLE"
-    );
-  });
-
-  test("US-373: a date range bounds every request and the closes returned", async () => {
-    fake = fakeSearch(spyRows());
-    const recorded = recordRanges(fake.search);
-    fake = { ...fake, search: recorded.search };
-
-    const closes = await fetchClosesByTicker("SPY", "key-123", {
-      start: "2016-11-25",
-      end: "2026-11-25",
-    });
-
-    const floor = Date.parse("2016-11-25T00:00:00Z") / 1000;
-    expect(recorded.ranges.length).toBeGreaterThanOrEqual(1);
-    for (const r of recorded.ranges) {
-      expect(r, "every request has a date_range").not.toBeNull();
-      expect(r![0]).toBeGreaterThanOrEqual(floor);
-    }
-    expect(closes.length).toBeGreaterThan(2_000);
-    expect(closes[0].date >= "2016-11-25").toBe(true);
-    expect(closes.at(-1)!.date <= "2026-11-25").toBe(true);
-  });
-
-  test("two prices on one UTC day give one close, the later one", async () => {
-    const day = Date.parse("2026-11-20T00:00:00Z") / 1000;
-    fake = fakeSearch([
-      row(day - DAY_S + 21 * 3600, "99.50", 1),
-      row(day + 21 * 3600, "101.25", 2),
-      row(day + 9 * 3600, "100.75", 3),
-    ]);
-
-    const closes = await fetchClosesByTicker("SPY", "key-123");
-
-    expect(closes).toEqual([
-      { date: "2026-11-19", close: 99.5 },
-      { date: "2026-11-20", close: 101.25 },
-    ]);
-  });
-
-  test("an unknown ticker gives [] and no price search", async () => {
-    mocks.FetchSecurity.mockResolvedValue([]);
-    fake = fakeSearch([]);
-    expect(await fetchClosesByTicker("NOPE", "key-123")).toEqual([]);
-    expect(mocks.PriceClient).not.toHaveBeenCalled();
-  });
-});
 
 describe("readAllPrices", () => {
   test("the fake refuses a request with no limit, 0 or over 10,000", async () => {

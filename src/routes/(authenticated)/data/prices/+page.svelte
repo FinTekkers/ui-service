@@ -16,6 +16,19 @@
   $: selectedIdentifier = (data.selectedIdentifier ?? "") as string;
   $: securityDescription = (data.securityDescription ?? "") as string;
   $: priceError = (data.priceError ?? "") as string;
+  // US-450: a stock's view ("split-adjusted" | "as-traded"); null for
+  // securities with no switch, which keep today's labels and format.
+  $: view = (data.view ?? null) as "split-adjusted" | "as-traded" | null;
+
+  /** This security's prices in `asTraded` or split-adjusted view. */
+  function viewHref(asTraded: boolean): string {
+    const params = new URLSearchParams({
+      type: data.selectedIdentifierType ?? "",
+      id: data.selectedIdentifier ?? "",
+    });
+    if (asTraded) params.set("view", "as-traded");
+    return `/data/prices?${params}`;
+  }
 
   // Phase 2 of second-brain#226: identifier UX moved to <IdentifierFilter>.
   // Internal state is the proto enum name — the page-server
@@ -97,6 +110,8 @@
     // Source text asserted by src/tests/prices-default-10y.test.ts.
     // prettier-ignore
     u.searchParams.set('id', id);
+    // US-450: a new security keeps the chosen view.
+    if (view === "as-traded") u.searchParams.set("view", "as-traded");
     window.location.href = u.pathname + u.search;
   }
 
@@ -288,6 +303,24 @@
     {/await}
 
     <button class="search-btn" on:click={handleSearch}>View Prices</button>
+
+    {#if data.viewSwitch}
+      <!-- Full page loads, as navigateTo does: the loader reads the view
+           from request.url, and the chart draws only in onMount. -->
+      <div class="view-switch" role="group" aria-label="Price view">
+        <a
+          data-sveltekit-reload
+          href={viewHref(false)}
+          aria-current={view === "split-adjusted" ? "true" : undefined}
+          >Split-adjusted</a
+        >
+        <a
+          data-sveltekit-reload
+          href={viewHref(true)}
+          aria-current={view === "as-traded" ? "true" : undefined}>As traded</a
+        >
+      </div>
+    {/if}
   </div>
 
   {#if priceError}
@@ -302,16 +335,27 @@
     <!-- Chart -->
     <div class="chart-box">
       <h3 class="chart-title">Price Chart — {selectedIdentifier}</h3>
+      {#if view}
+        <p class="as-of">
+          Showing <b>{view} closes</b> · {prices.length.toLocaleString("en-US")}
+          days
+        </p>
+      {/if}
       <div bind:this={chartEl} class="price-chart" />
     </div>
 
     <!-- Table -->
     <div class="table-wrapper">
+      {#if view}
+        <h3 class="table-title">
+          Daily closes · {view === "as-traded" ? "as traded" : view}
+        </h3>
+      {/if}
       <table class="text-left">
         <thead class="border-b border-slate-400">
           <tr>
             <th class="text-semibold px-4 py-2">Date</th>
-            <th class="text-semibold px-4 py-2">Price</th>
+            <th class="text-semibold px-4 py-2">{view ? "Close" : "Price"}</th>
           </tr>
         </thead>
         <tbody>
@@ -319,7 +363,7 @@
             <tr class="table-row border-b border-slate-400">
               <td class="table-cell px-4 py-2">{p.date}</td>
               <td class="table-cell px-4 py-2 price-val"
-                >{p.price.toFixed(6)}</td
+                >{view ? p.price.toFixed(2) : p.price.toFixed(6)}</td
               >
             </tr>
           {/each}
@@ -336,6 +380,7 @@
 
   .selector-row {
     display: flex;
+    flex-wrap: wrap; // US-450: the view switch wraps on narrow screens
     gap: 12px;
     margin-bottom: 16px;
     align-items: flex-start;
@@ -453,6 +498,44 @@
     }
   }
 
+  // US-450: two links, the current view filled like .search-btn.
+  .view-switch {
+    display: inline-flex;
+    height: 38px;
+    border: 1px solid #7cd2ba;
+    border-radius: 4px;
+    overflow: hidden;
+
+    a {
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      font-size: 0.85rem;
+      color: #7cd2ba;
+      white-space: nowrap;
+      text-decoration: none;
+
+      & + a {
+        border-left: 1px solid #7cd2ba;
+      }
+
+      &:hover {
+        background-color: #0c3a46;
+      }
+
+      &:focus-visible {
+        outline: 2px solid whitesmoke;
+        outline-offset: -2px;
+      }
+
+      &[aria-current="true"] {
+        background-color: #7cd2ba;
+        color: #0c3a46;
+        font-weight: 700;
+      }
+    }
+  }
+
   .error-banner {
     background-color: #7f1d1d;
     color: #fecaca;
@@ -480,6 +563,24 @@
     font-weight: 700;
     color: whitesmoke;
     margin-bottom: 12px;
+  }
+
+  .as-of {
+    font-size: 0.8rem;
+    color: #a0adb7;
+    margin: -8px 0 12px;
+
+    b {
+      color: whitesmoke;
+      font-weight: 600;
+    }
+  }
+
+  .table-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: whitesmoke;
+    margin-bottom: 8px;
   }
 
   .price-chart {

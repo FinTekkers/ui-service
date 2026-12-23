@@ -94,6 +94,55 @@ test.describe("/data/prices", () => {
     // service can grow).
     const rowCount = await page.locator("table tbody tr").count();
     expect(rowCount).toBeGreaterThan(100);
+
+    // US-450: one close per day (GetPriceSeries), never a date twice.
+    const dates = (
+      await page.locator("table tbody tr td:first-child").allTextContents()
+    ).map((d) => d.trim());
+    const repeated = dates.filter((d, i) => dates.indexOf(d) !== i);
+    expect(repeated, "dates listed more than once").toEqual([]);
+  });
+
+  test("US-450: the Price view switch goes to As traded and back, kept in the URL", async ({
+    page,
+  }) => {
+    await page.goto("/data/prices?type=ticker&id=AAPL");
+
+    const views = page.getByRole("group", { name: "Price view" });
+    const adjusted = views.getByRole("link", { name: "Split-adjusted" });
+    const asTraded = views.getByRole("link", { name: "As traded" });
+    const asOf = page.locator("p.as-of");
+    const tableTitle = page.locator("h3.table-title");
+    const priceRows = page
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell") });
+
+    await expect(asOf).toContainText("split-adjusted closes", {
+      timeout: 15_000,
+    });
+    await expect(tableTitle).toContainText("Daily closes · split-adjusted");
+    await expect(adjusted).toHaveAttribute("aria-current", "true");
+    await expect(asTraded).not.toHaveAttribute("aria-current", "true");
+
+    await asTraded.click();
+    await expect(page).toHaveURL(
+      /\/data\/prices\?type=ticker&id=AAPL&view=as-traded$/
+    );
+    await expect(asOf).toContainText("as-traded closes");
+    await expect(tableTitle).toContainText("Daily closes · as traded");
+    await expect(asTraded).toHaveAttribute("aria-current", "true");
+    await expect(priceRows.first()).toBeVisible({ timeout: 15_000 });
+
+    await page.reload();
+    await expect(page).toHaveURL(/view=as-traded$/);
+    await expect(asOf).toContainText("as-traded closes");
+    await expect(asTraded).toHaveAttribute("aria-current", "true");
+
+    await adjusted.click();
+    await expect(page).toHaveURL(/\/data\/prices\?type=ticker&id=AAPL$/);
+    await expect(asOf).toContainText("split-adjusted closes");
+    await expect(tableTitle).toContainText("Daily closes · split-adjusted");
+    await expect(adjusted).toHaveAttribute("aria-current", "true");
   });
 
   test("switching the identifier-type dropdown clears the input", async ({

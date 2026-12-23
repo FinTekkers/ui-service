@@ -11,6 +11,13 @@ import {
   priceValueOf,
   readAllPrices,
 } from "$lib/server/closes";
+import {
+  fetchCloseSeries,
+  parseCloseView,
+  type CloseView,
+} from "$lib/server/price-series";
+import { CORPORATE_ACTION_TYPES } from "$lib/securityExtras";
+import grpc from "@grpc/grpc-js";
 
 const { FieldProto } = field_pkg;
 
@@ -91,6 +98,10 @@ export async function load({ locals, request }) {
   let prices: PriceEntry[] = [];
   let securityDescription = "";
   let priceError = "";
+  // US-450: stocks and ETFs show GetPriceSeries closes, split-adjusted
+  // unless ?view=as-traded. Other securities have no view and no switch.
+  const requestedView = parseCloseView(searchParams.get("view"));
+  let view: CloseView | null = null;
 
   try {
     const matches = await FetchSecurity(
@@ -118,39 +129,54 @@ export async function load({ locals, request }) {
       securityDescription =
         `${sec.identifier} — ${sec.issuerName}${couponPart}${maturityPart}`.trim();
 
-      const filter = new PositionFilter();
-      // Wrapper's addObjectFilter signature is too narrow (declares
-      // only Identifier); runtime accepts UUID for SECURITY_ID filters.
-      // Cast preserves runtime behavior; signature widening is upstream.
-      filter.addObjectFilter(
-        FieldProto.SECURITY_ID,
-        new UUID(
-          UUID.fromString(uuidHexToString(sec.uuidHex!))
-        ) as unknown as Identifier
-      );
+      if (CORPORATE_ACTION_TYPES.includes(sec.productType)) {
+        view = requestedView;
+        prices = await readCloseSeries(
+          uuidHexToString(sec.uuidHex!),
+          view,
+          identifierValue,
+          locals.user?.apiKey
+        );
+      } else {
+        const filter = new PositionFilter();
+        // Wrapper's addObjectFilter signature is too narrow (declares
+        // only Identifier); runtime accepts UUID for SECURITY_ID filters.
+        // Cast preserves runtime behavior; signature widening is upstream.
+        filter.addObjectFilter(
+          FieldProto.SECURITY_ID,
+          new UUID(
+            UUID.fromString(uuidHexToString(sec.uuidHex!))
+          ) as unknown as Identifier
+        );
 
-      // US-350: every stored price, not the service's default 1,000; a
-      // read cut short throws PriceHistoryIncompleteError.
-      const rawPrices = await readAllPrices(
-        createPriceSearch(locals.user?.apiKey),
-        filter.toProto(),
-        new Date()
-      );
-      prices = rawPrices
-        .map((p) => {
-          const asOfMs = asOfMillis(p);
-          // US-413: the market value (bid/ask mid first), as the curves read it.
-          const value = priceValueOf(p);
-          return {
-            date: new Date(asOfMs).toISOString().slice(0, 10),
-            price: Number(value),
-            asOfMs,
-          };
-        })
-        .sort((a, b) => b.asOfMs - a.asOfMs);
+        // US-350: every stored price, not the service's default 1,000; a
+        // read cut short throws PriceHistoryIncompleteError.
+        const rawPrices = await readAllPrices(
+          createPriceSearch(locals.user?.apiKey),
+          filter.toProto(),
+          new Date()
+        );
+        prices = rawPrices
+          .map((p) => {
+            const asOfMs = asOfMillis(p);
+            // US-413: the market value (bid/ask mid first), as the curves read it.
+            const value = priceValueOf(p);
+            return {
+              date: new Date(asOfMs).toISOString().slice(0, 10),
+              price: Number(value),
+              asOfMs,
+            };
+          })
+          .sort((a, b) => b.asOfMs - a.asOfMs);
+      }
     }
   } catch (e: any) {
     priceError = e.details ?? e.message ?? "Failed to fetch prices";
+    // US-450: a failed series shows its own message, never stored rows.
+    if (e instanceof CloseSeriesError) {
+      prices = [];
+      priceError = e.message;
+    }
     // Never a silently short list: say the history is incomplete, no rows.
     if (e instanceof PriceHistoryIncompleteError) {
       prices = [];
@@ -166,6 +192,44 @@ export async function load({ locals, request }) {
     selectedIdentifierType: identifierTypeUrl,
     securityDescription,
     priceError,
+    // US-450: the view showing, or null with no switch for non-equities.
+    view,
+    viewSwitch: view !== null,
     user: locals.user,
   };
+}
+
+/** A GetPriceSeries read that failed, its message ready for the page. */
+class CloseSeriesError extends Error {}
+
+/**
+ * US-450: one view of a stock's closes from GetPriceSeries, newest first,
+ * values as sent. NOT_FOUND (no closes in the range) and every other
+ * failure throw CloseSeriesError: never a fallback to Price.Search.
+ */
+async function readCloseSeries(
+  securityId: string,
+  view: CloseView,
+  identifier: string,
+  apiKey: string | undefined
+): Promise<PriceEntry[]> {
+  try {
+    const closes = await fetchCloseSeries(securityId, view, apiKey ?? "");
+    return closes
+      .map((c) => ({
+        date: c.date,
+        price: c.close,
+        asOfMs: Date.parse(c.date),
+      }))
+      .sort((a, b) => b.asOfMs - a.asOfMs);
+  } catch (e: any) {
+    if (e?.code === grpc.status.NOT_FOUND) {
+      throw new CloseSeriesError(`No ${view} closes for ${identifier}`);
+    }
+    throw new CloseSeriesError(
+      `Couldn't load ${view} closes for ${identifier}: ${
+        e?.details ?? e?.message ?? "GetPriceSeries failed"
+      }`
+    );
+  }
 }

@@ -1,11 +1,10 @@
 /**
- * Every daily close the price service holds for one exchange ticker,
- * oldest first: one security search by EXCH_TICKER, then price searches by
- * SECURITY_ID, through the broker with the caller's key. Shared by the
- * homepage chart (US-250), /free/tech-vs-sp500 (US-339) and
- * /free/sigma-moves (US-341). Lives under src/lib/server/ so SvelteKit
- * refuses any client import of it. An unknown ticker gives []; errors
- * propagate to the caller's loader.
+ * The price service's stored closes, read through the broker with the
+ * caller's key, plus securityIdByTicker (one security search by
+ * EXCH_TICKER). Lives under src/lib/server/ so SvelteKit refuses any
+ * client import of it. US-450: fetchClosesByTicker, which the homepage
+ * chart, /free/tech-vs-sp500 and /free/sigma-moves once read, is gone;
+ * they read GetPriceSeries ($lib/server/price-series).
  *
  * US-347: the wrapper's PriceService.search() sets no `limit`, so the
  * service returned only its default 1,000 newest rows (with a warning the
@@ -24,11 +23,7 @@
 import { FetchSecurity } from "$lib/security";
 import { getServiceConnection } from "$lib/grpc-auth";
 import { fromDecimalProto } from "$lib/decimal";
-import type { Close } from "$lib/free/techVsSp500";
-import type { Identifier } from "@fintekkers/ledger-models/node/wrappers/models/security/identifier";
 import { ZonedDateTime } from "@fintekkers/ledger-models/node/wrappers/models/utils/datetime";
-import { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter";
-import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid";
 import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-types";
 import { marketPriceDecimal } from "@fintekkers/ledger-models/node/wrappers/models/price/Price";
 import { PriceClient } from "@fintekkers/ledger-models/node/fintekkers/services/price-service/price_service_grpc_pb.js";
@@ -37,13 +32,10 @@ import type { QueryPriceResponseProto } from "@fintekkers/ledger-models/node/fin
 import { DateRangeProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/date_range_pb.js";
 import type { PriceProto } from "@fintekkers/ledger-models/node/fintekkers/models/price/price_pb.js";
 import type { PositionFilterProto } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_filter_pb.js";
-import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
-
-const { FieldProto } = field_pkg;
 
 export type { Close } from "$lib/free/techVsSp500";
 
-/** Inclusive "YYYY-MM-DD" bounds (UTC days) for fetchClosesByTicker. */
+/** Inclusive "YYYY-MM-DD" bounds (UTC days) for a close read. */
 export interface CloseDateRange {
   start: string;
   end: string;
@@ -236,17 +228,6 @@ export function priceValueOf(p: PriceProto): string {
   return value;
 }
 
-function closeOf(p: PriceProto): number {
-  return Number(priceValueOf(p));
-}
-
-/** An ISO date's first UTC second, or with `end` its last. */
-function utcDay(iso: string, end = false): Date {
-  const ms = Date.parse(`${iso}T00:00:00Z`);
-  if (!Number.isFinite(ms)) throw new Error(`Invalid date: ${iso}`);
-  return new Date(end ? ms + 86_400_000 - 1000 : ms);
-}
-
 /** The security id (UUID string) stored for an EXCH_TICKER, or null when
  * none is. US-396: shared with $lib/server/price-series. */
 export async function securityIdByTicker(
@@ -264,54 +245,4 @@ export async function securityIdByTicker(
     apiKey
   );
   return matches.find((s) => s.uuidHex && s.uuidStr)?.uuidStr ?? null;
-}
-
-/** US-373: with `dateRange`, only the closes dated within it (inclusive). */
-export async function fetchClosesByTicker(
-  ticker: string,
-  apiKey: string,
-  dateRange?: CloseDateRange
-): Promise<Close[]> {
-  const securityId = await securityIdByTicker(ticker, apiKey);
-  if (!securityId) return [];
-
-  const filter = new PositionFilter();
-  // Same cast as /data/prices: the wrapper's addObjectFilter declares only
-  // Identifier, but the runtime accepts a UUID for SECURITY_ID.
-  filter.addObjectFilter(
-    FieldProto.SECURITY_ID,
-    new UUID(UUID.fromString(securityId)) as unknown as Identifier
-  );
-
-  const now = new Date();
-  const protos = dateRange
-    ? await readAllPrices(
-        createPriceSearch(apiKey),
-        filter.toProto(),
-        new Date(
-          Math.min(now.getTime(), utcDay(dateRange.end, true).getTime())
-        ),
-        MAX_SEARCH_RESULTS,
-        utcDay(dateRange.start)
-      )
-    : await readAllPrices(createPriceSearch(apiKey), filter.toProto(), now);
-  // Sort on the timestamp before it is dropped.
-  const sorted = protos
-    .map((p) => ({ asOfMs: asOfMillis(p), close: closeOf(p) }))
-    .sort((a, b) => a.asOfMs - b.asOfMs)
-    .map(({ asOfMs, close }) => ({
-      date: new Date(asOfMs).toISOString().slice(0, 10),
-      close,
-    }));
-  // One close per day: when the service holds two prices stamped on the
-  // same UTC day (e.g. AAPL twice on 2026-12-18), the later one wins, so
-  // dates stay strictly ascending.
-  const closes: Close[] = [];
-  for (const c of sorted) {
-    if (closes.at(-1)?.date === c.date) closes[closes.length - 1] = c;
-    else closes.push(c);
-  }
-  return dateRange
-    ? closes.filter((c) => c.date >= dateRange.start && c.date <= dateRange.end)
-    : closes;
 }

@@ -13,6 +13,11 @@
  * response that breaks the PriceSeriesResponseProto contract (a requested
  * basis missing, a point with no date or value) throws PriceSeriesError.
  * Never falls back to Price.Search closes.
+ *
+ * US-450: fetchCloseSeries reads one basis of a security by id, for
+ * /data/prices (split-adjusted PRICE_RETURN or as-traded RAW) and the
+ * homepage AAPL chart. Two points on one date break the contract too, so
+ * every page gets one close per day without de-duplicating anything.
  */
 import { getServiceConnection } from "$lib/grpc-auth";
 import { fromDecimalProto } from "$lib/decimal";
@@ -40,6 +45,21 @@ export const BASIS_PROTO: ByBasis<number> = {
 };
 
 const BASES: readonly PriceBasis[] = ["price", "total"];
+
+/** US-450: /data/prices's two views of a stock's closes. */
+export type CloseView = "split-adjusted" | "as-traded";
+
+/** Each view's series: split-adjusted is PRICE_RETURN, as traded is RAW. */
+export const VIEW_PROTO: Record<CloseView, number> = {
+  "split-adjusted": PriceSeriesBasisProto.PRICE_RETURN,
+  "as-traded": PriceSeriesBasisProto.RAW,
+};
+
+/** ?view=as-traded selects as traded; no parameter, or any other value,
+ * is split-adjusted. */
+export function parseCloseView(raw: string | null): CloseView {
+  return raw === "as-traded" ? "as-traded" : "split-adjusted";
+}
 
 /** start_date when a caller passes no range: before any stored close, so
  * the whole history comes back. end_date is then today (UTC). */
@@ -94,50 +114,97 @@ function isoOf(d: LocalDateProto): string {
   return `${pad(d.getYear(), 4)}-${pad(d.getMonth(), 2)}-${pad(d.getDay(), 2)}`;
 }
 
-/** The request for `securityId` over `range`, both bases. */
+/** The request for `securityId` over `range`, by default both bases. */
 export function priceSeriesRequest(
   securityId: string,
-  range: CloseDateRange
+  range: CloseDateRange,
+  bases: number[] = BASES.map((b) => BASIS_PROTO[b])
 ): PriceSeriesRequestProto {
   const request = new PriceSeriesRequestProto();
   stampOwn(request);
   request.setSecurityId(new UUID(UUID.fromString(securityId)).toUUIDProto());
   request.setStartDate(localDate(range.start));
   request.setEndDate(localDate(range.end));
-  request.setBasesList(BASES.map((b) => BASIS_PROTO[b]));
+  request.setBasesList(bases);
   return request;
 }
 
+/** One basis's points as [date, value] closes, oldest first, values as
+ * sent. Throws PriceSeriesError on a missing basis, a bad point or two
+ * points on one date. */
+function pointsOf(
+  response: PriceSeriesResponseProto,
+  basis: number,
+  label: string,
+  who: string
+): Close[] {
+  const series = response.getSeriesList().find((s) => s.getBasis() === basis);
+  if (!series) {
+    throw new PriceSeriesError(
+      `GetPriceSeries returned no ${label} series for ${who}`
+    );
+  }
+  const closes = series
+    .getPointsList()
+    .map((p) => {
+      const date = p.getDate();
+      const value = fromDecimalProto(p.getValue());
+      if (!date || !value) {
+        throw new PriceSeriesError(
+          `GetPriceSeries returned a ${label} point for ${who} with no date or value`
+        );
+      }
+      return { date: isoOf(date), close: Number(value) };
+    })
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  for (let i = 1; i < closes.length; i++) {
+    if (closes[i].date === closes[i - 1].date) {
+      throw new PriceSeriesError(
+        `GetPriceSeries returned two ${label} points for ${who} on ${closes[i].date}`
+      );
+    }
+  }
+  return closes;
+}
+
 /** Each basis's points as [date, value] closes, oldest first, values as
- * sent. Throws PriceSeriesError on a missing basis or a bad point. */
+ * sent. Throws PriceSeriesError on a missing basis, a bad point or two
+ * points on one date. */
 export function seriesOf(
   response: PriceSeriesResponseProto,
   ticker: string
 ): ByBasis<Close[]> {
-  const read = (b: PriceBasis): Close[] => {
-    const series = response
-      .getSeriesList()
-      .find((s) => s.getBasis() === BASIS_PROTO[b]);
-    if (!series) {
-      throw new PriceSeriesError(
-        `GetPriceSeries returned no ${b} series for ${ticker}`
-      );
-    }
-    return series
-      .getPointsList()
-      .map((p) => {
-        const date = p.getDate();
-        const value = fromDecimalProto(p.getValue());
-        if (!date || !value) {
-          throw new PriceSeriesError(
-            `GetPriceSeries returned a ${b} point for ${ticker} with no date or value`
-          );
-        }
-        return { date: isoOf(date), close: Number(value) };
-      })
-      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  };
+  const read = (b: PriceBasis): Close[] =>
+    pointsOf(response, BASIS_PROTO[b], b, ticker);
   return { price: read("price"), total: read("total") };
+}
+
+/** The whole history to today (UTC) when a caller passes no range. */
+function fullHistory(): CloseDateRange {
+  return {
+    start: FULL_HISTORY_START,
+    end: new Date().toISOString().slice(0, 10),
+  };
+}
+
+/**
+ * US-450: one `view` of `securityId`'s closes over `range` (inclusive), by
+ * default its whole history to today, oldest first, values as sent. One
+ * GetPriceSeries call asking for that basis only. A gRPC error propagates.
+ */
+export async function fetchCloseSeries(
+  securityId: string,
+  view: CloseView,
+  apiKey: string,
+  range?: CloseDateRange,
+  call: GetPriceSeries = getPriceSeries
+): Promise<Close[]> {
+  const basis = VIEW_PROTO[view];
+  const response = await call(
+    priceSeriesRequest(securityId, range ?? fullHistory(), [basis]),
+    apiKey
+  );
+  return pointsOf(response, basis, view, securityId);
 }
 
 /**
@@ -154,10 +221,7 @@ export async function fetchPriceSeries(
 ): Promise<ByBasis<Close[]>> {
   const securityId = await idOf(ticker, apiKey);
   if (!securityId) return { price: [], total: [] };
-  const window = range ?? {
-    start: FULL_HISTORY_START,
-    end: new Date().toISOString().slice(0, 10),
-  };
+  const window = range ?? fullHistory();
   const response = await call(priceSeriesRequest(securityId, window), apiKey);
   return seriesOf(response, ticker);
 }
