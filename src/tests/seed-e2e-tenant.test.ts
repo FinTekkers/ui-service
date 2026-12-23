@@ -23,7 +23,7 @@ import {
   SecurityProto,
 } from "@fintekkers/ledger-models/node/fintekkers/models/security/security_pb.js";
 import { PortfolioProto } from "@fintekkers/ledger-models/node/fintekkers/models/portfolio/portfolio_pb.js";
-import type { TransactionProto } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb.js";
+import { TransactionProto } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb.js";
 import { ProductTypeProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/product_type_pb.js";
 import { IdentifierProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_pb.js";
 import { IdentifierTypeProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_type_pb.js";
@@ -34,6 +34,7 @@ import { SOMA_PORTFOLIO_NAME } from "$lib/server/requests/soma";
 import { toDecimalProto } from "$lib/decimal";
 import { makeProbeName } from "./probe-cleanup";
 import {
+  FIXTURE_PORTFOLIOS,
   SOMA_PORTFOLIO,
   VALUATION_TEST,
   guard,
@@ -503,6 +504,71 @@ describe("plans", () => {
     const before = ledger.writes.length;
     expect(await run(ledger, true)).toBe(0);
     expect(ledger.writes).toHaveLength(before);
+  });
+
+  test("a test-only security held only by a junk portfolio's transactions is deleted after that portfolio", async () => {
+    // As on tenant `test` (23 Dec): a test-only TBIL with a live identifier,
+    // referenced by junk campaign portfolios' transactions. The ledger
+    // refuses Security/Delete while a transaction references it.
+    const junk = bond(
+      hex(77),
+      "91282CJG7",
+      ProductTypeProto.TREASURY_NOTE,
+      "2020-01-01",
+      "2030-01-01"
+    );
+    const ledger = new FakeLedger([
+      portfolio("campaign/junk", hex(1), new Date("2026-10-01T00:00:00Z")),
+    ]);
+    ledger.securities.set(versionKey(junk), junk);
+    const holding = new TransactionProto();
+    stampOwn(holding);
+    holding.setUuid(uuidProtoOf(hex(90)));
+    holding.setPortfolio(
+      new PortfolioProto().setUuid(uuidProtoOf(hex(1))).setIsLink(true)
+    );
+    holding.setSecurity(
+      new SecurityProto().setUuid(uuidProtoOf(hex(77))).setIsLink(true)
+    );
+    ledger.transactions.set(hex(90), holding);
+    const deps = ledger.deps();
+    const deleteSecurity = deps.deleteSecurity;
+    deps.deleteSecurity = async (uuid) => {
+      const held = [...ledger.transactions.values()].some(
+        (t) => uuidHexOf(t.getSecurity()?.getUuid()) === uuid
+      );
+      if (held) throw new Error("Delete refused: referenced by transactions");
+      return deleteSecurity(uuid);
+    };
+    expect(
+      await main(ENV, () => deps, {
+        now: () => NOW,
+        report: { log: () => undefined, error: () => undefined },
+      })
+    ).toBe(0);
+    const deletes = ledger.writes.filter((w) => w.startsWith("delete"));
+    expect(deletes).toEqual([`delete ${hex(1)}`, `delete security ${hex(77)}`]);
+  });
+
+  test("the US-453 JEPI golden fixture portfolios are kept, whatever their age", async () => {
+    expect(FIXTURE_PORTFOLIOS).toEqual([
+      "JEPI golden owed",
+      "JEPI golden settled",
+    ]);
+    const old = new Date("2026-10-01T00:00:00Z");
+    const ledger = new FakeLedger([
+      portfolio("JEPI golden owed", hex(11), old),
+      portfolio("JEPI golden settled", hex(12), old),
+      portfolio("Test portfolio", hex(13), old),
+    ]);
+    expect(await run(ledger)).toBe(0);
+    expect(ledger.writes.filter((w) => w.startsWith("delete"))).toEqual([
+      `delete ${hex(13)}`,
+    ]);
+    expect(ledger.names()).toEqual(
+      expect.arrayContaining(["JEPI golden owed", "JEPI golden settled"])
+    );
+    expect(await run(ledger, true)).toBe(0);
   });
 
   test("SOMA holds one long bond from 2004Q2 to the prior week, adding trades only", () => {
