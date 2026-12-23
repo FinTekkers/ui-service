@@ -135,8 +135,7 @@ export interface SomaSegment {
 export interface SomaBucket {
   /** Holdings in $ millions, inflation compensation included. */
   valueM: number;
-  /** Share of the Treasury total, %, to 1 decimal place; also the bar
-   * width. */
+  /** Share of the Treasury total, %, to 1 decimal place. */
   sharePct: number;
   /** US-327: the bucket by stack, in SOMA_STACKS order; zero stacks are
    * left out. */

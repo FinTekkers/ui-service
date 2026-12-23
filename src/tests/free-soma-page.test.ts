@@ -222,7 +222,7 @@ describe("/free/soma page", () => {
     );
   });
 
-  test("the maturity bars render the live shares and name the week", () => {
+  test("the maturity bars scale to the biggest bucket and name the week", () => {
     const { container } = renderPage();
     const maturity = screen.getByRole("region", {
       name: "When the holdings come due",
@@ -230,8 +230,16 @@ describe("/free/soma page", () => {
     const view = pageData().maturity;
     if (!view.ok) throw new Error(view.message);
     const fills = [...container.querySelectorAll<HTMLElement>(".fill")];
-    expect(fills.map((fill) => fill.style.width)).toEqual(
-      view.data.buckets.map((b) => `${b.sharePct}%`)
+    // US-449: the biggest bucket fills the track; the others scale to it.
+    const values = view.data.buckets.map((b) => b.valueM);
+    const max = Math.max(...values);
+    expect(fills).toHaveLength(values.length);
+    expect(fills[values.indexOf(max)].style.width).toBe("100%");
+    fills.forEach((fill, i) =>
+      expect(parseFloat(fill.style.width)).toBeCloseTo(
+        (values[i] / max) * 100,
+        6
+      )
     );
     expect(
       [...maturity.querySelectorAll(".label")].map((l) => l.textContent)
