@@ -54,6 +54,10 @@
  * have one Price / Total return toggle; a click switches every title and
  * note to total return (the chop panel too), keeps the btc date range, and
  * a reload opens on price again.
+ *
+ * US-458: /free/ant-vs-big-tech, reached from the dataset picker, shows its
+ * headline, bars and table (or "Unavailable:"), fits 390 px, and its custom
+ * timeframe form lands on ?range=45d, which survives a reload.
  */
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { spawn } from "child_process";
@@ -3101,4 +3105,92 @@ test.describe("US-422 price-series pages: Use it in code", () => {
       ).toBeVisible();
     });
   }
+});
+
+test.describe("US-458 /free/ant-vs-big-tech", () => {
+  const ROUTE = "/free/ant-vs-big-tech";
+
+  /** The page shell, then the figures (headline and table) or Unavailable. */
+  async function expectAntPage(page: Page): Promise<string> {
+    await expect(
+      page.getByRole("heading", {
+        name: "Anthropic vs big tech: average daily move",
+      })
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "YTD" })).toBeVisible();
+    const headline = page.getByTestId("ant-headline");
+    const unavailable = page.getByText(/^Unavailable: /);
+    await expect(headline.or(unavailable)).toBeVisible();
+    if (await headline.isVisible()) {
+      await expect(headline).toHaveText(
+        /^(Since it listed on \d{1,2} [A-Z][a-z]{2} \d{4}, )?Anthropic moved \d+\.\d% a day on average|^The comparison isn't available yet/
+      );
+      await expect(page.getByRole("table")).toBeVisible();
+      await expect(page.getByTestId("ant-bar-row")).toHaveCount(13);
+      await expect(page.getByTestId("ant-covered")).toHaveText(
+        /^Dates covered: \d{1,2} [A-Z][a-z]{2} \d{4} to \d{1,2} [A-Z][a-z]{2} \d{4} \(/
+      );
+      return "figures";
+    }
+    await expect(page.getByRole("table")).toHaveCount(0);
+    return "unavailable";
+  }
+
+  test("journey: /free → dataset picker → Anthropic vs big tech", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.goto("/free");
+    // The picker opens only once the page has hydrated.
+    await page.waitForLoadState("networkidle");
+    const picker = page.getByRole("button", { name: /Public dataset/ });
+    await picker.click();
+    await expect(picker).toHaveAttribute("aria-expanded", "true");
+    await page.getByRole("link", { name: /Anthropic vs big tech/ }).click();
+    await expect(page).toHaveURL(/\/free\/ant-vs-big-tech$/);
+    const branch = await expectAntPage(page);
+    test.info().annotations.push({ type: "branch", description: branch });
+  });
+
+  test("/free/ant-vs-big-tech at 390 px: the page, then no horizontal scroll", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const response = await page.goto(ROUTE);
+    expect(response?.status()).toBe(200);
+    const branch = await expectAntPage(page);
+    test.info().annotations.push({ type: "branch", description: branch });
+    const widths = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(widths.scroll).toBeLessThanOrEqual(widths.client);
+  });
+
+  test("the custom timeframe: 45 days becomes ?range=45d, with new dates covered, and on reload", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.goto(ROUTE);
+    const branch = await expectAntPage(page);
+    test.info().annotations.push({ type: "branch", description: branch });
+    const covered = page.getByTestId("ant-covered");
+    const before = branch === "figures" ? await covered.textContent() : null;
+
+    await page.getByLabel("Number").fill("45");
+    await page.getByLabel("Unit").selectOption({ label: "days" });
+    await page.getByRole("button", { name: "Show" }).click();
+
+    await expect(page).toHaveURL(/\/free\/ant-vs-big-tech\?range=45d$/);
+    await expect(page.getByLabel("Number")).toHaveValue("45");
+    expect(await expectAntPage(page)).toBe(branch);
+    if (branch === "figures") {
+      await expect(covered).toHaveText(/\(the last 45 trading days\)\.$/);
+      expect(await covered.textContent()).not.toBe(before);
+    }
+    const reloaded = await page.reload();
+    expect(reloaded?.status()).toBe(200);
+    await expect(page.getByLabel("Number")).toHaveValue("45");
+  });
 });

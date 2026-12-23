@@ -12,6 +12,7 @@ import type { Identifier } from "@fintekkers/ledger-models/node/wrappers/models/
 import { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter";
 import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid";
 import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
+import type { PositionFilterProto } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_filter_pb.js";
 
 const { FieldProto } = field_pkg;
 
@@ -23,6 +24,19 @@ export function latestBy<T>(rows: T[], at: (row: T) => number): T | undefined {
     if (!latest || t > latest.at) latest = { row, at: t };
   }
   return latest?.row;
+}
+
+/** A price filter on one SECURITY_ID. US-458: shared with
+ * /free/ant-vs-big-tech's intraday read. */
+export function securityIdFilter(securityUuid: string): PositionFilterProto {
+  const filter = new PositionFilter();
+  // Same cast as /data/prices: the wrapper's addObjectFilter declares only
+  // Identifier, but the runtime accepts a UUID for SECURITY_ID.
+  filter.addObjectFilter(
+    FieldProto.SECURITY_ID,
+    new UUID(UUID.fromString(securityUuid)) as unknown as Identifier
+  );
+  return filter.toProto();
 }
 
 /**
@@ -37,16 +51,9 @@ export async function fetchLatestStoredPrice(
   apiKey: string | undefined,
   now: Date = new Date()
 ): Promise<{ value: string; date: string } | null> {
-  const filter = new PositionFilter();
-  // Same cast as /data/prices: the wrapper's addObjectFilter declares only
-  // Identifier, but the runtime accepts a UUID for SECURITY_ID.
-  filter.addObjectFilter(
-    FieldProto.SECURITY_ID,
-    new UUID(UUID.fromString(securityUuid)) as unknown as Identifier
-  );
   const prices = await readAllPrices(
     createPriceSearch(apiKey),
-    filter.toProto(),
+    securityIdFilter(securityUuid),
     now
   );
   const latest = latestBy(prices, asOfMillis);

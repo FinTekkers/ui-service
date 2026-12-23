@@ -123,3 +123,40 @@ describe("US-450: the AAPL homepage chart reads GetPriceSeries", () => {
     expect(chart).not.toMatch(pattern);
   });
 });
+
+// US-458: /free/ant-vs-big-tech reads its closes through the reader,
+// split-adjusted, and Price.Search only for the owner's intraday prices
+// (23 Dec 2026), never a close.
+describe("US-458: /free/ant-vs-big-tech's closes come from GetPriceSeries", () => {
+  const loader = source("src/lib/server/free-ant-vs-big-tech.ts");
+  const route = source("src/routes/free/ant-vs-big-tech/+page.server.ts");
+  const page = source("src/routes/free/ant-vs-big-tech/+page.svelte");
+
+  test("closes only through fetchCloseSeries, split-adjusted", () => {
+    expect(loader).toMatch(
+      /import \{[^}]*\bfetchCloseSeries\b[^}]*\} from "\$lib\/server\/price-series"/
+    );
+    const views = [...loader.matchAll(/fetchCloseSeries\([^)]*?"([a-z-]+)"/g)];
+    expect(views.length).toBeGreaterThanOrEqual(1);
+    for (const [, view] of views) expect(view).toBe("split-adjusted");
+    expect(loader).not.toMatch(/"as-traded"/);
+  });
+
+  test("readAllPrices is called only with PriceKindProto.INTRADAY, and only INTRADAY rows are kept", () => {
+    const calls = [...loader.matchAll(/readAllPrices\(([\s\S]*?)\);/g)];
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]).toMatch(/\[PriceKindProto\.INTRADAY\]\s*$/);
+    expect(loader).toMatch(
+      /getPriceKind\(\) !== PriceKindProto\.INTRADAY\) continue/
+    );
+  });
+
+  test("fetchClosesByTicker is never called, and the route and page read nothing themselves", () => {
+    expect(loader).not.toMatch(/\bfetchClosesByTicker\b/);
+    for (const text of [route, page]) {
+      for (const [name, pattern] of BANNED) {
+        expect(text, name).not.toMatch(pattern);
+      }
+    }
+  });
+});
