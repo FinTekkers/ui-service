@@ -51,7 +51,9 @@ test.describe("/data/prices?type=ticker&id=AAPL (US-209)", () => {
       await page.goto("/data/prices?type=ticker&id=AAPL");
 
       await expect(page.locator("p.security-desc")).toContainText("AAPL");
+      // US-460: the price table only, not the events table.
       const priceRows = page
+        .locator(".table-wrapper")
         .getByRole("row")
         .filter({ has: page.getByRole("cell") });
       await expect(priceRows.first()).toBeVisible({ timeout: 15_000 });
@@ -92,12 +94,12 @@ test.describe("/data/prices", () => {
     // Table renders the price rows. AAPL has 10k+ daily bars; just confirm
     // many are present rather than pinning an exact count (the upstream price
     // service can grow).
-    const rowCount = await page.locator("table tbody tr").count();
+    const rowCount = await page.locator(".table-wrapper table tbody tr").count();
     expect(rowCount).toBeGreaterThan(100);
 
     // US-450: one close per day (GetPriceSeries), never a date twice.
     const dates = (
-      await page.locator("table tbody tr td:first-child").allTextContents()
+      await page.locator(".table-wrapper table tbody tr td:first-child").allTextContents()
     ).map((d) => d.trim());
     const repeated = dates.filter((d, i) => dates.indexOf(d) !== i);
     expect(repeated, "dates listed more than once").toEqual([]);
@@ -114,6 +116,7 @@ test.describe("/data/prices", () => {
     const asOf = page.locator("p.as-of");
     const tableTitle = page.locator("h3.table-title");
     const priceRows = page
+      .locator(".table-wrapper")
       .getByRole("row")
       .filter({ has: page.getByRole("cell") });
 

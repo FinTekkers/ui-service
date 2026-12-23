@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import IdentifierFilter from "../../../../components/filters/IdentifierFilter.svelte";
+  import PriceEventsLegend from "../../../../components/prices/PriceEventsLegend.svelte";
+  import PriceEventsTable from "../../../../components/prices/PriceEventsTable.svelte";
+  import type { PriceEvent, PriceEvents } from "$lib/priceEvents";
   export let data: import("./$types").PageData;
 
   type PriceEntry = { date: string; price: number };
@@ -225,7 +228,105 @@
       responsive: true,
       displayModeBar: false,
     });
+    // US-460: the events arrive after the prices; the line is drawn first.
+    const events = await (data.streamed?.events as Promise<PriceEvents | null> | null);
+    if (events) await drawEvents(Plotly, events);
   });
+
+  // ---- US-460: event markers ----
+  // "Show events": on by default; hides the marker trace and split lines.
+  let showEvents = true;
+  let plotly: any = null;
+  // The marker trace's index, as addTraces placed it; -1 until drawn.
+  let eventsTrace = -1;
+  let splitLines: object[] = [];
+
+  /** The events with something to draw, or null. */
+  function shownEvents(
+    ev: PriceEvents | null
+  ): Extract<PriceEvents, { status: "ok" }> | null {
+    return ev && ev.status === "ok" && ev.events.length > 0 ? ev : null;
+  }
+
+  // Markers sit on a hidden overlay axis fixed to [0, 1], at its floor:
+  // within the ~5% Plotly pads under the lowest close, so under the line.
+  // The price axis, its range and the price trace are left as drawn.
+  async function drawEvents(Plotly: any, ev: PriceEvents) {
+    const shown = shownEvents(ev);
+    if (!shown || !chartEl) return;
+    const list: PriceEvent[] = shown.events;
+    const colour = (e: PriceEvent) =>
+      e.kind === "S" ? "whitesmoke" : "#7cd2ba";
+    splitLines = list
+      .filter((e) => e.kind === "S")
+      .map((e) => ({
+        type: "line",
+        xref: "x",
+        yref: "paper",
+        x0: e.date,
+        x1: e.date,
+        y0: 0,
+        y1: 1,
+        opacity: 0.55,
+        line: { color: "whitesmoke", width: 1, dash: "dot" },
+        visible: showEvents,
+      }));
+    // Markers pad the x autorange; clip it to the prices' own dates so the
+    // line, "All" and the range slider span what they did before.
+    await Plotly.relayout(chartEl, {
+      "xaxis.autorangeoptions.clipmin": chartPrices[0].date,
+      "xaxis.autorangeoptions.clipmax": chartPrices[chartPrices.length - 1].date,
+      // A second trace would turn Plotly's legend on; the chart had none.
+      showlegend: false,
+      yaxis2: {
+        overlaying: "y",
+        range: [0, 1],
+        visible: false,
+        fixedrange: true,
+      },
+      shapes: splitLines,
+    });
+    await Plotly.addTraces(chartEl, {
+      type: "scatter",
+      x: list.map((e) => e.date),
+      y: list.map(() => 0.02),
+      yaxis: "y2",
+      mode: "markers+text",
+      text: list.map((e) => e.kind),
+      textposition: "middle center",
+      textfont: { color: list.map(colour), size: 8 },
+      cliponaxis: false,
+      marker: {
+        symbol: "circle",
+        size: 13,
+        color: "#0c3a46",
+        line: { color: list.map(colour), width: 1.5 },
+      },
+      customdata: list.map((e) => e.hover),
+      hovertemplate: "%{customdata}<extra></extra>",
+      name: "Events",
+      showlegend: false,
+      visible: showEvents,
+    });
+    eventsTrace = (chartEl as any).data.length - 1;
+    plotly = Plotly;
+  }
+
+  function applyShowEvents(show: boolean) {
+    if (!plotly || eventsTrace < 0) return;
+    plotly.restyle(chartEl, { visible: show }, [eventsTrace]);
+    // Each line's visible flag, not an emptied list: Plotly 2.30 keeps the
+    // axis's old shape indices, and "All" then fails on the missing shape.
+    if (splitLines.length) {
+      plotly.relayout(
+        chartEl,
+        Object.fromEntries(
+          splitLines.map((_, i) => [`shapes[${i}].visible`, show])
+        )
+      );
+    }
+  }
+  $: applyShowEvents(showEvents);
 </script>
 
 <div class="portfolio_container px-10 py-7">
@@ -341,7 +442,33 @@
           days
         </p>
       {/if}
+      {#if data.streamed?.events}
+        {#await data.streamed.events then ev}
+          {@const shown = shownEvents(ev)}
+          {#if ev?.status === "error"}
+            <p class="events-note events-error">{ev.message}</p>
+          {:else}
+            {#if shown}
+              <PriceEventsLegend
+                kinds={shown.events.map((e) => e.kind)}
+                bind:showEvents
+              />
+            {/if}
+            {#if ev?.status === "ok" && ev.nextCoupon}
+              <p class="events-note">{ev.nextCoupon}</p>
+            {/if}
+          {/if}
+        {/await}
+      {/if}
       <div bind:this={chartEl} class="price-chart" />
+      {#if data.streamed?.events}
+        {#await data.streamed.events then ev}
+          {@const shown = shownEvents(ev)}
+          {#if shown}
+            <PriceEventsTable family={shown.family} events={shown.events} />
+          {/if}
+        {/await}
+      {/if}
     </div>
 
     <!-- Table -->
@@ -581,6 +708,17 @@
     font-weight: 700;
     color: whitesmoke;
     margin-bottom: 8px;
+  }
+
+  // US-460: the next-coupon line, or the events error, above the chart.
+  .events-note {
+    font-size: 0.8rem;
+    color: whitesmoke;
+    margin: 0 0 8px;
+
+    &.events-error {
+      color: #a0adb7;
+    }
   }
 
   .price-chart {

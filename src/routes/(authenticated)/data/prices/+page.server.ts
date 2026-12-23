@@ -17,6 +17,11 @@ import {
   type CloseView,
 } from "$lib/server/price-series";
 import { CORPORATE_ACTION_TYPES } from "$lib/securityExtras";
+import {
+  priceEventsFamily,
+  priceEventsFor,
+  type PriceEventsInput,
+} from "$lib/server/price-events";
 import grpc from "@grpc/grpc-js";
 
 const { FieldProto } = field_pkg;
@@ -102,6 +107,9 @@ export async function load({ locals, request }) {
   // unless ?view=as-traded. Other securities have no view and no switch.
   const requestedView = parseCloseView(searchParams.get("view"));
   let view: CloseView | null = null;
+  // US-460: what the streamed events read needs, once the prices are in.
+  let eventsInput: PriceEventsInput | null = null;
+  let oldest: PriceEventsInput["oldest"] = null;
 
   try {
     const matches = await FetchSecurity(
@@ -161,6 +169,8 @@ export async function load({ locals, request }) {
             const asOfMs = asOfMillis(p);
             // US-413: the market value (bid/ask mid first), as the curves read it.
             const value = priceValueOf(p);
+            // US-460: the oldest row's value as read, for the coupon dates.
+            if (!oldest || asOfMs < oldest.asOfMs) oldest = { value, asOfMs };
             return {
               date: new Date(asOfMs).toISOString().slice(0, 10),
               price: Number(value),
@@ -169,6 +179,15 @@ export async function load({ locals, request }) {
           })
           .sort((a, b) => b.asOfMs - a.asOfMs);
       }
+      eventsInput = {
+        securityId: uuidHexToString(sec.uuidHex!),
+        productType: sec.productType,
+        fixedIncome: sec.cards?.fixedIncome ?? false,
+        oldest,
+        range: { from: "", to: "" },
+        view,
+        today: new Date().toISOString().slice(0, 10),
+      };
     }
   } catch (e: any) {
     priceError = e.details ?? e.message ?? "Failed to fetch prices";
@@ -185,8 +204,27 @@ export async function load({ locals, request }) {
     console.error("Price fetch error:", priceError);
   }
 
+  // US-460: dividends and splits, or coupon dates, as a streamed promise
+  // that never rejects; null (nothing shown) for other securities.
+  let events: ReturnType<typeof priceEventsFor> | null = null;
+  if (
+    eventsInput &&
+    prices.length > 0 &&
+    !priceError &&
+    priceEventsFamily(eventsInput)
+  ) {
+    eventsInput.range = {
+      from: prices[prices.length - 1].date,
+      to: prices[0].date,
+    };
+    events = priceEventsFor(eventsInput, locals.user?.apiKey);
+  }
+
   return {
     universe, // un-awaited Promise — streamed
+    // US-460: nested, so it streams: SvelteKit 1 awaits a top-level
+    // promise before the page is sent.
+    streamed: { events },
     prices,
     selectedIdentifier: identifierValue,
     selectedIdentifierType: identifierTypeUrl,

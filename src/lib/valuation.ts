@@ -769,12 +769,15 @@ export function cashflowScheduleSupport(
  * The security's cashflows at `price`, the stored price exactly as read,
  * through priceSecurity with PRESENT_VALUE_CASHFLOWS only. Its face is sent
  * as DIRECTED_QUANTITY, as RunBondValuation does; with no face, no position
- * is sent. Rejects on any failure.
+ * is sent. US-460: `opts.asOf` values it as of that time (the request's
+ * as-of, and the CPI and fixings dates); now when absent. Rejects on any
+ * failure.
  */
 export async function RunCashflowSchedule(
   security: SecurityProto,
   price: string,
-  apiKey?: string
+  apiKey?: string,
+  opts: { asOf?: ZonedDateTime } = {}
 ): Promise<CashflowRow[]> {
   const face = fromDecimalProto(security.getBondDetails()?.getFaceValue());
   const response = await priceSecurity(
@@ -782,7 +785,10 @@ export async function RunCashflowSchedule(
     price,
     [MEASURE_PRESENT_VALUE_CASHFLOWS],
     apiKey,
-    face ? { position: directedQuantityInput(face) } : {}
+    {
+      ...(opts.asOf ? { asOf: opts.asOf } : {}),
+      ...(face ? { position: directedQuantityInput(face) } : {}),
+    }
   );
   return cashflowRowsOf(response);
 }

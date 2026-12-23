@@ -89,6 +89,13 @@ SPECS=(
 # here by name, or it will not run.
 REGRESSION_SPECS=(
   tests/e2e/prices.spec.ts
+  # US-460: the chart's dividend, split and coupon markers, legend, toggle
+  # and events table at 1280 and 390 px. Its own mock broker and server,
+  # never 8085.
+  tests/e2e/prices-events.spec.ts
+  # US-460 metric 5: 91282CMM0's coupons and AAPL's dividends and splits on
+  # the host, read only; skips when the host lacks the price history.
+  tests/e2e/prices-events-live.spec.ts
   tests/e2e/securities-default-issuer.spec.ts
   tests/e2e/securities-product-type-leaf.spec.ts
   tests/e2e/securities-search.spec.ts

@@ -29,7 +29,10 @@ vi.mock("$lib/grpc-auth", () => ({
     .mockReturnValue({ url: "localhost:80", credentials: {} }),
 }));
 
-import { RunValuation } from "$lib/valuation";
+import { RunCashflowSchedule, RunValuation } from "$lib/valuation";
+import { ValuationClient } from "@fintekkers/ledger-models/node/fintekkers/services/valuation-service/valuation_service_grpc_pb.js";
+import { ZonedDateTime } from "@fintekkers/ledger-models/node/wrappers/models/utils/datetime";
+import { us417Proto } from "./helpers/us417Securities";
 import type {
   BondCalculatorInputs,
   ValuationResult,
@@ -213,4 +216,30 @@ describe("Bond Calculator – Cashflow Schedule", () => {
       expect(currPV).toBeLessThan(prevPV + 0.01);
     }
   }, 30000);
+});
+
+// US-460: /data/prices values a bond as of its oldest stored price.
+describe("RunCashflowSchedule's optional as-of", () => {
+  /** The as-of, in ms, of the last request the mocked client was sent. */
+  function lastRequestAsOfMs(): number {
+    const clients = vi.mocked(ValuationClient).mock.results;
+    const client = clients[clients.length - 1].value;
+    const [request] = client.runValuation.mock.calls[0];
+    const ts = request.getAsofDatetime().getTimestamp();
+    return ts.getSeconds() * 1000 + Math.floor(ts.getNanos() / 1e6);
+  }
+
+  test("with asOf, the request's as-of is that time", async () => {
+    const asOf = ZonedDateTime.from(new Date("2025-03-03T20:00:00Z"));
+    await RunCashflowSchedule(us417Proto("bond"), "99.1875", "key", { asOf });
+    expect(lastRequestAsOfMs()).toBe(Date.parse("2025-03-03T20:00:00Z"));
+  });
+
+  test("without it, the request is as of now, as before", async () => {
+    const before = Date.now();
+    await RunCashflowSchedule(us417Proto("bond"), "99.1875", "key");
+    const sent = lastRequestAsOfMs();
+    expect(sent).toBeGreaterThanOrEqual(before - 1000);
+    expect(sent).toBeLessThanOrEqual(Date.now() + 1000);
+  });
 });
