@@ -13,6 +13,11 @@
  * tab labels each row's kit, a click picks exactly one run, and the plain
  * vs ledger-models table shows a gap only for comparable runs. A bad row
  * is left off; a file of only bad rows shows Results unavailable.
+ *
+ * US-466 metrics 1-4 at render level: with two test sets each tab ranks
+ * each set in its own table, headed by its set and task count, largest
+ * first; the kits table pairs within a set; a click follows one run, set
+ * included; a file with one set renders as today.
  */
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { readFileSync } from "node:fs";
@@ -685,5 +690,267 @@ describe("/benchmark with kit rows", () => {
     expect(
       screen.getByRole("region", { name: "Contact us" })
     ).toBeInTheDocument();
+  });
+});
+
+function setsFixture(): Record<string, unknown> & {
+  rows: Record<string, unknown>[];
+} {
+  return JSON.parse(
+    readFileSync(
+      path.resolve("src/tests/fixtures/benchmark-leaderboard-sets.json"),
+      "utf8"
+    )
+  );
+}
+
+/** A table's body rows as [rank, model, kit, overall] (Analyst, kits on). */
+function setRows(table: HTMLElement): string[][] {
+  return within(table)
+    .getAllByRole("row")
+    .slice(1)
+    .map((tr) => {
+      const cells = within(tr).getAllByRole("cell");
+      const button = within(cells[1]).getByRole("button");
+      return [
+        cells[0].textContent?.trim() ?? "",
+        button.firstChild?.textContent?.trim() ?? "",
+        cells[3].textContent?.trim() ?? "",
+        cells[4].textContent?.trim() ?? "",
+      ];
+    });
+}
+
+const V01 = "Test set v0.1 · 403 tasks";
+const V03 = "Test set v0.3 · 6 tasks";
+
+describe("/benchmark with two test sets", () => {
+  test("Analyst shows one ranked table per set, largest first, each ranked from 1", async () => {
+    await openAnalyst(setsFixture());
+    expect(
+      within(screen.getByRole("tabpanel"))
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent)
+    ).toEqual([V01, V03]);
+    expect(setRows(screen.getByRole("table", { name: V01 }))).toEqual([
+      ["1", "Claude Opus 5.5", "Plain", "91.5"],
+      ["2", "Claude Sonnet 5.5", "Plain", "89.1"],
+      ["3", "Claude Haiku 4.5", "Plain", "68.2"],
+    ]);
+    expect(setRows(screen.getByRole("table", { name: V03 }))).toEqual([
+      ["1", "Claude Opus 5.5", "Ledger-models", "100.0"],
+      ["2", "Claude Opus 5.5", "Plain", "83.3"],
+      ["3", "Claude Sonnet 5.5", "Ledger-models", "83.3"],
+      ["4", "Claude Sonnet 5.5", "Plain", "66.7"],
+    ]);
+    // The header gives the largest set, as with one.
+    expect(screen.getByText(`${V01} · run Dec 2026`)).toBeInTheDocument();
+  });
+
+  test("the kits table covers the 0.3 set only: one row per model, with a gap", async () => {
+    await openAnalyst(setsFixture());
+    const kits = screen.getByRole("table", {
+      name: `Analyst scores by kit, ${V03}`,
+    });
+    expect(
+      screen.getAllByRole("table", { name: /^Analyst scores by kit/ })
+    ).toEqual([kits]);
+    expect(
+      within(kits)
+        .getAllByRole("row")
+        .slice(1)
+        .map((tr) =>
+          [
+            ...within(tr).getAllByRole("rowheader"),
+            ...within(tr).getAllByRole("cell"),
+          ].map((c) => c.textContent?.trim() ?? "")
+        )
+    ).toEqual([
+      ["Claude Opus 5.5", "Default", "83.3", "100.0", "+16.7"],
+      ["Claude Sonnet 5.5", "Default", "66.7", "83.3", "+16.7"],
+    ]);
+    // It follows the 0.3 ranked table, not the 0.1 one.
+    const ranked = screen.getByRole("table", { name: V03 });
+    expect(
+      ranked.compareDocumentPosition(kits) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(kits.textContent).not.toMatch(/91\.5|89\.1|68\.2/);
+  });
+
+  test("clicking a model in one set selects only that run; the errors card shows that run", async () => {
+    await openAnalyst(setsFixture());
+    const old = screen.getByRole("button", {
+      name: "Claude Opus 5.5 (Default, Plain, test set v0.1)",
+    });
+    const plain03 = screen.getByRole("button", {
+      name: "Claude Opus 5.5 (Default, Plain, test set v0.3)",
+    });
+    await fireEvent.click(plain03);
+    expect(screen.getAllByRole("button", { pressed: true })).toEqual(
+      expect.arrayContaining([plain03])
+    );
+    for (const table of screen.getAllByRole("table")) {
+      for (const b of within(table).queryAllByRole("button", {
+        pressed: true,
+      })) {
+        expect(b).toBe(plain03);
+      }
+    }
+    expect(old).toHaveAttribute("aria-pressed", "false");
+    expect(plain03.closest("tr")).toHaveClass("sel");
+    expect(old.closest("tr")).not.toHaveClass("sel");
+    expect(
+      screen.getByRole("heading", {
+        name: "Why Claude Opus 5.5 (Default, Plain, test set v0.3) misses",
+      })
+    ).toBeInTheDocument();
+    expect(errorItems()).toEqual([["lockout-days", "Bonds", "1"]]);
+
+    await fireEvent.click(old);
+    expect(old).toHaveAttribute("aria-pressed", "true");
+    expect(plain03).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByRole("heading", {
+        name: "Why Claude Opus 5.5 (Default, Plain, test set v0.1) misses",
+      })
+    ).toBeInTheDocument();
+    expect(errorItems()).toEqual([
+      ["daycount-30-360-us", "Bonds", "6"],
+      ["settle-T+0", "Rates & FX", "3"],
+    ]);
+  });
+
+  test("every row button's name and the heading agree, as the live e2e joins them", async () => {
+    await openAnalyst(setsFixture());
+    const buttons = screen
+      .getAllByRole("table")
+      .flatMap((t) => within(t).queryAllByRole("button"));
+    expect(buttons).toHaveLength(7);
+    for (const button of buttons) {
+      const joined = [
+        button.firstChild?.textContent,
+        button.querySelector("span")?.textContent,
+      ]
+        .map((t) => (t ?? "").replace(/\s+/g, " ").trim())
+        .join(" ");
+      await fireEvent.click(button);
+      expect(
+        screen.getByRole("heading", { level: 2, name: `Why ${joined} misses` })
+      ).toBeInTheDocument();
+    }
+  });
+
+  test("Closed-book with one set looks as it does today; the arrival pick is its top row", () => {
+    renderWith(setsFixture());
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(
+      within(screen.getByRole("tabpanel")).queryByRole("heading", { level: 3 })
+    ).toBeNull();
+    expect(
+      screen.getByRole("heading", {
+        name: "Why Claude Opus 5.5 (Default) misses",
+      })
+    ).toBeInTheDocument();
+    expect(errorItems()).toEqual([
+      ["clean-vs-dirty", "Bonds", "9"],
+      ["ignore-dividends", "Equities", "4"],
+    ]);
+  });
+
+  test("the arrival pick comes from Closed-book's largest set, not the file's", () => {
+    const raw = setsFixture();
+    // Closed-book holds 0.3 rows only; Analyst still holds 0.1 rows.
+    for (const r of raw.rows) {
+      if (r.track === "closed-book") {
+        Object.assign(r, { benchmark_version: "0.3", tasks: 6 });
+      }
+    }
+    renderWith(raw);
+    expect(
+      screen.getByRole("button", { name: "Claude Opus 5.5 (Default)" })
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("heading", {
+        name: "Why Claude Opus 5.5 (Default) misses",
+      })
+    ).toBeInTheDocument();
+  });
+
+  test("Closed-book follows the same rules: a table per set, a set in the errors heading", async () => {
+    const raw = setsFixture();
+    raw.rows.push({
+      model: "claude-cli:haiku",
+      name: "Claude Haiku 4.5",
+      track: "closed-book",
+      reasoning: "default",
+      kit: "plain",
+      set: "test",
+      tasks: 6,
+      benchmark_version: "0.3",
+      score: 99.0,
+      convention_misses: [
+        { area: "options", diagnosis: "vol-annualisation", count: 1 },
+      ],
+    });
+    renderWith(raw);
+    expect(
+      within(screen.getByRole("tabpanel"))
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent)
+    ).toEqual([V01, V03]);
+    expect(
+      within(screen.getByRole("table", { name: V03 }))
+        .getAllByRole("row")
+        .slice(1)
+        .map((tr) => within(tr).getAllByRole("cell")[0].textContent?.trim())
+    ).toEqual(["1"]);
+    await fireEvent.click(
+      screen.getByRole("button", {
+        name: "Claude Haiku 4.5 (Default, test set v0.3)",
+      })
+    );
+    expect(
+      screen.getByRole("heading", {
+        name: "Why Claude Haiku 4.5 (Default, test set v0.3) misses",
+      })
+    ).toBeInTheDocument();
+    expect(errorItems()).toEqual([["vol-annualisation", "Options", "1"]]);
+  });
+
+  test("a file with one test set renders the same cells, order, scores and header as today", async () => {
+    const raw = setsFixture();
+    raw.rows = raw.rows.filter((r) => r.benchmark_version === "0.1");
+    renderWith(raw);
+    expect(screen.getByText(`${V01} · run Dec 2026`)).toBeInTheDocument();
+    expect(rows()).toEqual([
+      ["Claude Opus 5.5", "Default", "88.2"],
+      ["Muse Wonder 1.0", "Default", "86.4"],
+      ["Muse Spark 1.3", "Default", "84.9"],
+      ["Muse Ember 1.1", "Default", "80.3"],
+      ["Claude Sonnet 5.5", "Default", "77.6"],
+      ["Claude Haiku 4.5", "Default", "41.7"],
+    ]);
+    await fireEvent.click(screen.getByRole("tab", { name: "Analyst" }));
+    expect(rows()).toEqual([
+      ["Claude Opus 5.5", "Default", "91.5"],
+      ["Claude Sonnet 5.5", "Default", "89.1"],
+      ["Claude Haiku 4.5", "Default", "68.2"],
+    ]);
+    expect(headers()).not.toContain("Kit");
+    expect(
+      within(screen.getByRole("tabpanel")).queryByRole("heading", { level: 3 })
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Claude Opus 5.5 (Default)" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/test set v0\.1\)/)).toBeNull();
+  });
+
+  test("never shows task_set or the run's other fields", async () => {
+    const { container } = await openAnalyst(setsFixture());
+    const text = container.textContent ?? "";
+    expect(text).not.toContain("c".repeat(64));
+    expect(text).not.toContain("d".repeat(64));
+    expect(text).not.toMatch(/cost|run_date|benchmark_version/i);
   });
 });
