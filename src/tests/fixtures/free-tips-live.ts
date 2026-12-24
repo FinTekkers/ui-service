@@ -184,9 +184,17 @@ export const MOCK_SECURITY_MASTER: ReadonlyMap<string, string> = new Map([
   ["Base ref CPI", tips.security.tipsExtension.baseCpi],
 ]);
 
-/** The mock figures found in `text`. */
+/**
+ * The mock figures found in `text`, as whole numbers: a live "$1,659.58" is
+ * not the mock's "9.5".
+ */
 export function mockFiguresIn(text: string): string[] {
-  return MOCK_FIGURES.filter((figure) => text.includes(figure));
+  return MOCK_FIGURES.filter((figure) => {
+    const escaped = figure.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const before = /^\d/.test(figure) ? "(?<!\\d[.,]?)" : "";
+    const after = /\d$/.test(figure) ? "(?![.,]?\\d)" : "";
+    return new RegExp(before + escaped + after).test(text);
+  });
 }
 
 /** LIVE with each of `sections` failed, with the load's messages. */

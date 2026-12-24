@@ -197,6 +197,14 @@ describe("/free/tips page", () => {
     expect(container.innerHTML).not.toContain("2026-06-30");
   });
 
+  test("a mock figure is found only as a whole number", () => {
+    for (const figure of MOCK_FIGURES) {
+      expect(mockFiguresIn(`<dd>${figure}</dd>`)).toContain(figure);
+      expect(mockFiguresIn(`It was ${figure}.`)).toContain(figure);
+    }
+    expect(mockFiguresIn("$1,659.58")).toEqual([]);
+  });
+
   test("the calculator intro says the inputs are locked", () => {
     renderPage();
     const calc = screen.getByRole("region", { name: H2S[3] });
