@@ -1213,7 +1213,9 @@ function yearLayout(
   extra: Record<string, unknown> = {}
 ): Record<string, any> {
   return {
-    height: 360,
+    // The chart's box (PlotlyChart's .plot) is 320 px tall; a taller
+    // figure spills over the caption under it.
+    height: 320,
     margin: { l: 8, r: 8, t: 16, b: 8 },
     paper_bgcolor: "#ffffff",
     plot_bgcolor: "#ffffff",
@@ -1227,6 +1229,8 @@ function yearLayout(
       fixedrange: true,
       tickvals,
       ticktext,
+      // Never sideways: yearTicks thins the labels to fit instead.
+      tickangle: 0,
       gridcolor: "rgba(0,0,0,0)",
     }),
     yaxis: axis("", { fixedrange: true, zerolinecolor: MUTED }),
@@ -1237,11 +1241,82 @@ function yearLayout(
 const billionsOrNull = (v: number | null) => (v === null ? null : v / 1e9);
 
 /** A year's result under its label: "+165", "−132", "n/a", or why. */
-function resultTick(bar: SomaPnlYearBar): string {
+export function resultTick(bar: SomaPnlYearBar): string {
   if (!bar.loaded) return "Didn't load";
   if (bar.result === null) return "n/a";
   const text = tableBillions(bar.result, 0);
   return bar.result > 0 ? `+${text}` : text;
+}
+
+/** A tick label's width in px: `chars` of the 12 px mono font, plus room
+ * between neighbours. */
+const tickPx = (chars: number) => chars * 7.3 + 2;
+
+/** A year as the narrow axis shows it: "’11". */
+const shortYear = (year: number) => `\u2019${String(year).slice(2)}`;
+
+export interface YearTicks {
+  /** The results are off the axis: the page lists them instead. */
+  compact: boolean;
+  tickvals: string[];
+  ticktext: string[];
+}
+
+/**
+ * US-467: a year chart's x labels, level, for a plot area `plotWidth` px
+ * wide. With `results`, each year has its result under it when that fits;
+ * otherwise (or without `results`) the labels are short years, every
+ * second (third…) one when they still don't fit. Width unknown (not drawn
+ * yet): the wide labels. `padPx`: the px of plot width the years don't
+ * get, e.g. the room Plotly leaves for markers at each end.
+ */
+export function yearTicks(
+  years: number[],
+  results: string[] | null,
+  plotWidth?: number,
+  padPx = 0
+): YearTicks {
+  const all = years.map(String);
+  const wide = results
+    ? years.map((y, i) => `${y}<br><b>${results[i]}</b>`)
+    : years.map(shortYear);
+  const wideChars = Math.max(
+    0,
+    ...years.map((y, i) =>
+      results ? Math.max(String(y).length, results[i].length) : 3
+    )
+  );
+  const slot =
+    plotWidth && years.length
+      ? Math.max(plotWidth - padPx, 1) / years.length
+      : 0;
+  if (!slot || slot >= tickPx(wideChars)) {
+    return { compact: false, tickvals: all, ticktext: wide };
+  }
+  const step = Math.ceil(tickPx(3) / slot);
+  const kept = years.map((_, i) => i).filter((i) => i % step === 0);
+  return {
+    compact: results !== null,
+    tickvals: kept.map((i) => all[i]),
+    ticktext: kept.map((i) => shortYear(years[i])),
+  };
+}
+
+/** Plotly widens Year by year's x range for its result dots, by about
+ * 10 px at each end (measured at 320 to 390 px). */
+const RESULT_DOT_PAD = 24;
+
+/** The Year by year chart's labels: see yearTicks. */
+export function somaPnlYearTicks(
+  bars: SomaPnlYearBar[],
+  plotWidth?: number
+): YearTicks {
+  return yearTicks(
+    bars.map((b) => b.year),
+    bars.map(resultTick),
+    plotWidth,
+    RESULT_DOT_PAD
+  );
 }
 
 /**
@@ -1250,7 +1325,10 @@ function resultTick(bar: SomaPnlYearBar): string {
  * A part that isn't available draws no bar; the year's result under its
  * label then reads "n/a".
  */
-export function somaPnlYearsSpec(bars: SomaPnlYearBar[]): PlotSpec {
+export function somaPnlYearsSpec(
+  bars: SomaPnlYearBar[],
+  plotWidth?: number
+): PlotSpec {
   const x = bars.map((b) => String(b.year));
   const parts = SOMA_PNL_PARTS.map((part) => ({
     type: "bar",
@@ -1273,13 +1351,13 @@ export function somaPnlYearsSpec(bars: SomaPnlYearBar[]): PlotSpec {
     },
     hovertemplate: "Result for the year: %{y:,.1f}<extra></extra>",
   };
+  const ticks = somaPnlYearTicks(bars, plotWidth);
   return {
     data: [...parts, result],
-    layout: yearLayout(
-      bars.map((b) => `${b.year}<br><b>${resultTick(b)}</b>`),
-      x,
-      { barmode: "relative", bargap: 0.35 }
-    ),
+    layout: yearLayout(ticks.ticktext, ticks.tickvals, {
+      barmode: "relative",
+      bargap: 0.35,
+    }),
     config: CONFIG,
     fit: [],
   };
@@ -1292,8 +1370,16 @@ export const SOMA_PNL_MARKET_COLOR = "#1b3a7a";
  * year-end, $ billions, labelled on its bar. A year-end without a figure
  * draws no bar.
  */
-export function somaPnlMarketSpec(points: SomaPnlYearEndGain[]): PlotSpec {
+export function somaPnlMarketSpec(
+  points: SomaPnlYearEndGain[],
+  plotWidth?: number
+): PlotSpec {
   const x = points.map((p) => String(p.year));
+  const ticks = yearTicks(
+    points.map((p) => p.year),
+    null,
+    plotWidth
+  );
   return {
     data: [
       {
@@ -1310,11 +1396,7 @@ export function somaPnlMarketSpec(points: SomaPnlYearEndGain[]): PlotSpec {
         hovertemplate: "Market value less cost: %{y:,.1f}<extra></extra>",
       },
     ],
-    layout: yearLayout(
-      points.map((p) => `\u2019${String(p.year).slice(2)}`),
-      x,
-      { bargap: 0.25 }
-    ),
+    layout: yearLayout(ticks.ticktext, ticks.tickvals, { bargap: 0.25 }),
     config: CONFIG,
     fit: [],
   };
