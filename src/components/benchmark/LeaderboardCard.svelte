@@ -3,7 +3,9 @@
      ranked table whose Model-cell button selects a row. The page holds the
      state; every value here comes from leaderboard.json. US-462: once a row
      names its kit, the Analyst tab gets a Kit column (each kit is its own
-     row) and the plain vs ledger-models table under the ranking. -->
+     row) and the plain vs ledger-models table under the ranking. US-466:
+     each test set is its own ranked table (and kits table), largest first,
+     headed by its set and task count when the tab has more than one. -->
 <script lang="ts">
   import AnalystKitsTable from "./AnalystKitsTable.svelte";
   import {
@@ -12,6 +14,7 @@
     breakdownColumns,
     breakdownValue,
     formatScore,
+    formatTestSet,
     kitLabel,
     missingOn,
     onTrack,
@@ -19,10 +22,13 @@
     reasoningLabel,
     reasoningLevels,
     sameRun,
+    testSetLabel,
+    testSetsOn,
     type BenchRow,
     type Breakdown,
     type LeaderboardView,
     type RunKey,
+    type TestSet,
     type Track,
   } from "$lib/benchmark/leaderboard";
 
@@ -41,19 +47,37 @@
 
   $: current = TRACKS.find((t) => t.id === track) ?? TRACKS[0];
   $: levels = reasoningLevels(view, track);
-  $: rows = rankRows(view, track, reasoning);
+  $: sets = testSetsOn(view, track);
+  // One table per test set with rows at this level; ranks restart in each.
+  // With none, one empty table says so.
+  $: ranked = sets
+    .map((set) => ({ set, rows: rankRows(view, track, reasoning, set.id) }))
+    .filter((t) => t.rows.length);
+  $: tables = ranked.length
+    ? ranked
+    : [{ set: null as TestSet | null, rows: [] as BenchRow[] }];
+  $: manySets = sets.length > 1;
   $: columns = breakdownColumns(by);
   $: missing = missingOn(view, track);
   // Kits are Analyst sandboxes, and files from before kits show none.
   $: showKit = view.hasKits && track === "analyst";
 
+  // The set's kits table shows once one of its Analyst rows names its kit.
+  const hasKitRows = (view: LeaderboardView, set: TestSet) =>
+    view.rows.some(
+      (r) => r.track === "analyst" && r.testSet === set.id && r.kitExplicit
+    );
+
   const isSelected = (row: BenchRow, pick: typeof selected, on: Track) =>
     pick !== null && sameRun(row, onTrack(on, pick));
 
-  const runName = (row: BenchRow, kits: boolean) =>
-    kits
-      ? ` (${reasoningLabel(row.reasoning)}, ${kitLabel(row.kit)})`
-      : ` (${reasoningLabel(row.reasoning)})`;
+  // The run's hidden label, as ConventionErrorsCard's heading names it.
+  const runName = (row: BenchRow, kits: boolean, named: boolean) =>
+    ` (${[
+      reasoningLabel(row.reasoning),
+      ...(kits ? [kitLabel(row.kit)] : []),
+      ...(named ? [`test set ${testSetLabel(row.testSet)}`] : []),
+    ].join(", ")})`;
 
   // Arrow keys move between the tabs (and choose one), as a tablist does.
   function onTabKey(event: KeyboardEvent, i: number) {
@@ -132,69 +156,82 @@
     aria-labelledby="benchmark-tab-{current.id}"
   >
     <p class="track-line">{current.line}</p>
-    <div class="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col" class="l">#</th>
-            <th scope="col" class="l">Model</th>
-            <th scope="col" class="l">Reasoning</th>
-            {#if showKit}<th scope="col" class="l">Kit</th>{/if}
-            <th scope="col" class="l">Overall</th>
-            {#each columns as c, j (c.id)}
-              <th scope="col" class:first-bd={j === 0}>{c.label}</th>
-            {/each}
-          </tr>
-        </thead>
-        <tbody>
-          {#each rows as row, i}
-            <tr class:sel={isSelected(row, selected, track)}>
-              <td class="l rank">{i + 1}</td>
-              <td class="l model">
-                <button
-                  type="button"
-                  aria-pressed={isSelected(row, selected, track)}
-                  on:click={() =>
-                    (selected = {
-                      model: row.model,
-                      reasoning: row.reasoning,
-                      kit: row.kit,
-                    })}
-                  >{row.model}<span class="visually-hidden"
-                    >{runName(row, showKit)}</span
-                  ></button
-                >
-                {#if row.maker}<small>{row.maker}</small>{/if}
-              </td>
-              <td class="l">{reasoningLabel(row.reasoning)}</td>
-              {#if showKit}<td class="l kit">{kitLabel(row.kit)}</td>{/if}
-              <td class="l overall">
-                {formatScore(row.overall)}
-                <span class="bar" aria-hidden="true"
-                  ><i
-                    style:width="{Math.min(100, Math.max(0, row.overall))}%"
-                  /></span
-                >
-              </td>
+    {#each tables as { set, rows }, k (set?.id)}
+      {#if set && manySets}
+        <h3 id="benchmark-set-{k}" class="set-title">{formatTestSet(set)}</h3>
+      {/if}
+      <div class="table-scroll">
+        <table
+          aria-labelledby={set && manySets ? `benchmark-set-${k}` : undefined}
+        >
+          <thead>
+            <tr>
+              <th scope="col" class="l">#</th>
+              <th scope="col" class="l">Model</th>
+              <th scope="col" class="l">Reasoning</th>
+              {#if showKit}<th scope="col" class="l">Kit</th>{/if}
+              <th scope="col" class="l">Overall</th>
               {#each columns as c, j (c.id)}
-                <td class:first-bd={j === 0}
-                  >{formatScore(breakdownValue(row, by, c.id))}</td
-                >
+                <th scope="col" class:first-bd={j === 0}>{c.label}</th>
               {/each}
             </tr>
-          {:else}
-            <tr class="empty-row">
-              <td colspan={(showKit ? 5 : 4) + columns.length}
-                >No results on this track.</td
-              >
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-    {#if showKit}
-      <AnalystKitsTable {view} {reasoning} />
-    {/if}
+          </thead>
+          <tbody>
+            {#each rows as row, i}
+              <tr class:sel={isSelected(row, selected, track)}>
+                <td class="l rank">{i + 1}</td>
+                <td class="l model">
+                  <button
+                    type="button"
+                    aria-pressed={isSelected(row, selected, track)}
+                    on:click={() =>
+                      (selected = {
+                        model: row.model,
+                        reasoning: row.reasoning,
+                        kit: row.kit,
+                        testSet: row.testSet,
+                      })}
+                    >{row.model}<span class="visually-hidden"
+                      >{runName(row, showKit, manySets)}</span
+                    ></button
+                  >
+                  {#if row.maker}<small>{row.maker}</small>{/if}
+                </td>
+                <td class="l">{reasoningLabel(row.reasoning)}</td>
+                {#if showKit}<td class="l kit">{kitLabel(row.kit)}</td>{/if}
+                <td class="l overall">
+                  {formatScore(row.overall)}
+                  <span class="bar" aria-hidden="true"
+                    ><i
+                      style:width="{Math.min(100, Math.max(0, row.overall))}%"
+                    /></span
+                  >
+                </td>
+                {#each columns as c, j (c.id)}
+                  <td class:first-bd={j === 0}
+                    >{formatScore(breakdownValue(row, by, c.id))}</td
+                  >
+                {/each}
+              </tr>
+            {:else}
+              <tr class="empty-row">
+                <td colspan={(showKit ? 5 : 4) + columns.length}
+                  >No results on this track.</td
+                >
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+      {#if set && showKit && hasKitRows(view, set)}
+        <AnalystKitsTable
+          {view}
+          {reasoning}
+          testSet={set.id}
+          setName={manySets ? formatTestSet(set) : null}
+        />
+      {/if}
+    {/each}
     {#if missing.length}
       <div class="table-notes">
         {#each missing as m}
@@ -316,6 +353,15 @@
     font-size: 13px;
     color: var(--muted);
   }
+  .set-title {
+    margin: 0;
+    padding: 12px 24px 8px;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
   .table-notes p {
     margin: 0;
   }
@@ -435,6 +481,7 @@
       margin-left: 0;
     }
     .track-line,
+    .set-title,
     .table-notes {
       padding-left: 16px;
       padding-right: 16px;

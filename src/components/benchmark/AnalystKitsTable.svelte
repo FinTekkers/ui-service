@@ -2,7 +2,8 @@
      approved design: one row per model and reasoning level with its plain
      score, its ledger-models score and the gap (ledger-models minus plain).
      The gap is a dash unless both runs were scored on the same tasks
-     (kitGap); a missing score is a dash too. -->
+     (kitGap); a missing score is a dash too. US-466: one table per test
+     set, never pairing runs of different sets. -->
 <script lang="ts">
   import {
     analystKitPairs,
@@ -14,14 +15,21 @@
 
   export let view: LeaderboardView;
   export let reasoning: string;
+  export let testSet: string;
+  /** The set's heading when the tab shows more than one set, else null. */
+  export let setName: string | null = null;
 
-  $: pairs = analystKitPairs(view, reasoning);
+  $: pairs = analystKitPairs(view, reasoning, testSet);
 </script>
 
 <div class="kits">
   <div class="table-scroll">
     <table>
-      <caption class="visually-hidden">Analyst scores by kit</caption>
+      <caption class="visually-hidden"
+        >{setName
+          ? `Analyst scores by kit, ${setName}`
+          : "Analyst scores by kit"}</caption
+      >
       <thead>
         <tr>
           <th scope="col" class="l">Model</th>

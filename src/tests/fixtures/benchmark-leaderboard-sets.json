@@ -1,0 +1,496 @@
+{
+  "benchmark": "FinTekkers Valuation Bench",
+  "version": "0.1",
+  "generated": "2026-12-18",
+  "rows": [
+    {
+      "model": "claude-cli:opus",
+      "name": "Claude Opus 5.5",
+      "maker": "Anthropic",
+      "track": "tool-use",
+      "reasoning": "default",
+      "kit": null,
+      "set": "test",
+      "tasks": 403,
+      "benchmark_version": "0.1",
+      "score": 91.5,
+      "by_area": {
+        "bonds": 93.0,
+        "equities": 92.4,
+        "rates-fx": 90.1,
+        "options": 89.6
+      },
+      "by_level": {
+        "1": 95.2,
+        "2": 92.0,
+        "3": 88.7,
+        "4": 86.1
+      },
+      "convention_misses": [
+        {
+          "area": "bonds",
+          "diagnosis": "daycount-30-360-us",
+          "count": 6
+        },
+        {
+          "area": "rates-fx",
+          "diagnosis": "settle-T+0",
+          "count": 3
+        }
+      ],
+      "misses_by_diagnosis": {
+        "daycount-30-360-us": 6,
+        "settle-T+0": 3
+      },
+      "cost_usd": 1.25,
+      "run_date": "2026-12-18",
+      "unparsed": 0
+    },
+    {
+      "model": "claude-cli:opus",
+      "name": "Claude Opus 5.5",
+      "maker": "Anthropic",
+      "track": "closed-book",
+      "reasoning": "default",
+      "kit": null,
+      "set": "test",
+      "tasks": 403,
+      "benchmark_version": "0.1",
+      "score": 88.2,
+      "by_area": {
+        "bonds": 89.5,
+        "equities": 90.0,
+        "rates-fx": 86.4,
+        "options": 85.9
+      },
+      "by_level": {
+        "1": 92.3,
+        "2": 89.1,
+        "3": 84.0,
+        "4": 82.5
+      },
+      "convention_misses": [
+        {
+          "area": "bonds",
+          "diagnosis": "clean-vs-dirty",
+          "count": 9
+        },
+        {
+          "area": "equities",
+          "diagnosis": "ignore-dividends",
+          "count": 4
+        }
+      ],
+      "misses_by_diagnosis": {
+        "clean-vs-dirty": 9,
+        "ignore-dividends": 4
+      },
+      "cost_usd": 1.25,
+      "run_date": "2026-12-18",
+      "unparsed": 0
+    },
+    {
+      "model": "muse:muse-wonder-1.0",
+      "name": "Muse Wonder 1.0",
+      "maker": "Meta",
+      "track": "closed-book",
+      "reasoning": "default",
+      "kit": null,
+      "set": "test",
+      "tasks": 403,
+      "benchmark_version": "0.1",
+      "score": 86.4,
+      "by_area": {
+        "bonds": 87.0,
+        "equities": 88.1,
+        "rates-fx": 84.2,
+        "options": 85.3
+      },
+      "by_level": {
+        "1": 90.0,
+        "2": 87.5,
+        "3": 82.1,
+        "4": 80.0
+      },
+      "convention_misses": [
+        {
+          "area": "rates-fx",
+          "diagnosis": "daycount-act-365",
+          "count": 7
+        }
+      ],
+      "misses_by_diagnosis": {
+        "daycount-act-365": 7
+      },
+      "cost_usd": 1.25,
+      "run_date": "2026-12-18",
+      "unparsed": 0
+    },
+    {
+      "model": "claude-cli:sonnet",
+      "name": "Claude Sonnet 5.5",
+      "maker": "Anthropic",
+      "track": "tool-use",
+      "reasoning": "default",
+      "kit": null,
+      "set": "test",
+      "tasks": 403,
+      "benchmark_version": "0.1",
+      "score": 89.1,
+      "by_area": {
+        "bonds": 90.2,
+        "equities": 89.8,
+        "rates-fx": 88.0,
+        "options": 87.5
+      },
+      "by_level": {
+        "1": 93.1,
+        "2": 90.4,
+        "3": 85.2,
+        "4": 83.0
+      },
+      "convention_misses": [
+        {
+          "area": "bonds",
+          "diagnosis": "accrued-interest",
+          "count": 5
+        }
+      ],
+      "misses_by_diagnosis": {
+        "accrued-interest": 5
+      },
+      "cost_usd": 1.25,
+      "run_date": "2026-12-18",
+      "unparsed": 0
+    },
+    {
+      "model": "muse:muse-spark-1.3",
+      "name": "Muse Spark 1.3",
+      "maker": "Meta",
+      "track": "closed-book",
+      "reasoning": "default",
+      "kit": null,
+      "set": "test",
+      "tasks": 403,
+      "benchmark_version": "0.1",
+      "score": 84.9,
+      "by_area": {
+        "bonds": 85.5,
+        "equities": 86.0,
+        "rates-fx": 83.1,
+        "options": 84.0
+      },
+      "by_level": {
+        "1": 88.4,
+        "2": 86.2,
+        "3": 80.5,
+        "4": 79.1
+      },
+      "convention_misses": [
+        {
+          "area": "options",
+          "diagnosis": "vol-annualisation",
+          "count": 8
+        }
+      ],
+      "misses_by_diagnosis": {
+        "vol-annualisation": 8
+      },
+      "cost_usd": 1.25,
+      "run_date": "2026-12-18",
+      "unparsed": 0
+    },
+    {
+      "model": "muse:muse-ember-1.1",
+      "name": "Muse Ember 1.1",
+      "maker": "Meta",
+      "track": "closed-book",
+      "reasoning": "default",
+      "kit": null,
+      "set": "test",
+      "tasks": 403,
+      "benchmark_version": "0.1",
+      "score": 80.3,
+      "by_area": {
+        "bonds": 81.0,
+        "equities": 82.2,
+        "rates-fx": 78.4,
+        "options": 79.0
+      },
+      "by_level": {
+        "1": 85.0,
+        "2": 81.3,
+        "3": 75.2,
+        "4": 74.8
+      },
+      "convention_misses": [
+        {
+          "area": "bonds",
+          "diagnosis": "daycount-30-360-us",
+          "count": 11
+        }
+      ],
+      "misses_by_diagnosis": {
+        "daycount-30-360-us": 11
+      },
+      "cost_usd": 1.25,
+      "run_date": "2026-12-18",
+      "unparsed": 0
+    },
+    {
+      "model": "claude-cli:sonnet",
+      "name": "Claude Sonnet 5.5",
+      "maker": "Anthropic",
+      "track": "closed-book",
+      "reasoning": "default",
+      "kit": null,
+      "set": "test",
+      "tasks": 403,
+      "benchmark_version": "0.1",
+      "score": 77.6,
+      "by_area": {
+        "bonds": 78.1,
+        "equities": 79.4,
+        "rates-fx": 75.0,
+        "options": 76.2
+      },
+      "by_level": {
+        "1": 82.0,
+        "2": 78.3,
+        "3": 72.4,
+        "4": 70.9
+      },
+      "convention_misses": [
+        {
+          "area": "equities",
+          "diagnosis": "ignore-dividends",
+          "count": 10
+        }
+      ],
+      "misses_by_diagnosis": {
+        "ignore-dividends": 10
+      },
+      "cost_usd": 1.25,
+      "run_date": "2026-12-18",
+      "unparsed": 0
+    },
+    {
+      "model": "claude-cli:haiku",
+      "name": "Claude Haiku 4.5",
+      "maker": "Anthropic",
+      "track": "tool-use",
+      "reasoning": "default",
+      "kit": null,
+      "set": "test",
+      "tasks": 403,
+      "benchmark_version": "0.1",
+      "score": 68.2,
+      "by_area": {
+        "bonds": 69.0,
+        "equities": 70.3,
+        "rates-fx": 66.1,
+        "options": 67.0
+      },
+      "by_level": {
+        "1": 74.2,
+        "2": 69.5,
+        "3": 62.0,
+        "4": 60.3
+      },
+      "convention_misses": [
+        {
+          "area": "rates-fx",
+          "diagnosis": "settle-T+0",
+          "count": 14
+        }
+      ],
+      "misses_by_diagnosis": {
+        "settle-T+0": 14
+      },
+      "cost_usd": 1.25,
+      "run_date": "2026-12-18",
+      "unparsed": 0
+    },
+    {
+      "model": "claude-cli:haiku",
+      "name": "Claude Haiku 4.5",
+      "maker": "Anthropic",
+      "track": "closed-book",
+      "reasoning": "default",
+      "kit": null,
+      "set": "test",
+      "tasks": 403,
+      "benchmark_version": "0.1",
+      "score": 41.7,
+      "by_area": {
+        "bonds": 43.0,
+        "equities": 44.5,
+        "rates-fx": 39.2,
+        "options": 40.1
+      },
+      "by_level": {
+        "1": 50.0,
+        "2": 42.3,
+        "3": 35.1,
+        "4": 33.0
+      },
+      "convention_misses": [
+        {
+          "area": "bonds",
+          "diagnosis": "clean-vs-dirty",
+          "count": 21
+        }
+      ],
+      "misses_by_diagnosis": {
+        "clean-vs-dirty": 21
+      },
+      "cost_usd": 1.25,
+      "run_date": "2026-12-18",
+      "unparsed": 0
+    },
+    {
+      "model": "claude-cli:opus",
+      "name": "Claude Opus 5.5",
+      "maker": "Anthropic",
+      "track": "analyst",
+      "reasoning": "default",
+      "kit": "ledger-models",
+      "set": "test",
+      "tasks": 6,
+      "benchmark_version": "0.3",
+      "task_set": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "score": 100.0,
+      "by_area": {
+        "bonds": 100.0,
+        "equities": 100.0,
+        "rates-fx": null,
+        "options": null
+      },
+      "by_level": {
+        "1": 100.0,
+        "2": 100.0,
+        "3": null,
+        "4": null
+      },
+      "convention_misses": [],
+      "misses_by_diagnosis": {},
+      "cost_usd": 1.25,
+      "run_date": "2026-12-18",
+      "unparsed": 0
+    },
+    {
+      "model": "claude-cli:opus",
+      "name": "Claude Opus 5.5",
+      "maker": "Anthropic",
+      "track": "analyst",
+      "reasoning": "default",
+      "kit": "plain",
+      "set": "test",
+      "tasks": 6,
+      "benchmark_version": "0.3",
+      "task_set": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "score": 83.33,
+      "by_area": {
+        "bonds": 66.67,
+        "equities": 100.0,
+        "rates-fx": null,
+        "options": null
+      },
+      "by_level": {
+        "1": 100.0,
+        "2": 66.67,
+        "3": null,
+        "4": null
+      },
+      "convention_misses": [
+        {
+          "area": "bonds",
+          "diagnosis": "lockout-days",
+          "count": 1
+        }
+      ],
+      "misses_by_diagnosis": {
+        "lockout-days": 1
+      },
+      "cost_usd": 1.25,
+      "run_date": "2026-12-18",
+      "unparsed": 0
+    },
+    {
+      "model": "claude-cli:sonnet",
+      "name": "Claude Sonnet 5.5",
+      "maker": "Anthropic",
+      "track": "analyst",
+      "reasoning": "default",
+      "kit": "ledger-models",
+      "set": "test",
+      "tasks": 6,
+      "benchmark_version": "0.3",
+      "task_set": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "score": 83.33,
+      "by_area": {
+        "bonds": 100.0,
+        "equities": 66.67,
+        "rates-fx": null,
+        "options": null
+      },
+      "by_level": {
+        "1": 66.67,
+        "2": 100.0,
+        "3": null,
+        "4": null
+      },
+      "convention_misses": [
+        {
+          "area": "equities",
+          "diagnosis": "ex-date-shift",
+          "count": 1
+        }
+      ],
+      "misses_by_diagnosis": {
+        "ex-date-shift": 1
+      },
+      "cost_usd": 1.25,
+      "run_date": "2026-12-18",
+      "unparsed": 0
+    },
+    {
+      "model": "claude-cli:sonnet",
+      "name": "Claude Sonnet 5.5",
+      "maker": "Anthropic",
+      "track": "analyst",
+      "reasoning": "default",
+      "kit": "plain",
+      "set": "test",
+      "tasks": 6,
+      "benchmark_version": "0.3",
+      "task_set": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "score": 66.67,
+      "by_area": {
+        "bonds": 66.67,
+        "equities": 66.67,
+        "rates-fx": null,
+        "options": null
+      },
+      "by_level": {
+        "1": 66.67,
+        "2": 66.67,
+        "3": null,
+        "4": null
+      },
+      "convention_misses": [
+        {
+          "area": "bonds",
+          "diagnosis": "lockout-days",
+          "count": 2
+        }
+      ],
+      "misses_by_diagnosis": {
+        "lockout-days": 2
+      },
+      "cost_usd": 1.25,
+      "run_date": "2026-12-18",
+      "unparsed": 0
+    }
+  ]
+}
