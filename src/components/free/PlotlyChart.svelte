@@ -11,6 +11,9 @@
   /** The chart's accessible name: what it shows, in words. */
   export let label: string;
   export let testid: string;
+  /** Called with the plot area's width in px after each draw and resize
+   * (US-467: /free/soma-pnl fits its year labels to it). */
+  export let onPlotWidth: ((width: number) => void) | undefined = undefined;
 
   let el: HTMLDivElement | undefined;
   let Plotly: any = null;
@@ -40,9 +43,18 @@
       (el as any).on("plotly_relayout", onRelayout);
       listening = true;
     }
+    reportWidth();
+  }
+
+  function reportWidth() {
+    const width = (el as any)?._fullLayout?._size?.w;
+    if (onPlotWidth && typeof width === "number" && width > 0)
+      onPlotWidth(Math.round(width));
   }
 
   function onRelayout(event: Record<string, unknown>) {
+    // A window resize (config.responsive) relayouts with autosize.
+    reportWidth();
     const visible = relayoutWindow(event);
     if (!visible || !el) return;
     const update = refit(spec, visible[0], visible[1]);

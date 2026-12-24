@@ -7,7 +7,12 @@
 <script lang="ts">
   import PlotlyChart from "../PlotlyChart.svelte";
   import SomaPnlCompare from "./SomaPnlCompare.svelte";
-  import { somaPnlMarketSpec, somaPnlYearsSpec } from "$lib/free/charts";
+  import {
+    resultTick,
+    somaPnlMarketSpec,
+    somaPnlYearTicks,
+    somaPnlYearsSpec,
+  } from "$lib/free/charts";
   import { weekLabel } from "$lib/free/soma";
   import {
     NOT_AVAILABLE,
@@ -55,6 +60,12 @@
 
   $: bars = yearBars(views);
   $: gains = marketVsCost(views);
+  // US-467: each chart's plot area width, once drawn. Until then the
+  // labels are the wide ones; too narrow for those, the axis shows short
+  // years and the results are listed under the chart.
+  let yearsWidth = 0;
+  let marketWidth = 0;
+  $: compact = somaPnlYearTicks(bars, yearsWidth).compact;
   $: latest = views.get(pnl.latestWeek) ?? null;
   $: split = latest && splitByType(latest);
   $: compareRows = comparisonRows(views);
@@ -181,14 +192,34 @@
     <li><span class="dot" />Result for the year</li>
   </ul>
   <PlotlyChart
-    spec={somaPnlYearsSpec(bars)}
+    spec={somaPnlYearsSpec(bars, yearsWidth)}
     label="Each year's four parts and its result, 2011 to 2025, in $ billions"
     testid="soma-pnl-years"
+    onPlotWidth={(w) => (yearsWidth = w)}
   />
-  <p class="caption">
-    $ billions. The number under each year is its result; “n/a” means a part
-    isn’t available yet.
-  </p>
+  {#if compact}
+    <dl
+      class="year-results"
+      aria-label="Each year's result, $ billions"
+      data-testid="soma-pnl-year-results"
+    >
+      {#each bars as bar}
+        <div>
+          <dt>{bar.year}</dt>
+          <dd>{resultTick(bar)}</dd>
+        </div>
+      {/each}
+    </dl>
+    <p class="caption">
+      $ billions. The list under the chart gives each year’s result; “n/a” means
+      a part isn’t available yet.
+    </p>
+  {:else}
+    <p class="caption">
+      $ billions. The number under each year is its result; “n/a” means a part
+      isn’t available yet.
+    </p>
+  {/if}
 </section>
 
 <div class="pair">
@@ -198,9 +229,10 @@
     </h2>
     <p>{marketVsCostSentence(gains)}</p>
     <PlotlyChart
-      spec={somaPnlMarketSpec(gains)}
+      spec={somaPnlMarketSpec(gains, marketWidth)}
       label="Market value less cost at each year-end, 2010 to 2025, in $ billions"
       testid="soma-pnl-market"
+      onPlotWidth={(w) => (marketWidth = w)}
     />
     <p class="caption">$ billions, 31 December</p>
   </section>
@@ -508,6 +540,32 @@
     border: 2px solid var(--ink);
     border-radius: 50%;
     vertical-align: -1px;
+  }
+
+  .year-results {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 6px 16px;
+    font-family: var(--mono);
+    font-size: 14px;
+  }
+  .year-results div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--line);
+    min-width: 0;
+  }
+  .year-results dt {
+    color: var(--muted);
+  }
+  .year-results dd {
+    margin: 0;
+    font-weight: 600;
+    color: var(--ink);
+    text-align: right;
   }
 
   .pair {

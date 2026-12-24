@@ -11,7 +11,7 @@
  * the ledger minutes, so each check waits on the top sentence's text, never
  * on a fixed delay.
  */
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import {
   FRN_LEFT_OUT,
   NOT_AVAILABLE,
@@ -195,4 +195,144 @@ test("/free's dataset list opens /free/soma-pnl", async ({ page }) => {
   await page.getByRole("link", { name: TITLE }).click();
   await page.waitForURL(`**${ROUTE}`, { timeout: LOAD_MS });
   await expect(page.getByRole("heading", { name: TITLE })).toBeVisible();
+});
+
+/** Every x label of a chart: its text and its box on the page. */
+async function xLabels(page: Page, testid: string) {
+  return page
+    .getByTestId(testid)
+    .locator(".xtick text")
+    .evaluateAll((nodes) =>
+      nodes.map((n) => {
+        const r = n.getBoundingClientRect();
+        return {
+          text: n.textContent ?? "",
+          lines: [...n.querySelectorAll("tspan.line")].map(
+            (l) => l.textContent ?? ""
+          ),
+          transform: [n, n.parentElement]
+            .map((e) => e?.getAttribute("transform") ?? "")
+            .join(" "),
+          left: r.left,
+          right: r.right,
+          top: r.top,
+          bottom: r.bottom,
+        };
+      })
+    );
+}
+
+async function boxOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error(`${locator} has no box`);
+  return box;
+}
+
+type Label = Awaited<ReturnType<typeof xLabels>>[number];
+
+const overlaps = (a: Label, b: Label) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** Waits for both charts to be drawn at the current width (they redraw
+ * once their plot width is known). */
+async function settled(page: Page) {
+  for (const id of ["soma-pnl-years", "soma-pnl-market"]) {
+    await expect(
+      page.getByTestId(id).locator(".xtick text").first()
+    ).toBeVisible({ timeout: 60_000 });
+  }
+  // Plotly's resize handler and the redraw it causes.
+  await page.waitForTimeout(800);
+}
+
+test(`US-467 ${ROUTE}: year labels are level and apart from 1280 to 320 px, and every result stays on the page`, async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openPnl(page);
+  await settled(page);
+
+  // Metric 2: at 1280 every year has its result under it, as today. Only
+  // "Didn't load" (a ledger date failed) is too long to sit under a year
+  // at this width; then the results are listed as on a phone.
+  const years = page.getByRole("region", { name: "Year by year" });
+  const desktopResults = async () => {
+    const list = page.getByTestId("soma-pnl-year-results");
+    if (await list.count()) {
+      const listed = await list.locator("dd").allTextContents();
+      expect(listed).toContain("Didn't load");
+      return listed;
+    }
+    const labels = await xLabels(page, "soma-pnl-years");
+    expect(labels).toHaveLength(15);
+    for (const [i, label] of labels.entries()) {
+      expect(label.lines).toHaveLength(2);
+      expect(label.lines[0]).toBe(String(2011 + i));
+      expect(label.lines[1].length).toBeGreaterThan(0);
+    }
+    await expect(years.locator(".caption")).toContainText(
+      "The number under each year is its result"
+    );
+    return labels.map((l) => l.lines[1]);
+  };
+  const results = await desktopResults();
+  expect(results).toHaveLength(15);
+
+  // Phone widths, stepping down on the same page (as a phone rotating).
+  for (const width of [390, 375, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await settled(page);
+
+    // Metric 1: no two labels of either chart overlap, and none is rotated.
+    for (const id of ["soma-pnl-years", "soma-pnl-market"]) {
+      const labels = await xLabels(page, id);
+      expect(labels.length, `${id} at ${width}`).toBeGreaterThan(0);
+      for (const l of labels) expect(l.transform).not.toMatch(/rotate/);
+      for (let i = 0; i < labels.length; i++)
+        for (let j = i + 1; j < labels.length; j++)
+          expect(
+            overlaps(labels[i], labels[j]),
+            `${id} at ${width}: "${labels[i].text}" and "${labels[j].text}"`
+          ).toBe(false);
+    }
+
+    // Metric 3: the results move to a list under the chart, the same text.
+    const list = page.getByTestId("soma-pnl-year-results");
+    await expect(list).toBeVisible();
+    await expect(list.locator("dt")).toHaveText(
+      Array.from({ length: 15 }, (_, i) => String(2011 + i))
+    );
+    await expect(list.locator("dd")).toHaveText(results);
+
+    // Metric 4: the caption matches, sits wholly under the chart and on
+    // screen, and the page doesn't scroll sideways.
+    const caption = years.locator(".caption");
+    await expect(caption).toHaveText(
+      "$ billions. The list under the chart gives each year’s result; “n/a” means a part isn’t available yet."
+    );
+    await caption.scrollIntoViewIfNeeded();
+    const box = await boxOf(caption);
+    const plot = await boxOf(page.getByTestId("soma-pnl-years"));
+    const svg = await boxOf(
+      page.getByTestId("soma-pnl-years").locator("svg.main-svg").first()
+    );
+    const listBox = await boxOf(list);
+    expect(listBox.y).toBeGreaterThanOrEqual(plot.y + plot.height);
+    expect(listBox.y).toBeGreaterThanOrEqual(svg.y + svg.height);
+    expect(box.y).toBeGreaterThanOrEqual(listBox.y + listBox.height);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(844);
+    const widths = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(widths.scroll).toBeLessThanOrEqual(widths.client);
+  }
+
+  // Back to a desktop: the results return under the years.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await settled(page);
+  expect(await desktopResults()).toEqual(results);
 });

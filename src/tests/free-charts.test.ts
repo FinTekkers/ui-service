@@ -19,6 +19,9 @@ import {
   relayoutWindow,
   sharesSpec,
   somaHistorySpec,
+  somaPnlMarketSpec,
+  somaPnlYearTicks,
+  somaPnlYearsSpec,
   type PlotSpec,
 } from "$lib/free/charts";
 import {
@@ -28,6 +31,11 @@ import {
   type EtfPoint,
 } from "$lib/free/etf";
 import type { SomaHistoryPoint } from "$lib/free/soma";
+import {
+  SOMA_PNL_PARTS,
+  type SomaPnlYearBar,
+  type SomaPnlYearEndGain,
+} from "$lib/free/somaPnl";
 
 /** Two years of month-start share counts, flat at 0.9B, then a year rising
  * from 1.00B to 1.07B (the owner's 25 Nov example). */
@@ -437,6 +445,177 @@ describe("guardrail 1: plotly.js-dist loads lazily, from one component", () => {
     // Inside onMount: never at module top level or during SSR.
     expect(source).toMatch(
       /onMount\(\s*async\s*\(\)\s*=>\s*\{[\s\S]*?await\s+import\(\s*["']plotly\.js-dist["']/
+    );
+  });
+});
+
+/** 2011 to 2025: results of +165, −132, … with 2013 n/a (a part missing)
+ * and 2014 not loaded. */
+const PNL_BARS: SomaPnlYearBar[] = Array.from({ length: 15 }, (_, i) => {
+  const year = 2011 + i;
+  const loaded = year !== 2014;
+  const result =
+    !loaded || year === 2013 ? null : (i % 2 ? -1 : 1) * (100 + i) * 1e9;
+  return {
+    year,
+    loaded,
+    parts: {
+      interest: year === 2013 || !loaded ? null : 50e9,
+      maturity: loaded ? -1e9 : null,
+      sold: loaded ? 2e9 : null,
+      marketChange: loaded ? 3e9 : null,
+    },
+    result,
+  };
+});
+const PNL_GAINS: SomaPnlYearEndGain[] = Array.from({ length: 16 }, (_, i) => ({
+  year: 2010 + i,
+  profitLoss: i === 3 ? null : (i - 8) * 50e9,
+}));
+const WIDE_TEXT = PNL_BARS.map((b, i) => {
+  const r = b.result;
+  const text = !b.loaded
+    ? "Didn't load"
+    : r === null
+    ? "n/a"
+    : r > 0
+    ? `+${100 + i}`
+    : `\u2212${100 + i}`;
+  return `${b.year}<br><b>${text}</b>`;
+});
+
+describe("US-467: /free/soma-pnl year labels stay level and fit", () => {
+  test("not drawn yet (no width): the wide labels, every year", () => {
+    for (const w of [undefined, 0]) {
+      const ticks = somaPnlYearTicks(PNL_BARS, w);
+      expect(ticks.compact).toBe(false);
+      expect(ticks.ticktext).toEqual(WIDE_TEXT);
+    }
+  });
+
+  test("metric 2: a desktop plot keeps each year with its result under it", () => {
+    // Every year loaded: "+165", "−132" or "n/a" under each year.
+    const bars = PNL_BARS.map((b) =>
+      b.loaded ? b : { ...b, loaded: true, result: 7e9 }
+    );
+    const text = WIDE_TEXT.map((t, i) =>
+      bars[i] === PNL_BARS[i] ? t : `${bars[i].year}<br><b>+7</b>`
+    );
+    const layout = somaPnlYearsSpec(bars, 1100).layout;
+    expect(layout.xaxis.tickvals).toEqual(bars.map((b) => String(b.year)));
+    expect(layout.xaxis.ticktext).toEqual(text);
+    expect(somaPnlYearTicks(bars, 1100).compact).toBe(false);
+  });
+
+  test("a year that didn't load and doesn't fit under its year: the list", () => {
+    // "Didn't load" needs about 82 px; 1100 px gives each year 73.
+    expect(somaPnlYearTicks(PNL_BARS, 1100).compact).toBe(true);
+    expect(somaPnlYearTicks(PNL_BARS, 1400).ticktext).toEqual(WIDE_TEXT);
+  });
+
+  test("a phone plot: short years, every second one, results off the axis", () => {
+    // About the plot area at 375 px.
+    const ticks = somaPnlYearTicks(PNL_BARS, 260);
+    expect(ticks.compact).toBe(true);
+    expect(ticks.tickvals).toEqual([
+      "2011",
+      "2013",
+      "2015",
+      "2017",
+      "2019",
+      "2021",
+      "2023",
+      "2025",
+    ]);
+    expect(ticks.ticktext).toEqual([
+      "\u201911",
+      "\u201913",
+      "\u201915",
+      "\u201917",
+      "\u201919",
+      "\u201921",
+      "\u201923",
+      "\u201925",
+    ]);
+  });
+
+  test("roomy enough for short years but not results: every short year", () => {
+    const ticks = somaPnlYearTicks(PNL_BARS, 15 * 30);
+    expect(ticks.compact).toBe(true);
+    expect(ticks.ticktext).toHaveLength(15);
+    expect(ticks.ticktext[0]).toBe("\u201911");
+  });
+
+  test("labels never overlap: the room between kept labels fits their text", () => {
+    for (let w = 120; w <= 1400; w += 10) {
+      const ticks = somaPnlYearTicks(PNL_BARS, w);
+      const years = PNL_BARS.map((b) => String(b.year));
+      const step =
+        ticks.tickvals.length > 1
+          ? years.indexOf(ticks.tickvals[1]) - years.indexOf(ticks.tickvals[0])
+          : PNL_BARS.length;
+      const chars = Math.max(
+        ...ticks.ticktext.flatMap((t) =>
+          t
+            .replace(/<\/?b>/g, "")
+            .split("<br>")
+            .map((line) => line.length)
+        )
+      );
+      // 12 px IBM Plex Mono: 7.2 px a character. The result dots take
+      // about 24 px of the plot's width (measured in a browser).
+      expect(((w - 24) / PNL_BARS.length) * step).toBeGreaterThan(chars * 7.2);
+    }
+  });
+
+  test("the market chart thins its 16 short years on a phone", () => {
+    const wide = somaPnlMarketSpec(PNL_GAINS, 1000).layout.xaxis;
+    expect(wide.ticktext).toEqual(
+      PNL_GAINS.map((p) => `\u2019${String(p.year).slice(2)}`)
+    );
+    expect(wide.tickvals).toEqual(PNL_GAINS.map((p) => String(p.year)));
+    const narrow = somaPnlMarketSpec(PNL_GAINS, 220).layout.xaxis;
+    expect(narrow.ticktext.length).toBeLessThan(16);
+    expect(narrow.ticktext[0]).toBe("\u201910");
+    expect(narrow.tickvals).toContain("2010");
+  });
+
+  test("both charts: never rotated, and as tall as their 320 px box", () => {
+    for (const w of [undefined, 220, 260, 1100]) {
+      for (const spec of [
+        somaPnlYearsSpec(PNL_BARS, w),
+        somaPnlMarketSpec(PNL_GAINS, w),
+      ]) {
+        expect(spec.layout.xaxis.tickangle).toBe(0);
+        expect(spec.layout.height).toBe(320);
+      }
+    }
+    const box = readFileSync(
+      path.resolve(__dirname, "../components/free/PlotlyChart.svelte"),
+      "utf8"
+    );
+    expect(box).toMatch(/\.plot \{[^}]*height: 320px/);
+  });
+
+  test("guardrail: bars, colours, dots and hover text don't depend on width", () => {
+    const narrow = somaPnlYearsSpec(PNL_BARS, 220).data;
+    const wide = somaPnlYearsSpec(PNL_BARS, 1100).data;
+    expect(narrow).toEqual(wide);
+    expect(wide.map((t) => (t.marker as { color: string }).color)).toEqual([
+      ...SOMA_PNL_PARTS.map((p) => p.color),
+      "#ffffff",
+    ]);
+    expect(wide.map((t) => t.hovertemplate)).toEqual([
+      ...SOMA_PNL_PARTS.map((p) => `${p.label}: %{y:,.1f}<extra></extra>`),
+      "Result for the year: %{y:,.1f}<extra></extra>",
+    ]);
+    const dots = wide[wide.length - 1];
+    expect(dots.mode).toBe("markers");
+    expect(dots.y).toEqual(
+      PNL_BARS.map((b) => (b.result === null ? null : b.result / 1e9))
+    );
+    expect(somaPnlMarketSpec(PNL_GAINS, 220).data).toEqual(
+      somaPnlMarketSpec(PNL_GAINS, 1000).data
     );
   });
 });
