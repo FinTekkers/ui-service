@@ -450,32 +450,47 @@ async function grpcHasLinkedTransactions(
   name: string
 ): Promise<boolean> {
   const mods = await ledgerModules();
-  const client = new mods.TransactionClient(
-    brokerUrl,
-    grpc.credentials.createInsecure()
+  // By each same-named portfolio's UUID, not by PORTFOLIO_NAME: a name
+  // filter makes the ledger resolve every transaction's portfolio, and one
+  // transaction linking a deleted portfolio fails the whole search
+  // (NOT_FOUND "unknown portfolio link", tenant test, 25 Dec 2026). Request
+  // shape mirrors wrapper `TransactionService.searchTransaction`.
+  const targets = (await grpcSearchPortfolios(brokerUrl, apiKey)).filter(
+    (p) => p.name === name
   );
-  // Same filter the transactions grid reads back through
-  // `Transaction.getPortfolio().getPortfolioName()`: the transaction's
-  // embedded portfolio name. Request shape mirrors wrapper
-  // `TransactionService.searchTransaction`, which the transactions page
-  // exercises on every load.
-  const filter = new mods.PositionFilter();
-  filter.addEqualsFilter(mods.FieldProto.PORTFOLIO_NAME, name);
-  const req = new mods.QueryTransactionRequestProto();
-  mods.stampOwn(req);
-  req.setAsOf(mods.ZonedDateTime.now().toProto());
-  req.setSearchTransactionInput(filter.toProto());
-  req.setLimit(TRANSACTION_CHECK_LIMIT);
-
   let count = 0;
-  await new Promise<void>((resolve, reject) => {
-    const stream = client.search(req, brokerMetadata(apiKey));
-    stream.on("data", (resp: any) => {
-      count += resp.getTransactionResponseList?.()?.length ?? 0;
+  for (const target of targets) {
+    if (!target.uuidHex) {
+      throw new Error(`portfolio "${name}" has no UUID`);
+    }
+    const uuid = mods.UUIDProto.deserializeBinary(
+      new Uint8Array(Buffer.from(target.uuidHex, "hex"))
+    );
+    const filter = new mods.PositionFilter();
+    filter.addFilter(
+      mods.FieldProto.PORTFOLIO_ID,
+      mods.PositionFilterOperator.fromName("EQUALS"),
+      new mods.UUID(Array.from(uuid.getRawUuid_asU8()))
+    );
+    const req = new mods.QueryTransactionRequestProto();
+    mods.stampOwn(req);
+    req.setAsOf(mods.ZonedDateTime.now().toProto());
+    req.setSearchTransactionInput(filter.toProto());
+    req.setLimit(TRANSACTION_CHECK_LIMIT);
+
+    const client = new mods.TransactionClient(
+      brokerUrl,
+      grpc.credentials.createInsecure()
+    );
+    await new Promise<void>((resolve, reject) => {
+      const stream = client.search(req, brokerMetadata(apiKey));
+      stream.on("data", (resp: any) => {
+        count += resp.getTransactionResponseList?.()?.length ?? 0;
+      });
+      stream.on("end", () => resolve());
+      stream.on("error", (err: any) => reject(grpcError(err)));
     });
-    stream.on("end", () => resolve());
-    stream.on("error", (err: any) => reject(grpcError(err)));
-  });
+  }
   return count > 0;
 }
 

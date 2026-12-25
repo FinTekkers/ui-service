@@ -27,6 +27,8 @@ import type { SecurityProto } from "@fintekkers/ledger-models/node/fintekkers/mo
 import type { PortfolioProto } from "@fintekkers/ledger-models/node/fintekkers/models/portfolio/portfolio_pb.js";
 import type { TransactionProto } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb.js";
 import { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter.js";
+import { PositionFilterOperator } from "@fintekkers/ledger-models/node/wrappers/models/position/position_filter_operator.js";
+import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid.js";
 import { ZonedDateTime } from "@fintekkers/ledger-models/node/wrappers/models/utils/datetime.js";
 import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-types.js";
 import {
@@ -39,6 +41,7 @@ import {
 } from "./lib/seed-broker";
 import {
   main,
+  uuid5,
   uuidProtoOf,
   type SeedConfig,
   type SeedDeps,
@@ -151,8 +154,22 @@ function brokerDeps({ brokerUrl, apiKey }: SeedConfig): SeedDeps {
       return deleted(portfolios, request);
     },
     transactions: (portfolioName) => {
+      // By the seeded portfolio's UUID, not its name: a name filter makes
+      // the ledger resolve every transaction's portfolio, and one
+      // transaction linking a deleted portfolio fails the whole search
+      // (NOT_FOUND "unknown portfolio link", tenant test, 25 Dec 2026).
+      const hex = uuid5(portfolioName);
       const filter = new PositionFilter();
-      filter.addEqualsFilter(FieldProto.PORTFOLIO_NAME, portfolioName);
+      filter.addFilter(
+        FieldProto.PORTFOLIO_ID,
+        PositionFilterOperator.fromName("EQUALS"),
+        new UUID(
+          UUID.fromString(
+            `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-` +
+              `${hex.slice(16, 20)}-${hex.slice(20)}`
+          )
+        )
+      );
       const request = new QueryTransactionRequestProto();
       stampOwn(request);
       request.setAsOf(ZonedDateTime.now().toProto());
