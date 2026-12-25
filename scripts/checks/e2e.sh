@@ -112,6 +112,11 @@ REGRESSION_SPECS=(
   # server, never 8085.
   tests/e2e/securities-option-valuation.spec.ts
   tests/e2e/positions-option-measures.spec.ts
+  # US-474: /data/options/expired lists the positions marked "expired,
+  # awaiting exercise"; only Book sends, once per click; a refusal stays on
+  # its row; a booked row drops out. Its own mock broker and server, never
+  # 8085.
+  tests/e2e/options-expired.spec.ts
   # US-419: a Treasury note's page shows its cashflow schedule from the host
   # broker (valuation at its latest stored price); skips with no stored price.
   tests/e2e/securities-cashflows.spec.ts

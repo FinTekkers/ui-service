@@ -35,6 +35,7 @@ export interface dashboardMenuType {
   portfolio: dashboardMenuItemType;
   transaction: dashboardMenuItemType;
   position: dashboardMenuItemType;
+  expiredOptions: dashboardMenuItemType;
   security: dashboardMenuItemType;
   calculators: dashboardMenuItemType;
   prices: dashboardMenuItemType;
