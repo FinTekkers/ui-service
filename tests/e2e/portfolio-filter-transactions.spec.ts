@@ -23,6 +23,10 @@
  * the table rather than SOMA-specifically.
  */
 import { expect, type Page } from "@playwright/test";
+import {
+  portfolioIdFromRow,
+  portfolioNameLink,
+} from "./fixtures/portfolio-row";
 // US-211: the ledger has no seed portfolios; this `test` owns one probe
 // portfolio for the run and deletes it again afterwards.
 import { test } from "./fixtures/probe";
@@ -38,15 +42,11 @@ async function resolveFirstPortfolio(
   await expect(firstRow, "at least one portfolio in seed").toBeVisible({
     timeout: 10_000,
   });
-  const link = firstRow
-    .getByRole("link")
-    .filter({ hasNotText: /^(Txns|Elections|Delete)$/ })
-    .first();
-  const href = await link.getAttribute("href");
-  expect(href).toMatch(/portfolioId=[0-9a-f-]{36}/);
+  // US-475: the name link opens /data/portfolios/<id>.
+  const link = portfolioNameLink(firstRow);
+  const id = await portfolioIdFromRow(firstRow);
   const name = (await link.textContent())?.trim() ?? "";
   expect(name.length, "portfolio has a non-empty name").toBeGreaterThan(0);
-  const id = new URL(href!, page.url()).searchParams.get("portfolioId")!;
   return { id, name };
 }
 

@@ -26,6 +26,7 @@
  * spec asserts URL shape, not row contents.
  */
 import { test, expect, type Page } from "@playwright/test";
+import { portfolioIdFromRow } from "./fixtures/portfolio-row";
 
 const PROBE_CUSIP = "ZZZZZZZZZ";
 const PROBE_TICKER = "ZZTOP";
@@ -45,13 +46,8 @@ async function resolvePortfolioId(page: Page): Promise<string> {
   await expect(firstRow, "at least one portfolio in seed").toBeVisible({
     timeout: 10_000,
   });
-  const link = firstRow
-    .getByRole("link")
-    .filter({ hasNotText: /^(Txns|Elections|Delete)$/ })
-    .first();
-  const href = await link.getAttribute("href");
-  expect(href).toMatch(/portfolioId=[0-9a-f-]{36}/);
-  return new URL(href!, page.url()).searchParams.get("portfolioId")!;
+  // US-475: the name link opens /data/portfolios/<id>.
+  return portfolioIdFromRow(firstRow);
 }
 
 test.describe("/data/positions IdentifierFilter (#227)", () => {

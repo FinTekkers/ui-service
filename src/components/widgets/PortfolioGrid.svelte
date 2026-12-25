@@ -6,6 +6,11 @@
     type SortDirection,
   } from "$lib/sortUtils";
   import { createEventDispatcher } from "svelte";
+  import {
+    portfolioDetailHref,
+    portfolioPositionsHref,
+    portfolioTransactionsHref,
+  } from "$lib/links";
 
   type PortfolioData = {
     portfolioName: string;
@@ -17,42 +22,6 @@
   export let rows: Array<PortfolioData>;
 
   const dispatch = createEventDispatcher();
-
-  function getPositionsUrl(portfolioId: string): string {
-    // Only request measures the ledger-service position-search currently
-    // implements. ACCRUED_INTEREST, DIRTY_PRICE, CLEAN_PRICE, CONVEXITY,
-    // MODIFIED_DURATION, and UNADJUSTED_COST_BASIS return UNIMPLEMENTED
-    // today (they live in the valuation pipeline, not the position search)
-    // and a single unsupported measure 500s the whole positions page.
-    // Backend gap tracked in second-brain#219; restore the bond analytics
-    // columns here once that issue is closed.
-    //
-    // View defaults:
-    //   - positionType=TRANSACTION rolls up positions at the transaction
-    //     level (current state), not per tax lot — what a portfolio
-    //     manager wants on first load.
-    //   - businessDate=today (US-291) sends TRADE_DATE <= today, which
-    //     excludes future-dated trades while including today's. A PM
-    //     checking their book at end-of-day expects trades booked today
-    //     to appear.
-    //   - hideZeros suppresses positions whose every measure is zero.
-    //   - portfolioId scopes the search to the clicked portfolio (SOMA in
-    //     the seeded dataset). The /data/positions page-server already
-    //     wires this through to FetchPosition's PORTFOLIO_ID filter — no
-    //     extension required.
-    const today = new Date().toISOString().slice(0, 10);
-    const params = new URLSearchParams({
-      portfolioId,
-      fields: "SECURITY_DESCRIPTION,PORTFOLIO_NAME",
-      measures:
-        "DIRECTED_QUANTITY,MARKET_VALUE,PROFIT_LOSS,CURRENT_YIELD,YIELD_TO_MATURITY",
-      positionView: "DEFAULT_VIEW",
-      positionType: "TRANSACTION",
-      businessDate: today,
-      hideZeros: "true",
-    });
-    return `/data/positions?${params.toString()}`;
-  }
 
   let sortField: keyof PortfolioData | null = null;
   let sortDirection: SortDirection = "asc";
@@ -96,18 +65,9 @@
     return getSortIndicator(sortField, fieldKey, sortDirection);
   }
 
-  function getTransactionsUrl(portfolioId: string): string {
-    // Land on the transactions page scoped to this portfolio. The
-    // /data/transactions page-server reads portfolioId and routes to
-    // FetchTransactionByPortfolio (PORTFOLIO_ID PositionFilter), mirroring
-    // the positions-side wiring fixed under second-brain#220 / PR #123.
-    return `/data/transactions?portfolioId=${encodeURIComponent(portfolioId)}`;
-  }
-
   function getElectionsUrl(portfolioId: string): string {
-    // US-242: the same ?portfolioId= the transaction history reads also
-    // opens the amortisation elections panel beside this list.
-    return `/data/portfolios?portfolioId=${encodeURIComponent(portfolioId)}`;
+    // US-475: the elections panel lives on the portfolio's own page.
+    return `${portfolioDetailHref(portfolioId)}#elections`;
   }
 
   function handleDeleteClick(row: PortfolioData) {
@@ -145,7 +105,7 @@
           <tr class="table-row border-b border-slate-400 clickable-row">
             <td class="table-cell px-4 py-2 action-col">
               <a
-                href={getTransactionsUrl(row.portfolioId)}
+                href={portfolioTransactionsHref(row.portfolioId)}
                 class="txn-btn"
                 title="View transactions for {row.portfolioName}">Txns</a
               >
@@ -163,8 +123,19 @@
               >
             </td>
             {#each columns as column}
-              <td class="table-cell px-4 py-2">
-                <a href={getPositionsUrl(row.portfolioId)} class="row-link">
+              <td
+                class="table-cell px-4 py-2"
+                class:id-col={column.key === "portfolioId"}
+                class:as-of-col={column.key === "portfolioAsOf"}
+              >
+                <!-- US-475: the name opens the portfolio's page; ID and As Of
+                     keep their positions link. -->
+                <a
+                  href={column.key === "portfolioName"
+                    ? portfolioDetailHref(row.portfolioId)
+                    : portfolioPositionsHref(row.portfolioId)}
+                  class="row-link"
+                >
                   {column.format
                     ? column.format(row[column.key] ?? "")
                     : row[column.key]}
@@ -259,6 +230,54 @@
 
     &:hover {
       background-color: #155a6e;
+    }
+  }
+
+  // US-475: on phones, one block per portfolio (name, then its actions), so
+  // the list never scrolls sideways. ID and As Of are on the portfolio's
+  // page.
+  @media screen and (max-width: 640px) {
+    .portfolio_container {
+      padding: 14px 12px;
+    }
+    .portfolio_container h2 {
+      font-size: 1.5rem;
+    }
+    thead {
+      display: none;
+    }
+    table,
+    tbody,
+    td {
+      display: block;
+      width: auto;
+    }
+    tr {
+      display: flex;
+      flex-direction: column;
+      padding: 8px 0;
+      border-bottom: 1px solid #ddd;
+    }
+    td {
+      min-width: 0;
+      white-space: normal;
+      border: none;
+      padding: 4px 0;
+    }
+    // The name first, then its actions.
+    td.action-col {
+      position: static;
+      min-width: 0 !important;
+      width: auto;
+      order: 2;
+    }
+    td.id-col,
+    td.as-of-col {
+      display: none;
+    }
+    .row-link {
+      overflow-wrap: anywhere;
+      font-weight: 600;
     }
   }
 

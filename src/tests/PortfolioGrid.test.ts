@@ -69,11 +69,27 @@ describe("PortfolioGrid", () => {
       });
       const expectedUrl = `/data/positions?${expectedParams.toString()}`;
 
-      // Find links for this row (3 links per row: one per column)
+      // US-475: the ID and As Of cells link to the positions page; the
+      // name opens the portfolio's own page.
       const rowLinks = links.filter(
         (link) => link.getAttribute("href") === expectedUrl
       );
-      expect(rowLinks.length).toBe(3); // one link per column cell
+      expect(rowLinks.length).toBe(2);
+    }
+  });
+
+  test("the name opens /data/portfolios/<id> and Elections its #elections section (US-475)", () => {
+    for (const row of mockRows) {
+      const name = screen.getByRole("link", { name: row.portfolioName });
+      expect(name.getAttribute("href")).toBe(
+        `/data/portfolios/${row.portfolioId}`
+      );
+      const elections = screen
+        .getAllByRole("link", { name: "Elections" })
+        .find((l) => l.getAttribute("title")?.endsWith(row.portfolioName));
+      expect(elections?.getAttribute("href")).toBe(
+        `/data/portfolios/${row.portfolioId}#elections`
+      );
     }
   });
 

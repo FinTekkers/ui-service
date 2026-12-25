@@ -3,6 +3,7 @@
  */
 import { expect, type Page } from "@playwright/test";
 import { ledgerHasTransactions } from "./data-preconditions";
+import { portfolioIdFromRow } from "./portfolio-row";
 
 const MONTHS = [
   "Jan",
@@ -76,16 +77,8 @@ export async function valuationTestPortfolioId(page: Page): Promise<string> {
     row.first(),
     `the ${VALUATION_TEST} portfolio is missing from the host ledger: seed it with the ValuationTest golden test's data`
   ).toBeVisible({ timeout: 15_000 });
-  const link = row
-    .first()
-    .getByRole("link")
-    .filter({ hasNotText: /^(Txns|Elections|Delete)$/ })
-    .first();
-  const href = await link.getAttribute("href");
-  expect(href).toMatch(/portfolioId=[0-9a-f-]{36}/);
-  return new URL(href as string, page.url()).searchParams.get(
-    "portfolioId"
-  ) as string;
+  // US-475: the name link opens /data/portfolios/<id>.
+  return portfolioIdFromRow(row);
 }
 
 /** The Business date control's parts, found by role and label. */
