@@ -4,12 +4,21 @@
 
   export let transactions: TransactionData[] = [];
   export let portfolioId: string | null = null;
+  // US-475: the portfolio page's "Recent transactions". `unavailable`: the
+  // search failed, and the grid says so instead of showing an empty list.
+  export let title = "Transaction History";
+  export let unavailable = false;
 </script>
 
-<div class="txn-container mx-auto shadow px-10 py-7 my-4">
-  <h2 class="text-3xl font-extrabold my-3">Transaction History</h2>
+<section
+  class="txn-container mx-auto shadow px-10 py-7 my-4"
+  aria-labelledby="txn-history-title"
+>
+  <h2 id="txn-history-title" class="text-3xl font-extrabold my-3">{title}</h2>
 
-  {#if !portfolioId}
+  {#if unavailable}
+    <p class="unavailable" role="alert">{title} could not be loaded.</p>
+  {:else if !portfolioId}
     <p class="empty-state">
       Select a portfolio to view its transaction history.
     </p>
@@ -30,28 +39,33 @@
         <tbody>
           {#each transactions as txn}
             <tr class="table-row border-b border-slate-400">
-              <td class="table-cell px-4 py-2"
+              <td class="table-cell px-4 py-2" data-label="Date"
                 >{txn.transactionTradeDate || "—"}</td
               >
-              <td class="table-cell px-4 py-2">{txn.transactionId || "—"}</td>
-              <td class="table-cell px-4 py-2"
+              <td class="table-cell px-4 py-2" data-label="Security"
+                >{txn.transactionId || "—"}</td
+              >
+              <td class="table-cell px-4 py-2" data-label="Quantity"
                 >{txn.transactionQuantity
                   ? formatAmount(txn.transactionQuantity)
                   : "—"}</td
               >
-              <td class="table-cell px-4 py-2"
+              <td class="table-cell px-4 py-2" data-label="Price"
                 >{txn.transactionPrice
                   ? Number(txn.transactionPrice).toFixed(4)
                   : "—"}</td
               >
-              <td class="table-cell px-4 py-2">{txn.transactionSide || "—"}</td>
+              <td class="table-cell px-4 py-2" data-label="Type"
+                >{txn.transactionSide || "—"}</td
+              >
             </tr>
           {/each}
         </tbody>
       </table>
     </div>
   {/if}
-</div>
+  <slot />
+</section>
 
 <style lang="scss">
   @import "../../styles/grid-table";
@@ -78,6 +92,50 @@
     color: rgba(255, 255, 255, 0.6);
     font-style: italic;
     padding: 1rem 0;
+  }
+
+  .unavailable {
+    color: #c43d5a;
+    font-weight: 600;
+    padding: 1rem 0;
+  }
+
+  // US-475: one block per transaction on phones, so the page never scrolls
+  // sideways.
+  @media screen and (max-width: 640px) {
+    .txn-container {
+      padding: 14px;
+    }
+    .txn-container h2 {
+      font-size: 1.5rem;
+    }
+    table {
+      width: 100%;
+    }
+    thead {
+      display: none;
+    }
+    tr,
+    td {
+      display: block;
+    }
+    th,
+    td {
+      min-width: 0;
+    }
+    tr {
+      padding: 8px 0;
+    }
+    td.table-cell {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 0;
+    }
+    td.table-cell::before {
+      content: attr(data-label);
+      opacity: 0.6;
+    }
   }
 
   .table-row {

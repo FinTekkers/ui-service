@@ -180,7 +180,9 @@ export function buildIncomePositions(
   });
 }
 
-/** The PENDING TransactionProtos, portfolios as links (as the ledger sends). */
+/** The PENDING TransactionProtos, portfolios and the cash security as links
+ * (as the ledger sends: a dividend deposit is stored on the cash security,
+ * tenant `test`, 25 Dec 2026). */
 export function buildPendingTransactions(
   lm: Us453LedgerModels,
   rows = US453_PENDING
@@ -196,6 +198,11 @@ export function buildPendingTransactions(
       .setPortfolio(
         new lm.PortfolioProto()
           .setUuid(uuidProto(lm, US453_PORTFOLIOS[t.portfolio].id))
+          .setIsLink(true)
+      )
+      .setSecurity(
+        new lm.SecurityProto()
+          .setUuid(uuidProto(lm, US453_SECURITIES.usd.uuid))
           .setIsLink(true)
       )
       .setTransactionType(enumValue(lm.TransactionTypeProto, t.type))
@@ -217,16 +224,6 @@ export function buildPendingTransactions(
     }
     return proto;
   });
-}
-
-/** Portfolio/Search's PortfolioProtos for the page's list. */
-export function buildPortfolios(lm: Us453LedgerModels): any[] {
-  return Object.values(US453_PORTFOLIOS).map((p) =>
-    new lm.PortfolioProto()
-      .setUuid(uuidProto(lm, p.id))
-      .setPortfolioName(p.name)
-      .setAsOf(lm.ZonedDateTime.from(new Date(US453_AS_OF)).toProto())
-  );
 }
 
 /** JEPI's dividends for the security page: the 1 Dec 2026 golden split,

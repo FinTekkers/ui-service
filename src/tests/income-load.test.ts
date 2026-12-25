@@ -48,6 +48,7 @@ import {
   GOLDEN_CREDIT,
   US453_PENDING,
   US453_PORTFOLIOS,
+  US453_SECURITIES,
   buildIncomePositions,
   buildPendingTransactions,
   type IncomeSearch,
@@ -143,6 +144,7 @@ describe("loadIncome: the golden fixture (metrics 1 and 2)", () => {
         portfolioId: OWED.id,
         portfolioName: OWED.name,
         security: "JEPI",
+        securityId: US453_SECURITIES.jepi.uuid,
         income: GOLDEN_CREDIT,
         owed: GOLDEN_CREDIT,
         settled: "0",
@@ -151,6 +153,7 @@ describe("loadIncome: the golden fixture (metrics 1 and 2)", () => {
         portfolioId: SETTLED.id,
         portfolioName: SETTLED.name,
         security: "JEPI",
+        securityId: US453_SECURITIES.jepi.uuid,
         income: GOLDEN_CREDIT,
         owed: "0",
         settled: GOLDEN_CREDIT,
@@ -190,7 +193,12 @@ describe("loadIncome: the golden fixture (metrics 1 and 2)", () => {
       status: "ok",
       data: {
         payments: [
-          { portfolioId: OWED.id, amount: "409.06", payDate: "2026-12-03" },
+          {
+            portfolioId: OWED.id,
+            securityId: US453_SECURITIES.usd.uuid,
+            amount: "409.06",
+            payDate: "2026-12-03",
+          },
         ],
         truncated: false,
       },
@@ -210,7 +218,14 @@ describe("loadIncome: the golden fixture (metrics 1 and 2)", () => {
     expect(data.owedPayments).toEqual({
       status: "ok",
       data: {
-        payments: [{ portfolioId: OWED.id, amount: "409.06", payDate: null }],
+        payments: [
+          {
+            portfolioId: OWED.id,
+            securityId: US453_SECURITIES.usd.uuid,
+            amount: "409.06",
+            payDate: null,
+          },
+        ],
         truncated: false,
       },
     });

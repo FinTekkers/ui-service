@@ -4,23 +4,21 @@ import * as dt from "@fintekkers/ledger-models/node/wrappers/models/utils/dateti
 import { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter";
 import type Portfolio from "@fintekkers/ledger-models/node/wrappers/models/portfolio/portfolio";
 import { deleteEntity } from "$lib/entity-delete";
-import { FetchTransactionByPortfolio } from "$lib/transactions";
 import { primePortfolioUniverseCache } from "$lib/portfolios";
-import { loadIncome } from "$lib/server/income";
-import { fail } from "@sveltejs/kit";
-import {
-  fetchElections,
-  saveElections,
-  type PortfolioElections,
-} from "$lib/portfolioElections";
-import {
-  ELECTION_KEYS,
-  isValidElection,
-  type ElectionValues,
-} from "$lib/electionValues";
+import { portfolioDetailHref } from "$lib/links";
+import { match as isUuid } from "../../../../params/uuid";
+import { redirect } from "@sveltejs/kit";
 
 /** @type {import('../../../../../.svelte-kit/types/src/routes').PageServerLoad} */
 export async function load({ locals, url }) {
+  // US-475: a portfolio has its own page now. An old ?portfolioId= link
+  // (transactions, elections) goes there; a malformed id is ignored and the
+  // list renders.
+  const oldPortfolioId = url.searchParams.get("portfolioId");
+  if (oldPortfolioId && isUuid(oldPortfolioId)) {
+    throw redirect(308, portfolioDetailHref(oldPortfolioId));
+  }
+
   const now = dt.ZonedDateTime.now();
   const portfolioService = new PortfolioService(locals.user?.apiKey);
 
@@ -31,13 +29,6 @@ export async function load({ locals, url }) {
   // hardcoded. Page is the portfolios index; it should list every
   // portfolio the API returns.
   const filter: PositionFilter = new PositionFilter();
-
-  // US-453: dividend income and owed cash, read alongside the list. A
-  // failure only marks the card unavailable; the list still renders.
-  const incomePromise = loadIncome(locals.user?.apiKey).catch((err: any) => {
-    console.error("Income load error:", err?.message ?? err);
-    return { status: "unavailable" as const };
-  });
 
   const portfolioData = await portfolioService
     .searchPortfolio(now.toProto(), filter)
@@ -123,105 +114,13 @@ export async function load({ locals, url }) {
     // Priming is best-effort; the page result below is authoritative.
   }
 
-  // `url`, not `request.url`: SvelteKit tracks `url.searchParams`, so the
-  // grid's Elections link (same route, new ?portfolioId=) re-runs this load.
-  const selectedPortfolioId = url.searchParams.get("portfolioId");
-
-  let transactions: import("$lib/transactions").TransactionData[] = [];
-  if (selectedPortfolioId) {
-    try {
-      transactions = await FetchTransactionByPortfolio(
-        selectedPortfolioId,
-        locals.user?.apiKey
-      );
-    } catch (err: any) {
-      console.error("Transaction fetch error:", err?.message ?? err);
-    }
-  }
-
-  // US-242: the same ?portfolioId= also opens the elections panel. A failed
-  // elections read leaves the transactions above untouched.
-  let elections: PortfolioElections | null = null;
-  let electionsError: string | null = null;
-  if (selectedPortfolioId) {
-    try {
-      elections = await fetchElections(
-        selectedPortfolioId,
-        locals.user?.apiKey
-      );
-      if (!elections) electionsError = "Portfolio not found.";
-    } catch (err: any) {
-      console.error("Elections fetch error:", err?.message ?? err);
-      electionsError = `Could not load elections: ${
-        err?.details || err?.message || err
-      }`;
-    }
-  }
-
   return {
     portfolioData,
-    income: await incomePromise,
-    transactions,
-    selectedPortfolioId,
-    elections,
-    electionsError,
     user: locals.user,
   };
 }
 
 export const actions = {
-  // US-242: posts only after the user confirms. The form carries the as_of
-  // the panel loaded and only the changed elections.
-  saveElections: async ({ request, locals }) => {
-    if (!locals.user) {
-      return fail(401, { elections: { ok: false, error: "Sign in to save." } });
-    }
-    const formData = await request.formData();
-    const portfolioId = String(formData.get("portfolioId") ?? "").trim();
-    const baseAsOf = String(formData.get("baseAsOf") ?? "");
-    const wanted: Partial<ElectionValues> = {};
-    for (const key of ELECTION_KEYS) {
-      const raw = formData.get(key);
-      if (raw === null) continue;
-      const value = Number(raw);
-      if (
-        raw === "" ||
-        !Number.isInteger(value) ||
-        !isValidElection(key, value)
-      ) {
-        return fail(400, {
-          elections: { ok: false, error: `Unknown value for ${key}: ${raw}` },
-        });
-      }
-      wanted[key] = value;
-    }
-    if (!portfolioId) {
-      return fail(400, {
-        elections: { ok: false, error: "Missing portfolio." },
-      });
-    }
-    if (Object.keys(wanted).length === 0) {
-      return fail(400, {
-        elections: { ok: false, error: "No changes to save." },
-      });
-    }
-
-    const result = await saveElections(
-      portfolioId,
-      wanted,
-      baseAsOf,
-      locals.user.apiKey
-    );
-    if (result.ok) {
-      return {
-        elections: { ok: true, asOf: result.asOf, changes: result.changes },
-      };
-    }
-    const status = { invalid: 400, not_found: 404, stale: 409, broker: 502 }[
-      result.reason
-    ];
-    return fail(status, { elections: { ok: false, error: result.error } });
-  },
   dryRun: async ({ request, locals }) => {
     const formData = await request.formData();
     const uuidHex = formData.get("uuidHex") as string;

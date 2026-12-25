@@ -1,6 +1,8 @@
 /**
- * US-242: view and edit a portfolio's amortisation elections next to the
- * portfolio list.
+ * US-242: view and edit a portfolio's amortisation elections. US-475: the
+ * panel lives on the portfolio's own page; the list's Elections link opens
+ * its #elections section, and a saved election is still shown after a
+ * reload there (metric 3).
  *
  * On a fresh probe portfolio (all elections UNSPECIFIED):
  * - metric 1: each election shows "Default (…)";
@@ -33,7 +35,7 @@ async function expectCurrent(page: Page, key: string, label: string) {
   await expect(page.getByTestId(`election-current-${key}`)).toHaveText(label);
 }
 
-test.describe("/data/portfolios amortisation elections (US-242)", () => {
+test.describe("portfolio page amortisation elections (US-242, US-475)", () => {
   test("defaults, confirm/cancel and a saved change read back", async ({
     page,
     probePortfolio,
@@ -53,9 +55,11 @@ test.describe("/data/portfolios amortisation elections (US-242)", () => {
     });
     await expect(probeRow).toHaveCount(1, { timeout: 15_000 });
     await probeRow.getByRole("link", { name: "Elections" }).click();
-    await expect(page).toHaveURL(/[?&]portfolioId=/);
+    await expect(page).toHaveURL(
+      /\/data\/portfolios\/[0-9a-f-]{36}#elections$/
+    );
     await expect(
-      page.getByRole("heading", { name: "Amortisation elections" })
+      page.getByRole("heading", { name: "Amortization elections" })
     ).toBeVisible({ timeout: 15_000 });
     const electionsUrl = page.url();
 
@@ -120,7 +124,7 @@ test.describe("/data/portfolios amortisation elections (US-242)", () => {
     expect((await saved).status()).toBeLessThan(400);
     await expect(
       page
-        .getByRole("region", { name: "Amortisation elections" })
+        .getByRole("region", { name: "Amortization elections" })
         .getByRole("status")
     ).toHaveText("Elections saved.");
     expect(posts, "exactly one POST on Confirm").toBe(1);

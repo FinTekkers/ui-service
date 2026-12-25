@@ -59,7 +59,7 @@
 </script>
 
 <section class="elections-panel shadow" aria-labelledby="elections-title">
-  <h2 id="elections-title" class="panel-title">Amortisation elections</h2>
+  <h2 id="elections-title" class="panel-title">Amortization elections</h2>
   {#if portfolioName}
     <p class="portfolio-name">{portfolioName}</p>
   {/if}
@@ -180,9 +180,8 @@
 <style lang="scss">
   @import "../../styles/variables";
 
+  // US-475: a section of the portfolio page, full width.
   .elections-panel {
-    flex: 0 1 26rem;
-    min-width: 18rem;
     padding: 1.75rem 1.5rem;
     color: $white;
   }
@@ -218,6 +217,7 @@
 
   .election-head {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: 0.5rem;
     font-weight: 700;
@@ -344,5 +344,11 @@
   .modal-date {
     font-size: 0.85rem;
     color: $ltgrey;
+  }
+
+  @media screen and (max-width: 640px) {
+    .elections-panel {
+      padding: 14px;
+    }
   }
 </style>

@@ -13,6 +13,10 @@
  * Assumes the SOMA seed is loaded.
  */
 import { expect, type Page } from "@playwright/test";
+import {
+  portfolioIdFromRow,
+  portfolioNameLink,
+} from "./fixtures/portfolio-row";
 // US-211: the ledger has no seed portfolios; this `test` owns one probe
 // portfolio for the run and deletes it again afterwards.
 import { test } from "./fixtures/probe";
@@ -42,15 +46,11 @@ async function resolveFirstPortfolio(
   });
   // The Portfolio-column link carries the portfolioId and the row
   // text contains the portfolio name. Pull both off the row.
-  const link = firstRow
-    .getByRole("link")
-    .filter({ hasNotText: /^(Txns|Elections|Delete)$/ })
-    .first();
-  const href = await link.getAttribute("href");
-  expect(href).toMatch(/portfolioId=[0-9a-f-]{36}/);
+  // US-475: the name link opens /data/portfolios/<id>.
+  const link = portfolioNameLink(firstRow);
+  const id = await portfolioIdFromRow(firstRow);
   const name = (await link.textContent())?.trim() ?? "";
   expect(name.length, "portfolio has a non-empty name").toBeGreaterThan(0);
-  const id = new URL(href!, page.url()).searchParams.get("portfolioId")!;
   return { id, name };
 }
 

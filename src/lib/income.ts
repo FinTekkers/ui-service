@@ -9,6 +9,8 @@
  * holding is an empty result and reads "0".
  */
 import type { Section } from "$lib/securityExtras";
+import { formatAmount } from "$lib/formatUtils";
+import { formatBusinessDate } from "$lib/filters/businessDate";
 
 /** One portfolio's holding of one equity or ETF. */
 export type IncomeRow = {
@@ -16,6 +18,8 @@ export type IncomeRow = {
   portfolioName: string | null;
   /** The security's exchange ticker, else its first identifier. */
   security: string;
+  /** US-475: the security's UUID, to label its owed payments. */
+  securityId: string | null;
   /** DIVIDEND_INCOME, no status filter: owed and paid credits both. */
   income: string | null;
   /** DIVIDEND_INCOME of its PENDING credits. */
@@ -27,6 +31,8 @@ export type IncomeRow = {
 /** One PENDING dividend deposit, as stored. */
 export type OwedPayment = {
   portfolioId: string;
+  /** US-475: the deposit's security UUID; null when the ledger sent none. */
+  securityId: string | null;
   amount: string | null;
   /** The settlement date as YYYY-MM-DD; null when the ledger has none. */
   payDate: string | null;
@@ -40,3 +46,103 @@ export type PortfolioIncomeSummary = {
   settledUnavailable: boolean;
   owedPayments: Section<{ payments: OwedPayment[]; truncated: boolean }>;
 };
+
+/** US-475: one dividend on the portfolio page. */
+export type DividendLine = {
+  security: string;
+  /** The ledger's decimal string; null shows "—". */
+  amount: string | null;
+  status: "owed" | "paid";
+  /** YYYY-MM-DD: an owed payment's pay date, or a paid one's date. */
+  date: string | null;
+};
+
+const isZero = (value: string) => Number(value) === 0;
+
+/**
+ * One portfolio's dividends, owed first. Owed lines are its owed payments
+ * (each PENDING deposit, with its own amount and pay date); paid lines are
+ * each holding's settled DIVIDEND_INCOME that is known and not zero. A
+ * holding's owed figure never makes a line, so a payment is never listed
+ * twice.
+ *
+ * A payment is labelled with the holding whose security it carries. The
+ * ledger stores a dividend deposit on the cash security (tenant `test`,
+ * 25 Dec 2026), so when none matches it takes the portfolio's only holding
+ * with owed dividends; with no such single holding it is labelled "—".
+ */
+export function dividendLines(
+  summary: PortfolioIncomeSummary,
+  portfolioId: string
+): DividendLine[] {
+  const rows = summary.rows.filter((r) => r.portfolioId === portfolioId);
+  const owing = rows.filter((r) => r.owed !== null && !isZero(r.owed));
+  const labelOf = (p: OwedPayment) =>
+    rows.find((r) => p.securityId !== null && r.securityId === p.securityId)
+      ?.security ?? (owing.length === 1 ? owing[0].security : "—");
+  const owed: DividendLine[] =
+    summary.owedPayments.status === "ok"
+      ? summary.owedPayments.data.payments
+          .filter((p) => p.portfolioId === portfolioId)
+          .map((p) => ({
+            security: labelOf(p),
+            amount: p.amount,
+            status: "owed",
+            date: p.payDate,
+          }))
+      : [];
+  const paid: DividendLine[] = rows
+    .filter((r) => r.settled !== null && !isZero(r.settled))
+    .map((r) => ({
+      security: r.security,
+      amount: r.settled,
+      status: "paid",
+      date: null,
+    }));
+  return [...owed, ...paid];
+}
+
+/**
+ * Whether the portfolio page shows a Dividends card: a dividend line, a
+ * holding with dividend income, or a part that could not be loaded (which
+ * the card then says). With none it has no dividends and no card.
+ */
+export function hasDividends(
+  summary: PortfolioIncomeSummary,
+  portfolioId: string
+): boolean {
+  return (
+    dividendLines(summary, portfolioId).length > 0 ||
+    summary.rows.some(
+      (r) =>
+        r.portfolioId === portfolioId && r.income !== null && !isZero(r.income)
+    ) ||
+    summary.owedPayments.status !== "ok" ||
+    summary.settledUnavailable
+  );
+}
+
+/** A line's parts: "SPY", "$1,628.89" and " owed, due 29 Jan 2027". The
+ * amount is kept apart so the page never breaks it across lines. */
+export function dividendParts(line: DividendLine): {
+  security: string;
+  amount: string;
+  tail: string;
+} {
+  const amount = line.amount === null ? "—" : formatAmount(line.amount);
+  const date = line.date ? formatBusinessDate(line.date) : null;
+  let tail: string;
+  if (line.status === "owed") {
+    tail = date ? ` owed, due ${date}` : " owed, pay date not known yet";
+  } else {
+    tail = date ? ` paid ${date}` : " paid";
+  }
+  return { security: line.security, amount, tail };
+}
+
+/** "SPY: $1,628.89 owed, due 29 Jan 2027", "JEPI: $409.06 owed, pay date
+ * not known yet", "JEPI: $398.12 paid 3 Dec 2026" or "JEPI: $409.06 paid". */
+export function dividendSentence(line: DividendLine): string {
+  const { security, amount, tail } = dividendParts(line);
+  return `${security}: ${amount}${tail}`;
+}

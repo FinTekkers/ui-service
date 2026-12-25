@@ -1,27 +1,41 @@
 /**
- * US-453: an in-process gRPC broker for the portfolios-page income e2e, so
- * it never reaches the live broker (8085), the ledger (8082) or the
- * production tenant. It serves the JEPI golden fixture
- * (src/tests/fixtures/income-us453.ts):
+ * US-453: an in-process gRPC broker for the portfolio income e2e, so it
+ * never reaches the live broker (8085), the ledger (8082) or the production
+ * tenant. It serves the JEPI golden fixture
+ * (src/tests/fixtures/income-us453.ts) and, for US-475's portfolio page,
+ * a third portfolio with no dividends
+ * (src/tests/fixtures/portfolio-detail-us475.ts):
  *
- *   Portfolio/Search    the two golden portfolios
- *   Position/Search     DIVIDEND_INCOME rows: no status filter, PENDING or
- *                       SETTLED, by the request's SETTLEMENT_STATUS filter
- *   Transaction/Search  the PENDING dividend credit
+ *   Portfolio/Search    the three portfolios, or the one its PORTFOLIO_ID
+ *                       filter names (none for an unknown id)
+ *   Position/Search     a DIVIDEND_INCOME request: the income rows (no
+ *                       status filter, PENDING or SETTLED, by the request's
+ *                       SETTLEMENT_STATUS filter); any other request: the
+ *                       holdings of the portfolio its PORTFOLIO_ID names
+ *   Transaction/Search  with order_by set: the portfolio's trades, kept to
+ *                       the request's TRADE_DATE <= filter, ordered and cut
+ *                       to its limit, as the ledger does (LS-335); without:
+ *                       the PENDING dividend credit
  *
- * Every other RPC is UNIMPLEMENTED. `failIncome` makes every Position/Search
- * fail, for the card's unavailable state. ledger-models and grpc-js are
- * CommonJS, so they load through createRequire (this package is
+ * Every other RPC is UNIMPLEMENTED. `failIncome` fails only the
+ * DIVIDEND_INCOME searches and `failPositions` only the holdings search;
+ * both can also be switched with setFailures(). ledger-models and grpc-js
+ * are CommonJS, so they load through createRequire (this package is
  * "type": "module").
  */
 import { createRequire } from "module";
 import {
   buildIncomePositions,
   buildPendingTransactions,
-  buildPortfolios,
   type IncomeSearch,
   type Us453LedgerModels,
 } from "../../../src/tests/fixtures/income-us453";
+import {
+  buildHoldingPositions,
+  buildTrades,
+  buildUs475Portfolios,
+  us475Trades,
+} from "../../../src/tests/fixtures/portfolio-detail-us475";
 
 const require = createRequire(import.meta.url);
 const LM = "@fintekkers/ledger-models/node";
@@ -66,6 +80,13 @@ const {
 const {
   LocalDateProto,
 } = require(`${LM}/fintekkers/models/util/local_date_pb.js`);
+const { UUIDProto } = require(`${LM}/fintekkers/models/util/uuid_pb.js`);
+const {
+  PositionFilterOperator,
+} = require(`${LM}/fintekkers/models/position/position_util_pb.js`);
+const {
+  TransactionOrderByProto,
+} = require(`${LM}/fintekkers/requests/transaction/transaction_order_by_pb.js`);
 const {
   QueryPortfolioResponseProto,
 } = require(`${LM}/fintekkers/requests/portfolio/query_portfolio_response_pb.js`);
@@ -113,53 +134,146 @@ function searchOf(request: any): IncomeSearch {
   return filter ? filter.getStringValue() : "ALL";
 }
 
+/** A filter list's PORTFOLIO_ID EQUALS value, or null with none. */
+function portfolioIdOf(filters: any[]): string | null {
+  const filter = filters.find(
+    (f: any) => f.getField() === FieldProto.PORTFOLIO_ID
+  );
+  const packed = filter?.getFieldValuePacked();
+  if (!packed) return null;
+  const raw = UUIDProto.deserializeBinary(packed.getValue_asU8());
+  return UUID.fromU8Array(raw.getRawUuid_asU8()).toString();
+}
+
+/** A filter list's TRADE_DATE <= value as YYYY-MM-DD, or null with none. */
+function tradeDateMaxOf(filters: any[]): string | null {
+  const filter = filters.find(
+    (f: any) =>
+      f.getField() === FieldProto.TRADE_DATE &&
+      f.getOperator() === PositionFilterOperator.LESS_THAN_OR_EQUALS
+  );
+  const packed = filter?.getFieldValuePacked();
+  if (!packed) return null;
+  const d = LocalDateProto.deserializeBinary(packed.getValue_asU8());
+  const pad = (n: number, w: number) => String(n).padStart(w, "0");
+  return `${pad(d.getYear(), 4)}-${pad(d.getMonth(), 2)}-${pad(d.getDay(), 2)}`;
+}
+
+/** One recent-transactions Transaction/Search, as received. */
+export interface RecentSearch {
+  portfolioId: string | null;
+  tradeDateMax: string | null;
+  limit: number;
+  /** TransactionOrderByProto name. */
+  orderBy: string;
+}
+
+function enumName(e: Record<string, number>, value: number): string {
+  return Object.keys(e).find((k) => e[k] === value) ?? String(value);
+}
+
 export interface MockIncomeBroker {
   /** host:port for BROKER_HOST. */
   address: string;
-  /** Position/Search requests received, by search. */
+  /** DIVIDEND_INCOME Position/Search requests received, by search. */
   incomeSearches(): IncomeSearch[];
+  /** Recent-transactions Transaction/Search requests received. */
+  recentSearches(): RecentSearch[];
+  setFailures(f: { income?: boolean; positions?: boolean }): void;
   close(): Promise<void>;
 }
 
 export async function startMockIncomeBroker(
-  opts: { failIncome?: boolean } = {}
+  opts: { failIncome?: boolean; failPositions?: boolean } = {}
 ): Promise<MockIncomeBroker> {
   const searches: IncomeSearch[] = [];
+  const recent: RecentSearch[] = [];
+  const failures = {
+    income: opts.failIncome === true,
+    positions: opts.failPositions === true,
+  };
   const server = new grpc.Server();
   server.addService(PortfolioService, {
     search(call: any) {
+      const id = portfolioIdOf(
+        call.request.getSearchPortfolioInput()?.getFiltersList() ?? []
+      );
+      const portfolios = buildUs475Portfolios(LEDGER_MODELS).filter(
+        (p: any) =>
+          id === null ||
+          UUID.fromU8Array(p.getUuid().getRawUuid_asU8()).toString() === id
+      );
       call.write(
-        new QueryPortfolioResponseProto().setPortfolioResponseList(
-          buildPortfolios(LEDGER_MODELS)
-        )
+        new QueryPortfolioResponseProto().setPortfolioResponseList(portfolios)
       );
       call.end();
     },
   });
   server.addService(PositionService, {
     search(call: any) {
-      const search = searchOf(call.request);
-      searches.push(search);
-      if (opts.failIncome) {
+      const income = call.request
+        .getMeasuresList()
+        .includes(MeasureProto.DIVIDEND_INCOME);
+      if (income) searches.push(searchOf(call.request));
+      if (income ? failures.income : failures.positions) {
         call.emit("error", {
           code: grpc.status.UNAVAILABLE,
-          details: "US-453 mock broker: income unavailable",
+          details: `mock broker: ${
+            income ? "income" : "positions"
+          } unavailable`,
         });
         return;
       }
-      call.write(
-        new QueryPositionResponseProto().setPositionsList(
-          buildIncomePositions(search, LEDGER_MODELS)
-        )
-      );
+      const positions = income
+        ? buildIncomePositions(searchOf(call.request), LEDGER_MODELS)
+        : buildHoldingPositions(
+            portfolioIdOf(
+              call.request.getFilterFields()?.getFiltersList() ?? []
+            ) ?? "",
+            LEDGER_MODELS
+          );
+      call.write(new QueryPositionResponseProto().setPositionsList(positions));
       call.end();
     },
   });
   server.addService(TransactionService, {
     search(call: any) {
+      const request = call.request;
+      const orderBy = request.getOrderBy();
+      if (orderBy === TransactionOrderByProto.TRANSACTION_ORDER_BY_UNSET) {
+        call.write(
+          new QueryTransactionResponseProto().setTransactionResponseList(
+            buildPendingTransactions(LEDGER_MODELS)
+          )
+        );
+        call.end();
+        return;
+      }
+      const filters =
+        request.getSearchTransactionInput()?.getFiltersList() ?? [];
+      const search: RecentSearch = {
+        portfolioId: portfolioIdOf(filters),
+        tradeDateMax: tradeDateMaxOf(filters),
+        limit: request.getLimit(),
+        orderBy: enumName(TransactionOrderByProto, orderBy),
+      };
+      recent.push(search);
+      const today = new Date().toISOString().slice(0, 10);
+      const trades = us475Trades(today)
+        .filter(
+          (t) =>
+            t.portfolioId === search.portfolioId &&
+            (search.tradeDateMax === null || t.tradeDate <= search.tradeDateMax)
+        )
+        .sort((a, b) =>
+          orderBy === TransactionOrderByProto.TRADE_DATE_NEWEST_FIRST
+            ? b.tradeDate.localeCompare(a.tradeDate)
+            : a.tradeDate.localeCompare(b.tradeDate)
+        )
+        .slice(0, search.limit > 0 ? search.limit : undefined);
       call.write(
         new QueryTransactionResponseProto().setTransactionResponseList(
-          buildPendingTransactions(LEDGER_MODELS)
+          buildTrades(trades, LEDGER_MODELS)
         )
       );
       call.end();
@@ -176,6 +290,11 @@ export async function startMockIncomeBroker(
   return {
     address: `127.0.0.1:${port}`,
     incomeSearches: () => [...searches],
+    recentSearches: () => [...recent],
+    setFailures: (f) => {
+      if (f.income !== undefined) failures.income = f.income;
+      if (f.positions !== undefined) failures.positions = f.positions;
+    },
     close: () =>
       new Promise<void>((resolve) => server.tryShutdown(() => resolve())),
   };

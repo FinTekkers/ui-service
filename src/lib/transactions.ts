@@ -69,6 +69,109 @@ interface TransactionData {
   transactionPrice: string;
 }
 
+/**
+ * The grid rows for `results`, in the order given. US-475: exported so the
+ * portfolio page's recent transactions map the same way.
+ */
+function toTransactionData(results: Transaction[]): TransactionData[] {
+  // Map per-element and skip the row on any wrapper-side throw. The
+  // ledger-models Security wrapper throws e.g. "Issue date is required"
+  // for instruments that legitimately have no issue date (CASH legs in
+  // bond purchases). Without this guard, a single malformed row tanks the
+  // entire transaction list. Mirrors the per-row try/catch in
+  // positions.ts:elementsToReturn.
+  const safe = <T>(fn: () => T, fallback: T): T => {
+    try {
+      return fn();
+    } catch {
+      return fallback;
+    }
+  };
+  const transactionData: TransactionData[] = [];
+  for (const element of results) {
+    try {
+      const security: Security = element.getSecurity();
+      const bondSecurity = security.isBond() ? security : null;
+
+      // Wrapper-only access: Transaction.getID() returns the UUID
+      // wrapper; toUUIDProto() then surfaces the proto for the wire-format
+      // hex serialization the deletion / detail flows round-trip on.
+      const uuidHex = Buffer.from(
+        element.getID().toUUIDProto().serializeBinary()
+      ).toString("hex");
+
+      transactionData.push({
+        transactionId: safe(() => identifierString(security), ""),
+        uuidHex,
+        // M6 #263 bug 4: surface the embedded portfolio so /data/transactions
+        // shows which portfolio each row belongs to. TransactionProto embeds
+        // a full PortfolioProto, so this is read directly from the wrapper.
+        transactionPortfolioId: safe(
+          () => element.getPortfolio().getID().toString(),
+          ""
+        ),
+        transactionPortfolioName: safe(
+          () => element.getPortfolio().getPortfolioName(),
+          ""
+        ),
+        transactionSettlementDate: safe(
+          () => formatDateToISO(element.getSettlementDate()),
+          ""
+        ),
+        transactionIssuerName: safe(
+          () => element.getIssuerName().toString(),
+          ""
+        ),
+        transactionIssueDate: safe(
+          () => formatDateToISO(security.getIssueDate()),
+          ""
+        ),
+        transactionQuantity: safe(() => element.getQuantity().toString(), ""),
+        transactionProductType: safe(() => productTypeNameOf(security), ""),
+        transactionCouponRate: safe(
+          () => bondSecurity?.getCouponRate()?.toString() ?? "",
+          ""
+        ),
+        transactionCouponType: safe(
+          () => bondSecurity?.getCouponType().name() ?? "",
+          ""
+        ),
+        transactionTenor: safe(
+          () => bondSecurity?.getTenor().getTenorDescription() ?? "",
+          ""
+        ),
+        transactionCouponFrequency: safe(
+          () => bondSecurity?.getCouponFrequency()?.toString() ?? "",
+          ""
+        ),
+        transactionMaturityDate: safe(
+          () => formatDateToISO(security.getMaturityDate()),
+          ""
+        ),
+        transactionTradeDate: safe(
+          () => formatDateToISO(element.getTradeDate()),
+          ""
+        ),
+        transactionSide: safe(
+          () => element.getTransactionType().toString(),
+          ""
+        ),
+        transactionPrice: safe(
+          () => fromDecimalProto(element.getPrice()?.getPrice()) ?? "",
+          ""
+        ),
+      });
+    } catch (rowErr: any) {
+      console.warn(
+        "Skipping transaction row due to wrapper error:",
+        rowErr?.message ?? rowErr
+      );
+    }
+  }
+
+  return transactionData;
+}
+
 let FetchTransactionWithFilter = async function FetchTransactionWithFilter(
   filter: positionFilter.PositionFilter,
   apiKey?: string
@@ -96,102 +199,7 @@ let FetchTransactionWithFilter = async function FetchTransactionWithFilter(
       return aTime - bTime;
     });
 
-    // Map per-element and skip the row on any wrapper-side throw. The
-    // ledger-models Security wrapper throws e.g. "Issue date is required"
-    // for instruments that legitimately have no issue date (CASH legs in
-    // bond purchases). Without this guard, a single malformed row tanks the
-    // entire transaction list. Mirrors the per-row try/catch in
-    // positions.ts:elementsToReturn.
-    const safe = <T>(fn: () => T, fallback: T): T => {
-      try {
-        return fn();
-      } catch {
-        return fallback;
-      }
-    };
-    const transactionData: TransactionData[] = [];
-    for (const element of results) {
-      try {
-        const security: Security = element.getSecurity();
-        const bondSecurity = security.isBond() ? security : null;
-
-        // Wrapper-only access: Transaction.getID() returns the UUID
-        // wrapper; toUUIDProto() then surfaces the proto for the wire-format
-        // hex serialization the deletion / detail flows round-trip on.
-        const uuidHex = Buffer.from(
-          element.getID().toUUIDProto().serializeBinary()
-        ).toString("hex");
-
-        transactionData.push({
-          transactionId: safe(() => identifierString(security), ""),
-          uuidHex,
-          // M6 #263 bug 4: surface the embedded portfolio so /data/transactions
-          // shows which portfolio each row belongs to. TransactionProto embeds
-          // a full PortfolioProto, so this is read directly from the wrapper.
-          transactionPortfolioId: safe(
-            () => element.getPortfolio().getID().toString(),
-            ""
-          ),
-          transactionPortfolioName: safe(
-            () => element.getPortfolio().getPortfolioName(),
-            ""
-          ),
-          transactionSettlementDate: safe(
-            () => formatDateToISO(element.getSettlementDate()),
-            ""
-          ),
-          transactionIssuerName: safe(
-            () => element.getIssuerName().toString(),
-            ""
-          ),
-          transactionIssueDate: safe(
-            () => formatDateToISO(security.getIssueDate()),
-            ""
-          ),
-          transactionQuantity: safe(() => element.getQuantity().toString(), ""),
-          transactionProductType: safe(() => productTypeNameOf(security), ""),
-          transactionCouponRate: safe(
-            () => bondSecurity?.getCouponRate()?.toString() ?? "",
-            ""
-          ),
-          transactionCouponType: safe(
-            () => bondSecurity?.getCouponType().name() ?? "",
-            ""
-          ),
-          transactionTenor: safe(
-            () => bondSecurity?.getTenor().getTenorDescription() ?? "",
-            ""
-          ),
-          transactionCouponFrequency: safe(
-            () => bondSecurity?.getCouponFrequency()?.toString() ?? "",
-            ""
-          ),
-          transactionMaturityDate: safe(
-            () => formatDateToISO(security.getMaturityDate()),
-            ""
-          ),
-          transactionTradeDate: safe(
-            () => formatDateToISO(element.getTradeDate()),
-            ""
-          ),
-          transactionSide: safe(
-            () => element.getTransactionType().toString(),
-            ""
-          ),
-          transactionPrice: safe(
-            () => fromDecimalProto(element.getPrice()?.getPrice()) ?? "",
-            ""
-          ),
-        });
-      } catch (rowErr: any) {
-        console.warn(
-          "Skipping transaction row due to wrapper error:",
-          rowErr?.message ?? rowErr
-        );
-      }
-    }
-
-    return transactionData;
+    return toTransactionData(results);
   } catch (error: any) {
     console.error("Error fetching transaction data:", error?.message ?? error);
     if (error?.stack) console.error(error.stack);
@@ -247,6 +255,7 @@ let FetchTransactionByPortfolio = async function FetchTransactionByPortfolio(
 };
 
 export {
+  toTransactionData,
   FetchTransactionWithFilter,
   FetchTransaction,
   FetchTransactionByPortfolio,

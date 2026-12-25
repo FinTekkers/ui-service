@@ -84,6 +84,7 @@ type Holding = {
   portfolioId: string;
   portfolioName: string | null;
   security: string;
+  securityId: string;
   productType: string;
   /** DIVIDEND_INCOME as sent; null when the row has no such measure. */
   value: string | null;
@@ -138,6 +139,7 @@ function holdingOf(p: Position): (Holding & { key: string }) | null {
     portfolioId,
     portfolioName,
     security: tickerOf(security),
+    securityId: security.getID().toString(),
     productType: productTypeNameOf(security),
     value,
   };
@@ -188,6 +190,7 @@ export function owedPaymentsOf(
     )
     .map((t) => ({
       portfolioId: uuidOf(t.getPortfolio()?.getUuid()) ?? "",
+      securityId: uuidOf(t.getSecurity()?.getUuid()),
       amount: fromDecimalProto(t.getQuantity()) || null,
       payDate: isoOf(t),
     }));
@@ -237,6 +240,7 @@ export async function loadIncome(
       portfolioId: holding.portfolioId,
       portfolioName: holding.portfolioName,
       security: holding.security,
+      securityId: holding.securityId,
       income: holding.value,
       owed: figure(owedMap, key),
       settled: figure(settledMap, key),

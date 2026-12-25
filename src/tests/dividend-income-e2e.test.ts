@@ -98,7 +98,12 @@ describe.skipIf(!API_KEY)("US-453: JEPI golden fixture on tenant test", () => {
       owedPayments.data.payments.filter((p) => p.portfolioId === owedId),
       `fixture missing: ${OWED}'s PENDING credit`
     ).toEqual([
-      { portfolioId: owedId, amount: "409.06", payDate: expect.anything() },
+      {
+        portfolioId: owedId,
+        securityId: expect.anything(),
+        amount: "409.06",
+        payDate: expect.anything(),
+      },
     ]);
     expect(
       owedPayments.data.payments.some(

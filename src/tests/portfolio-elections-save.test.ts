@@ -3,7 +3,9 @@
  * portfolio through broker CreateOrUpdate with only the changed elections
  * set, as the generated PortfolioProto / AmortisationElectionsProto. The
  * saveElections form action rejects bad input, stale edits and empty saves
- * without calling CreateOrUpdate.
+ * without calling CreateOrUpdate. US-475: the action lives on the portfolio
+ * page and saves only the portfolio in its URL; an old
+ * /data/portfolios?portfolioId= link redirects there.
  *
  * @vitest-environment node
  */
@@ -32,15 +34,10 @@ vi.mock(
   })
 );
 vi.mock("$lib/entity-delete", () => ({ deleteEntity: vi.fn() }));
-vi.mock("$lib/transactions", () => ({
-  FetchTransactionByPortfolio: vi.fn().mockResolvedValue([]),
-}));
 
 import { asOfIso, saveElections } from "$lib/portfolioElections";
-import {
-  actions,
-  load,
-} from "../routes/(authenticated)/data/portfolios/+page.server";
+import { load } from "../routes/(authenticated)/data/portfolios/+page.server";
+import { actions } from "../routes/(authenticated)/data/portfolios/[portfolioId=uuid]/+page.server";
 
 const PORTFOLIO_ID = "11111111-2222-3333-4444-555555555555";
 
@@ -156,10 +153,13 @@ describe("saveElections", () => {
 function formRequest(fields: Record<string, string>) {
   const body = new FormData();
   for (const [k, v] of Object.entries(fields)) body.set(k, v);
-  return new Request("http://localhost/data/portfolios?/saveElections", {
-    method: "POST",
-    body,
-  });
+  return new Request(
+    `http://localhost/data/portfolios/${PORTFOLIO_ID}?/saveElections`,
+    {
+      method: "POST",
+      body,
+    }
+  );
 }
 
 const user = { apiKey: "key" };
@@ -171,6 +171,7 @@ async function runAction(
   return (await actions.saveElections({
     request: formRequest(fields),
     locals,
+    params: { portfolioId: PORTFOLIO_ID },
   } as any)) as any;
 }
 
@@ -201,6 +202,15 @@ describe("saveElections action", () => {
       400,
     ],
     ["a missing portfolio", { baseAsOf: "x", bondPremium: "2" }, 400],
+    [
+      "another portfolio than the page's",
+      {
+        portfolioId: "99999999-2222-3333-4444-555555555555",
+        baseAsOf: "x",
+        bondPremium: "2",
+      },
+      400,
+    ],
     [
       "a stale as_of",
       {
@@ -249,22 +259,29 @@ describe("saveElections action", () => {
   });
 });
 
-describe("/data/portfolios load with ?portfolioId=", () => {
-  test("returns the stored elections and their as_of", async () => {
+describe("/data/portfolios load with ?portfolioId= (US-475)", () => {
+  test("an old link redirects to the portfolio's page", async () => {
+    await expect(
+      load({
+        locals: { user },
+        url: new URL(
+          `http://localhost/data/portfolios?portfolioId=${PORTFOLIO_ID}`
+        ),
+      } as any)
+    ).rejects.toMatchObject({
+      status: 308,
+      location: `/data/portfolios/${PORTFOLIO_ID}`,
+    });
+    expect(searchPortfolio).not.toHaveBeenCalled();
+  });
+
+  test("a malformed id renders the list, no redirect", async () => {
+    searchPortfolio.mockResolvedValue([]);
     const result: any = await load({
       locals: { user },
-      url: new URL(
-        `http://localhost/data/portfolios?portfolioId=${PORTFOLIO_ID}`
-      ),
+      url: new URL("http://localhost/data/portfolios?portfolioId=not-a-uuid"),
     } as any);
-    expect(result.elections).toEqual({
-      asOf: asOfIso(stored),
-      elections: {
-        bondPremium: 0,
-        marketDiscountInclusion: 0,
-        marketDiscountAccrual: MarketDiscountAccrualMethodProto.CONSTANT_YIELD,
-      },
-    });
-    expect(result.electionsError).toBeNull();
+    expect(result.portfolioData).toEqual([]);
+    expect(searchPortfolio).toHaveBeenCalledTimes(1);
   });
 });

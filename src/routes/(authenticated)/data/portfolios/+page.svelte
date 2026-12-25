@@ -1,9 +1,6 @@
 <script lang="ts">
   import Portfolio from "../../../../components/widgets/PortfolioGrid.svelte";
   import DeleteConfirmModal from "../../../../components/widgets/DeleteConfirmModal.svelte";
-  import TransactionHistoryGrid from "../../../../components/widgets/TransactionHistoryGrid.svelte";
-  import ElectionsPanel from "../../../../components/widgets/ElectionsPanel.svelte";
-  import IncomeSummary from "../../../../components/widgets/IncomeSummary.svelte";
   import { enhance } from "$app/forms";
   export let data: import("./$types").PageData;
   export let form: import("./$types").ActionData;
@@ -18,15 +15,6 @@
   $: rows = Array.isArray(data.portfolioData)
     ? data.portfolioData
     : [data.portfolioData];
-  // US-453: names for the income card's owed payments.
-  $: portfolioNames = Object.fromEntries(
-    rows
-      .filter((r) => r.portfolioId && r.portfolioName)
-      .map((r) => [r.portfolioId, r.portfolioName])
-  );
-  $: selectedName =
-    rows.find((r) => r.portfolioId === data.selectedPortfolioId)
-      ?.portfolioName ?? "";
 
   $: dryRunResult = form?.deleteResult;
   $: dryRunUuid = form?.uuidHex;
@@ -74,28 +62,7 @@
   <div class="error-banner">{deleteError}</div>
 {/if}
 
-<div class="portfolios-layout" class:with-panel={!!data.selectedPortfolioId}>
-  <Portfolio {rows} on:requestDelete={handleRequestDelete} />
-
-  {#if data.selectedPortfolioId}
-    <ElectionsPanel
-      portfolioId={data.selectedPortfolioId}
-      portfolioName={selectedName}
-      elections={data.elections}
-      error={data.electionsError}
-      result={form && "elections" in form ? form.elections : null}
-    />
-  {/if}
-</div>
-
-{#if data.income}
-  <IncomeSummary section={data.income} {portfolioNames} />
-{/if}
-
-<TransactionHistoryGrid
-  transactions={data.transactions ?? []}
-  portfolioId={data.selectedPortfolioId ?? null}
-/>
+<Portfolio {rows} on:requestDelete={handleRequestDelete} />
 
 {#if deleteTarget && !showModal}
   <form
@@ -126,14 +93,6 @@
 
 <style lang="scss">
   @import "../../../../style";
-  // US-242: the elections panel sits beside the list, and wraps below it
-  // on narrow screens. Without a selection the list keeps its old layout.
-  .portfolios-layout.with-panel {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 1rem;
-  }
   .hidden-submit {
     display: none;
   }
