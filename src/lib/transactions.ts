@@ -18,6 +18,8 @@ import { PositionFilterOperator } from "@fintekkers/ledger-models/node/wrappers/
 // grid shows the canonical leaf name (TREASURY_NOTE, TIPS, TREASURY_FRN).
 import { productTypeNameOf, identifierString } from "$lib/security";
 import { fromDecimalProto } from "$lib/decimal";
+import { resolvedPriceDecimal } from "@fintekkers/ledger-models/node/wrappers/models/price/Price";
+import type { TransactionProto } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb";
 const { FieldProto } = pkg;
 
 /**
@@ -254,7 +256,18 @@ let FetchTransactionByPortfolio = async function FetchTransactionByPortfolio(
   return results;
 };
 
+/**
+ * US-473: a built transaction's own trade price (resolvedPriceDecimal, the
+ * trade-input reading), as an exact decimal string; "" when unset.
+ */
+function tradePriceOf(proto: TransactionProto): string {
+  const price = proto.getPrice();
+  const value = price ? resolvedPriceDecimal(price) : undefined;
+  return value ? fromDecimalProto(value) ?? "" : "";
+}
+
 export {
+  tradePriceOf,
   toTransactionData,
   FetchTransactionWithFilter,
   FetchTransaction,

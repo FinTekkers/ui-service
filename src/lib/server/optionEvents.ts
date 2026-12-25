@@ -61,6 +61,7 @@ import {
 import { dateToLocalDateProto } from "@fintekkers/ledger-models/node/wrappers/models/utils/date";
 import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-types";
 import { getServiceConnection } from "$lib/grpc-auth";
+import { tradePriceOf } from "$lib/transactions";
 import { searchPositions } from "$lib/positions";
 import {
   fetchSecurityVersion,
@@ -430,12 +431,6 @@ function securityLabel(proto: SecurityProto | undefined): string {
   }
 }
 
-function priceOf(proto: TransactionProtoType): string {
-  const price = proto.getPrice();
-  const value = price ? resolvedPriceDecimal(price) : undefined;
-  return value ? fromDecimalProto(value) ?? "" : "";
-}
-
 /** The rows of `tx` as built: the parent, then each child in its order. */
 export function previewRows(tx: TransactionProtoType): PreviewRow[] {
   const row = (
@@ -455,7 +450,7 @@ export function previewRows(tx: TransactionProtoType): PreviewRow[] {
           : null,
       security: securityLabel(proto.getSecurity()),
       quantity,
-      price: priceOf(proto),
+      price: tradePriceOf(proto),
       cashAmount: role === "CASH" ? quantity : "",
     };
   };
