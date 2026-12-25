@@ -5,7 +5,10 @@
      names its kit, the Analyst tab gets a Kit column (each kit is its own
      row) and the plain vs ledger-models table under the ranking. US-466:
      each test set is its own ranked table (and kits table), largest first,
-     headed by its set and task count when the tab has more than one. -->
+     headed by its set and task count when the tab has more than one.
+     US-489: option set rows (rows with tiers) get their own table with a
+     column per tier, never ranked with the rest; a set split in two heads
+     both tables. -->
 <script lang="ts">
   import AnalystKitsTable from "./AnalystKitsTable.svelte";
   import {
@@ -24,6 +27,8 @@
     sameRun,
     testSetLabel,
     testSetsOn,
+    tierColumns,
+    tierValue,
     type BenchRow,
     type Breakdown,
     type LeaderboardView,
@@ -48,23 +53,48 @@
   $: current = TRACKS.find((t) => t.id === track) ?? TRACKS[0];
   $: levels = reasoningLevels(view, track);
   $: sets = testSetsOn(view, track);
-  // One table per test set with rows at this level; ranks restart in each.
-  // With none, one empty table says so.
-  $: ranked = sets
-    .map((set) => ({ set, rows: rankRows(view, track, reasoning, set.id) }))
-    .filter((t) => t.rows.length);
+  // One table per test set with rows at this level, and one more for its
+  // option set rows; ranks restart in each. With none, one empty table says
+  // so.
+  $: ranked = sets.flatMap((set) => {
+    const rows = rankRows(view, track, reasoning, set.id);
+    const plain = rows.filter((r) => r.byTier === null);
+    const tiered = rows.filter((r) => r.byTier !== null);
+    const split = plain.length > 0 && tiered.length > 0;
+    return [
+      { set, rows: plain, tiered: false, headed: manySets || split },
+      { set, rows: tiered, tiered: true, headed: true },
+    ].filter((t) => t.rows.length);
+  });
   $: tables = ranked.length
     ? ranked
-    : [{ set: null as TestSet | null, rows: [] as BenchRow[] }];
+    : [
+        {
+          set: null as TestSet | null,
+          rows: [] as BenchRow[],
+          tiered: false,
+          headed: false,
+        },
+      ];
   $: manySets = sets.length > 1;
   $: columns = breakdownColumns(by);
+  const tiers = tierColumns();
+
+  const tableTitle = (set: TestSet, tiered: boolean) =>
+    tiered ? `${formatTestSet(set)} · Option set` : formatTestSet(set);
+
+  // The rows a table's kits table pairs: never option set rows with others.
+  const rowsOf = (view: LeaderboardView, tiered: boolean): LeaderboardView => ({
+    ...view,
+    rows: view.rows.filter((r) => (r.byTier !== null) === tiered),
+  });
   $: missing = missingOn(view, track);
   // Kits are Analyst sandboxes, and files from before kits show none.
   $: showKit = view.hasKits && track === "analyst";
 
   // The set's kits table shows once one of its Analyst rows names its kit.
-  const hasKitRows = (view: LeaderboardView, set: TestSet) =>
-    view.rows.some(
+  const hasKitRows = (view: LeaderboardView, set: TestSet, tiered: boolean) =>
+    rowsOf(view, tiered).rows.some(
       (r) => r.track === "analyst" && r.testSet === set.id && r.kitExplicit
     );
 
@@ -156,13 +186,15 @@
     aria-labelledby="benchmark-tab-{current.id}"
   >
     <p class="track-line">{current.line}</p>
-    {#each tables as { set, rows }, k (set?.id)}
-      {#if set && manySets}
-        <h3 id="benchmark-set-{k}" class="set-title">{formatTestSet(set)}</h3>
+    {#each tables as { set, rows, tiered, headed }, k (`${set?.id}-${tiered}`)}
+      {#if set && headed}
+        <h3 id="benchmark-set-{k}" class="set-title">
+          {tableTitle(set, tiered)}
+        </h3>
       {/if}
       <div class="table-scroll">
         <table
-          aria-labelledby={set && manySets ? `benchmark-set-${k}` : undefined}
+          aria-labelledby={set && headed ? `benchmark-set-${k}` : undefined}
         >
           <thead>
             <tr>
@@ -174,6 +206,11 @@
               {#each columns as c, j (c.id)}
                 <th scope="col" class:first-bd={j === 0}>{c.label}</th>
               {/each}
+              {#if tiered}
+                {#each tiers as c, j (c.id)}
+                  <th scope="col" class:first-bd={j === 0}>{c.label}</th>
+                {/each}
+              {/if}
             </tr>
           </thead>
           <tbody>
@@ -212,23 +249,32 @@
                     >{formatScore(breakdownValue(row, by, c.id))}</td
                   >
                 {/each}
+                {#if tiered}
+                  {#each tiers as c, j (c.id)}
+                    <td class:first-bd={j === 0}
+                      >{formatScore(tierValue(row, c.id))}</td
+                    >
+                  {/each}
+                {/if}
               </tr>
             {:else}
               <tr class="empty-row">
-                <td colspan={(showKit ? 5 : 4) + columns.length}
-                  >No results on this track.</td
+                <td
+                  colspan={(showKit ? 5 : 4) +
+                    columns.length +
+                    (tiered ? tiers.length : 0)}>No results on this track.</td
                 >
               </tr>
             {/each}
           </tbody>
         </table>
       </div>
-      {#if set && showKit && hasKitRows(view, set)}
+      {#if set && showKit && hasKitRows(view, set, tiered)}
         <AnalystKitsTable
-          {view}
+          view={rowsOf(view, tiered)}
           {reasoning}
           testSet={set.id}
-          setName={manySets ? formatTestSet(set) : null}
+          setName={headed ? tableTitle(set, tiered) : null}
         />
       {/if}
     {/each}

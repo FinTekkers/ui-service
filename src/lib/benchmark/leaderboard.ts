@@ -23,6 +23,7 @@
  *     "score": 71.25 (% of tasks correct, null if none),
  *     "by_area": { "bonds" | "equities" | "rates-fx" | "options": % | null },
  *     "by_level": { "1" | "2" | "3" | "4": % | null },
+ *     "tiers"?: { "1" | "2" | "3": % | null } (the option set only),
  *     "convention_misses": [{ "area": "bonds", "diagnosis": "...",
  *                             "count": 18 }, ...] (most common first),
  *     ...run metadata the page doesn't show }
@@ -40,6 +41,10 @@
  * version. Test sets differ in size (403 tasks against 6), so scores of
  * different sets are never ranked, paired or swapped: each set is its own
  * table, largest first, and a run includes its test set.
+ *
+ * US-489: a row with tiers is an option set row. It scores each tier, has
+ * its own table and is never ranked with rows without tiers. A tier key
+ * outside TIERS is ignored.
  */
 
 import { ANALYST_TEXT } from "./methodology";
@@ -47,6 +52,7 @@ import { ANALYST_TEXT } from "./methodology";
 export type Track = "closed-book" | "analyst";
 export type AreaId = "bonds" | "equities" | "rates-fx" | "options";
 export type LevelId = "1" | "2" | "3" | "4";
+export type TierId = "1" | "2" | "3";
 export type Breakdown = "area" | "level";
 export type Kit = "plain" | "ledger-models";
 
@@ -101,6 +107,13 @@ export const LEVELS: readonly { id: LevelId; label: string; line: string }[] = [
   },
 ];
 
+// The option set's tiers 1-3, always shown by name.
+export const TIERS: readonly { id: TierId; label: string }[] = [
+  { id: "1", label: "Risk of one book" },
+  { id: "2", label: "Prices move" },
+  { id: "3", label: "A book with a life" },
+];
+
 // valuation-bench's --effort values, plus "default", most reasoning first.
 const REASONING_ORDER = ["max", "xhigh", "high", "medium", "low", "default"];
 const REASONING_LABELS: Record<string, string> = {
@@ -141,6 +154,8 @@ export interface BenchRow {
   overall: number;
   byArea: Record<AreaId, number | null>;
   byLevel: Record<LevelId, number | null>;
+  /** The option set's score per tier, or null for a row without tiers. */
+  byTier: Record<TierId, number | null> | null;
   conventionErrors: ConventionError[];
 }
 
@@ -255,8 +270,12 @@ function parseRow(raw: unknown, version: string): BenchRow | null {
   const taskSet = raw.task_set;
   const byArea = scores(raw.by_area, AREAS);
   const byLevel = scores(raw.by_level, LEVELS);
+  const tiered = raw.tiers !== undefined;
+  const byTier = tiered ? scores(raw.tiers, TIERS) : null;
   const conventionErrors = parseErrors(raw.convention_misses);
-  if (!byArea || !byLevel || !conventionErrors) return null;
+  if (!byArea || !byLevel || (tiered && !byTier) || !conventionErrors) {
+    return null;
+  }
   return {
     model: name ?? model,
     maker: maker ? maker : null,
@@ -272,6 +291,7 @@ function parseRow(raw: unknown, version: string): BenchRow | null {
     overall: score,
     byArea,
     byLevel,
+    byTier,
     conventionErrors,
   };
 }
@@ -405,6 +425,15 @@ export function breakdownValue(
   const scores: Record<string, number | null> =
     by === "area" ? row.byArea : row.byLevel;
   return own(scores, id) ? scores[id] : null;
+}
+
+export function tierColumns(): Column[] {
+  return TIERS.map(({ id, label }) => ({ id, label }));
+}
+
+export function tierValue(row: BenchRow, id: string): number | null {
+  const scores: Record<string, number | null> | null = row.byTier;
+  return scores && own(scores, id) ? scores[id] : null;
 }
 
 export const sameRun = (a: RunKey, b: RunKey): boolean =>

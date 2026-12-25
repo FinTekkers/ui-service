@@ -35,14 +35,20 @@
 
   $: view = data.leaderboard;
   // The top-ranked row of the first tab's largest test set is selected on
-  // arrival.
-  const largest = data.leaderboard
-    ? testSetsOn(data.leaderboard, track)[0]
-    : undefined;
-  let selected: RunKey | null =
-    data.leaderboard && largest
-      ? rankRows(data.leaderboard, track, ALL, largest.id)[0] ?? null
-      : null;
+  // arrival. US-489: never an option set row (one with tiers), so the pick
+  // comes from the largest set with rows without tiers.
+  const firstRow = (view: LeaderboardView): RunKey | null => {
+    for (const set of testSetsOn(view, track)) {
+      const row = rankRows(view, track, ALL, set.id).find(
+        (r) => r.byTier === null
+      );
+      if (row) return row;
+    }
+    return null;
+  };
+  let selected: RunKey | null = data.leaderboard
+    ? firstRow(data.leaderboard)
+    : null;
 
   // A tab without the chosen reasoning level shows every level instead of
   // an empty table.

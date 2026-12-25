@@ -954,3 +954,190 @@ describe("/benchmark with two test sets", () => {
     expect(text).not.toMatch(/cost|run_date|benchmark_version/i);
   });
 });
+
+/**
+ * US-489 metric 2: the tab panel's markup, svelte class hashes left out.
+ * The snapshot was recorded on main before tiers, so rows without `tiers`
+ * must render exactly as they did.
+ */
+function panelMarkup(): string {
+  return screen
+    .getByRole("tabpanel")
+    .outerHTML.replace(/\b(?:svelte|s)-[A-Za-z0-9_]{6,}\b/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/> </g, "><")
+    .replace(/ class="([^"]*)"/g, (_m, c: string) =>
+      c.trim() ? ` class="${c.trim().replace(/ +/g, " ")}"` : ""
+    );
+}
+
+describe("/benchmark with rows without tiers", () => {
+  test.each([
+    ["benchmark-leaderboard.json", fixture],
+    ["benchmark-leaderboard-kits.json", kitsFixture],
+    ["benchmark-leaderboard-sets.json", setsFixture],
+  ])("%s renders as it did before tiers", async (_name, raw) => {
+    renderWith(raw());
+    for (const tab of ["Closed-book", "Analyst"]) {
+      await fireEvent.click(screen.getByRole("tab", { name: tab }));
+      for (const by of ["Area", "Level"]) {
+        await fireEvent.click(
+          within(group("Break down by")).getByRole("button", { name: by })
+        );
+        expect(panelMarkup()).toMatchSnapshot(`${tab}/${by}`);
+      }
+    }
+  });
+});
+
+function tiersFixture(): Record<string, unknown> & {
+  rows: Record<string, unknown>[];
+} {
+  return JSON.parse(
+    readFileSync(
+      path.resolve("src/tests/fixtures/benchmark-leaderboard-tiers.json"),
+      "utf8"
+    )
+  );
+}
+
+const OPTION_SET = "Test set v0.4 · 30 tasks · Option set";
+const TIER_LABELS = ["Risk of one book", "Prices move", "A book with a life"];
+
+/** A table's column headers and body cells, as text. */
+function tableText(table: HTMLElement) {
+  return {
+    headers: within(table)
+      .getAllByRole("columnheader")
+      .map((th) => th.textContent?.trim() ?? ""),
+    rows: within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((tr) =>
+        within(tr)
+          .getAllByRole("cell")
+          .map((c) => c.textContent?.trim() ?? "")
+      ),
+  };
+}
+
+/**
+ * US-489 metrics 1, 3 and 4 at render level: option set rows (rows with
+ * tiers) show one labelled column per tier in a table of their own.
+ */
+describe("/benchmark with option set rows", () => {
+  test("the option set table has one labelled column per tier; unknown keys show nowhere", () => {
+    renderWith(tiersFixture());
+    const { headers, rows } = tableText(
+      screen.getByRole("table", { name: OPTION_SET })
+    );
+    expect(headers).toEqual([
+      "#",
+      "Model",
+      "Reasoning",
+      "Overall",
+      "Bonds",
+      "Equities",
+      "Rates & FX",
+      "Options",
+      ...TIER_LABELS,
+    ]);
+    expect(rows.map((r) => [r[0], r[2], r[3], ...r.slice(-3)])).toEqual([
+      ["1", "Default", "95.0", "96.0", "93.3", "—"],
+      ["2", "Default", "60.0", "70.0", "60.0", "50.0"],
+    ]);
+    expect(rows.every((r) => r.length === headers.length)).toBe(true);
+    // Tier "9" in the fixture is not a tier: its score shows nowhere.
+    expect(screen.getByRole("tabpanel").textContent).not.toContain("12.5");
+  });
+
+  test("the option set table is separate from the other tables and never ranked with them", () => {
+    renderWith(tiersFixture());
+    const fed = screen.getByRole("table", {
+      name: "Test set v0.1 · 403 tasks",
+    });
+    const options = screen.getByRole("table", { name: OPTION_SET });
+    expect(screen.getAllByRole("table")).toEqual([fed, options]);
+    const fedText = tableText(fed);
+    for (const label of TIER_LABELS) {
+      expect(fedText.headers).not.toContain(label);
+    }
+    expect(fedText.rows.map((r) => [r[0], r[3]])).toEqual([
+      ["1", "88.2"],
+      ["2", "77.6"],
+    ]);
+    expect(fed.textContent).not.toMatch(/95\.0|60\.0/);
+    expect(options.textContent).not.toMatch(/88\.2|77\.6/);
+  });
+
+  test("the arrival pick is never an option set row", () => {
+    const raw = tiersFixture();
+    // The option set is now the largest set; the pick still skips it.
+    for (const r of raw.rows) if (r.tiers) r.tasks = 900;
+    renderWith(raw);
+    const pressed = screen
+      .getAllByRole("table")
+      .flatMap((t) => within(t).queryAllByRole("button", { pressed: true }));
+    expect(pressed).toHaveLength(1);
+    expect(pressed[0].closest("table")).toBe(
+      screen.getByRole("table", { name: "Test set v0.1 · 403 tasks" })
+    );
+    expect(
+      screen.getByRole("heading", {
+        name: "Why Claude Opus 5.5 (Default, test set v0.1) misses",
+      })
+    ).toBeInTheDocument();
+  });
+
+  test("a set holding both kinds of rows is two headed tables, ranked apart", () => {
+    const raw = tiersFixture();
+    raw.rows = raw.rows.map((r) => ({ ...r, benchmark_version: "0.1" }));
+    renderWith(raw);
+    expect(
+      within(screen.getByRole("tabpanel"))
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent?.trim())
+    ).toEqual([
+      "Test set v0.1 · 403 tasks",
+      "Test set v0.1 · 403 tasks · Option set",
+    ]);
+    const [fed, options] = screen.getAllByRole("table");
+    expect(fed).toHaveAccessibleName("Test set v0.1 · 403 tasks");
+    expect(options).toHaveAccessibleName(
+      "Test set v0.1 · 403 tasks · Option set"
+    );
+    expect(tableText(fed).rows.map((r) => [r[0], r[3]])).toEqual([
+      ["1", "88.2"],
+      ["2", "77.6"],
+    ]);
+    expect(tableText(options).rows.map((r) => [r[0], r[3]])).toEqual([
+      ["1", "95.0"],
+      ["2", "60.0"],
+    ]);
+  });
+
+  test("the Analyst kits table never pairs option set rows with the others", async () => {
+    const raw = tiersFixture();
+    raw.rows = raw.rows.map((r) => ({
+      ...r,
+      track: "analyst",
+      kit: "plain",
+      benchmark_version: "0.1",
+    }));
+    raw.rows.push({
+      ...raw.rows[3],
+      kit: "ledger-models",
+      score: 70.0,
+    });
+    await openAnalyst(raw);
+    const kits = screen.getAllByRole("table", {
+      name: /^Analyst scores by kit/,
+    });
+    expect(kits.map((t) => t.querySelector("caption")?.textContent)).toEqual([
+      "Analyst scores by kit, Test set v0.1 · 403 tasks",
+      "Analyst scores by kit, Test set v0.1 · 403 tasks · Option set",
+    ]);
+    expect(kits[0].textContent).not.toMatch(/95\.0|60\.0|70\.0/);
+    expect(kits[1].textContent).not.toMatch(/88\.2|77\.6/);
+  });
+});
