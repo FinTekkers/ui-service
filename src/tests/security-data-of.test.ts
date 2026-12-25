@@ -205,8 +205,8 @@ describe("US-417: FetchSecurity's issuance filter without the epoch sentinel", (
 describe("US-417: ledger-models minimum", () => {
   // US-424 and US-421 raised the minimum from 1.1.126 (LM-634) to 1.1.127
   // (LM-636), US-428 to 1.1.135 (LM-654), US-423 to 1.1.137 (LM-661),
-  // US-453 to 1.1.143 (LM-676), US-475 to 1.1.152 (LM-699) and US-473 to
-  // 1.1.155 (LM-690); all still have both.
+  // US-453 to 1.1.143 (LM-676), US-475 to 1.1.152 (LM-699), and US-471
+  // (LS-332's release) and US-473 (LM-690) to 1.1.155; all still have both.
   test("package.json declares a release with first_trade_date and product class as its minimum", () => {
     const pkg = JSON.parse(
       readFileSync(resolve(__dirname, "../../package.json"), "utf8")

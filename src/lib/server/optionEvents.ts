@@ -70,6 +70,7 @@ import {
   MISSING_IDENTIFIER_MARKER,
 } from "$lib/security";
 import { fromDecimalProto } from "$lib/decimal";
+import { violationsOf } from "$lib/server/option-create";
 
 const { CreateTransactionRequestProto } = create_request_pkg;
 const { TransactionProto } = transaction_pkg;
@@ -481,17 +482,8 @@ function createRequest(tx: Transaction) {
 
 /** The summary's errors as the server wrote them, one per line; "" if none. */
 function summaryText(summary: SummaryProto): string {
-  return summary
-    .getErrorsList()
-    .flatMap((error) => {
-      const detail = error.getDetail();
-      const forUser = detail?.getMessageForUser();
-      if (forUser) return [forUser];
-      const violations = error.getViolationsList().map((v) => v.getMessage());
-      if (violations.length) return violations;
-      const forDeveloper = detail?.getMessageForDeveloper();
-      return forDeveloper ? [forDeveloper] : [];
-    })
+  return violationsOf(summary)
+    .map((v) => v.message)
     .join("\n");
 }
 

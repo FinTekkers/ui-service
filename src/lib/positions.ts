@@ -40,6 +40,7 @@ const { LookthroughLineKindProto } = position_pkg;
 import identifier_type_pkg from "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_type_pb.js";
 import { pageMessages, warningsOfPosition } from "$lib/positionWarnings";
 import { priceOfPosition } from "$lib/positionPrice";
+import { optionOfPosition } from "$lib/positionOption";
 
 export function searchPositions(
   request: ReturnType<QueryPositionRequest["toProto"]>,
@@ -258,6 +259,8 @@ export async function FetchPosition(
 // US-405: each row also carries `rowId`, its PositionProto.warnings as
 // RowWarnings (`warnings`) and the price its values used (`price`, null
 // without a PRICE field). A measure the server left out stays unset, never 0.
+// US-471: an option row also carries `option`, its terms and the ledger's
+// status (optionOfPosition); other rows have no `option` key.
 function elementsToReturn(results: Position[], lookthrough = false) {
   return results.map((element, index) => {
     const processedElement: any = {
@@ -265,6 +268,8 @@ function elementsToReturn(results: Position[], lookthrough = false) {
       warnings: warningsOfPosition(element.proto),
       price: priceOfPosition(element.proto, marketPriceDecimal),
     };
+    const option = optionOfPosition(element.proto);
+    if (option) processedElement.option = option;
 
     for (let field of element.getFields()) {
       let displayValue: any;
