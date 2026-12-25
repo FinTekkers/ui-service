@@ -1,0 +1,585 @@
+/**
+ * US-473: option writes, buy-backs, exercises, assignments and expiries on
+ * /data/transactions. Form fields in, one TransactionProto out, sent to
+ * broker-service only (getServiceConnection), never to ledger-service.
+ *
+ * - WRITE is a SELL with position_effect OPEN, BUY_BACK a BUY with CLOSE,
+ *   each with the cash child Transaction.addCashImpact builds (price x
+ *   contracts x the option's contract multiplier, all in ledger-models).
+ * - EXERCISE and ASSIGNMENT are the LM-690 parent plus what
+ *   buildExerciseChildren adds (stock leg, then cash leg), unchanged.
+ * - EXPIRY is an OPTION_EXPIRY with no children.
+ *
+ * Only WRITE and BUY_BACK set position_effect. The premium of an exercise or
+ * assignment comes from the option's open TAX_LOT positions in the portfolio,
+ * oldest first (owner ruling after LM-690): each lot's premium is the cash
+ * child ledger-models builds for that lot, premiumBasisAdjustment shares it
+ * over the contracts closed now, and the absolute amounts add up to the
+ * builder's lot premium. Coverage and basis rules stay on the server: its
+ * refusal text is passed through as sent.
+ *
+ * Server and tests only: it imports the gRPC clients, so it lives under
+ * src/lib/server/.
+ */
+import { Decimal } from "decimal.js";
+import { TransactionClient } from "@fintekkers/ledger-models/node/fintekkers/services/transaction-service/transaction_service_grpc_pb.js";
+import create_request_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/transaction/create_transaction_request_pb.js";
+import transaction_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb.js";
+import transaction_type_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_type_pb.js";
+import position_effect_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/position_effect_pb.js";
+import position_status_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_status_pb.js";
+import portfolio_pkg from "@fintekkers/ledger-models/node/fintekkers/models/portfolio/portfolio_pb.js";
+import security_pkg from "@fintekkers/ledger-models/node/fintekkers/models/security/security_pb.js";
+import identifier_type_pkg from "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_type_pb.js";
+import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
+import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
+import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
+import type { TransactionProto as TransactionProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb";
+import type { SecurityProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/security_pb";
+import type { SummaryProto } from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/summary_pb";
+import type { CreateTransactionResponseProto } from "@fintekkers/ledger-models/node/fintekkers/requests/transaction/create_transaction_response_pb";
+import Transaction from "@fintekkers/ledger-models/node/wrappers/models/transaction/transaction";
+import { TransactionType } from "@fintekkers/ledger-models/node/wrappers/models/transaction/transaction_type";
+import { buildExerciseChildren } from "@fintekkers/ledger-models/node/wrappers/models/transaction/exercise_children";
+import { premiumBasisAdjustment } from "@fintekkers/ledger-models/node/wrappers/models/transaction/premium_basis_adjustment";
+import Portfolio from "@fintekkers/ledger-models/node/wrappers/models/portfolio/portfolio";
+import Security from "@fintekkers/ledger-models/node/wrappers/models/security/security";
+import { Position } from "@fintekkers/ledger-models/node/wrappers/models/position/position";
+import { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter";
+import { PositionFilterOperator } from "@fintekkers/ledger-models/node/wrappers/models/position/position_filter_operator";
+import { QueryPositionRequest } from "@fintekkers/ledger-models/node/wrappers/requests/position/QueryPositionRequest";
+import { resolvedPriceDecimal } from "@fintekkers/ledger-models/node/wrappers/models/price/Price";
+import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid";
+import { ZonedDateTime } from "@fintekkers/ledger-models/node/wrappers/models/utils/datetime";
+import {
+  decodeDecimal,
+  encodeDecimal,
+  fromDecimalJs,
+  isUnsetDecimal,
+  toDecimalJs,
+} from "@fintekkers/ledger-models/node/wrappers/models/utils/decimal";
+import { dateToLocalDateProto } from "@fintekkers/ledger-models/node/wrappers/models/utils/date";
+import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-types";
+import { getServiceConnection } from "$lib/grpc-auth";
+import { searchPositions } from "$lib/positions";
+import {
+  fetchSecurityVersion,
+  FetchSecurityProtoByIdentifier,
+  identifierString,
+  MISSING_IDENTIFIER_MARKER,
+} from "$lib/security";
+import { fromDecimalProto } from "$lib/decimal";
+
+const { CreateTransactionRequestProto } = create_request_pkg;
+const { TransactionProto } = transaction_pkg;
+const { TransactionTypeProto } = transaction_type_pkg;
+const { PositionEffectProto } = position_effect_pkg;
+const { PositionStatusProto } = position_status_pkg;
+const { PortfolioProto } = portfolio_pkg;
+const { OptionDetailsProto } = security_pkg;
+const { IdentifierTypeProto } = identifier_type_pkg;
+const { FieldProto } = field_pkg;
+const { MeasureProto } = measure_pkg;
+const { PositionTypeProto, PositionViewProto } = position_pkg;
+
+export const OPTION_EVENT_KINDS = [
+  "WRITE",
+  "BUY_BACK",
+  "EXERCISE",
+  "ASSIGNMENT",
+  "EXPIRY",
+] as const;
+export type OptionEventKind = (typeof OPTION_EVENT_KINDS)[number];
+
+export interface OptionEventInput {
+  kind: OptionEventKind;
+  portfolioId: string;
+  optionSecurityId: string;
+  /** A positive whole number of contracts, e.g. "2". */
+  contracts: string;
+  /** Per-share price, WRITE and BUY_BACK only, e.g. "1.42". */
+  premium?: string;
+  /** YYYY-MM-DD. */
+  tradeDate: string;
+  /** YYYY-MM-DD; the trade date when empty. */
+  settlementDate?: string;
+}
+
+export interface PreviewRow {
+  role: "PARENT" | "STOCK" | "CASH";
+  transactionType: string;
+  positionEffect: "OPEN" | "CLOSE" | null;
+  security: string;
+  quantity: string;
+  price: string;
+  /** The cash leg's amount; "" on other rows. */
+  cashAmount: string;
+}
+
+export type OptionEventMode = "preview" | "record";
+
+/**
+ * `source` says whose words `refusal` is: "server" for broker-service's
+ * message as sent, "input" for the form's own checks and ledger-models'
+ * builder errors.
+ */
+export type OptionEventResult =
+  | {
+      mode: OptionEventMode;
+      ok: true;
+      rows: PreviewRow[];
+      recordedId?: string;
+    }
+  | {
+      mode: OptionEventMode;
+      ok: false;
+      source: "input" | "server";
+      refusal: string;
+      status: number;
+    };
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const CONTRACTS_RE = /^[1-9]\d*$/;
+const PRICE_RE = /^\d+(\.\d+)?$/;
+
+/** The form's fields, checked for presence and format only. */
+export function parseOptionEventForm(
+  form: FormData
+): { input: OptionEventInput } | { error: string } {
+  const text = (name: string) => String(form.get(name) ?? "").trim();
+  const kind = text("kind");
+  if (!(OPTION_EVENT_KINDS as readonly string[]).includes(kind)) {
+    return { error: "Choose an event" };
+  }
+  const input: OptionEventInput = {
+    kind: kind as OptionEventKind,
+    portfolioId: text("portfolioId"),
+    optionSecurityId: text("optionSecurityId"),
+    contracts: text("contracts"),
+    premium: text("premium") || undefined,
+    tradeDate: text("tradeDate"),
+    settlementDate: text("settlementDate") || undefined,
+  };
+  if (!UUID_RE.test(input.portfolioId)) return { error: "Choose a portfolio" };
+  if (!UUID_RE.test(input.optionSecurityId)) {
+    return { error: "Option security ID must be a UUID" };
+  }
+  if (!CONTRACTS_RE.test(input.contracts)) {
+    return { error: "Contracts must be a whole number of at least 1" };
+  }
+  if (input.kind === "WRITE" || input.kind === "BUY_BACK") {
+    if (!input.premium || !PRICE_RE.test(input.premium)) {
+      return { error: "Price per share must be a number, e.g. 1.42" };
+    }
+  }
+  if (!dateOf(input.tradeDate)) return { error: "Trade date is required" };
+  if (input.settlementDate && !dateOf(input.settlementDate)) {
+    return { error: "Settle date must be a date" };
+  }
+  return { input };
+}
+
+/** Local midnight of a YYYY-MM-DD string, as ledger-models reads dates. */
+function dateOf(value: string): Date | null {
+  const m = DATE_RE.exec(value);
+  if (!m) return null;
+  const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return date.getMonth() === Number(m[2]) - 1 ? date : null;
+}
+
+function uuidProto(id: string) {
+  return new UUID(UUID.fromString(id)).toUUIDProto();
+}
+
+async function securityById(id: string, apiKey?: string): Promise<Security> {
+  const found = await fetchSecurityVersion(id, apiKey);
+  if (!found) throw new Error(`No security has ID ${id}`);
+  return Security.create(found.proto);
+}
+
+/** The USD cash security, found by its CASH identifier. */
+async function usd(apiKey?: string): Promise<Security> {
+  return Security.create(
+    await FetchSecurityProtoByIdentifier(
+      IdentifierTypeProto.CASH,
+      "USD",
+      apiKey
+    )
+  );
+}
+
+/** One open lot of the option: its open date, price and open contracts. */
+interface OpenLot {
+  openDate: string;
+  price: Decimal;
+  contracts: number;
+}
+
+/** The option's open TAX_LOT positions in the portfolio, oldest first. */
+export async function openLots(
+  portfolioId: string,
+  optionSecurityId: string,
+  apiKey?: string
+): Promise<OpenLot[]> {
+  const filter = new PositionFilter();
+  const equals = PositionFilterOperator.fromName("EQUALS");
+  filter.addFilter(
+    FieldProto.PORTFOLIO_ID,
+    equals,
+    new UUID(UUID.fromString(portfolioId))
+  );
+  filter.addFilter(
+    FieldProto.SECURITY_ID,
+    equals,
+    new UUID(UUID.fromString(optionSecurityId))
+  );
+  const request = new QueryPositionRequest(
+    filter,
+    PositionTypeProto.TAX_LOT,
+    PositionViewProto.DEFAULT_VIEW,
+    [FieldProto.TAX_LOT_OPEN_DATE, FieldProto.PRICE],
+    [MeasureProto.DIRECTED_QUANTITY],
+    ZonedDateTime.now()
+  );
+  const positions = await searchPositions(request.toProto(), apiKey);
+  const lots: OpenLot[] = [];
+  for (const position of positions) {
+    const entry = (field: number) =>
+      position.proto
+        .getFieldsList()
+        .find((f: { getField(): number }) => f.getField() === field);
+    const dateEntry = entry(FieldProto.TAX_LOT_OPEN_DATE);
+    const priceEntry = entry(FieldProto.PRICE);
+    if (!dateEntry || !priceEntry) continue;
+    const date = Position.unpackField(dateEntry);
+    const price = resolvedPriceDecimal(Position.unpackField(priceEntry));
+    const contracts = position
+      .getMeasureValue(MeasureProto.DIRECTED_QUANTITY)
+      .abs();
+    if (!price || isUnsetDecimal(price) || contracts.isZero()) continue;
+    lots.push({
+      openDate: [date.getYear(), date.getMonth(), date.getDay()]
+        .map((n: number, i: number) => String(n).padStart(i ? 2 : 4, "0"))
+        .join("-"),
+      price: toDecimalJs(decodeDecimal(price)),
+      contracts: contracts.toNumber(),
+    });
+  }
+  return lots.sort((a, b) => a.openDate.localeCompare(b.openDate));
+}
+
+/**
+ * The premium of the contracts an exercise or assignment closes: for each
+ * lot closed, oldest first, premiumBasisAdjustment with the lot's premium,
+ * its open contracts, 0 closed before and the contracts closed now; the sum
+ * of the absolute amounts. A lot's premium is the cash child ledger-models
+ * builds for selling its open contracts at its price.
+ */
+function premiumOfLots(
+  lots: OpenLot[],
+  closing: number,
+  option: Security,
+  portfolio: Portfolio,
+  cash: Security,
+  date: Date
+): Decimal {
+  const open = lots.reduce((n, lot) => n + lot.contracts, 0);
+  if (open < closing) {
+    throw new Error(`${open} contract${open === 1 ? "" : "s"} open`);
+  }
+  const isCall =
+    option.proto.getOptionDetails()?.getOptionType() ===
+    OptionDetailsProto.OptionType.CALL;
+  let total = new Decimal(0);
+  let remaining = closing;
+  for (const lot of lots) {
+    if (remaining === 0) break;
+    const take = Math.min(lot.contracts, remaining);
+    const opening = new Transaction({
+      tradeDate: date,
+      settlementDate: date,
+      asOfDate: new Date(),
+      price: lot.price,
+      security: option,
+      transactionType: new TransactionType(TransactionTypeProto.SELL),
+      portfolio,
+      quantity: new Decimal(lot.contracts),
+    });
+    const lotPremium = Transaction.createCashTransaction(
+      cash,
+      opening
+    ).getQuantity();
+    total = total.plus(
+      premiumBasisAdjustment(isCall, lotPremium, lot.contracts, 0, take).abs()
+    );
+    remaining -= take;
+  }
+  return total;
+}
+
+/** The transaction the form describes, built by ledger-models only. */
+export async function buildOptionEvent(
+  input: OptionEventInput,
+  apiKey?: string
+): Promise<Transaction> {
+  const tradeDate = dateOf(input.tradeDate) as Date;
+  const settlementDate =
+    (input.settlementDate && dateOf(input.settlementDate)) || tradeDate;
+  const portfolio = new Portfolio(
+    new PortfolioProto().setUuid(uuidProto(input.portfolioId)).setIsLink(true)
+  );
+  const option = await securityById(input.optionSecurityId, apiKey);
+  const contracts = new Decimal(input.contracts);
+
+  if (input.kind === "WRITE" || input.kind === "BUY_BACK") {
+    const write = input.kind === "WRITE";
+    const cash = await usd(apiKey);
+    const tx = new Transaction({
+      tradeDate,
+      settlementDate,
+      asOfDate: new Date(),
+      price: new Decimal(input.premium as string),
+      security: option,
+      transactionType: new TransactionType(
+        write ? TransactionTypeProto.SELL : TransactionTypeProto.BUY
+      ),
+      portfolio,
+      quantity: contracts,
+    });
+    tx.proto.setPositionEffect(
+      write ? PositionEffectProto.OPEN : PositionEffectProto.CLOSE
+    );
+    Transaction.addCashImpact(tx, cash);
+    return tx;
+  }
+
+  const type = {
+    EXERCISE: TransactionTypeProto.OPTION_EXERCISE,
+    ASSIGNMENT: TransactionTypeProto.OPTION_ASSIGNMENT,
+    EXPIRY: TransactionTypeProto.OPTION_EXPIRY,
+  }[input.kind];
+  // Built the way ledger-models' own option event tests build a parent.
+  const proto = new TransactionProto()
+    .setUuid(UUID.random().toUUIDProto())
+    .setAsOf(ZonedDateTime.now().toProto())
+    .setPortfolio(portfolio.proto)
+    .setSecurity(option.proto)
+    .setTransactionType(type)
+    .setQuantity(encodeDecimal(fromDecimalJs(contracts)))
+    .setTradeDate(dateToLocalDateProto(tradeDate))
+    .setSettlementDate(dateToLocalDateProto(settlementDate))
+    .setPositionStatus(PositionStatusProto.EXECUTED);
+  stampOwn(proto);
+  const parent = new Transaction(proto);
+  if (input.kind === "EXPIRY") return parent;
+
+  const underlierId = option.proto
+    .getOptionDetails()
+    ?.getUnderlier()
+    ?.getUuid()
+    ?.getRawUuid_asU8();
+  if (!underlierId || underlierId.length !== 16) {
+    throw new Error("The option names no underlying security");
+  }
+  const underlying = await securityById(
+    UUID.fromU8Array(underlierId).toString(),
+    apiKey
+  );
+  const cash = await usd(apiKey);
+  const lots = await openLots(
+    input.portfolioId,
+    input.optionSecurityId,
+    apiKey
+  );
+  const premium = premiumOfLots(
+    lots,
+    contracts.toNumber(),
+    option,
+    portfolio,
+    cash,
+    tradeDate
+  );
+  return buildExerciseChildren(
+    parent,
+    underlying,
+    premium,
+    contracts.toNumber(),
+    0,
+    cash
+  );
+}
+
+const typeName = (type: number) =>
+  Object.keys(TransactionTypeProto).find(
+    (k) =>
+      (TransactionTypeProto as unknown as Record<string, number>)[k] === type
+  ) ?? String(type);
+
+function securityLabel(proto: SecurityProto | undefined): string {
+  if (!proto) return "";
+  try {
+    const security = Security.create(proto);
+    const id = identifierString(security);
+    return id === MISSING_IDENTIFIER_MARKER
+      ? security.getIssuerName() || id
+      : id;
+  } catch {
+    return proto.getIssuerName();
+  }
+}
+
+function priceOf(proto: TransactionProtoType): string {
+  const price = proto.getPrice();
+  const value = price ? resolvedPriceDecimal(price) : undefined;
+  return value ? fromDecimalProto(value) ?? "" : "";
+}
+
+/** The rows of `tx` as built: the parent, then each child in its order. */
+export function previewRows(tx: TransactionProtoType): PreviewRow[] {
+  const row = (
+    proto: TransactionProtoType,
+    role: PreviewRow["role"]
+  ): PreviewRow => {
+    const effect = proto.getPositionEffect();
+    const quantity = fromDecimalProto(proto.getQuantity()) ?? "";
+    return {
+      role,
+      transactionType: typeName(proto.getTransactionType()),
+      positionEffect:
+        effect === PositionEffectProto.OPEN
+          ? "OPEN"
+          : effect === PositionEffectProto.CLOSE
+          ? "CLOSE"
+          : null,
+      security: securityLabel(proto.getSecurity()),
+      quantity,
+      price: priceOf(proto),
+      cashAmount: role === "CASH" ? quantity : "",
+    };
+  };
+  return [
+    row(tx, "PARENT"),
+    ...tx
+      .getChildtransactionsList()
+      .map((child) =>
+        row(child, new Transaction(child).isCashSecurity() ? "CASH" : "STOCK")
+      ),
+  ];
+}
+
+function transactionClient(apiKey?: string): TransactionClient {
+  const conn = getServiceConnection(apiKey);
+  return new TransactionClient(conn.url, conn.credentials, {
+    interceptors: conn.interceptors,
+    ...conn.clientOptions,
+  });
+}
+
+function createRequest(tx: Transaction) {
+  const request = new CreateTransactionRequestProto();
+  stampOwn(request);
+  request.setCreateTransactionInput(tx.proto);
+  return request;
+}
+
+/** The summary's errors as the server wrote them, one per line; "" if none. */
+function summaryText(summary: SummaryProto): string {
+  return summary
+    .getErrorsList()
+    .flatMap((error) => {
+      const detail = error.getDetail();
+      const forUser = detail?.getMessageForUser();
+      if (forUser) return [forUser];
+      const violations = error.getViolationsList().map((v) => v.getMessage());
+      if (violations.length) return violations;
+      const forDeveloper = detail?.getMessageForDeveloper();
+      return forDeveloper ? [forDeveloper] : [];
+    })
+    .join("\n");
+}
+
+/** gRPC codes for a broker that never answered: UNAVAILABLE, DEADLINE_EXCEEDED. */
+const UNREACHABLE = new Set([4, 14]);
+
+function failure(
+  mode: OptionEventMode,
+  e: any
+): Extract<OptionEventResult, { ok: false }> {
+  // A gRPC error (numeric code) is broker-service's answer; anything else
+  // was thrown here or by a ledger-models builder, before any booking call.
+  if (typeof e?.code !== "number") {
+    return {
+      mode,
+      ok: false,
+      source: "input",
+      refusal: String(e?.message ?? e),
+      status: 400,
+    };
+  }
+  const status = UNREACHABLE.has(e.code) ? 502 : 422;
+  return {
+    mode,
+    ok: false,
+    source: "server",
+    refusal: String(e?.details || e?.message || e),
+    status,
+  };
+}
+
+/** Builds the event and asks the broker to validate it; nothing is booked. */
+export async function previewOptionEvent(
+  input: OptionEventInput,
+  apiKey?: string
+): Promise<OptionEventResult> {
+  try {
+    const tx = await buildOptionEvent(input, apiKey);
+    const client = transactionClient(apiKey);
+    const summary = await new Promise<SummaryProto>((resolve, reject) =>
+      client.validateCreateOrUpdate(createRequest(tx), (err, response) =>
+        err ? reject(err) : resolve(response)
+      )
+    );
+    const refusal = summaryText(summary);
+    if (refusal) {
+      return {
+        mode: "preview",
+        ok: false,
+        source: "server",
+        refusal,
+        status: 422,
+      };
+    }
+    return { mode: "preview", ok: true, rows: previewRows(tx.proto) };
+  } catch (e) {
+    return failure("preview", e);
+  }
+}
+
+/** Builds the event and books it through the broker. */
+export async function recordOptionEvent(
+  input: OptionEventInput,
+  apiKey?: string
+): Promise<OptionEventResult> {
+  try {
+    const tx = await buildOptionEvent(input, apiKey);
+    const client = transactionClient(apiKey);
+    const response = await new Promise<CreateTransactionResponseProto>(
+      (resolve, reject) =>
+        client.createOrUpdate(createRequest(tx), (err, res) =>
+          err ? reject(err) : resolve(res)
+        )
+    );
+    const raw = response.getTransactionResponse()?.getUuid()?.getRawUuid_asU8();
+    return {
+      mode: "record",
+      ok: true,
+      rows: [],
+      recordedId:
+        raw && raw.length === 16 ? UUID.fromU8Array(raw).toString() : undefined,
+    };
+  } catch (e) {
+    return failure("record", e);
+  }
+}

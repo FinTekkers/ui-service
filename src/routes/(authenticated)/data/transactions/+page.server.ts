@@ -3,6 +3,14 @@ import {
   FetchTransactionByPortfolio,
 } from "$lib/transactions";
 import { deleteEntity } from "$lib/entity-delete";
+import { fail } from "@sveltejs/kit";
+import {
+  parseOptionEventForm,
+  previewOptionEvent,
+  recordOptionEvent,
+  type OptionEventMode,
+  type OptionEventResult,
+} from "$lib/server/optionEvents";
 import {
   businessDateFilter,
   resolveBusinessDate,
@@ -115,4 +123,50 @@ export const actions = {
       ),
     };
   },
+  // US-473: option events. Preview asks the broker to validate the built
+  // transaction and books nothing; Record books it. A failure is a fail()
+  // with the server's message as sent (source "server") or the form's own
+  // check (source "input").
+  previewOptionEvent: ({ request, locals }) =>
+    optionEventAction("preview", request, locals),
+  recordOptionEvent: ({ request, locals }) =>
+    optionEventAction("record", request, locals),
 };
+
+async function optionEventAction(
+  mode: OptionEventMode,
+  request: Request,
+  locals: App.Locals
+) {
+  const apiKey = locals.user?.apiKey;
+  if (!apiKey) {
+    return fail(401, {
+      optionEvent: {
+        mode,
+        ok: false,
+        source: "input",
+        refusal: "Sign in to record option events",
+        status: 401,
+      } satisfies OptionEventResult,
+    });
+  }
+  const parsed = parseOptionEventForm(await request.formData());
+  if ("error" in parsed) {
+    return fail(400, {
+      optionEvent: {
+        mode,
+        ok: false,
+        source: "input",
+        refusal: parsed.error,
+        status: 400,
+      } satisfies OptionEventResult,
+    });
+  }
+  const result =
+    mode === "preview"
+      ? await previewOptionEvent(parsed.input, apiKey)
+      : await recordOptionEvent(parsed.input, apiKey);
+  return result.ok
+    ? { optionEvent: result }
+    : fail(result.status, { optionEvent: result });
+}
