@@ -36,6 +36,7 @@ import identifier_type_pkg from "@fintekkers/ledger-models/node/fintekkers/model
 import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
 import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
+import price_type_pkg from "@fintekkers/ledger-models/node/fintekkers/models/price/price_type_pb.js";
 import type { TransactionProto as TransactionProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb";
 import type { SecurityProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/security_pb";
 import type { SummaryProto } from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/summary_pb";
@@ -46,6 +47,7 @@ import { TransactionType } from "@fintekkers/ledger-models/node/wrappers/models/
 import { buildExerciseChildren } from "@fintekkers/ledger-models/node/wrappers/models/transaction/exercise_children";
 import { premiumBasisAdjustment } from "@fintekkers/ledger-models/node/wrappers/models/transaction/premium_basis_adjustment";
 import Portfolio from "@fintekkers/ledger-models/node/wrappers/models/portfolio/portfolio";
+import Price from "@fintekkers/ledger-models/node/wrappers/models/price/Price";
 import Security from "@fintekkers/ledger-models/node/wrappers/models/security/security";
 import { Position } from "@fintekkers/ledger-models/node/wrappers/models/position/position";
 import { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter";
@@ -87,6 +89,7 @@ const { IdentifierTypeProto } = identifier_type_pkg;
 const { FieldProto } = field_pkg;
 const { MeasureProto } = measure_pkg;
 const { PositionTypeProto, PositionViewProto } = position_pkg;
+const { PriceTypeProto } = price_type_pkg;
 
 export const OPTION_EVENT_KINDS = [
   "WRITE",
@@ -456,6 +459,17 @@ export async function buildOptionEvent(
   const option = await securityById(input.optionSecurityId, apiKey);
   const contracts = new Decimal(input.contracts);
 
+  if (input.kind === "EXPIRY") {
+    // Dated earlier, it would book the premium as profit before the option
+    // can expire. Skipped when the security is no option or has no expiry.
+    const expiry = optionTermsOf(option.proto)?.expiry;
+    if (expiry && input.tradeDate < expiry) {
+      throw new Error(
+        `An expiry can't be dated before the option's expiry date, ${expiry}`
+      );
+    }
+  }
+
   if (input.kind === "WRITE" || input.kind === "BUY_BACK") {
     const write = input.kind === "WRITE";
     const cash = await usd(apiKey);
@@ -483,17 +497,24 @@ export async function buildOptionEvent(
     ASSIGNMENT: TransactionTypeProto.OPTION_ASSIGNMENT,
     EXPIRY: TransactionTypeProto.OPTION_EXPIRY,
   }[input.kind];
-  // Built the way ledger-models' own option event tests build a parent.
+  // Built the way ledger-models' own option event tests build a parent. The
+  // ledger needs a price on every transaction: an inline 0, built the way
+  // the Transaction constructor prices a trade (Price.create, ABSOLUTE, the
+  // option as its security).
+  const asOf = ZonedDateTime.now();
   const proto = new TransactionProto()
     .setUuid(UUID.random().toUUIDProto())
-    .setAsOf(ZonedDateTime.now().toProto())
+    .setAsOf(asOf.toProto())
     .setPortfolio(portfolio.proto)
     .setSecurity(option.proto)
     .setTransactionType(type)
     .setQuantity(encodeDecimal(fromDecimalJs(contracts)))
     .setTradeDate(dateToLocalDateProto(tradeDate))
     .setSettlementDate(dateToLocalDateProto(settlementDate))
-    .setPositionStatus(PositionStatusProto.EXECUTED);
+    .setPositionStatus(PositionStatusProto.EXECUTED)
+    .setPrice(
+      Price.create(new Decimal(0), option, asOf, PriceTypeProto.ABSOLUTE).proto
+    );
   stampOwn(proto);
   const parent = new Transaction(proto);
   if (input.kind === "EXPIRY") return parent;
@@ -561,6 +582,12 @@ function securityLabel(proto: SecurityProto | undefined): string {
   }
 }
 
+const EVENT_PARENT_TYPES = new Set<number>([
+  TransactionTypeProto.OPTION_EXERCISE,
+  TransactionTypeProto.OPTION_ASSIGNMENT,
+  TransactionTypeProto.OPTION_EXPIRY,
+]);
+
 /** The rows of `tx` as built: the parent, then each child in its order. */
 export function previewRows(tx: TransactionProtoType): PreviewRow[] {
   const row = (
@@ -580,7 +607,12 @@ export function previewRows(tx: TransactionProtoType): PreviewRow[] {
           : null,
       security: securityLabel(proto.getSecurity()),
       quantity,
-      price: tradePriceOf(proto),
+      // An event parent's price is the ledger's required 0, not a trade
+      // price: shown as "—".
+      price:
+        role === "PARENT" && EVENT_PARENT_TYPES.has(proto.getTransactionType())
+          ? ""
+          : tradePriceOf(proto),
       cashAmount: role === "CASH" ? quantity : "",
     };
   };
