@@ -13,6 +13,11 @@
 
 <SecuritySelect />
 
+<!-- US-471: create an option (the ledger checks it). -->
+<div class="new-security-row">
+  <a class="new-security-link" href="/data/securities/new">New option</a>
+</div>
+
 <SecurityDeleteFlow
   bind:this={deleteFlow}
   {form}
@@ -31,3 +36,17 @@
     on:requestDelete={(e) => deleteFlow.request(e.detail)}
   />
 {/if}
+
+<style lang="scss">
+  @import "../../../../styles/variables";
+
+  .new-security-row {
+    margin: 12px 40px 0;
+  }
+
+  .new-security-link {
+    color: $tealwhite;
+    text-decoration: underline;
+    font-weight: 600;
+  }
+</style>

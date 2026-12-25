@@ -27,6 +27,7 @@ import { PositionFilterOperator } from "@fintekkers/ledger-models/node/wrappers/
 import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid";
 import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-types";
 import type { SecurityProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/security_pb.js";
+import { optionTermsOf, type OptionTerms } from "$lib/positionOption";
 
 const { FieldProto } = pkg;
 
@@ -65,6 +66,9 @@ export interface securityData {
   // US-417: which per-type cards SecurityDetail shows, from the wrapper's
   // own isBond() (bond, TIPS, FRN, MBS, T-bill …), isEquity(), isCash().
   cards: { fixedIncome: boolean; equity: boolean; cash: boolean };
+  // US-471: an option's strike, expiry and call/put, as sent; absent for
+  // every other product.
+  option?: OptionTerms;
 }
 
 /**
@@ -597,6 +601,9 @@ export function securityDataOf(security: Security): securityData {
       cash: security.isCash(),
     },
   };
+
+  const option = optionTermsOf(security.proto);
+  if (option) result.option = option;
 
   // Add bond-specific fields if available
   if (bondSecurity) {

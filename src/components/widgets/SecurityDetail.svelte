@@ -28,6 +28,8 @@
     asOf: string;
     // US-417: from the ledger-models wrapper's isBond / isEquity / isCash.
     cards: { fixedIncome: boolean; equity: boolean; cash: boolean };
+    // US-471: an option's terms, as sent.
+    option?: { strike: string; expiry: string; putCall: string };
   };
 
   export let security: SecurityData;
@@ -218,6 +220,28 @@
       </div>
     {/if}
 
+    {#if security.option}
+      <div class="card">
+        <h3 class="card-title">Option</h3>
+        <div class="field-list">
+          <div class="field-row">
+            <span class="field-label">Call / put</span>
+            <span class="field-value">{security.option.putCall || "—"}</span>
+          </div>
+          <div class="field-row">
+            <span class="field-label">Strike</span>
+            <span class="field-value highlight"
+              >{security.option.strike || "—"}</span
+            >
+          </div>
+          <div class="field-row">
+            <span class="field-label">Expiry</span>
+            <span class="field-value">{security.option.expiry || "—"}</span>
+          </div>
+        </div>
+      </div>
+    {/if}
+
     <div class="card">
       <h3 class="card-title">Reference</h3>
       <div class="field-list">
@@ -269,6 +293,8 @@
     font-weight: 800;
     color: $tealwhite;
     letter-spacing: 0.02em;
+    // US-471: an OSI symbol pads its root with spaces; show each one.
+    white-space: pre-wrap;
   }
 
   .id-type-tag {
