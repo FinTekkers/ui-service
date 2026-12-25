@@ -26,6 +26,7 @@ import { securityDataOf, type securityData } from "$lib/security";
 import {
   US417_SECURITIES,
   buildUs417Proto,
+  type Us417Fixture,
 } from "../fixtures/securities-us417";
 
 export type Us417Key = keyof typeof US417_SECURITIES;
@@ -50,6 +51,11 @@ const LM = {
 
 export function us417Proto(key: Us417Key): SecurityProto {
   return buildUs417Proto(US417_SECURITIES[key], LM);
+}
+
+/** US-472: any fixture's proto, e.g. an option from options-us472.ts. */
+export function fixtureProto(f: Us417Fixture): SecurityProto {
+  return buildUs417Proto(f, LM);
 }
 
 export function us417Row(key: Us417Key): securityData {

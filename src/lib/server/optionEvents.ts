@@ -11,12 +11,13 @@
  * - EXPIRY is an OPTION_EXPIRY with no children.
  *
  * Only WRITE and BUY_BACK set position_effect. The premium of an exercise or
- * assignment comes from the option's open TAX_LOT positions in the portfolio,
- * oldest first (owner ruling after LM-690): each lot's premium is the cash
- * child ledger-models builds for that lot, premiumBasisAdjustment shares it
- * over the contracts closed now, and the absolute amounts add up to the
- * builder's lot premium. Coverage and basis rules stay on the server: its
- * refusal text is passed through as sent.
+ * assignment (owner rulings after LM-690): the option's open TAX_LOT
+ * positions in the portfolio give the contracts open per open date on the
+ * side the event closes, and the opening trades (Transaction search) give
+ * their prices. Each trade's premium is the cash child ledger-models builds
+ * for it, premiumBasisAdjustment shares it over the contracts closed now,
+ * and the absolute amounts add up to the builder's lot premium. Coverage and
+ * basis rules stay on the server: its refusal text is passed through as sent.
  *
  * Server and tests only: it imports the gRPC clients, so it lives under
  * src/lib/server/.
@@ -24,6 +25,7 @@
 import { Decimal } from "decimal.js";
 import { TransactionClient } from "@fintekkers/ledger-models/node/fintekkers/services/transaction-service/transaction_service_grpc_pb.js";
 import create_request_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/transaction/create_transaction_request_pb.js";
+import query_request_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/transaction/query_transaction_request_pb.js";
 import transaction_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb.js";
 import transaction_type_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_type_pb.js";
 import position_effect_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/position_effect_pb.js";
@@ -37,6 +39,7 @@ import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/posit
 import type { TransactionProto as TransactionProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb";
 import type { SecurityProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/security_pb";
 import type { SummaryProto } from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/summary_pb";
+import type { QueryTransactionResponseProto } from "@fintekkers/ledger-models/node/fintekkers/requests/transaction/query_transaction_response_pb";
 import type { CreateTransactionResponseProto } from "@fintekkers/ledger-models/node/fintekkers/requests/transaction/create_transaction_response_pb";
 import Transaction from "@fintekkers/ledger-models/node/wrappers/models/transaction/transaction";
 import { TransactionType } from "@fintekkers/ledger-models/node/wrappers/models/transaction/transaction_type";
@@ -75,6 +78,7 @@ import { violationsOf } from "$lib/server/option-create";
 import { optionTermsOf, type OptionTerms } from "$lib/positionOption";
 
 const { CreateTransactionRequestProto } = create_request_pkg;
+const { QueryTransactionRequestProto } = query_request_pkg;
 const { TransactionProto } = transaction_pkg;
 const { TransactionTypeProto } = transaction_type_pkg;
 const { PositionEffectProto } = position_effect_pkg;
@@ -215,24 +219,61 @@ async function usd(apiKey?: string): Promise<Security> {
   );
 }
 
-/** One open lot of the option: its open date, price and open contracts. */
-interface OpenLot {
-  openDate: string;
-  price: Decimal;
-  contracts: number;
-}
+/** The side of the option an event closes: written (short) or held (long). */
+type LotSide = "short" | "long";
+
+const isoDate = (date: {
+  getYear(): number;
+  getMonth(): number;
+  getDay(): number;
+}) =>
+  [date.getYear(), date.getMonth(), date.getDay()]
+    .map((n: number, i: number) => String(n).padStart(i ? 2 : 4, "0"))
+    .join("-");
 
 /**
- * The option's open TAX_LOT positions in the portfolio, oldest first. A lot
- * opened after `tradeDate` (YYYY-MM-DD) was not open on the event's date, so
- * it is left out.
+ * The option's open contracts in the portfolio per TAX_LOT_OPEN_DATE, on the
+ * side the event closes (negative DIRECTED_QUANTITY for short, positive for
+ * long). A lot opened after `tradeDate` (YYYY-MM-DD) was not open on the
+ * event's date, so it is left out. Only the open date is asked for: a
+ * position's PRICE is the market price that values it, not the lot's.
  */
 export async function openLots(
   portfolioId: string,
   optionSecurityId: string,
   tradeDate: string,
+  side: LotSide,
   apiKey?: string
-): Promise<OpenLot[]> {
+): Promise<Map<string, number>> {
+  const request = new QueryPositionRequest(
+    optionFilter(portfolioId, optionSecurityId),
+    PositionTypeProto.TAX_LOT,
+    PositionViewProto.DEFAULT_VIEW,
+    [FieldProto.TAX_LOT_OPEN_DATE],
+    [MeasureProto.DIRECTED_QUANTITY],
+    ZonedDateTime.now()
+  );
+  const lots = new Map<string, number>();
+  for (const position of await searchPositions(request.toProto(), apiKey)) {
+    const dateEntry = position.proto
+      .getFieldsList()
+      .find(
+        (f: { getField(): number }) =>
+          f.getField() === FieldProto.TAX_LOT_OPEN_DATE
+      );
+    if (!dateEntry) continue;
+    const quantity = position.getMeasureValue(MeasureProto.DIRECTED_QUANTITY);
+    if (quantity.isZero() || quantity.isNegative() !== (side === "short")) {
+      continue;
+    }
+    const openDate = isoDate(Position.unpackField(dateEntry));
+    if (openDate > tradeDate) continue;
+    lots.set(openDate, (lots.get(openDate) ?? 0) + quantity.abs().toNumber());
+  }
+  return lots;
+}
+
+function optionFilter(portfolioId: string, optionSecurityId: string) {
   const filter = new PositionFilter();
   const equals = PositionFilterOperator.fromName("EQUALS");
   filter.addFilter(
@@ -245,86 +286,159 @@ export async function openLots(
     equals,
     new UUID(UUID.fromString(optionSecurityId))
   );
-  const request = new QueryPositionRequest(
-    filter,
-    PositionTypeProto.TAX_LOT,
-    PositionViewProto.DEFAULT_VIEW,
-    [FieldProto.TAX_LOT_OPEN_DATE, FieldProto.PRICE],
-    [MeasureProto.DIRECTED_QUANTITY],
-    ZonedDateTime.now()
-  );
-  const positions = await searchPositions(request.toProto(), apiKey);
-  const lots: OpenLot[] = [];
-  for (const position of positions) {
-    const entry = (field: number) =>
-      position.proto
-        .getFieldsList()
-        .find((f: { getField(): number }) => f.getField() === field);
-    const dateEntry = entry(FieldProto.TAX_LOT_OPEN_DATE);
-    const priceEntry = entry(FieldProto.PRICE);
-    if (!dateEntry || !priceEntry) continue;
-    const date = Position.unpackField(dateEntry);
-    const price = resolvedPriceDecimal(Position.unpackField(priceEntry));
-    const contracts = position
-      .getMeasureValue(MeasureProto.DIRECTED_QUANTITY)
-      .abs();
-    if (!price || isUnsetDecimal(price) || contracts.isZero()) continue;
-    const openDate = [date.getYear(), date.getMonth(), date.getDay()]
-      .map((n: number, i: number) => String(n).padStart(i ? 2 : 4, "0"))
-      .join("-");
-    if (openDate > tradeDate) continue;
-    lots.push({
-      openDate,
-      price: toDecimalJs(decodeDecimal(price)),
-      contracts: contracts.toNumber(),
-    });
-  }
-  return lots.sort((a, b) => a.openDate.localeCompare(b.openDate));
+  return filter;
+}
+
+/** One trade that opened contracts of the option. */
+interface OpeningTrade {
+  tradeDate: string;
+  /** as_of as [seconds, nanoseconds], to order trades on one date. */
+  asOf: [number, number];
+  type: number;
+  price: Decimal;
+  contracts: number;
 }
 
 /**
- * The premium of the contracts an exercise or assignment closes: for each
- * lot closed, oldest first, premiumBasisAdjustment with the lot's premium,
- * its open contracts, 0 closed before and the contracts closed now; the sum
- * of the absolute amounts. A lot's premium is the cash child ledger-models
- * builds for selling its open contracts at its price.
+ * The trades that opened the side the event closes, from Transaction search
+ * through the broker by PORTFOLIO_ID and SECURITY_ID: SELL with OPEN for
+ * short, BUY without CLOSE for long. In order: trade date, then as_of.
+ */
+async function openingTrades(
+  portfolioId: string,
+  optionSecurityId: string,
+  side: LotSide,
+  apiKey?: string
+): Promise<OpeningTrade[]> {
+  const request = new QueryTransactionRequestProto();
+  stampOwn(request);
+  request.setAsOf(ZonedDateTime.now().toProto());
+  request.setSearchTransactionInput(
+    optionFilter(portfolioId, optionSecurityId).toProto()
+  );
+  request.setLimit(1000);
+  const found = await new Promise<TransactionProtoType[]>((resolve, reject) => {
+    const results: TransactionProtoType[] = [];
+    const stream = transactionClient(apiKey).search(request);
+    stream.on("data", (response: QueryTransactionResponseProto) =>
+      results.push(...response.getTransactionResponseList())
+    );
+    stream.on("end", () => resolve(results));
+    stream.on("error", reject);
+  });
+  const trades: OpeningTrade[] = [];
+  for (const proto of found) {
+    const type = proto.getTransactionType();
+    const effect = proto.getPositionEffect();
+    const opens =
+      side === "short"
+        ? type === TransactionTypeProto.SELL &&
+          effect === PositionEffectProto.OPEN
+        : type === TransactionTypeProto.BUY &&
+          effect !== PositionEffectProto.CLOSE;
+    const date = proto.getTradeDate();
+    if (!opens || !date) continue;
+    const price = proto.getPrice()
+      ? resolvedPriceDecimal(proto.getPrice()!)
+      : undefined;
+    const tradeDate = isoDate(date);
+    if (!price || isUnsetDecimal(price)) {
+      throw new Error(
+        `The trade on ${tradeDate} that opened the option has no price`
+      );
+    }
+    const asOf = proto.hasAsOf()
+      ? new ZonedDateTime(proto.getAsOf()!)
+      : undefined;
+    trades.push({
+      tradeDate,
+      asOf: asOf ? [asOf.getSeconds(), asOf.getNanoSeconds()] : [0, 0],
+      type,
+      price: toDecimalJs(decodeDecimal(price)),
+      contracts: toDecimalJs(decodeDecimal(proto.getQuantity()!))
+        .abs()
+        .toNumber(),
+    });
+  }
+  return trades.sort(
+    (a, b) =>
+      a.tradeDate.localeCompare(b.tradeDate) ||
+      a.asOf[0] - b.asOf[0] ||
+      a.asOf[1] - b.asOf[1]
+  );
+}
+
+/**
+ * The premium of the contracts an exercise or assignment closes. Closing is
+ * FIFO, so on each open date the contracts still open belong to that date's
+ * latest trades. Oldest first, for each trade with contracts closed now,
+ * premiumBasisAdjustment with its full premium (the cash child ledger-models
+ * builds for the trade), the contracts it opened, those closed before and
+ * those closed now; the sum of the absolute amounts.
  */
 function premiumOfLots(
-  lots: OpenLot[],
+  lots: Map<string, number>,
+  trades: OpeningTrade[],
   closing: number,
   option: Security,
   portfolio: Portfolio,
   cash: Security,
   date: Date
 ): Decimal {
-  const open = lots.reduce((n, lot) => n + lot.contracts, 0);
+  const open = [...lots.values()].reduce((n, c) => n + c, 0);
   if (open < closing) {
     throw new Error(`${open} contract${open === 1 ? "" : "s"} open`);
+  }
+  // Contracts still open per trade: each date's open count, latest trades first.
+  const stillOpen = new Map<OpeningTrade, number>();
+  for (const [openDate, count] of lots) {
+    let left = count;
+    const onDate = trades.filter((t) => t.tradeDate === openDate);
+    for (const trade of [...onDate].reverse()) {
+      const n = Math.min(trade.contracts, left);
+      stillOpen.set(trade, n);
+      left -= n;
+    }
+    if (left > 0) {
+      throw new Error(
+        `No opening trade found for ${left} contract${
+          left === 1 ? "" : "s"
+        } opened on ${openDate}`
+      );
+    }
   }
   const isCall =
     option.proto.getOptionDetails()?.getOptionType() ===
     OptionDetailsProto.OptionType.CALL;
   let total = new Decimal(0);
   let remaining = closing;
-  for (const lot of lots) {
+  for (const trade of trades) {
+    const available = stillOpen.get(trade) ?? 0;
     if (remaining === 0) break;
-    const take = Math.min(lot.contracts, remaining);
+    if (available === 0) continue;
+    const take = Math.min(available, remaining);
     const opening = new Transaction({
       tradeDate: date,
       settlementDate: date,
       asOfDate: new Date(),
-      price: lot.price,
+      price: trade.price,
       security: option,
-      transactionType: new TransactionType(TransactionTypeProto.SELL),
+      transactionType: new TransactionType(trade.type),
       portfolio,
-      quantity: new Decimal(lot.contracts),
+      quantity: new Decimal(trade.contracts),
     });
-    const lotPremium = Transaction.createCashTransaction(
+    const premium = Transaction.createCashTransaction(
       cash,
       opening
     ).getQuantity();
     total = total.plus(
-      premiumBasisAdjustment(isCall, lotPremium, lot.contracts, 0, take).abs()
+      premiumBasisAdjustment(
+        isCall,
+        premium,
+        trade.contracts,
+        trade.contracts - available,
+        take
+      ).abs()
     );
     remaining -= take;
   }
@@ -400,14 +514,21 @@ export async function buildOptionEvent(
     apiKey
   );
   const cash = await usd(apiKey);
-  const lots = await openLots(
-    input.portfolioId,
-    input.optionSecurityId,
-    input.tradeDate,
-    apiKey
-  );
+  // An assignment closes written contracts, an exercise held ones.
+  const side: LotSide = input.kind === "ASSIGNMENT" ? "short" : "long";
+  const [lots, trades] = await Promise.all([
+    openLots(
+      input.portfolioId,
+      input.optionSecurityId,
+      input.tradeDate,
+      side,
+      apiKey
+    ),
+    openingTrades(input.portfolioId, input.optionSecurityId, side, apiKey),
+  ]);
   const premium = premiumOfLots(
     lots,
+    trades,
     contracts.toNumber(),
     option,
     portfolio,

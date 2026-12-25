@@ -106,6 +106,12 @@ REGRESSION_SPECS=(
   # fills its cell at 390 px) and the option create form's preview and
   # violations. Its own mock broker and server, never 8085.
   tests/e2e/securities-option-osi.spec.ts
+  # US-472: an option's Valuation card (seven tiles 4 + 3, units, dates,
+  # projected dividends, absence reasons, UNAVAILABLE leaves the page usable)
+  # and the positions "Option measures" columns. Their own mock broker and
+  # server, never 8085.
+  tests/e2e/securities-option-valuation.spec.ts
+  tests/e2e/positions-option-measures.spec.ts
   # US-419: a Treasury note's page shows its cashflow schedule from the host
   # broker (valuation at its latest stored price); skips with no stored price.
   tests/e2e/securities-cashflows.spec.ts

@@ -17,13 +17,24 @@
  *   SearchCorporateActions  US-453: the `dividends` option's records for
  *                   the requested security; none otherwise
  *   Position/Search US-453: the `sharesHeld` option's DIRECTED_QUANTITY row
- *                   for a SECURITY_ID filter; no rows otherwise
+ *                   for a SECURITY_ID filter; US-472: with no SECURITY_ID
+ *                   filter, the `optionPositions` rows with the requested
+ *                   measures; no rows otherwise
+ *   GetValuation    US-472: the `valuations` option's response for the
+ *                   requested security, or UNAVAILABLE for "unavailable"
  *
  * Every other RPC is UNIMPLEMENTED. ledger-models and grpc-js are CommonJS,
  * so they load through createRequire (this package is "type": "module").
  */
 import { createRequire } from "module";
 import type { Us453DividendModels } from "../../../src/tests/fixtures/income-us453";
+import {
+  buildUs472Positions,
+  buildUs472Response,
+  type Us472LedgerModels,
+  type Us472PositionRow,
+  type Us472Valuation,
+} from "../../../src/tests/fixtures/options-us472";
 import {
   US417_SECURITIES,
   buildUs417Proto,
@@ -107,6 +118,24 @@ const {
 } = require(`${LM}/fintekkers/requests/util/errors/field_violation_pb.js`);
 const { Any } = require("google-protobuf/google/protobuf/any_pb.js");
 const {
+  Timestamp,
+} = require("google-protobuf/google/protobuf/timestamp_pb.js");
+const {
+  SecurityValuationResponseProto,
+} = require(`${LM}/fintekkers/requests/security/security_valuation_response_pb.js`);
+const valuation_response_pb = require(`${LM}/fintekkers/requests/valuation/valuation_response_pb.js`);
+const {
+  OptionDividendInput,
+} = require(`${LM}/fintekkers/requests/valuation/product_inputs_pb.js`);
+const error_pb = require(`${LM}/fintekkers/requests/util/errors/error_pb.js`);
+const { PriceProto } = require(`${LM}/fintekkers/models/price/price_pb.js`);
+const {
+  LocalTimestampProto,
+} = require(`${LM}/fintekkers/models/util/local_timestamp_pb.js`);
+const {
+  FieldMapEntry,
+} = require(`${LM}/fintekkers/models/position/position_util_pb.js`);
+const {
   StringValue,
 } = require("google-protobuf/google/protobuf/wrappers_pb.js");
 
@@ -154,11 +183,39 @@ const DIVIDEND_MODELS: Us453DividendModels = {
   parseDecimalString,
 };
 
+/** US-472: the ledger-models pieces the options-us472 builders get. */
+const US472_MODELS: Us472LedgerModels = {
+  SecurityValuationResponseProto,
+  ValuationResponseProto: valuation_response_pb.ValuationResponseProto,
+  OptionInputsUsedProto: valuation_response_pb.OptionInputsUsedProto,
+  OptionDividendInput,
+  DividendProto: dividend_pb.DividendProto,
+  MeasureMapEntry,
+  SummaryProto,
+  WarningProto: error_pb.WarningProto,
+  Message,
+  PriceProto,
+  LocalTimestampProto,
+  LocalDateProto,
+  Timestamp,
+  PositionProto,
+  FieldMapEntry,
+  FieldProto,
+  MeasureProto,
+  ErrorCode: error_pb.ErrorCode,
+  encodeDecimal,
+  parseDecimalString,
+};
+
 export interface MockSecurityExtras {
   /** DividendProtos by security UUID, built from the ledger-models classes. */
   dividends?: Record<string, (lm: Us453DividendModels) => any[]>;
   /** Shares held today (DIRECTED_QUANTITY) by security UUID. */
   sharesHeld?: Record<string, string>;
+  /** US-472: GetValuation responses by security UUID. */
+  valuations?: Record<string, Us472Valuation | "unavailable">;
+  /** US-472: the rows of a Position/Search with no SECURITY_ID filter. */
+  optionPositions?: Us472PositionRow[];
   /** US-471: more stored securities (e.g. options), built from ledger-models. */
   securities?: (lm: Us471Models) => any[];
   /** US-471: the violations ValidateCreateOrUpdate refuses every request with. */
@@ -170,6 +227,10 @@ export interface MockSecurityBroker {
   address: string;
   /** Delete RPCs received (dry run or not). Must stay 0. */
   deleteCalls(): number;
+  /** US-472: the security UUID of each GetValuation received. */
+  valuationCalls(): string[];
+  /** US-472: the MeasureProto values of each Position/Search received. */
+  positionMeasures(): number[][];
   /** US-471: ValidateCreateOrUpdate RPCs received. */
   validateCalls(): number;
   /** US-471: CreateOrUpdate RPCs received. Must stay 0. */
@@ -182,6 +243,8 @@ export async function startMockSecurityBroker(
   extras: MockSecurityExtras = {}
 ): Promise<MockSecurityBroker> {
   let deletes = 0;
+  const valuationIds: string[] = [];
+  const positionMeasureLists: number[][] = [];
   let validates = 0;
   let creates = 0;
   const issuers = [...new Set(fixtures.map((f) => f.issuerName))];
@@ -278,6 +341,26 @@ export async function startMockSecurityBroker(
         new QueryCorporateActionsResponseProto().setDividendsList(dividends)
       );
     },
+    getValuation(call: any, callback: any) {
+      const id = UUID.fromU8Array(
+        call.request.getSecurityId().getRawUuid_asU8()
+      ).toString();
+      valuationIds.push(id);
+      const valuation = Object.prototype.hasOwnProperty.call(
+        extras.valuations ?? {},
+        id
+      )
+        ? extras.valuations![id]
+        : undefined;
+      if (valuation === undefined || valuation === "unavailable") {
+        callback({
+          code: grpc.status.UNAVAILABLE,
+          details: "US-472 mock broker: valuation unavailable",
+        });
+        return;
+      }
+      callback(null, buildUs472Response(valuation, US472_MODELS));
+    },
     delete(_call: any, callback: any) {
       deletes += 1;
       callback({
@@ -310,6 +393,8 @@ export async function startMockSecurityBroker(
 
   server.addService(PositionService, {
     search(call: any) {
+      const measures: number[] = call.request.getMeasuresList();
+      positionMeasureLists.push(measures);
       const filter = (
         call.request.getFilterFields()?.getFiltersList() ?? []
       ).find((f: any) => f.getField() === FieldProto.SECURITY_ID);
@@ -323,6 +408,15 @@ export async function startMockSecurityBroker(
         id && Object.prototype.hasOwnProperty.call(extras.sharesHeld ?? {}, id)
           ? extras.sharesHeld![id]
           : null;
+      if (!filter && extras.optionPositions) {
+        call.write(
+          new QueryPositionResponseProto().setPositionsList(
+            buildUs472Positions(extras.optionPositions, measures, US472_MODELS)
+          )
+        );
+        call.end();
+        return;
+      }
       call.write(
         new QueryPositionResponseProto().setPositionsList(
           shares === null
@@ -352,6 +446,8 @@ export async function startMockSecurityBroker(
   return {
     address: `127.0.0.1:${port}`,
     deleteCalls: () => deletes,
+    valuationCalls: () => [...valuationIds],
+    positionMeasures: () => positionMeasureLists.map((m) => [...m]),
     validateCalls: () => validates,
     createCalls: () => creates,
     close: () =>

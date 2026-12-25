@@ -8,12 +8,15 @@
  *                       carrying `refusal` as its message for the user
  *   Transaction/CreateOrUpdate  echoes the transaction back with its uuid,
  *                       or fails with `createError` (e.g. UNAVAILABLE)
- *   Transaction/Search  no transactions (the page's list)
+ *   Transaction/Search  with a portfolio and SECURITY_ID filter, the
+ *                       option's trades in OPTION_TRADES; else no
+ *                       transactions (the page's list)
  *   Position/Search     with a SECURITY_ID filter, the option's TAX_LOT lots
- *                       in OPTION_LOTS, newest first, so the page has to
- *                       sort them; with only the portfolio, its open
- *                       positions (OPEN_POSITIONS) with the SECURITY field
- *   Security/GetByIds   the AMZN option, its x10 twin, AMZN and USD by uuid
+ *                       in OPTION_LOTS, open date and DIRECTED_QUANTITY only
+ *                       (no PRICE, as the real ledger sends for this query);
+ *                       with only the portfolio, its open positions
+ *                       (OPEN_POSITIONS) with the SECURITY field
+ *   Security/GetByIds   the AMZN options, the x10 twin, AMZN and USD by uuid
  *   Security/Search     USD for the IDENTIFIER filter CASH "USD", and the
  *                       options whose OSI symbol is asked for
  *   Portfolio/Search    the demo portfolio
@@ -61,6 +64,15 @@ const {
 } = require(`${LM}/fintekkers/models/util/local_date_pb.js`);
 const { UUIDProto } = require(`${LM}/fintekkers/models/util/uuid_pb.js`);
 const { PriceProto } = require(`${LM}/fintekkers/models/price/price_pb.js`);
+const {
+  TransactionProto,
+} = require(`${LM}/fintekkers/models/transaction/transaction_pb.js`);
+const {
+  TransactionTypeProto,
+} = require(`${LM}/fintekkers/models/transaction/transaction_type_pb.js`);
+const {
+  PositionEffectProto,
+} = require(`${LM}/fintekkers/models/transaction/position_effect_pb.js`);
 const {
   PositionProto,
 } = require(`${LM}/fintekkers/models/position/position_pb.js`);
@@ -114,19 +126,57 @@ export const OPTION_OSI = "AMZN  261016C00265000";
 /** The same call with multiplier 10, as an adjusted option (root AMZN1). */
 export const OPTION_X10_ID = "47300000-0000-4000-8000-0000000000b2";
 export const OPTION_X10_OSI = "AMZN1 261016C00265000";
+/** AMZN 16 Oct 2026 270 call: a long and short lots open together. */
+export const OPTION_MIX_ID = "47300000-0000-4000-8000-0000000000b3";
+export const OPTION_MIX_OSI = "AMZN  261016C00270000";
 
 /**
- * The open TAX_LOT lots per option in the demo portfolio: open date, price
- * per share and DIRECTED_QUANTITY. Three calls written at 1.00, 1.20 and
- * 1.42, then one more at 1.50 on 2026-10-20, after the events the tests
- * book on 2026-10-15; listed newest first.
+ * The open TAX_LOT lots per option in the demo portfolio: open date and
+ * DIRECTED_QUANTITY, listed newest first. No price: the opening trades in
+ * OPTION_TRADES carry it.
+ *
+ * - OPTION_ID: three calls written at 1.00, 1.20 and 1.42, then one more at
+ *   1.50 on 2026-10-20, after the events the tests book on 2026-10-15.
+ * - OPTION_MIX_ID: 2 held (bought at 3.00 on 2026-09-02); on 2026-09-10, 2
+ *   written at 1.10 then 3 at 1.30, of which a buy-back on 2026-09-12 closed
+ *   3 (FIFO: the 1.10 two and one 1.30), leaving 2 at 1.30; 1 more written
+ *   at 1.60 on 2026-09-20.
  */
-export const OPTION_LOTS: Record<string, [string, string, string][]> = {
+export const OPTION_LOTS: Record<string, [string, string][]> = {
   [OPTION_ID]: [
-    ["2026-10-20", "1.50", "-1"],
-    ["2026-09-21", "1.42", "-1"],
-    ["2026-09-08", "1.20", "-1"],
-    ["2026-09-01", "1.00", "-1"],
+    ["2026-10-20", "-1"],
+    ["2026-09-21", "-1"],
+    ["2026-09-08", "-1"],
+    ["2026-09-01", "-1"],
+  ],
+  [OPTION_MIX_ID]: [
+    ["2026-09-20", "-1"],
+    ["2026-09-10", "-2"],
+    ["2026-09-02", "2"],
+  ],
+};
+
+/**
+ * The option's trades in the demo portfolio, as Transaction search returns
+ * them (not in order): trade date, as_of, type, position_effect, price per
+ * share and contracts.
+ */
+export const OPTION_TRADES: Record<
+  string,
+  [string, string, "BUY" | "SELL", "OPEN" | "CLOSE" | "", string, string][]
+> = {
+  [OPTION_ID]: [
+    ["2026-10-20", "2026-10-20T15:00:00Z", "SELL", "OPEN", "1.50", "1"],
+    ["2026-09-21", "2026-09-21T15:00:00Z", "SELL", "OPEN", "1.42", "1"],
+    ["2026-09-01", "2026-09-01T15:00:00Z", "SELL", "OPEN", "1.00", "1"],
+    ["2026-09-08", "2026-09-08T15:00:00Z", "SELL", "OPEN", "1.20", "1"],
+  ],
+  [OPTION_MIX_ID]: [
+    ["2026-09-20", "2026-09-20T15:00:00Z", "SELL", "OPEN", "1.60", "1"],
+    ["2026-09-12", "2026-09-12T15:00:00Z", "BUY", "CLOSE", "0.50", "3"],
+    ["2026-09-10", "2026-09-10T15:00:00Z", "SELL", "OPEN", "1.30", "3"],
+    ["2026-09-10", "2026-09-10T14:00:00Z", "SELL", "OPEN", "1.10", "2"],
+    ["2026-09-02", "2026-09-02T15:00:00Z", "BUY", "", "3.00", "2"],
   ],
 };
 
@@ -153,10 +203,10 @@ function security(id: string) {
   return new SecurityProto().setUuid(uuid(id)).setAsOf(AS_OF.cloneMessage());
 }
 
-function option(id: string, multiplier: string, osi: string) {
+function option(id: string, multiplier: string, osi: string, strike = "265") {
   const details = new OptionDetailsProto()
     .setOptionType(OptionDetailsProto.OptionType.CALL)
-    .setStrike(decimal("265"))
+    .setStrike(decimal(strike))
     .setExpiryDate(localDate("2026-10-16"))
     .setExerciseStyle(OptionDetailsProto.ExerciseStyle.AMERICAN)
     .setMultiplier(decimal(multiplier))
@@ -174,6 +224,7 @@ function option(id: string, multiplier: string, osi: string) {
 const SECURITIES: Record<string, () => any> = {
   [OPTION_ID]: () => option(OPTION_ID, "100", OPTION_OSI),
   [OPTION_X10_ID]: () => option(OPTION_X10_ID, "10", OPTION_X10_OSI),
+  [OPTION_MIX_ID]: () => option(OPTION_MIX_ID, "100", OPTION_MIX_OSI, "270"),
   [AMZN_ID]: () =>
     security(AMZN_ID)
       .setProductType(ProductTypeProto.COMMON_STOCK)
@@ -205,17 +256,44 @@ function packed(field: number, message: any) {
     .setFieldValuePacked(new Any().setValue(message.serializeBinary()));
 }
 
-function lotProto([openDate, price, quantity]: [string, string, string]) {
+function lotProto([openDate, quantity]: [string, string]) {
   return new PositionProto()
-    .setFieldsList([
-      packed(FieldProto.TAX_LOT_OPEN_DATE, localDate(openDate)),
-      packed(FieldProto.PRICE, new PriceProto().setPrice(decimal(price))),
-    ])
+    .setFieldsList([packed(FieldProto.TAX_LOT_OPEN_DATE, localDate(openDate))])
     .setMeasuresList([
       new MeasureMapEntry()
         .setMeasure(MeasureProto.DIRECTED_QUANTITY)
         .setMeasureDecimalValue(decimal(quantity)),
     ]);
+}
+
+function tradeProto(
+  securityId: string,
+  [
+    tradeDate,
+    asOf,
+    type,
+    effect,
+    price,
+    quantity,
+  ]: (typeof OPTION_TRADES)[string][number]
+) {
+  return new TransactionProto()
+    .setUuid(UUID.random().toUUIDProto())
+    .setAsOf(ZonedDateTime.from(new Date(asOf)).toProto())
+    .setPortfolio(
+      new PortfolioProto().setIsLink(true).setUuid(uuid(PORTFOLIO_ID))
+    )
+    .setSecurity(new SecurityProto().setIsLink(true).setUuid(uuid(securityId)))
+    .setTransactionType(TransactionTypeProto[type])
+    .setPositionEffect(
+      effect
+        ? PositionEffectProto[effect]
+        : PositionEffectProto.POSITION_EFFECT_UNSPECIFIED
+    )
+    .setQuantity(decimal(quantity))
+    .setPrice(new PriceProto().setPrice(decimal(price)))
+    .setTradeDate(localDate(tradeDate))
+    .setSettlementDate(localDate(tradeDate));
 }
 
 function openPositionProto([id, quantity]: [string, string]) {
@@ -312,7 +390,19 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
     },
     search(call: any) {
       mock.log.push({ rpc: "Transaction/Search", request: call.request });
-      call.write(new QueryTransactionResponseProto());
+      const filters =
+        call.request.getSearchTransactionInput()?.getFiltersList() ?? [];
+      const portfolios = uuidFilters(filters, FieldProto.PORTFOLIO_ID);
+      const securities = uuidFilters(filters, FieldProto.SECURITY_ID);
+      const trades =
+        portfolios.includes(PORTFOLIO_ID) && securities.length === 1
+          ? (OPTION_TRADES[securities[0]] ?? []).map((t) =>
+              tradeProto(securities[0], t)
+            )
+          : [];
+      call.write(
+        new QueryTransactionResponseProto().setTransactionResponseList(trades)
+      );
       call.end();
     },
   });

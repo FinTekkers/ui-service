@@ -23,6 +23,8 @@ import { Decimal } from "decimal.js";
 import transaction_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb.js";
 import transaction_type_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_type_pb.js";
 import position_effect_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/position_effect_pb.js";
+import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
+import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
 import type { TransactionProto as TransactionProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb";
 import Transaction from "@fintekkers/ledger-models/node/wrappers/models/transaction/transaction";
 import Security from "@fintekkers/ledger-models/node/wrappers/models/security/security";
@@ -38,7 +40,7 @@ import {
   AMZN_ID,
   OPTION_ID,
   OPTION_OSI,
-  OPTION_LOTS,
+  OPTION_MIX_ID,
   OPTION_X10_ID,
   PORTFOLIO_ID,
   USD_ID,
@@ -49,6 +51,8 @@ import {
 const { TransactionProto } = transaction_pkg;
 const { TransactionTypeProto } = transaction_type_pkg;
 const { PositionEffectProto } = position_effect_pkg;
+const { FieldProto } = field_pkg;
+const { PositionTypeProto } = position_pkg;
 
 const CLOSED_PORT = "127.0.0.1:1";
 
@@ -175,26 +179,33 @@ describe("write and buy-back (metrics 1 and 5)", () => {
 });
 
 /**
- * The lots' premiums the page must use: price x multiplier x contracts, for
- * the lots open on the trade date, oldest first.
+ * The premium the page must use: premiumBasisAdjustment's absolute amount
+ * for each opening trade closed, as [the trade's full premium (price x 100
+ * x its contracts), its contracts, those closed before, those closed now].
  */
-function expectedPremium(closing: number, tradeDate = BASE.tradeDate): Decimal {
-  const lots = OPTION_LOTS[OPTION_ID].filter(
-    ([openDate]) => openDate <= tradeDate
-  ).sort(([a], [b]) => a.localeCompare(b));
-  let total = new Decimal(0);
-  for (const [, price, quantity] of lots) {
-    if (closing === 0) break;
-    const open = Math.abs(Number(quantity));
-    const take = Math.min(open, closing);
-    const lotPremium = new Decimal(price).times(100).times(open);
-    total = total.plus(
-      premiumBasisAdjustment(true, lotPremium, open, 0, take).abs()
-    );
-    closing -= take;
-  }
-  return total;
+function premiumOf(...trades: [number, number, number, number][]): Decimal {
+  return trades.reduce(
+    (total, [premium, contracts, closedBefore, closing]) =>
+      total.plus(
+        premiumBasisAdjustment(
+          true,
+          new Decimal(premium),
+          contracts,
+          closedBefore,
+          closing
+        ).abs()
+      ),
+    new Decimal(0)
+  );
 }
+
+/** OPTION_ID's written calls closed oldest first, 1 contract each. */
+const WRITTEN: [number, number, number, number][] = [
+  [100, 1, 0, 1],
+  [120, 1, 0, 1],
+  [142, 1, 0, 1],
+  [150, 1, 0, 1],
+];
 
 /**
  * The LM-690 builder's children for the captured parent's own input: the
@@ -203,21 +214,14 @@ function expectedPremium(closing: number, tradeDate = BASE.tradeDate): Decimal {
 async function builderChildren(
   captured: TransactionProtoType,
   contracts: number,
-  tradeDate = BASE.tradeDate
+  premium: Decimal
 ): Promise<TransactionProtoType[]> {
   const parent = TransactionProto.deserializeBinary(captured.serializeBinary());
   parent.setChildtransactionsList([]);
   parent.setQuantity(encodeDecimal(parseDecimalString(String(contracts))));
   const wrapped = new Transaction(parent);
   const [amzn, usd] = await securities([AMZN_ID, USD_ID]);
-  buildExerciseChildren(
-    wrapped,
-    amzn,
-    expectedPremium(contracts, tradeDate),
-    contracts,
-    0,
-    usd
-  );
+  buildExerciseChildren(wrapped, amzn, premium, contracts, 0, usd);
   return wrapped.proto.getChildtransactionsList();
 }
 
@@ -242,9 +246,13 @@ function normalised(child: TransactionProtoType) {
 }
 
 describe("exercise and assignment (metrics 2 and 4)", () => {
-  for (const kind of ["EXERCISE", "ASSIGNMENT"] as const) {
+  // An exercise closes a held lot: OPTION_MIX_ID's 2 bought at 3.00.
+  for (const [kind, optionSecurityId, premium] of [
+    ["EXERCISE", OPTION_MIX_ID, premiumOf([600, 2, 0, 1])],
+    ["ASSIGNMENT", OPTION_ID, premiumOf(WRITTEN[0])],
+  ] as const) {
     test(`${kind.toLowerCase()}: children equal the LM-690 builder's output, stock then cash, none negative`, async () => {
-      const tx = await recorded({ kind, contracts: "1" });
+      const tx = await recorded({ kind, contracts: "1", optionSecurityId });
       expect(tx.getTransactionType()).toBe(
         kind === "EXERCISE"
           ? TransactionTypeProto.OPTION_EXERCISE
@@ -253,7 +261,7 @@ describe("exercise and assignment (metrics 2 and 4)", () => {
       const sent = children(tx);
       expect(sent).toHaveLength(2);
       for (const child of sent) expect(qty(child).isNegative()).toBe(false);
-      const expected = await builderChildren(tx, 1);
+      const expected = await builderChildren(tx, 1, premium);
       expect(sent.map(normalised)).toEqual(expected.map(normalised));
     });
   }
@@ -267,10 +275,14 @@ describe("exercise and assignment (metrics 2 and 4)", () => {
     expect(stock.getSecurity().getID().toString()).toBe(AMZN_ID);
     expect(stock.getPremiumBasisAdjustment()!.eq(220)).toBe(true);
     expect(sent.map(normalised)).toEqual(
-      (await builderChildren(tx, 2)).map(normalised)
+      (await builderChildren(tx, 2, premiumOf(...WRITTEN.slice(0, 2)))).map(
+        normalised
+      )
     );
     expect(sent.map(normalised)).not.toEqual(
-      (await builderChildren(tx, 3)).map(normalised)
+      (await builderChildren(tx, 3, premiumOf(...WRITTEN.slice(0, 3)))).map(
+        normalised
+      )
     );
   });
 
@@ -293,8 +305,71 @@ describe("exercise and assignment (metrics 2 and 4)", () => {
     const stock = new Transaction(children(tx)[0]);
     expect(stock.getPremiumBasisAdjustment()!.eq(512)).toBe(true);
     expect(children(tx).map(normalised)).toEqual(
-      (await builderChildren(tx, 4, late.tradeDate)).map(normalised)
+      (await builderChildren(tx, 4, premiumOf(...WRITTEN))).map(normalised)
     );
+  });
+
+  test("lot prices come from the opening trades, and the TAX_LOT query asks for no PRICE", async () => {
+    await recorded({ kind: "ASSIGNMENT", contracts: "2" });
+    const lotQuery = broker.log.find(
+      (r) =>
+        r.rpc === "Position/Search" &&
+        r.request.getPositionType() === PositionTypeProto.TAX_LOT
+    );
+    expect(lotQuery?.request.getFieldsList()).toEqual([
+      FieldProto.TAX_LOT_OPEN_DATE,
+    ]);
+    expect(rpcs()).toContain("Transaction/Search");
+  });
+
+  test("two writes on one date, partly closed: the contracts still open are the later trade's", async () => {
+    // 2026-09-10: 2 at 1.10 then 3 at 1.30; a buy-back closed 3, so the 2
+    // open are 1.30s with 1 of that trade closed before; then 1 at 1.60.
+    const tx = await recorded({
+      kind: "ASSIGNMENT",
+      contracts: "3",
+      optionSecurityId: OPTION_MIX_ID,
+    });
+    const premium = premiumOf([390, 3, 1, 2], [160, 1, 0, 1]);
+    expect(premium.eq(420)).toBe(true);
+    const stock = new Transaction(children(tx)[0]);
+    expect(stock.getPremiumBasisAdjustment()!.eq(420)).toBe(true);
+    expect(children(tx).map(normalised)).toEqual(
+      (await builderChildren(tx, 3, premium)).map(normalised)
+    );
+  });
+
+  test("a long and a short lot open together: an exercise closes only the long, an assignment only the short", async () => {
+    const mix = { optionSecurityId: OPTION_MIX_ID };
+    const tx = await recorded({ kind: "EXERCISE", contracts: "2", ...mix });
+    const stock = new Transaction(children(tx)[0]);
+    expect(stock.getPremiumBasisAdjustment()!.eq(600)).toBe(true);
+    expect(children(tx).map(normalised)).toEqual(
+      (await builderChildren(tx, 2, premiumOf([600, 2, 0, 2]))).map(normalised)
+    );
+
+    broker.reset();
+    const exercise = await post("recordOptionEvent", {
+      kind: "EXERCISE",
+      contracts: "3",
+      ...mix,
+    });
+    expect(exercise.optionEvent).toMatchObject({
+      ok: false,
+      source: "input",
+      refusal: "2 contracts open",
+    });
+    const assignment = await post("recordOptionEvent", {
+      kind: "ASSIGNMENT",
+      contracts: "4",
+      ...mix,
+    });
+    expect(assignment.optionEvent).toMatchObject({
+      ok: false,
+      source: "input",
+      refusal: "3 contracts open",
+    });
+    expect(rpcs()).not.toContain("CreateOrUpdate");
   });
 
   test("closing more contracts than are open sends nothing and says how many are open", async () => {
@@ -465,7 +540,13 @@ describe("guardrails", () => {
       "EXPIRY",
     ]) {
       broker.reset();
-      const tx = await recorded({ kind, contracts: "1", premium: "1.00" });
+      const tx = await recorded({
+        kind,
+        contracts: "1",
+        premium: "1.00",
+        // An exercise needs a held lot.
+        ...(kind === "EXERCISE" ? { optionSecurityId: OPTION_MIX_ID } : {}),
+      });
       effects[kind] = tx.getPositionEffect();
       for (const child of children(tx)) {
         expect(child.getPositionEffect()).toBe(

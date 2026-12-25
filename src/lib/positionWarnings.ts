@@ -13,6 +13,7 @@ import type { QueryPositionResponseProto } from "@fintekkers/ledger-models/node/
 import type { PositionProto } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
 import error_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/error_pb.js";
+import type { AbsenceReason } from "$lib/optionValuation";
 const { MeasureProto } = measure_pkg;
 const { ErrorCode } = error_pkg;
 
@@ -109,6 +110,30 @@ export function warningsOfPosition(position: PositionProto): RowWarning[] {
     const message =
       warning.getDetail()?.getMessageForUser() || DEFAULT_MESSAGE[code];
     out.push(measure ? { code, measure, message } : { code, message });
+  }
+  return out;
+}
+
+/**
+ * US-472: why a position's measures are absent, keyed by MeasureProto
+ * value: the first warning naming each measure, with any ErrorCode (e.g.
+ * LS-330's NO_IMPLIED_VOLATILITY), read by name. The message is the
+ * detail's message_for_user, or "". Whole-position warnings are left to
+ * warningsOfPosition.
+ */
+export function measureReasonsOfPosition(
+  position: PositionProto
+): Record<number, AbsenceReason> {
+  const out: Record<number, AbsenceReason> = {};
+  for (const warning of position.getWarningsList()) {
+    const measure = warning.getMeasure();
+    if (!measure || Object.prototype.hasOwnProperty.call(out, measure)) {
+      continue;
+    }
+    out[measure] = {
+      code: nameOf(ErrorCode, warning.getCode()),
+      message: warning.getDetail()?.getMessageForUser() ?? "",
+    };
   }
   return out;
 }
