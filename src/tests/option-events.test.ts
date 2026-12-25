@@ -37,6 +37,7 @@ import {
 import {
   AMZN_ID,
   OPTION_ID,
+  OPTION_OSI,
   OPTION_LOTS,
   OPTION_X10_ID,
   PORTFOLIO_ID,
@@ -53,7 +54,9 @@ const CLOSED_PORT = "127.0.0.1:1";
 
 let broker: MockOptionBroker;
 let actions: Record<string, (event: any) => Promise<any>>;
+let choicesGet: (event: any) => Promise<Response>;
 let brokerUrl: string;
+let NO_REPLY_TO_RECORD: string;
 
 beforeAll(async () => {
   broker = await startMockOptionBroker();
@@ -65,6 +68,10 @@ beforeAll(async () => {
   ({ actions } = await import(
     "../routes/(authenticated)/data/transactions/+page.server"
   ));
+  ({ GET: choicesGet } = (await import(
+    "../routes/(authenticated)/data/transactions/option-choices/+server"
+  )) as any);
+  ({ NO_REPLY_TO_RECORD } = await import("$lib/server/optionEvents"));
   brokerUrl = (await import("$lib/grpc-auth")).getBrokerURL();
 });
 
@@ -167,11 +174,14 @@ describe("write and buy-back (metrics 1 and 5)", () => {
   });
 });
 
-/** The lots' premiums the page must use: price x multiplier x contracts. */
-function expectedPremium(closing: number): Decimal {
-  const lots = [...OPTION_LOTS[OPTION_ID]].sort(([a], [b]) =>
-    a.localeCompare(b)
-  );
+/**
+ * The lots' premiums the page must use: price x multiplier x contracts, for
+ * the lots open on the trade date, oldest first.
+ */
+function expectedPremium(closing: number, tradeDate = BASE.tradeDate): Decimal {
+  const lots = OPTION_LOTS[OPTION_ID].filter(
+    ([openDate]) => openDate <= tradeDate
+  ).sort(([a], [b]) => a.localeCompare(b));
   let total = new Decimal(0);
   for (const [, price, quantity] of lots) {
     if (closing === 0) break;
@@ -192,7 +202,8 @@ function expectedPremium(closing: number): Decimal {
  */
 async function builderChildren(
   captured: TransactionProtoType,
-  contracts: number
+  contracts: number,
+  tradeDate = BASE.tradeDate
 ): Promise<TransactionProtoType[]> {
   const parent = TransactionProto.deserializeBinary(captured.serializeBinary());
   parent.setChildtransactionsList([]);
@@ -202,7 +213,7 @@ async function builderChildren(
   buildExerciseChildren(
     wrapped,
     amzn,
-    expectedPremium(contracts),
+    expectedPremium(contracts, tradeDate),
     contracts,
     0,
     usd
@@ -260,6 +271,29 @@ describe("exercise and assignment (metrics 2 and 4)", () => {
     );
     expect(sent.map(normalised)).not.toEqual(
       (await builderChildren(tx, 3)).map(normalised)
+    );
+  });
+
+  test("a lot opened after the trade date adds nothing: 3 of the 4 lots are open on 2026-10-15", async () => {
+    // The 1.50 lot opened on 2026-10-20: on 2026-10-15 only 3 are open.
+    const early = await post("recordOptionEvent", {
+      kind: "ASSIGNMENT",
+      contracts: "4",
+    });
+    expect(early.optionEvent).toMatchObject({
+      ok: false,
+      refusal: "3 contracts open",
+    });
+    expect(rpcs()).not.toContain("CreateOrUpdate");
+
+    // On 2026-10-21 all 4 are open, and the 1.50 lot's premium counts.
+    broker.reset();
+    const late = { tradeDate: "2026-10-21", settlementDate: "2026-10-22" };
+    const tx = await recorded({ kind: "ASSIGNMENT", contracts: "4", ...late });
+    const stock = new Transaction(children(tx)[0]);
+    expect(stock.getPremiumBasisAdjustment()!.eq(512)).toBe(true);
+    expect(children(tx).map(normalised)).toEqual(
+      (await builderChildren(tx, 4, late.tradeDate)).map(normalised)
     );
   });
 
@@ -321,6 +355,97 @@ describe("a broker refusal (metric 3)", () => {
     );
     expect(rpcs()).toContain("Validate");
     expect(rpcs()).not.toContain("CreateOrUpdate");
+  });
+});
+
+describe("no reply to Record", () => {
+  for (const [name, code] of [
+    ["UNAVAILABLE", 14],
+    ["DEADLINE_EXCEEDED", 4],
+  ] as const) {
+    test(`${name}: says the event may have been recorded, never a refusal`, async () => {
+      broker.createError = { code, details: "Connection dropped" };
+      const result = await post("recordOptionEvent", {
+        kind: "WRITE",
+        contracts: "1",
+        premium: "1.42",
+      });
+      expect(result.status).toBe(502);
+      expect(result.optionEvent).toEqual({
+        mode: "record",
+        ok: false,
+        source: "no-reply",
+        refusal:
+          "No reply from the server. This event may have been recorded: check the transactions list before trying again.",
+        status: 502,
+      });
+      expect(result.optionEvent.refusal).toBe(NO_REPLY_TO_RECORD);
+      expect(rpcs().filter((r) => r === "CreateOrUpdate")).toHaveLength(1);
+    });
+  }
+
+  test("a refusal from Record is still the server's message as sent", async () => {
+    broker.createError = { code: 9, details: "Lot mismatch: 2 open" };
+    const result = await post("recordOptionEvent", {
+      kind: "WRITE",
+      contracts: "1",
+      premium: "1.42",
+    });
+    expect(result.status).toBe(422);
+    expect(result.optionEvent).toMatchObject({
+      source: "server",
+      refusal: "Lot mismatch: 2 open",
+    });
+  });
+});
+
+describe("the option pickers (./option-choices)", () => {
+  async function choices(query: string, apiKey: string | null = "test-key") {
+    const response = await choicesGet({
+      url: new URL(
+        `http://localhost/data/transactions/option-choices?${query}`
+      ),
+      locals: { user: apiKey ? { apiKey } : null, session: null },
+    });
+    return { status: response.status, body: await response.json() };
+  }
+
+  test("a portfolio lists its open option positions, side and count as held, no stock", async () => {
+    const { status, body } = await choices(`portfolioId=${PORTFOLIO_ID}`);
+    expect(status).toBe(200);
+    expect(body.choices).toEqual([
+      {
+        id: OPTION_ID,
+        label: `${OPTION_OSI} · Call 265 · 2026-10-16`,
+        strike: "265",
+        side: "short",
+        open: "4",
+      },
+    ]);
+    expect(rpcs()).toEqual(["Position/Search"]);
+  });
+
+  test("an OSI symbol finds the option by US-471's OSI search", async () => {
+    const { status, body } = await choices(
+      `osi=${encodeURIComponent(OPTION_OSI)}`
+    );
+    expect(status).toBe(200);
+    expect(body.choices).toEqual([
+      {
+        id: OPTION_ID,
+        label: `${OPTION_OSI} · Call 265 · 2026-10-16`,
+        strike: "265",
+        side: null,
+        open: "",
+      },
+    ]);
+  });
+
+  test("an unknown OSI symbol finds nothing; no key is a 401", async () => {
+    expect((await choices("osi=NOPE")).body.choices).toEqual([]);
+    expect((await choices(`portfolioId=${PORTFOLIO_ID}`, null)).status).toBe(
+      401
+    );
   });
 });
 

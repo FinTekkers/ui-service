@@ -64,6 +64,7 @@ import { getServiceConnection } from "$lib/grpc-auth";
 import { tradePriceOf } from "$lib/transactions";
 import { searchPositions } from "$lib/positions";
 import {
+  FetchSecurity,
   fetchSecurityVersion,
   FetchSecurityProtoByIdentifier,
   identifierString,
@@ -71,6 +72,7 @@ import {
 } from "$lib/security";
 import { fromDecimalProto } from "$lib/decimal";
 import { violationsOf } from "$lib/server/option-create";
+import { optionTermsOf, type OptionTerms } from "$lib/positionOption";
 
 const { CreateTransactionRequestProto } = create_request_pkg;
 const { TransactionProto } = transaction_pkg;
@@ -123,7 +125,8 @@ export type OptionEventMode = "preview" | "record";
 /**
  * `source` says whose words `refusal` is: "server" for broker-service's
  * message as sent, "input" for the form's own checks and ledger-models'
- * builder errors.
+ * builder errors, "no-reply" when the broker never answered (gRPC
+ * UNAVAILABLE or DEADLINE_EXCEEDED).
  */
 export type OptionEventResult =
   | {
@@ -135,7 +138,7 @@ export type OptionEventResult =
   | {
       mode: OptionEventMode;
       ok: false;
-      source: "input" | "server";
+      source: "input" | "server" | "no-reply";
       refusal: string;
       status: number;
     };
@@ -166,7 +169,7 @@ export function parseOptionEventForm(
   };
   if (!UUID_RE.test(input.portfolioId)) return { error: "Choose a portfolio" };
   if (!UUID_RE.test(input.optionSecurityId)) {
-    return { error: "Option security ID must be a UUID" };
+    return { error: "Choose an option" };
   }
   if (!CONTRACTS_RE.test(input.contracts)) {
     return { error: "Contracts must be a whole number of at least 1" };
@@ -219,10 +222,15 @@ interface OpenLot {
   contracts: number;
 }
 
-/** The option's open TAX_LOT positions in the portfolio, oldest first. */
+/**
+ * The option's open TAX_LOT positions in the portfolio, oldest first. A lot
+ * opened after `tradeDate` (YYYY-MM-DD) was not open on the event's date, so
+ * it is left out.
+ */
 export async function openLots(
   portfolioId: string,
   optionSecurityId: string,
+  tradeDate: string,
   apiKey?: string
 ): Promise<OpenLot[]> {
   const filter = new PositionFilter();
@@ -261,10 +269,12 @@ export async function openLots(
       .getMeasureValue(MeasureProto.DIRECTED_QUANTITY)
       .abs();
     if (!price || isUnsetDecimal(price) || contracts.isZero()) continue;
+    const openDate = [date.getYear(), date.getMonth(), date.getDay()]
+      .map((n: number, i: number) => String(n).padStart(i ? 2 : 4, "0"))
+      .join("-");
+    if (openDate > tradeDate) continue;
     lots.push({
-      openDate: [date.getYear(), date.getMonth(), date.getDay()]
-        .map((n: number, i: number) => String(n).padStart(i ? 2 : 4, "0"))
-        .join("-"),
+      openDate,
       price: toDecimalJs(decodeDecimal(price)),
       contracts: contracts.toNumber(),
     });
@@ -393,6 +403,7 @@ export async function buildOptionEvent(
   const lots = await openLots(
     input.portfolioId,
     input.optionSecurityId,
+    input.tradeDate,
     apiKey
   );
   const premium = premiumOfLots(
@@ -490,6 +501,16 @@ function summaryText(summary: SummaryProto): string {
 /** gRPC codes for a broker that never answered: UNAVAILABLE, DEADLINE_EXCEEDED. */
 const UNREACHABLE = new Set([4, 14]);
 
+/**
+ * No reply to Record's CreateOrUpdate: the ledger may have booked it, so
+ * this never reads as a refusal.
+ */
+export const NO_REPLY_TO_RECORD =
+  "No reply from the server. This event may have been recorded: check the transactions list before trying again.";
+/** No reply before anything was sent to be booked (a lookup or a preview). */
+export const NO_REPLY =
+  "No reply from the server. Nothing was recorded: try again.";
+
 function failure(
   mode: OptionEventMode,
   e: any
@@ -505,13 +526,21 @@ function failure(
       status: 400,
     };
   }
-  const status = UNREACHABLE.has(e.code) ? 502 : 422;
+  if (UNREACHABLE.has(e.code)) {
+    return {
+      mode,
+      ok: false,
+      source: "no-reply",
+      refusal: NO_REPLY,
+      status: 502,
+    };
+  }
   return {
     mode,
     ok: false,
     source: "server",
     refusal: String(e?.details || e?.message || e),
-    status,
+    status: 422,
   };
 }
 
@@ -549,8 +578,13 @@ export async function recordOptionEvent(
   input: OptionEventInput,
   apiKey?: string
 ): Promise<OptionEventResult> {
+  let tx: Transaction;
   try {
-    const tx = await buildOptionEvent(input, apiKey);
+    tx = await buildOptionEvent(input, apiKey);
+  } catch (e) {
+    return failure("record", e);
+  }
+  try {
     const client = transactionClient(apiKey);
     const response = await new Promise<CreateTransactionResponseProto>(
       (resolve, reject) =>
@@ -566,7 +600,112 @@ export async function recordOptionEvent(
       recordedId:
         raw && raw.length === 16 ? UUID.fromU8Array(raw).toString() : undefined,
     };
-  } catch (e) {
+  } catch (e: any) {
+    if (UNREACHABLE.has(e?.code)) {
+      return {
+        mode: "record",
+        ok: false,
+        source: "no-reply",
+        refusal: NO_REPLY_TO_RECORD,
+        status: 502,
+      };
+    }
     return failure("record", e);
   }
+}
+
+/**
+ * One option the form's picker offers: its uuid, a label ("AMZN
+ * 261016C00265000 · Call 265 · 2026-10-16"), its strike as sent and, for an
+ * open position, which side is open and how many contracts.
+ */
+export interface OptionChoice {
+  id: string;
+  label: string;
+  strike: string;
+  side: "long" | "short" | null;
+  open: string;
+}
+
+function choiceLabel(identifier: string, terms: OptionTerms): string {
+  return [identifier, `${terms.putCall} ${terms.strike}`.trim(), terms.expiry]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The options with this OSI symbol, by US-471's OSI security search. */
+export async function findOptionsByOsi(
+  osi: string,
+  apiKey?: string
+): Promise<OptionChoice[]> {
+  if (!osi.trim()) return [];
+  const found = await FetchSecurity(
+    null,
+    null,
+    osi,
+    "OSI",
+    undefined,
+    undefined,
+    apiKey
+  );
+  return found.flatMap((s) =>
+    s.option && s.uuidStr
+      ? [
+          {
+            id: s.uuidStr,
+            label: choiceLabel(s.identifier, s.option),
+            strike: s.option.strike,
+            side: null,
+            open: "",
+          },
+        ]
+      : []
+  );
+}
+
+/**
+ * The option positions open in the portfolio now: one TRANSACTION position
+ * per security, kept when the security is an option and its
+ * DIRECTED_QUANTITY is not zero.
+ */
+export async function openOptionPositions(
+  portfolioId: string,
+  apiKey?: string
+): Promise<OptionChoice[]> {
+  const filter = new PositionFilter();
+  filter.addFilter(
+    FieldProto.PORTFOLIO_ID,
+    PositionFilterOperator.fromName("EQUALS"),
+    new UUID(UUID.fromString(portfolioId))
+  );
+  const request = new QueryPositionRequest(
+    filter,
+    PositionTypeProto.TRANSACTION,
+    PositionViewProto.DEFAULT_VIEW,
+    [FieldProto.SECURITY],
+    [MeasureProto.DIRECTED_QUANTITY],
+    ZonedDateTime.now()
+  );
+  const choices: OptionChoice[] = [];
+  for (const position of await searchPositions(request.toProto(), apiKey)) {
+    const entry = position
+      .getFields()
+      .find((f) => f.getField() === FieldProto.SECURITY);
+    // Duck-typed, as in $lib/server/income: the SSR build can bundle the
+    // wrapper class twice.
+    const security: any = entry ? position.getField(entry) : null;
+    if (!security?.proto || typeof security.getID !== "function") continue;
+    const terms = optionTermsOf(security.proto);
+    if (!terms) continue;
+    const quantity = position.getMeasureValue(MeasureProto.DIRECTED_QUANTITY);
+    if (quantity.isZero()) continue;
+    choices.push({
+      id: security.getID().toString(),
+      label: choiceLabel(identifierString(security), terms),
+      strike: terms.strike,
+      side: quantity.isNegative() ? "short" : "long",
+      open: quantity.abs().toString(),
+    });
+  }
+  return choices.sort((a, b) => a.label.localeCompare(b.label));
 }

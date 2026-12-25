@@ -6,12 +6,16 @@
  *
  *   Transaction/ValidateCreateOrUpdate  a clean SummaryProto, or one error
  *                       carrying `refusal` as its message for the user
- *   Transaction/CreateOrUpdate  echoes the transaction back with its uuid
+ *   Transaction/CreateOrUpdate  echoes the transaction back with its uuid,
+ *                       or fails with `createError` (e.g. UNAVAILABLE)
  *   Transaction/Search  no transactions (the page's list)
- *   Position/Search     the option's TAX_LOT lots in OPTION_LOTS, newest
- *                       first, so the page has to sort them
+ *   Position/Search     with a SECURITY_ID filter, the option's TAX_LOT lots
+ *                       in OPTION_LOTS, newest first, so the page has to
+ *                       sort them; with only the portfolio, its open
+ *                       positions (OPEN_POSITIONS) with the SECURITY field
  *   Security/GetByIds   the AMZN option, its x10 twin, AMZN and USD by uuid
- *   Security/Search     USD for the IDENTIFIER filter CASH "USD"
+ *   Security/Search     USD for the IDENTIFIER filter CASH "USD", and the
+ *                       options whose OSI symbol is asked for
  *   Portfolio/Search    the demo portfolio
  *
  * Every request is kept in `log`, in order. ledger-models and grpc-js are
@@ -107,16 +111,19 @@ export const USD_ID = "47300000-0000-4000-8000-0000000000c1";
 /** AMZN 16 Oct 2026 265 call, multiplier 100. */
 export const OPTION_ID = "47300000-0000-4000-8000-0000000000b1";
 export const OPTION_OSI = "AMZN  261016C00265000";
-/** The same call with multiplier 10. */
+/** The same call with multiplier 10, as an adjusted option (root AMZN1). */
 export const OPTION_X10_ID = "47300000-0000-4000-8000-0000000000b2";
+export const OPTION_X10_OSI = "AMZN1 261016C00265000";
 
 /**
  * The open TAX_LOT lots per option in the demo portfolio: open date, price
  * per share and DIRECTED_QUANTITY. Three calls written at 1.00, 1.20 and
- * 1.42, listed newest first.
+ * 1.42, then one more at 1.50 on 2026-10-20, after the events the tests
+ * book on 2026-10-15; listed newest first.
  */
 export const OPTION_LOTS: Record<string, [string, string, string][]> = {
   [OPTION_ID]: [
+    ["2026-10-20", "1.50", "-1"],
     ["2026-09-21", "1.42", "-1"],
     ["2026-09-08", "1.20", "-1"],
     ["2026-09-01", "1.00", "-1"],
@@ -146,7 +153,7 @@ function security(id: string) {
   return new SecurityProto().setUuid(uuid(id)).setAsOf(AS_OF.cloneMessage());
 }
 
-function option(id: string, multiplier: string) {
+function option(id: string, multiplier: string, osi: string) {
   const details = new OptionDetailsProto()
     .setOptionType(OptionDetailsProto.OptionType.CALL)
     .setStrike(decimal("265"))
@@ -160,13 +167,13 @@ function option(id: string, multiplier: string) {
   return security(id)
     .setProductType(ProductTypeProto.EQUITY_VANILLA)
     .setIssuerName("AMZN option")
-    .setIdentifiersList([identifier(IdentifierTypeProto.OSI, OPTION_OSI)])
+    .setIdentifiersList([identifier(IdentifierTypeProto.OSI, osi)])
     .setOptionDetails(details);
 }
 
 const SECURITIES: Record<string, () => any> = {
-  [OPTION_ID]: () => option(OPTION_ID, "100"),
-  [OPTION_X10_ID]: () => option(OPTION_X10_ID, "10"),
+  [OPTION_ID]: () => option(OPTION_ID, "100", OPTION_OSI),
+  [OPTION_X10_ID]: () => option(OPTION_X10_ID, "10", OPTION_X10_OSI),
   [AMZN_ID]: () =>
     security(AMZN_ID)
       .setProductType(ProductTypeProto.COMMON_STOCK)
@@ -182,6 +189,16 @@ const SECURITIES: Record<string, () => any> = {
       .setIdentifiersList([identifier(IdentifierTypeProto.CASH, "USD")]),
 };
 
+/**
+ * The demo portfolio's open positions (TRANSACTION, by SECURITY): short 4 of
+ * the AMZN call (the lots above) and long 300 AMZN stock, which is no
+ * option. No long option, so the exercise picker is empty.
+ */
+export const OPEN_POSITIONS: [string, string][] = [
+  [OPTION_ID, "-4"],
+  [AMZN_ID, "300"],
+];
+
 function packed(field: number, message: any) {
   return new FieldMapEntry()
     .setField(field)
@@ -194,6 +211,16 @@ function lotProto([openDate, price, quantity]: [string, string, string]) {
       packed(FieldProto.TAX_LOT_OPEN_DATE, localDate(openDate)),
       packed(FieldProto.PRICE, new PriceProto().setPrice(decimal(price))),
     ])
+    .setMeasuresList([
+      new MeasureMapEntry()
+        .setMeasure(MeasureProto.DIRECTED_QUANTITY)
+        .setMeasureDecimalValue(decimal(quantity)),
+    ]);
+}
+
+function openPositionProto([id, quantity]: [string, string]) {
+  return new PositionProto()
+    .setFieldsList([packed(FieldProto.SECURITY, SECURITIES[id]())])
     .setMeasuresList([
       new MeasureMapEntry()
         .setMeasure(MeasureProto.DIRECTED_QUANTITY)
@@ -230,9 +257,11 @@ export interface MockOptionBroker {
   log: LoggedRequest[];
   /** When set, ValidateCreateOrUpdate answers with this refusal. */
   refusal: string | null;
+  /** When set, CreateOrUpdate fails with this gRPC status (after logging). */
+  createError: { code: number; details: string } | null;
   /** The transactions CreateOrUpdate received. */
   created(): any[];
-  /** Clears the log and the refusal. */
+  /** Clears the log, the refusal and the create error. */
   reset(): void;
   close(): Promise<void>;
 }
@@ -242,6 +271,7 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
     address: "",
     log: [],
     refusal: null,
+    createError: null,
     created: () =>
       mock.log
         .filter((r) => r.rpc === "CreateOrUpdate")
@@ -249,6 +279,7 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
     reset() {
       mock.log.length = 0;
       mock.refusal = null;
+      mock.createError = null;
     },
     close: async () => undefined,
   };
@@ -268,6 +299,10 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
     },
     createOrUpdate(call: any, callback: any) {
       mock.log.push({ rpc: "CreateOrUpdate", request: call.request });
+      if (mock.createError) {
+        callback(mock.createError);
+        return;
+      }
       callback(
         null,
         new CreateTransactionResponseProto().setTransactionResponse(
@@ -287,13 +322,14 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
       const filters = call.request.getFilterFields()?.getFiltersList() ?? [];
       const portfolios = uuidFilters(filters, FieldProto.PORTFOLIO_ID);
       const securities = uuidFilters(filters, FieldProto.SECURITY_ID);
-      const lots =
-        portfolios.includes(PORTFOLIO_ID) && securities.length === 1
-          ? OPTION_LOTS[securities[0]] ?? []
+      const ours = portfolios.includes(PORTFOLIO_ID);
+      const positions =
+        ours && securities.length === 1
+          ? (OPTION_LOTS[securities[0]] ?? []).map(lotProto)
+          : ours && securities.length === 0
+          ? OPEN_POSITIONS.map(openPositionProto)
           : [];
-      call.write(
-        new QueryPositionResponseProto().setPositionsList(lots.map(lotProto))
-      );
+      call.write(new QueryPositionResponseProto().setPositionsList(positions));
       call.end();
     },
   });
@@ -321,14 +357,21 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
         .map((e: any) =>
           IdentifierProto.deserializeBinary(e.getFieldValuePacked().getValue())
         );
-      const usd = wanted.some(
-        (i: any) =>
-          i.getIdentifierType() === IdentifierTypeProto.CASH &&
-          i.getIdentifierValue() === "USD"
-      );
+      const asked = (type: number, value: string) =>
+        wanted.some(
+          (i: any) =>
+            i.getIdentifierType() === type && i.getIdentifierValue() === value
+        );
+      const ids = [
+        ...(asked(IdentifierTypeProto.CASH, "USD") ? [USD_ID] : []),
+        ...(asked(IdentifierTypeProto.OSI, OPTION_OSI) ? [OPTION_ID] : []),
+        ...(asked(IdentifierTypeProto.OSI, OPTION_X10_OSI)
+          ? [OPTION_X10_ID]
+          : []),
+      ];
       call.write(
         new QuerySecurityResponseProto().setSecurityResponseList(
-          usd ? [SECURITIES[USD_ID]()] : []
+          ids.map((id) => SECURITIES[id]())
         )
       );
       call.end();

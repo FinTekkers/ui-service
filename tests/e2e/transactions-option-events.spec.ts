@@ -8,6 +8,11 @@
  *   stays disabled, and nothing after the one Validate is sent.
  * - At 390 px with preview rows, the panel is at most a screen wide and
  *   nothing runs out of it.
+ * - No reply to Record (UNAVAILABLE): the page says the event may have been
+ *   recorded, reads the list again and needs a new preview.
+ * - The pickers: a write finds its option by OSI symbol; an assignment picks
+ *   from the portfolio's open short positions; an exercise with no long
+ *   option shows the empty state.
  *
  * Mocks only, never the live ledger (8082), broker (8085) or the production
  * tenant: this spec starts its own in-process gRPC broker
@@ -30,7 +35,7 @@ import { existsSync } from "fs";
 import { createServer } from "net";
 import { createRequire } from "module";
 import {
-  OPTION_ID,
+  OPTION_OSI,
   PORTFOLIO_ID,
   PORTFOLIO_NAME,
   startMockOptionBroker,
@@ -148,18 +153,33 @@ const transactionRpcs = () =>
     .map((r) => r.rpc)
     .filter((rpc) => rpc === "Validate" || rpc === "CreateOrUpdate");
 
-/** Opens the drawer once hydrated (the toggle is enabled on mount). */
-async function openWrite(page: Page) {
+/** Opens the Option event tab once hydrated (tabs are enabled on mount). */
+async function openOptionEvent(page: Page, kind: string) {
   await page.goto(`/data/transactions?portfolioId=${PORTFOLIO_ID}`);
-  const toggle = page.getByRole("button", { name: "Record option event" });
-  await expect(toggle).toBeEnabled({ timeout: 30_000 });
-  await toggle.click();
-  await page.getByRole("radio", { name: "Write" }).check();
+  const tab = page.getByRole("tab", { name: "Option event" });
+  await expect(tab).toBeEnabled({ timeout: 30_000 });
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("radio", { name: kind, exact: true }).check();
   await expect(page.getByLabel("Portfolio")).toHaveValue(PORTFOLIO_ID);
   await expect(
     page.getByLabel("Portfolio").locator("option:checked")
   ).toHaveText(PORTFOLIO_NAME);
-  await page.getByLabel("Option security ID").fill(OPTION_ID);
+}
+
+/** A write of 1 contract at 1.42, its option found by OSI symbol. */
+async function openWrite(page: Page) {
+  await openOptionEvent(page, "Write");
+  await page.getByLabel("Find option by OSI symbol").fill(OPTION_OSI);
+  await page.getByRole("button", { name: "Find", exact: true }).click();
+  await expect(
+    page.getByRole("combobox", { name: "Option", exact: true })
+  ).toHaveValue(/^47300000-/, { timeout: 30_000 });
+  await expect(
+    page
+      .getByRole("combobox", { name: "Option", exact: true })
+      .locator("option:checked")
+  ).toHaveText(`${OPTION_OSI} · Call 265 · 2026-10-16`);
   await page.getByLabel("Contracts").fill("1");
   await page.getByLabel("Premium per share").fill("1.42");
   await page.getByLabel("Trade date").fill("2026-09-21");
@@ -238,6 +258,96 @@ test.describe("option event forms on /data/transactions (US-473)", () => {
       fullPage: true,
     });
     expect(transactionRpcs()).toEqual(["Validate"]);
+    // The refusal was about the fields sent: an edit hides it.
+    await page.getByLabel("Contracts").fill("2");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(transactionRpcs()).toEqual(["Validate"]);
+    await context.close();
+  });
+
+  test("no reply to Record: says it may have been recorded, reloads the list and needs a new preview", async ({
+    browser,
+  }) => {
+    const context = await fixtureContext(browser);
+    const page = await context.newPage();
+    await openWrite(page);
+    await page.getByRole("button", { name: "Preview" }).click();
+    const record = page.getByRole("button", { name: "Record write" });
+    await expect(record).toBeEnabled({ timeout: 30_000 });
+
+    broker.createError = { code: 14, details: "Connection dropped" };
+    const listReads = () =>
+      broker.log.filter((r) => r.rpc === "Transaction/Search").length;
+    const readsBefore = listReads();
+    await record.click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "No reply from the server. This event may have been recorded: check the transactions list before trying again.",
+      { timeout: 30_000 }
+    );
+    await expect(page.getByText("broker-service refused")).toHaveCount(0);
+    await expect.poll(listReads).toBeGreaterThan(readsBefore);
+    await expect(record).toBeDisabled();
+    await record.click({ force: true });
+    expect(transactionRpcs()).toEqual(["Validate", "CreateOrUpdate"]);
+
+    // A new preview turns Record back on.
+    broker.createError = null;
+    await page.getByRole("button", { name: "Preview" }).click();
+    await expect(record).toBeEnabled({ timeout: 30_000 });
+    expect(transactionRpcs()).toEqual([
+      "Validate",
+      "CreateOrUpdate",
+      "Validate",
+    ]);
+    await context.close();
+  });
+
+  test("assignment picks an open short position; the preview has the stock and cash children", async ({
+    browser,
+  }, testInfo) => {
+    const context = await fixtureContext(browser);
+    const page = await context.newPage();
+    await openOptionEvent(page, "Assignment");
+    const picker = page.getByRole("combobox", {
+      name: "Open short position",
+    });
+    await expect(picker.locator("option:checked")).toHaveText(
+      `${OPTION_OSI} · Call 265 · 2026-10-16 · short 4`,
+      { timeout: 30_000 }
+    );
+    await expect(page.getByText("Up to 4", { exact: true })).toBeVisible();
+    await page.getByLabel("Contracts assigned").fill("2");
+    await page.getByLabel("Assignment date").fill("2026-10-15");
+    await page.getByRole("button", { name: "Preview" }).click();
+    const rows = page
+      .getByRole("table", { name: "Preview (dry run)" })
+      .locator("tbody tr");
+    await expect(rows).toHaveCount(3, { timeout: 30_000 });
+    await expect(rows.nth(0).locator("td").nth(1)).toHaveText(
+      "OPTION_ASSIGNMENT"
+    );
+    await expect(rows.nth(1).locator("td").nth(1)).toHaveText(/^Stock /);
+    await expect(rows.nth(2).locator("td").nth(1)).toHaveText(/^Cash /);
+    await page.screenshot({
+      path: testInfo.outputPath("us473-assignment-preview.png"),
+      fullPage: true,
+    });
+    await context.close();
+  });
+
+  test("exercise with no open long option shows the empty state and cannot preview", async ({
+    browser,
+  }) => {
+    const context = await fixtureContext(browser);
+    const page = await context.newPage();
+    await openOptionEvent(page, "Exercise");
+    await expect(
+      page.getByText("This portfolio has no open long option to exercise.")
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Preview" })).toBeDisabled();
+    await expect(
+      page.getByRole("button", { name: "Record exercise" })
+    ).toBeDisabled();
     await context.close();
   });
 
