@@ -8,10 +8,11 @@
  * Labels and units are read from the ledger-models catalog at test time.
  *
  * - Every measure: seven tiles laid out 4 + 3 on desktop, each with its
- *   catalog units, the price date and a Projected flag (metric 5).
+ *   formatted value (US-487), catalog units, the price date and a
+ *   Projected flag (metric 5).
  * - No implied volatility, on a 375px phone: every tile names its reason,
  *   never 0 or blank; the tiles stack two across, each reason wraps inside
- *   its tile, and the card adds no page width (metric 3).
+ *   its tile, and the page has no sideways scroll (metric 3, US-487).
  * - A failed call: the card's error, and the details and Cashflows still
  *   render (the call never blocks the page).
  */
@@ -49,6 +50,18 @@ const CARD = [
   "THETA",
   "RHO",
 ];
+
+/** US-487: US472_FULL as shown: implied volatility as a percent, the rest
+ * with at most 4 decimals (RHO is the fixture's 12-decimal value). */
+const SHOWN: Record<string, string> = {
+  MODEL_PRICE: "1.42",
+  IMPLIED_VOLATILITY: "38.60%",
+  DELTA: "0.142",
+  GAMMA: "0.0121",
+  VEGA: "0.104",
+  THETA: "-0.086",
+  RHO: "0.1235",
+};
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: "serial" });
@@ -103,7 +116,7 @@ test("every measure: seven tiles, 4 + 3, units, price date and Projected flags",
     const t = tiles.filter({
       has: page.getByText(entry(measure).display_name, { exact: true }),
     });
-    await expect(t.locator(".value")).toHaveText(US472_FULL.values[measure]);
+    await expect(t.locator(".value")).toHaveText(SHOWN[measure]);
     await expect(t.locator(".unit")).toHaveText(entry(measure).units!);
   }
 
@@ -140,18 +153,11 @@ test("no implied volatility, on a phone: every tile names its reason, inside the
     await expect(t.locator(".reason-code")).toHaveText(warning.code);
   }
 
-  // The card adds no width of its own. (The authenticated shell's sidebar
-  // and the security header's identifier row already widen this page at
-  // 375px, card or no card: a pre-existing layout, not this card's.)
-  const widths = await page.evaluate(() => {
-    const el = document.querySelector<HTMLElement>(".option-valuation")!;
-    const withCard = document.documentElement.scrollWidth;
-    el.style.display = "none";
-    const withoutCard = document.documentElement.scrollWidth;
-    el.style.display = "";
-    return { withCard, withoutCard };
-  });
-  expect(widths.withCard).toBe(widths.withoutCard);
+  // US-487: the page, card included, no longer scrolls sideways at 375px.
+  const scrollWidth = await page.evaluate(
+    () => document.documentElement.scrollWidth
+  );
+  expect(scrollWidth).toBeLessThanOrEqual(375);
   const cardBox = (await card.boundingBox())!;
   // Two tiles across, stacked down the card.
   const first = (await tiles.nth(0).boundingBox())!;

@@ -187,11 +187,9 @@ describe("US-472 metric 2: DELTA_SHARES as returned", () => {
     expect(put).not.toContain("-");
   });
 
-  test(`a long decimal prints verbatim (${US472_LONG_DECIMAL})`, async () => {
+  test(`US-487: a long decimal (${US472_LONG_DECIMAL}) prints at most 4 decimals`, async () => {
     await renderPage();
-    expect(cellText(cell(SHORT_CALL.description, "DELTA"))).toBe(
-      US472_LONG_DECIMAL
-    );
+    expect(cellText(cell(SHORT_CALL.description, "DELTA"))).toBe("0.1235");
   });
 });
 

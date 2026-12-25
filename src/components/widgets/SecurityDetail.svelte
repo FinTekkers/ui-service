@@ -463,4 +463,47 @@
       background-color: #a33049;
     }
   }
+
+  /* ── Phone (US-487) ── */
+  // In the authenticated shell a 375px phone leaves ~244px beside the
+  // sidebar: long values wrap and the cards stack, so the page never
+  // scrolls sideways. Desktop rules above are unchanged.
+  @media screen and (max-width: $breakingpoint_mobile) {
+    .detail-container {
+      margin: 16px 12px;
+    }
+
+    .detail-header {
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 16px;
+    }
+
+    .header-left {
+      min-width: 0;
+    }
+
+    .identifier-row {
+      flex-wrap: wrap;
+    }
+
+    .identifier-value {
+      font-size: 1.4rem;
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+
+    .section-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .card {
+      border-right: none;
+    }
+
+    .field-label {
+      white-space: normal;
+      flex-shrink: 1;
+    }
+  }
 </style>

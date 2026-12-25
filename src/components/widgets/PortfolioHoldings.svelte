@@ -5,7 +5,7 @@
 <script lang="ts">
   import type { Section } from "$lib/securityExtras";
   import type { HoldingRow } from "$lib/server/portfolio-detail";
-  import { formatAmount } from "$lib/formatUtils";
+  import { formatAmount, formatQuantity } from "$lib/formatUtils";
 
   export let section: Section<{ rows: HoldingRow[]; total: number }>;
   /** The positions page for this portfolio. */
@@ -13,10 +13,7 @@
 
   const quantity = (value: string | null) => {
     if (value === null) return "—";
-    const n = Number(value);
-    return Number.isFinite(n)
-      ? new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 }).format(n)
-      : value;
+    return formatQuantity(value);
   };
   const amount = (value: string | null) => {
     if (value === null) return "—";
