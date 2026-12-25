@@ -7,6 +7,8 @@
  * - `{ lookthrough: true }` sets QueryPositionRequestProto.lookthrough
  *   (field 34, LM-587) and nothing else changes (metric 2).
  * - `errors_or_warnings` texts reach `opts.warnings` (metric 5).
+ * - US-474: `{ productType }` adds one PRODUCT_TYPE EQUALS string filter
+ *   and nothing else changes; without it no such filter is sent.
  * - Rows from protos without look-through carry no `_lineKind`, `_via` or
  *   `_securityKey` (guardrail 3).
  */
@@ -67,6 +69,7 @@ import securityPkg from "@fintekkers/ledger-models/node/fintekkers/models/securi
 import identifierPkg from "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_pb.js";
 import identifierTypePkg from "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_type_pb.js";
 import { Any } from "google-protobuf/google/protobuf/any_pb";
+import { StringValue } from "google-protobuf/google/protobuf/wrappers_pb";
 import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid";
 import { toDecimalProto } from "$lib/decimal";
 import { FetchPosition } from "$lib/positions";
@@ -80,7 +83,8 @@ const {
   PositionLookthroughProto,
   LookthroughLineKindProto,
 } = positionPkg;
-const { FieldMapEntry, MeasureMapEntry } = positionUtilPkg;
+const { FieldMapEntry, MeasureMapEntry, PositionFilterOperator } =
+  positionUtilPkg;
 const { SecurityProto } = securityPkg;
 const { IdentifierProto } = identifierPkg;
 const { IdentifierTypeProto } = identifierTypePkg;
@@ -103,7 +107,11 @@ const REQUEST_BEFORE_US393 =
 const NOW = new Date("2026-12-18T15:30:00Z");
 const PORTFOLIO = "550e8400-e29b-41d4-a716-446655440000";
 
-function fetchToday(opts?: { lookthrough?: boolean; warnings?: string[] }) {
+function fetchToday(opts?: {
+  lookthrough?: boolean;
+  warnings?: string[];
+  productType?: string;
+}) {
   const args = [
     {
       fields: [FieldProto.SECURITY, FieldProto.SECURITY_DESCRIPTION],
@@ -237,6 +245,38 @@ describe("FetchPosition request", () => {
     expect(hex(sent.serializeBinary())).toContain("900201");
     const cleared = sent.cloneMessage().setLookthrough(false);
     expect(hex(cleared.serializeBinary())).toBe(REQUEST_BEFORE_US393);
+  });
+
+  test("productType adds one PRODUCT_TYPE EQUALS string filter and changes nothing else", async () => {
+    await fetchToday({ productType: "EQUITY_VANILLA" });
+    const sent = mocks.sent[0];
+    const filters = sent.getFilterFields().getFiltersList();
+    const added = filters.filter(
+      (f: any) => f.getField() === FieldProto.PRODUCT_TYPE
+    );
+    expect(added).toHaveLength(1);
+    expect(added[0].getOperator()).toBe(PositionFilterOperator.EQUALS);
+    expect(
+      StringValue.deserializeBinary(
+        added[0].getFieldValuePacked().getValue_asU8()
+      ).getValue()
+    ).toBe("EQUITY_VANILLA");
+    const cleared = sent.cloneMessage();
+    cleared
+      .getFilterFields()
+      .setFiltersList(
+        filters.filter((f: any) => f.getField() !== FieldProto.PRODUCT_TYPE)
+      );
+    expect(hex(cleared.serializeBinary())).toBe(REQUEST_BEFORE_US393);
+  });
+
+  test("without productType no PRODUCT_TYPE filter is sent", async () => {
+    await fetchToday({ lookthrough: false, warnings: [] });
+    const filters = mocks.sent[0].getFilterFields().getFiltersList();
+    expect(
+      filters.some((f: any) => f.getField() === FieldProto.PRODUCT_TYPE)
+    ).toBe(false);
+    expect(hex(mocks.sent[0].serializeBinary())).toBe(REQUEST_BEFORE_US393);
   });
 });
 

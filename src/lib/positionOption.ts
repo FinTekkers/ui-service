@@ -9,6 +9,7 @@ import security_pkg from "@fintekkers/ledger-models/node/fintekkers/models/secur
 import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
 import error_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/util/errors/error_pb.js";
+import identifier_type_pkg from "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_type_pb.js";
 import type { SecurityProto as SecurityProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/security/security_pb";
 import type { PositionProto } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb";
 import type { LocalDateProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_date_pb";
@@ -20,15 +21,26 @@ const { SecurityProto, OptionDetailsProto } = security_pkg;
 const { FieldProto } = field_pkg;
 const { MeasureProto } = measure_pkg;
 const { ErrorCode } = error_pkg;
+const { IdentifierTypeProto } = identifier_type_pkg;
 
 /** An option's terms as shown: strike as sent, expiry YYYY-MM-DD, Call or Put. */
 export type OptionTerms = { strike: string; expiry: string; putCall: string };
 
-/** An option row's cells. status and priceDate are null when not sent. */
+/**
+ * An option row's cells. status and priceDate are null when not sent.
+ * US-474: statusCode is the ErrorCode name of the warning status came from
+ * ("EXPIRED" or "MISSING_INPUT"), null with no status; osi is the option's
+ * OSI identifier as stored, "" when it has none.
+ */
 export type OptionCells = OptionTerms & {
   status: string | null;
+  statusCode: OptionStatusCode | null;
+  osi: string;
   priceDate: string | null;
 };
+
+/** The ErrorCode names LS-332 gives an expired option's status. */
+export type OptionStatusCode = "EXPIRED" | "MISSING_INPUT";
 
 const PUT_CALL: Record<number, string> = {
   [OptionDetailsProto.OptionType.CALL]: "Call",
@@ -70,30 +82,45 @@ function securityOf(position: PositionProto): SecurityProtoType | undefined {
 }
 
 // LS-332 puts an expired option's reason on the value measures it left
-// absent, with code EXPIRED or MISSING_INPUT; market value's comes first.
-const STATUS_CODES: readonly number[] = [
-  ErrorCode.EXPIRED,
-  ErrorCode.MISSING_INPUT,
-];
+// absent, with code EXPIRED ("expired, awaiting exercise") or MISSING_INPUT
+// ("underlier close missing for <date>"); market value's comes first.
+const STATUS_CODES: Readonly<Record<number, OptionStatusCode>> = {
+  [ErrorCode.EXPIRED]: "EXPIRED",
+  [ErrorCode.MISSING_INPUT]: "MISSING_INPUT",
+};
 const STATUS_MEASURES: readonly number[] = [
   MeasureProto.MARKET_VALUE,
   MeasureProto.PROFIT_LOSS,
   MeasureProto.PROFIT_LOSS_PERCENT,
 ];
 
-/** The ledger's status text for the row's value, as sent, or null. */
-function statusOf(position: PositionProto): string | null {
+/** The ledger's status for the row's value: its text as sent and its code, or null. */
+function statusOf(
+  position: PositionProto
+): { text: string; code: OptionStatusCode } | null {
   const warnings = position
     .getWarningsList()
-    .filter((w) => STATUS_CODES.includes(w.getCode()));
+    .filter((w) =>
+      Object.prototype.hasOwnProperty.call(STATUS_CODES, w.getCode())
+    );
   for (const measure of STATUS_MEASURES) {
-    const text = warnings
-      .find((w) => w.getMeasure() === measure)
-      ?.getDetail()
-      ?.getMessageForUser();
-    if (text) return text;
+    const warning = warnings.find((w) => w.getMeasure() === measure);
+    const text = warning?.getDetail()?.getMessageForUser();
+    if (warning && text) {
+      return { text, code: STATUS_CODES[warning.getCode()] };
+    }
   }
   return null;
+}
+
+/** The security's OSI identifier as stored, or "". */
+function osiOf(security: SecurityProtoType): string {
+  return (
+    security
+      .getIdentifiersList()
+      .find((i) => i.getIdentifierType() === IdentifierTypeProto.OSI)
+      ?.getIdentifierValue() ?? ""
+  );
 }
 
 /**
@@ -102,11 +129,15 @@ function statusOf(position: PositionProto): string | null {
  * asked for PRICE (Price used, US-405).
  */
 export function optionOfPosition(position: PositionProto): OptionCells | null {
-  const terms = optionTermsOf(securityOf(position));
-  if (!terms) return null;
+  const security = securityOf(position);
+  const terms = optionTermsOf(security);
+  if (!security || !terms) return null;
+  const status = statusOf(position);
   return {
     ...terms,
-    status: statusOf(position),
+    status: status?.text ?? null,
+    statusCode: status?.code ?? null,
+    osi: osiOf(security),
     priceDate: isoDateOf(priceProtoOf(position)?.getAsOf()),
   };
 }

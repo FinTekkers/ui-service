@@ -260,6 +260,16 @@ export const dashboardMenuData: dashboardMenuType = {
     menuName: "Position",
   },
 
+  // US-474: positions LS-332 marks "expired, awaiting exercise".
+  expiredOptions: {
+    location: "EXPIRED_OPTIONS",
+    navigateTo: "POSITION",
+    style: commonIconStyle,
+    iconName: "mdi:calendar-clock",
+    url: "/data/options/expired",
+    menuName: "Expired options",
+  },
+
   calculators: {
     location: "CALCULATORS",
     navigateTo: "CALCULATORS",

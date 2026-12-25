@@ -25,6 +25,7 @@ describe("dashboardMenuData order", () => {
       "security",
       "transaction",
       "position",
+      "expiredOptions",
       "calculators",
       "prices",
       "treasuries",

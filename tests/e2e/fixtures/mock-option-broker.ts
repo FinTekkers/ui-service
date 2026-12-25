@@ -15,7 +15,13 @@
  *                       in OPTION_LOTS, open date and DIRECTED_QUANTITY only
  *                       (no PRICE, as the real ledger sends for this query);
  *                       with only the portfolio, its open positions
- *                       (OPEN_POSITIONS) with the SECURITY field
+ *                       (OPEN_POSITIONS) with the SECURITY field; with no
+ *                       portfolio or security filter (US-474's expired
+ *                       options query), EXPIRED_POSITIONS with LS-332's
+ *                       status warnings, less any option CreateOrUpdate has
+ *                       booked since the last reset; with a PRODUCT_TYPE
+ *                       EQUALS filter, only positions of that product type
+ *                       (EQUITY_VANILLA: the options, not AMZN stock)
  *   Security/GetByIds   the AMZN options, the x10 twin, AMZN and USD by uuid
  *   Security/Search     USD for the IDENTIFIER filter CASH "USD", and the
  *                       options whose OSI symbol is asked for
@@ -79,6 +85,7 @@ const {
 const {
   FieldMapEntry,
   MeasureMapEntry,
+  PositionFilterOperator,
 } = require(`${LM}/fintekkers/models/position/position_util_pb.js`);
 const { FieldProto } = require(`${LM}/fintekkers/models/position/field_pb.js`);
 const {
@@ -104,11 +111,16 @@ const {
 } = require(`${LM}/fintekkers/requests/util/errors/summary_pb.js`);
 const {
   ErrorProto,
+  WarningProto,
+  ErrorCode,
 } = require(`${LM}/fintekkers/requests/util/errors/error_pb.js`);
 const {
   Message,
 } = require(`${LM}/fintekkers/requests/util/errors/message_pb.js`);
 const { Any } = require("google-protobuf/google/protobuf/any_pb.js");
+const {
+  StringValue,
+} = require("google-protobuf/google/protobuf/wrappers_pb.js");
 const { UUID } = require(`${LM}/wrappers/models/utils/uuid.js`);
 const { ZonedDateTime } = require(`${LM}/wrappers/models/utils/datetime.js`);
 const {
@@ -129,6 +141,12 @@ export const OPTION_X10_OSI = "AMZN1 261016C00265000";
 /** AMZN 16 Oct 2026 270 call: a long and short lots open together. */
 export const OPTION_MIX_ID = "47300000-0000-4000-8000-0000000000b3";
 export const OPTION_MIX_OSI = "AMZN  261016C00270000";
+/** US-474: AMZN 16 Oct 2026 250 call, held (long 2, bought at 3.00). */
+export const OPTION_LONG_ID = "47300000-0000-4000-8000-0000000000b4";
+export const OPTION_LONG_OSI = "AMZN  261016C00250000";
+/** US-474: AMZN 16 Oct 2026 270 put, written (short 5). */
+export const OPTION_PUT_ID = "47300000-0000-4000-8000-0000000000b5";
+export const OPTION_PUT_OSI = "AMZN  261016P00270000";
 
 /**
  * The open TAX_LOT lots per option in the demo portfolio: open date and
@@ -154,6 +172,8 @@ export const OPTION_LOTS: Record<string, [string, string][]> = {
     ["2026-09-10", "-2"],
     ["2026-09-02", "2"],
   ],
+  [OPTION_LONG_ID]: [["2026-09-02", "2"]],
+  [OPTION_PUT_ID]: [["2026-09-03", "-5"]],
 };
 
 /**
@@ -177,6 +197,12 @@ export const OPTION_TRADES: Record<
     ["2026-09-10", "2026-09-10T15:00:00Z", "SELL", "OPEN", "1.30", "3"],
     ["2026-09-10", "2026-09-10T14:00:00Z", "SELL", "OPEN", "1.10", "2"],
     ["2026-09-02", "2026-09-02T15:00:00Z", "BUY", "", "3.00", "2"],
+  ],
+  [OPTION_LONG_ID]: [
+    ["2026-09-02", "2026-09-02T15:00:00Z", "BUY", "", "3.00", "2"],
+  ],
+  [OPTION_PUT_ID]: [
+    ["2026-09-03", "2026-09-03T15:00:00Z", "SELL", "OPEN", "2.10", "5"],
   ],
 };
 
@@ -203,9 +229,15 @@ function security(id: string) {
   return new SecurityProto().setUuid(uuid(id)).setAsOf(AS_OF.cloneMessage());
 }
 
-function option(id: string, multiplier: string, osi: string, strike = "265") {
+function option(
+  id: string,
+  multiplier: string,
+  osi: string,
+  strike = "265",
+  type: "CALL" | "PUT" = "CALL"
+) {
   const details = new OptionDetailsProto()
-    .setOptionType(OptionDetailsProto.OptionType.CALL)
+    .setOptionType(OptionDetailsProto.OptionType[type])
     .setStrike(decimal(strike))
     .setExpiryDate(localDate("2026-10-16"))
     .setExerciseStyle(OptionDetailsProto.ExerciseStyle.AMERICAN)
@@ -225,6 +257,9 @@ const SECURITIES: Record<string, () => any> = {
   [OPTION_ID]: () => option(OPTION_ID, "100", OPTION_OSI),
   [OPTION_X10_ID]: () => option(OPTION_X10_ID, "10", OPTION_X10_OSI),
   [OPTION_MIX_ID]: () => option(OPTION_MIX_ID, "100", OPTION_MIX_OSI, "270"),
+  [OPTION_LONG_ID]: () => option(OPTION_LONG_ID, "100", OPTION_LONG_OSI, "250"),
+  [OPTION_PUT_ID]: () =>
+    option(OPTION_PUT_ID, "100", OPTION_PUT_OSI, "270", "PUT"),
   [AMZN_ID]: () =>
     security(AMZN_ID)
       .setProductType(ProductTypeProto.COMMON_STOCK)
@@ -248,6 +283,35 @@ const SECURITIES: Record<string, () => any> = {
 export const OPEN_POSITIONS: [string, string][] = [
   [OPTION_ID, "-4"],
   [AMZN_ID, "300"],
+];
+
+export const AWAITING_TEXT = "expired, awaiting exercise";
+export const CLOSE_MISSING_TEXT = "underlier close missing for 16 Oct 2026";
+
+/**
+ * US-474: the positions the expired options query returns, one per option
+ * in the demo portfolio (TRANSACTION, by PORTFOLIO_ID, PORTFOLIO_NAME,
+ * SECURITY_ID and SECURITY): option, DIRECTED_QUANTITY and LS-332's status
+ * on MARKET_VALUE (code and text), or none.
+ *
+ * - OPTION_ID short 3 (its 3 lots open on the 16 Oct expiry), awaiting
+ * - OPTION_LONG_ID long 2, awaiting
+ * - OPTION_PUT_ID short 5, awaiting
+ * - OPTION_X10_ID short 1, underlier close missing: not listed
+ * - OPTION_MIX_ID short 1, no status: not listed
+ * - AMZN stock, long 300: not listed
+ */
+export const EXPIRED_POSITIONS: [
+  string,
+  string,
+  { code: "EXPIRED" | "MISSING_INPUT"; text: string } | null
+][] = [
+  [OPTION_ID, "-3", { code: "EXPIRED", text: AWAITING_TEXT }],
+  [OPTION_LONG_ID, "2", { code: "EXPIRED", text: AWAITING_TEXT }],
+  [OPTION_PUT_ID, "-5", { code: "EXPIRED", text: AWAITING_TEXT }],
+  [OPTION_X10_ID, "-1", { code: "MISSING_INPUT", text: CLOSE_MISSING_TEXT }],
+  [OPTION_MIX_ID, "-1", null],
+  [AMZN_ID, "300", null],
 ];
 
 function packed(field: number, message: any) {
@@ -306,6 +370,36 @@ function openPositionProto([id, quantity]: [string, string]) {
     ]);
 }
 
+function expiredPositionProto([
+  id,
+  quantity,
+  status,
+]: (typeof EXPIRED_POSITIONS)[number]) {
+  const position = new PositionProto()
+    .setFieldsList([
+      packed(FieldProto.PORTFOLIO_ID, uuid(PORTFOLIO_ID)),
+      new FieldMapEntry()
+        .setField(FieldProto.PORTFOLIO_NAME)
+        .setStringValue(PORTFOLIO_NAME),
+      packed(FieldProto.SECURITY_ID, uuid(id)),
+      packed(FieldProto.SECURITY, SECURITIES[id]()),
+    ])
+    .setMeasuresList([
+      new MeasureMapEntry()
+        .setMeasure(MeasureProto.DIRECTED_QUANTITY)
+        .setMeasureDecimalValue(decimal(quantity)),
+    ]);
+  if (status) {
+    position.setWarningsList([
+      new WarningProto()
+        .setCode(ErrorCode[status.code])
+        .setMeasure(MeasureProto.MARKET_VALUE)
+        .setDetail(new Message().setMessageForUser(status.text)),
+    ]);
+  }
+  return position;
+}
+
 /** The UUID value of each `field` filter in a position or security filter. */
 function uuidFilters(filters: any[], field: number): string[] {
   return filters
@@ -314,6 +408,26 @@ function uuidFilters(filters: any[], field: number): string[] {
       idOf(UUIDProto.deserializeBinary(e.getFieldValuePacked().getValue()))
     );
 }
+
+/** The string value of each `field` EQUALS filter (packed StringValue). */
+function stringFilters(filters: any[], field: number): string[] {
+  return filters
+    .filter(
+      (e: any) =>
+        e.getField() === field &&
+        e.getOperator() === PositionFilterOperator.EQUALS
+    )
+    .map((e: any) =>
+      StringValue.deserializeBinary(
+        e.getFieldValuePacked().getValue_asU8()
+      ).getValue()
+    );
+}
+
+/** ProductTypeProto value → name, e.g. EQUITY_VANILLA. */
+const ProductTypeName: Record<number, string> = Object.fromEntries(
+  Object.entries(ProductTypeProto).map(([name, value]) => [value, name])
+);
 
 export interface LoggedRequest {
   rpc:
@@ -339,7 +453,9 @@ export interface MockOptionBroker {
   createError: { code: number; details: string } | null;
   /** The transactions CreateOrUpdate received. */
   created(): any[];
-  /** Clears the log, the refusal and the create error. */
+  /** US-474: options booked since the last reset; the expired query drops them. */
+  booked: Set<string>;
+  /** Clears the log, the refusal, the create error and the booked options. */
   reset(): void;
   close(): Promise<void>;
 }
@@ -354,8 +470,10 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
       mock.log
         .filter((r) => r.rpc === "CreateOrUpdate")
         .map((r) => r.request.getCreateTransactionInput()),
+    booked: new Set<string>(),
     reset() {
       mock.log.length = 0;
+      mock.booked.clear();
       mock.refusal = null;
       mock.createError = null;
     },
@@ -381,6 +499,11 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
         callback(mock.createError);
         return;
       }
+      const booked = call.request
+        .getCreateTransactionInput()
+        ?.getSecurity()
+        ?.getUuid();
+      if (booked) mock.booked.add(idOf(booked));
       callback(
         null,
         new CreateTransactionResponseProto().setTransactionResponse(
@@ -412,12 +535,22 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
       const filters = call.request.getFilterFields()?.getFiltersList() ?? [];
       const portfolios = uuidFilters(filters, FieldProto.PORTFOLIO_ID);
       const securities = uuidFilters(filters, FieldProto.SECURITY_ID);
+      const productTypes = stringFilters(filters, FieldProto.PRODUCT_TYPE);
       const ours = portfolios.includes(PORTFOLIO_ID);
       const positions =
         ours && securities.length === 1
           ? (OPTION_LOTS[securities[0]] ?? []).map(lotProto)
           : ours && securities.length === 0
           ? OPEN_POSITIONS.map(openPositionProto)
+          : portfolios.length === 0 && securities.length === 0
+          ? EXPIRED_POSITIONS.filter(
+              ([id]) =>
+                !mock.booked.has(id) &&
+                (productTypes.length === 0 ||
+                  productTypes.includes(
+                    ProductTypeName[SECURITIES[id]().getProductType()]
+                  ))
+            ).map(expiredPositionProto)
           : [];
       call.write(new QueryPositionResponseProto().setPositionsList(positions));
       call.end();

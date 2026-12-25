@@ -120,7 +120,9 @@
       display: grid;
       grid-template-columns: 1fr;
       grid-template-rows: repeat(5, 1fr);
-      height: 50vh;
+      // US-474: grows past 50vh when the links need more room, so the last
+      // ones never run under Logout.
+      min-height: 50vh;
       width: 100%;
       justify-items: center;
     }

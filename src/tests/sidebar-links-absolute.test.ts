@@ -30,6 +30,7 @@ const EXPECTED_MENU: [string, string][] = [
   ["Security", "/data/securities"],
   ["Transaction", "/data/transactions"],
   ["Position", "/data/positions"],
+  ["Expired options", "/data/options/expired"],
   ["Calculators", "/data/calculators"],
   ["Prices", "/data/prices"],
   ["Treasuries", "/data/treasury_curve"],
@@ -64,10 +65,10 @@ const hrefOf = (name: string) =>
 afterEach(() => setBase(""));
 
 describe("DashboardSideBar menu links", () => {
-  test("has exactly the 11 menu links, in order", () => {
+  test("has exactly the 12 menu links, in order", () => {
     const { container } = renderSidebar();
     const links = menuLinks(container);
-    expect(links).toHaveLength(11);
+    expect(links).toHaveLength(12);
     expect(links.map((a) => a.textContent?.trim())).toEqual(
       EXPECTED_MENU.map(([name]) => name)
     );
@@ -121,11 +122,11 @@ describe("under a base path", () => {
       ...menuLinks(container),
       screen.getByRole("link", { name: /Hi Ada/ }),
     ].map((a) => a.getAttribute("href") as string);
-    expect(sidebarHrefs).toHaveLength(12);
-    expect(sidebarHrefs.slice(0, 11)).toEqual(
+    expect(sidebarHrefs).toHaveLength(13);
+    expect(sidebarHrefs.slice(0, 12)).toEqual(
       EXPECTED_MENU.map(([, path]) => "/app" + path)
     );
-    expect(sidebarHrefs[11]).toBe("/app/data/profile");
+    expect(sidebarHrefs[12]).toBe("/app/data/profile");
 
     for (const component of [SidebarNav, Navbar]) {
       const { unmount } = render(component);

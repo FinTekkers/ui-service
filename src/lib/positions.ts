@@ -100,8 +100,15 @@ export async function FetchPosition(
   // (LM-587); otherwise the request is unchanged. `warnings`, when given,
   // receives the response's page-level warning texts. US-428:
   // `view: "strategy"` also asks for FieldProto.STRATEGY, so the page can
-  // group rows by it; without it the request is unchanged.
-  opts: { lookthrough?: boolean; warnings?: string[]; view?: "strategy" } = {}
+  // group rows by it; without it the request is unchanged. US-474:
+  // `productType` (a ProductTypeProto name, e.g. "EQUITY_VANILLA") adds a
+  // PRODUCT_TYPE EQUALS filter; without it the request is unchanged.
+  opts: {
+    lookthrough?: boolean;
+    warnings?: string[];
+    view?: "strategy";
+    productType?: string;
+  } = {}
 ): Promise<any> {
   const fields =
     opts.view === "strategy" &&
@@ -142,6 +149,16 @@ export async function FetchPosition(
       FieldProto.ASSET_CLASS,
       PositionFilterOperator.fromName("EQUALS"),
       assetClass.trim()
+    );
+  }
+
+  // Add PRODUCT_TYPE filter if asked for, packed as a string like
+  // ASSET_CLASS above.
+  if (opts.productType && opts.productType.trim() !== "") {
+    positionFilter.addFilter(
+      FieldProto.PRODUCT_TYPE,
+      PositionFilterOperator.fromName("EQUALS"),
+      opts.productType.trim()
     );
   }
 

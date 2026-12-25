@@ -34,6 +34,7 @@ const MENU: [string, string][] = [
   ["Security", "/data/securities"],
   ["Transaction", "/data/transactions"],
   ["Position", "/data/positions"],
+  ["Expired options", "/data/options/expired"],
   ["Calculators", "/data/calculators"],
   ["Prices", "/data/prices"],
   ["Treasuries", "/data/treasury_curve"],
@@ -69,7 +70,7 @@ test.beforeAll(async ({ playwright }) => {
 test("logged in at /data/portfolios/, every sidebar link goes to its fixed path", async ({
   page,
 }) => {
-  // 11 page loads, one of them the securities fan-out.
+  // 12 page loads, one of them the securities fan-out.
   test.setTimeout(120_000);
   await page.context().addCookies(session.cookies);
   await page.goto("/data/portfolios/");
