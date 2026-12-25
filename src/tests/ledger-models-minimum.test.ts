@@ -4,6 +4,11 @@
  * which an option's /data/securities/<uuid> Valuation card calls,
  * src/lib/server/option-valuation.ts; 1.1.155 lacks them, checked in its
  * tarball).
+ * US-473 needs 1.1.155, the LM-690 release (first with
+ * buildExerciseChildren and premiumBasisAdjustment, which the
+ * /data/transactions exercise and assignment forms build with,
+ * src/lib/server/optionEvents.ts; position_effect and the OPTION_* types
+ * are already in 1.1.154, checked in its tarball).
  * US-471 had raised it to 1.1.155, the release LS-332 is built
  * against (ledger-service's `[1.1.155,)`): LS-332 sends the expired-option
  * statuses the positions grid shows, and LS-327 the options the create form

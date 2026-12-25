@@ -2,6 +2,7 @@
   import Transaction from "../../../../components/widgets/TransactionGrid.svelte";
   import TransactionSelect from "../../../../components/widgets/TransactionSelect.svelte";
   import DeleteConfirmModal from "../../../../components/widgets/DeleteConfirmModal.svelte";
+  import OptionEventForm from "../../../../components/widgets/OptionEventForm.svelte";
   import { enhance } from "$app/forms";
   import { businessDateHeading } from "$lib/filters/businessDate";
   export let data: import("./$types").PageData;
@@ -16,6 +17,8 @@
 
   $: dryRunResult = form?.deleteResult;
   $: dryRunUuid = form?.uuidHex;
+  // US-473: the option event actions' result, preview or record.
+  $: optionEvent = form && "optionEvent" in form ? form.optionEvent : null;
 
   $: if (dryRunResult && !dryRunResult.error && dryRunUuid) {
     showModal = true;
@@ -64,6 +67,12 @@
   initialPortfolioId={data.portfolioId ?? ""}
   initialPortfolioName={data.portfolioName ?? ""}
   businessDate={data.businessDate}
+/>
+
+<OptionEventForm
+  portfolioUniverse={data.portfolioUniverse ?? []}
+  initialPortfolioId={data.portfolioId ?? ""}
+  result={optionEvent}
 />
 
 {#if deleteSuccess}
