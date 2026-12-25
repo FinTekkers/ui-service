@@ -1,5 +1,13 @@
 /**
- * US-475: the minimum is raised to 1.1.152, the LM-699 release (first with
+ * US-471: the minimum is raised to 1.1.155, the release LS-332 is built
+ * against (ledger-service's `[1.1.155,)`): LS-332 sends the expired-option
+ * statuses the positions grid shows, and LS-327 the options the create form
+ * makes and the search finds. The approved plan takes the highest release of
+ * LM-685, LS-327 and LS-332. The UI's own new calls first ship earlier:
+ * OptionDetailsProto, option_rules buildOsiSymbol / isOption and its field
+ * paths in 1.1.147 (LM-685), ErrorCode.EXPIRED / MISSING_INPUT in 1.1.148
+ * (checked in the tarballs).
+ * US-475 had raised it to 1.1.152, the LM-699 release (first with
  * QueryTransactionRequestProto.order_by / TransactionOrderByProto and the
  * TransactionService orderBy argument, which the portfolio page's Recent
  * transactions send, src/lib/server/requests/portfolioDetail.ts; checked in
@@ -67,7 +75,7 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, test } from "vitest";
 
-const MINIMUM = "1.1.152";
+const MINIMUM = "1.1.155";
 
 const readJson = (file: string) =>
   JSON.parse(fs.readFileSync(path.resolve(file), "utf-8"));
@@ -83,7 +91,15 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-describe("ledger-models minimum is the LM-699 release", () => {
+describe("ledger-models minimum is the LS-332 release", () => {
+  test("the spec is a minimum only: >=, no upper bound, no exact version", () => {
+    const spec: string =
+      readJson("package.json").dependencies["@fintekkers/ledger-models"];
+    expect(spec.startsWith(">=")).toBe(true);
+    expect(spec).not.toContain("<");
+    expect(spec).not.toMatch(/^\d/);
+  });
+
   test(`package.json declares exactly ">=${MINIMUM}"`, () => {
     expect(
       readJson("package.json").dependencies["@fintekkers/ledger-models"]
