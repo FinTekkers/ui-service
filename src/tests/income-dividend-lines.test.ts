@@ -95,13 +95,17 @@ describe("dividendLines", () => {
             payments: [
               {
                 portfolioId: P,
-                securityId: "sec-spy",
+                securityId: "sec-usd",
+                dividendId: "div-spy",
+                security: "SPY",
                 amount: "1628.89",
                 payDate: "2027-01-29",
               },
               {
                 portfolioId: "another",
-                securityId: "sec-spy",
+                securityId: "sec-usd",
+                dividendId: "div-other",
+                security: "SPY",
                 amount: "1.00",
                 payDate: null,
               },
@@ -118,32 +122,71 @@ describe("dividendLines", () => {
     ]);
   });
 
-  test("a payment on the cash security takes the only holding with owed dividends", () => {
+  test("each payment on the cash security takes the holding its dividend names (US-477)", () => {
+    const lines = dividendLines(
+      summary(
+        [
+          row({ security: "SPY", securityId: "sec-spy", owed: "1628.89" }),
+          row({ security: "QQQ", securityId: "sec-qqq", owed: "930.63" }),
+        ],
+        {
+          status: "ok",
+          data: {
+            payments: [
+              {
+                portfolioId: P,
+                securityId: "sec-usd",
+                dividendId: "div-spy",
+                security: "SPY",
+                amount: "1628.89",
+                payDate: "2027-01-29",
+              },
+              {
+                portfolioId: P,
+                securityId: "sec-usd",
+                dividendId: "div-qqq",
+                security: "QQQ",
+                amount: "930.63",
+                payDate: null,
+              },
+            ],
+            truncated: false,
+          },
+        }
+      ),
+      P
+    );
+    expect(lines.map(dividendSentence)).toEqual([
+      "SPY: $1,628.89 owed, due 29 Jan 2027",
+      "QQQ: $930.63 owed, pay date not known yet",
+    ]);
+  });
+
+  test("a payment whose dividend was not found reads Dividend, never a guessed stock (US-477)", () => {
     const payments: PortfolioIncomeSummary["owedPayments"] = {
       status: "ok",
       data: {
         payments: [
-          { portfolioId: P, securityId: "sec-usd", amount: "5", payDate: null },
+          {
+            portfolioId: P,
+            securityId: "sec-usd",
+            dividendId: "div-unknown",
+            security: null,
+            amount: "930.63",
+            payDate: null,
+          },
         ],
         truncated: false,
       },
     };
-    const one = dividendLines(
-      summary(
-        [row({ security: "JEPI", owed: "5" }), row({ owed: "0" })],
-        payments
-      ),
+    // One holding owes exactly this amount: it is still not the label.
+    const lines = dividendLines(
+      summary([row({ security: "QQQ", owed: "930.63" })], payments),
       P
     );
-    expect(one.map((l) => l.security)).toEqual(["JEPI"]);
-    const two = dividendLines(
-      summary(
-        [row({ security: "JEPI", owed: "5" }), row({ owed: "3" })],
-        payments
-      ),
-      P
-    );
-    expect(two.map((l) => l.security)).toEqual(["—"]);
+    expect(lines.map(dividendSentence)).toEqual([
+      "Dividend: $930.63 owed, pay date not known yet",
+    ]);
   });
 });
 

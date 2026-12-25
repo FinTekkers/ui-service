@@ -46,6 +46,7 @@ import {
 } from "$lib/server/requests/income";
 import {
   GOLDEN_CREDIT,
+  US453_DIVIDEND_ID,
   US453_PENDING,
   US453_PORTFOLIOS,
   US453_SECURITIES,
@@ -196,6 +197,8 @@ describe("loadIncome: the golden fixture (metrics 1 and 2)", () => {
           {
             portfolioId: OWED.id,
             securityId: US453_SECURITIES.usd.uuid,
+            dividendId: US453_DIVIDEND_ID,
+            security: null,
             amount: "409.06",
             payDate: "2026-12-03",
           },
@@ -222,6 +225,8 @@ describe("loadIncome: the golden fixture (metrics 1 and 2)", () => {
           {
             portfolioId: OWED.id,
             securityId: US453_SECURITIES.usd.uuid,
+            dividendId: US453_DIVIDEND_ID,
+            security: null,
             amount: "409.06",
             payDate: null,
           },

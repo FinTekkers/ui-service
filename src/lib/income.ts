@@ -33,6 +33,11 @@ export type OwedPayment = {
   portfolioId: string;
   /** US-475: the deposit's security UUID; null when the ledger sent none. */
   securityId: string | null;
+  /** US-477: the deposit's dividend_id, the uuid of its DividendProto. */
+  dividendId: string | null;
+  /** US-477: the holding whose dividend has `dividendId`, as the portfolio
+   * page's load found it; null when no dividend was found. */
+  security: string | null;
   amount: string | null;
   /** The settlement date as YYYY-MM-DD; null when the ledger has none. */
   payDate: string | null;
@@ -66,20 +71,20 @@ const isZero = (value: string) => Number(value) === 0;
  * holding's owed figure never makes a line, so a payment is never listed
  * twice.
  *
- * A payment is labelled with the holding whose security it carries. The
- * ledger stores a dividend deposit on the cash security (tenant `test`,
- * 25 Dec 2026), so when none matches it takes the portfolio's only holding
- * with owed dividends; with no such single holding it is labelled "—".
+ * A payment is labelled with the holding its dividend belongs to
+ * (`security`), else the holding whose security it carries, else
+ * "Dividend". It is never labelled from an amount or a date.
  */
 export function dividendLines(
   summary: PortfolioIncomeSummary,
   portfolioId: string
 ): DividendLine[] {
   const rows = summary.rows.filter((r) => r.portfolioId === portfolioId);
-  const owing = rows.filter((r) => r.owed !== null && !isZero(r.owed));
   const labelOf = (p: OwedPayment) =>
+    p.security ??
     rows.find((r) => p.securityId !== null && r.securityId === p.securityId)
-      ?.security ?? (owing.length === 1 ? owing[0].security : "—");
+      ?.security ??
+    "Dividend";
   const owed: DividendLine[] =
     summary.owedPayments.status === "ok"
       ? summary.owedPayments.data.payments

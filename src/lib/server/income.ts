@@ -191,6 +191,8 @@ export function owedPaymentsOf(
     .map((t) => ({
       portfolioId: uuidOf(t.getPortfolio()?.getUuid()) ?? "",
       securityId: uuidOf(t.getSecurity()?.getUuid()),
+      dividendId: uuidOf(t.getDividendId()),
+      security: null,
       amount: fromDecimalProto(t.getQuantity()) || null,
       payDate: isoOf(t),
     }));

@@ -24,6 +24,7 @@ import type { QueryCorporateActionsResponseProto } from "@fintekkers/ledger-mode
 import dividend_pkg from "@fintekkers/ledger-models/node/fintekkers/models/security/corporate_action/dividend_pb.js";
 import type { DividendTaxSplitProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/corporate_action/dividend_pb.js";
 import type { DecimalValueProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/decimal_value_pb.js";
+import type { UUIDProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/uuid_pb.js";
 import type { LocalDateProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_date_pb.js";
 
 const { DividendTaxTypeProto, DividendTaxSplitStatusProto } = dividend_pkg;
@@ -82,6 +83,12 @@ function pad(n: number, width: number): string {
 function isoOf(d: LocalDateProto | undefined): string | null {
   if (!d) return null;
   return `${pad(d.getYear(), 4)}-${pad(d.getMonth(), 2)}-${pad(d.getDay(), 2)}`;
+}
+
+/** A hyphenated UUID; null when absent or unset. */
+function uuidOf(u: UUIDProto | undefined): string | null {
+  const raw = u?.getRawUuid_asU8();
+  return raw?.length ? UUID.fromU8Array(raw).toString() : null;
 }
 
 /** An absent or unset decimal is null, never "" or 0. */
@@ -143,6 +150,7 @@ export async function fetchCorporateActions(
     );
     for (const d of response.getDividendsList()) {
       dividends.push({
+        uuid: uuidOf(d.getUuid()),
         exDate: isoOf(d.getExDate()),
         amount: decimalOf(d.getAmount()),
         currency:

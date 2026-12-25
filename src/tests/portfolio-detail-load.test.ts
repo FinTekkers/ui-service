@@ -9,6 +9,10 @@
  *    is cut to 20; zero-quantity rows are not open positions (metric 1).
  *  - Nothing found, NOT_FOUND or PERMISSION_DENIED is "Portfolio not
  *    found"; another broker error is a 502 (guardrail 2).
+ *  - US-477: owed payments sit on the cash security, as the ledger stores
+ *    them, and are named from their dividend_id by searching only the
+ *    owing holdings' dividends; an unmatched id or a failed search reads
+ *    "Dividend". The Summary counts the holdings with no market value.
  *
  * @vitest-environment node
  */
@@ -33,7 +37,12 @@ import {
   RECENT_TRANSACTIONS_LIMIT,
 } from "$lib/server/requests/portfolioDetail";
 import { todayUtc } from "$lib/filters/businessDate";
-import type { PortfolioIncomeSummary } from "$lib/income";
+import {
+  dividendLines,
+  dividendSentence,
+  type PortfolioIncomeSummary,
+} from "$lib/income";
+import type { CorporateActions, Dividend } from "$lib/securityExtras";
 import type { TransactionData } from "$lib/transactions";
 
 const { PortfolioProto } = portfolio_pkg;
@@ -48,6 +57,10 @@ const { UUIDProto } = uuid_pkg;
 const ID = "47500000-0000-4000-8000-000000000003";
 const OTHER = "47500000-0000-4000-8000-000000000009";
 const KEY = "key-475";
+/** The cash security a dividend deposit is stored on. */
+const USD = "00000000-0000-0001-0000-000000000001";
+const JEPI_ID = "47500000-0000-4000-8000-0000000000e1";
+const JEPI_DIVIDEND = "47500000-0000-4000-8000-0000000002e1";
 
 function storedPortfolio() {
   const p = new PortfolioProto();
@@ -82,7 +95,7 @@ const INCOME: PortfolioIncomeSummary = {
       portfolioId: ID,
       portfolioName: "Sample no dividends",
       security: "JEPI",
-      securityId: null,
+      securityId: JEPI_ID,
       income: "409.06",
       owed: "409.06",
       settled: "0",
@@ -103,10 +116,19 @@ const INCOME: PortfolioIncomeSummary = {
     status: "ok",
     data: {
       payments: [
-        { portfolioId: ID, securityId: null, amount: "409.06", payDate: null },
+        {
+          portfolioId: ID,
+          securityId: USD,
+          dividendId: JEPI_DIVIDEND,
+          security: null,
+          amount: "409.06",
+          payDate: null,
+        },
         {
           portfolioId: OTHER,
-          securityId: null,
+          securityId: USD,
+          dividendId: "47500000-0000-4000-8000-0000000002f9",
+          security: null,
           amount: "1.00",
           payDate: null,
         },
@@ -124,6 +146,21 @@ const RECENT: TransactionData[] = ["2026-12-24", "2026-12-23"].map(
     } as TransactionData)
 );
 
+function dividend(uuid: string | null): Dividend {
+  return { uuid, exDate: null, amount: null, currency: null, taxSplits: [] };
+}
+
+/** fetchCorporateActions' reply: each dividend's uuid, by security. */
+function actions(bySecurity: Record<string, (string | null)[]>) {
+  return vi.fn(
+    async (securityId: string): Promise<CorporateActions> => ({
+      dividends: (bySecurity[securityId] ?? []).map(dividend),
+      splits: [],
+      sharesHeld: null,
+    })
+  );
+}
+
 /** Each dependency as a vi.fn, so tests can read its calls. */
 type MockDeps = { [K in keyof PortfolioDetailDeps]: Mock };
 
@@ -139,6 +176,7 @@ function deps(over: Partial<MockDeps> = {}): MockDeps {
       data: INCOME,
     })),
     searchRecent: vi.fn(async () => RECENT),
+    fetchCorporateActions: actions({ [JEPI_ID]: [JEPI_DIVIDEND] }),
     ...over,
   };
 }
@@ -210,7 +248,9 @@ describe("loadPortfolioDetail: sections", () => {
         payments: [
           {
             portfolioId: ID,
-            securityId: null,
+            securityId: USD,
+            dividendId: JEPI_DIVIDEND,
+            security: "JEPI",
             amount: "409.06",
             payDate: null,
           },
@@ -265,7 +305,12 @@ describe("loadPortfolioDetail: sections", () => {
       })
     );
     expect(detail.holdings).toEqual({ status: "unavailable" });
-    expect(detail.summary.marketValue).toBeNull();
+    // No count line without holdings.
+    expect(detail.summary).toEqual({
+      marketValue: null,
+      missingMarketValue: 0,
+      holdingCount: 0,
+    });
     expect(detail.income?.status).toBe("ok");
     expect(detail.recent.status).toBe("ok");
     expect(detail.elections.elections.bondPremium).toBe(2);
@@ -316,7 +361,11 @@ describe("loadPortfolioDetail: sections", () => {
         ]),
       })
     );
-    expect(detail.summary.marketValue).toBeNull();
+    expect(detail.summary).toEqual({
+      marketValue: null,
+      missingMarketValue: 1,
+      holdingCount: 2,
+    });
     expect(detail.holdings).toMatchObject({
       status: "ok",
       data: {
@@ -384,6 +433,7 @@ describe("loadPortfolioDetail: not found (guardrail 2)", () => {
     expect(d.fetchPosition).not.toHaveBeenCalled();
     expect(d.loadIncome).not.toHaveBeenCalled();
     expect(d.searchRecent).not.toHaveBeenCalled();
+    expect(d.fetchCorporateActions).not.toHaveBeenCalled();
   });
 
   test.each([
@@ -409,5 +459,217 @@ describe("loadPortfolioDetail: not found (guardrail 2)", () => {
         code: 14,
       }
     );
+  });
+});
+
+describe("loadPortfolioDetail: owed dividends named from dividend_id (US-477)", () => {
+  const SPY_ID = "47700000-0000-4000-8000-0000000000a1";
+  const QQQ_ID = "47700000-0000-4000-8000-0000000000a2";
+  const IEF_ID = "47700000-0000-4000-8000-0000000000a3";
+  const SPY_DIVIDEND = "47700000-0000-4000-8000-0000000002a1";
+  const QQQ_DIVIDEND = "47700000-0000-4000-8000-0000000002a2";
+
+  /** SPY and QQQ both owe; IEF has income but owes nothing. Both deposits
+   * sit on the cash security, as the ledger stores them. */
+  function twoOwing(
+    dividendIds = [SPY_DIVIDEND, QQQ_DIVIDEND]
+  ): PortfolioIncomeSummary {
+    const holding = (security: string, securityId: string, owed: string) => ({
+      portfolioId: ID,
+      portfolioName: "Model portfolio",
+      security,
+      securityId,
+      income: owed === "0" ? "12.5" : owed,
+      owed,
+      settled: "0",
+    });
+    return {
+      rows: [
+        holding("SPY", SPY_ID, "1628.89"),
+        holding("QQQ", QQQ_ID, "930.63"),
+        holding("IEF", IEF_ID, "0"),
+      ],
+      owedUnavailable: false,
+      settledUnavailable: false,
+      owedPayments: {
+        status: "ok",
+        data: {
+          payments: [
+            {
+              portfolioId: ID,
+              securityId: USD,
+              dividendId: dividendIds[0],
+              security: null,
+              amount: "1628.89",
+              payDate: "2027-01-29",
+            },
+            {
+              portfolioId: ID,
+              securityId: USD,
+              dividendId: dividendIds[1],
+              security: null,
+              amount: "930.63",
+              payDate: null,
+            },
+          ],
+          truncated: false,
+        },
+      },
+    };
+  }
+
+  const withIncome = (income: PortfolioIncomeSummary) =>
+    vi.fn(async () => ({ status: "ok" as const, data: income }));
+
+  function sentences(detail: Awaited<ReturnType<typeof loaded>>) {
+    expect(detail.income?.status).toBe("ok");
+    if (detail.income?.status !== "ok") return [];
+    return dividendLines(detail.income.data, ID)
+      .filter((l) => l.status === "owed")
+      .map(dividendSentence);
+  }
+
+  test("two owing holdings: each payment names its stock (metric 1)", async () => {
+    const d = deps({
+      loadIncome: withIncome(twoOwing()),
+      fetchCorporateActions: actions({
+        [SPY_ID]: ["47700000-0000-4000-8000-0000000003a1", SPY_DIVIDEND],
+        [QQQ_ID]: [QQQ_DIVIDEND, null],
+      }),
+    });
+    const detail = await loaded(d);
+    expect(sentences(detail)).toEqual([
+      "SPY: $1,628.89 owed, due 29 Jan 2027",
+      "QQQ: $930.63 owed, pay date not known yet",
+    ]);
+    // Only the holdings with dividends owed, with the caller's key.
+    expect(
+      d.fetchCorporateActions.mock.calls.map((c) => c.slice(0, 2)).sort()
+    ).toEqual(
+      [
+        [SPY_ID, KEY],
+        [QQQ_ID, KEY],
+      ].sort()
+    );
+  });
+
+  test("an id that matches no holding reads Dividend (metric 2)", async () => {
+    const d = deps({
+      loadIncome: withIncome(
+        twoOwing([SPY_DIVIDEND, "47700000-0000-4000-8000-0000000002ff"])
+      ),
+      fetchCorporateActions: actions({
+        [SPY_ID]: [SPY_DIVIDEND],
+        [QQQ_ID]: [QQQ_DIVIDEND],
+      }),
+    });
+    expect(sentences(await loaded(d))).toEqual([
+      "SPY: $1,628.89 owed, due 29 Jan 2027",
+      "Dividend: $930.63 owed, pay date not known yet",
+    ]);
+  });
+
+  test("a failed search reads Dividend; the rest of the page still loads (metric 2)", async () => {
+    const d = deps({
+      loadIncome: withIncome(twoOwing()),
+      fetchCorporateActions: vi.fn(async (securityId: string) => {
+        if (securityId === QQQ_ID) throw { code: 14, details: "search down" };
+        return {
+          dividends: [dividend(SPY_DIVIDEND)],
+          splits: [],
+          sharesHeld: null,
+        };
+      }),
+    });
+    const detail = await loaded(d);
+    expect(sentences(detail)).toEqual([
+      "SPY: $1,628.89 owed, due 29 Jan 2027",
+      "Dividend: $930.63 owed, pay date not known yet",
+    ]);
+    expect(detail.holdings.status).toBe("ok");
+    expect(detail.recent.status).toBe("ok");
+  });
+
+  test("every search failing: both lines read Dividend, nothing else fails", async () => {
+    const d = deps({
+      loadIncome: withIncome(twoOwing()),
+      fetchCorporateActions: vi.fn(async () => {
+        throw new Error("boom");
+      }),
+    });
+    const detail = await loaded(d);
+    expect(sentences(detail)).toEqual([
+      "Dividend: $1,628.89 owed, due 29 Jan 2027",
+      "Dividend: $930.63 owed, pay date not known yet",
+    ]);
+    expect(detail.holdings.status).toBe("ok");
+  });
+
+  test("no holding owes: no search", async () => {
+    const income = twoOwing();
+    income.rows = income.rows.map((r) => ({ ...r, owed: "0" }));
+    const d = deps({ loadIncome: withIncome(income) });
+    const detail = await loaded(d);
+    expect(d.fetchCorporateActions).not.toHaveBeenCalled();
+    expect(sentences(detail)).toEqual([
+      "Dividend: $1,628.89 owed, due 29 Jan 2027",
+      "Dividend: $930.63 owed, pay date not known yet",
+    ]);
+  });
+
+  test("no owed payments, or no income: no search", async () => {
+    const none = twoOwing();
+    none.owedPayments = { status: "unavailable" };
+    const d = deps({ loadIncome: withIncome(none) });
+    await loaded(d);
+    expect(d.fetchCorporateActions).not.toHaveBeenCalled();
+
+    const failed = deps({
+      loadIncome: vi.fn(async () => ({ status: "unavailable" as const })),
+    });
+    await loaded(failed);
+    expect(failed.fetchCorporateActions).not.toHaveBeenCalled();
+  });
+
+  test("another portfolio's owing holding is never searched", async () => {
+    const income = twoOwing();
+    income.rows = income.rows.map((r) =>
+      r.security === "QQQ" ? { ...r, portfolioId: OTHER } : r
+    );
+    const d = deps({
+      loadIncome: withIncome(income),
+      fetchCorporateActions: actions({ [SPY_ID]: [SPY_DIVIDEND] }),
+    });
+    await loaded(d);
+    expect(d.fetchCorporateActions).toHaveBeenCalledTimes(1);
+    expect(d.fetchCorporateActions.mock.calls[0][0]).toBe(SPY_ID);
+  });
+});
+
+describe("loadPortfolioDetail: holdings with no market value (US-477 metric 3)", () => {
+  test("2 of 3 open holdings with none: total null, counts 2 and 3", async () => {
+    const detail = await loaded(
+      deps({
+        fetchPosition: vi.fn(async () => [
+          holding("SPY", "250", "148912.5", "1"),
+          holding("JEPI", "1000", undefined, undefined),
+          holding("USD", "2500", undefined, undefined),
+          // Closed: not an open holding, so not counted.
+          holding("UST matured", "0", undefined, undefined),
+        ]),
+      })
+    );
+    expect(detail.summary).toEqual({
+      marketValue: null,
+      missingMarketValue: 2,
+      holdingCount: 3,
+    });
+  });
+
+  test("none missing: count 0, total unchanged", async () => {
+    const detail = await loaded(deps());
+    expect(detail.summary.missingMarketValue).toBe(0);
+    expect(detail.summary.holdingCount).toBe(2);
+    expect(Number(detail.summary.marketValue)).toBeCloseTo(156261.9, 6);
   });
 });
