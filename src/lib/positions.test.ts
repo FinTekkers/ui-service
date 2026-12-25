@@ -104,9 +104,10 @@ vi.mock(
 
 vi.mock(
   "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_type_pb",
-  () => ({
-    IdentifierTypeProto: { CUSIP: "CUSIP" },
-  })
+  () => {
+    const IdentifierTypeProto = { CUSIP: "CUSIP", OSI: "OSI" };
+    return { IdentifierTypeProto, default: { IdentifierTypeProto } };
+  }
 );
 
 vi.mock(
