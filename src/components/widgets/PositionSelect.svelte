@@ -13,6 +13,7 @@
   import HideZerosToggle from "../filters/HideZerosToggle.svelte";
   // Browser-safe import (security.ts pulls in @grpc/grpc-js).
   import { IDENTIFIER_TYPE_NAMES } from "$lib/securityFilterTypes";
+  import { optionMeasures } from "$lib/measureCatalog";
   import {
     businessDateUrlOverrides,
     isTaxLot,
@@ -69,6 +70,17 @@
   // longer just inheritKeys from the URL).
   let portfolioIdInput: string = initialPortfolioId;
   let portfolioNameInput: string = initialPortfolioName;
+
+  // US-472: "Option measures" adds the catalog's option-only measures (the
+  // greeks and DELTA_SHARES) to the selection, once each; Fetch position
+  // then asks for them. The default selection and request are unchanged.
+  function addOptionMeasures() {
+    const names = optionMeasures().map((m) => m.name);
+    selectedMeasures = [
+      ...selectedMeasures,
+      ...names.filter((name) => !selectedMeasures.includes(name)),
+    ];
+  }
 
   // Function to format names for display
   function formatName(name: string) {
@@ -240,6 +252,11 @@
         bind:value={selectedMeasures}
         containerClass="multiselect-wrapper text-black"
       />
+      <button
+        type="button"
+        class="option-measures-button"
+        on:click={addOptionMeasures}>Option measures</button
+      >
     </div>
     <div class="text-white">
       <h4>Position Type:</h4>
@@ -358,6 +375,26 @@
       cursor: not-allowed;
       transform: none;
       box-shadow: none;
+    }
+  }
+
+  .option-measures-button {
+    margin-top: 4px;
+    padding: 2px 10px;
+    font-size: 0.75rem;
+    color: $success;
+    background: transparent;
+    border: 1px solid $success;
+    border-radius: 4px;
+    cursor: pointer;
+
+    &:hover {
+      background-color: rgba(124, 210, 186, 0.12);
+    }
+
+    &:focus-visible {
+      outline: 2px solid $success;
+      outline-offset: 2px;
     }
   }
 

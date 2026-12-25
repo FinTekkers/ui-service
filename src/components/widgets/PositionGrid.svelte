@@ -5,7 +5,8 @@
     formatRatioPercent,
   } from "$lib/formatUtils";
   import { onMount } from "svelte";
-  import { MEASURES } from "$lib/measureCatalog";
+  import { MEASURES, optionMeasures } from "$lib/measureCatalog";
+  import type { AbsenceReason } from "$lib/optionValuation";
   import {
     sortPositions as sortPositionsUtil,
     getSortIndicator,
@@ -224,6 +225,20 @@
     return { totalMV, totalPL, weightedMD, mvIdx, plIdx, mdIdx };
   })();
 
+  // US-472: the catalog's option-only measures (greeks, DELTA_SHARES). Their
+  // headers carry the catalog units, their values print exactly as
+  // returned, and an absent one shows the reason the response gave.
+  const optionUnits = new Map<string, string | null>(
+    optionMeasures().map((m) => [m.name, m.units])
+  );
+
+  function reasonOf(position: any, measure: number): AbsenceReason | null {
+    const reasons = position.reasons;
+    return reasons && Object.prototype.hasOwnProperty.call(reasons, measure)
+      ? reasons[measure]
+      : null;
+  }
+
   function isAbsent(value: any): boolean {
     return value == null || value === "";
   }
@@ -310,6 +325,9 @@
             >
               {getMeasureDisplayName(measure)}
               {getSortIndicatorForColumn(measureIndex, false)}
+              {#if optionUnits.get(measure)}
+                <span class="header-unit">{optionUnits.get(measure)}</span>
+              {/if}
             </th>
           {/each}
           {#if hasOptions && showPrice}
@@ -379,6 +397,20 @@
               >
                 {#if unsupportedMeasures.includes(measures[i])}
                   <span class="not-supported">Not supported yet</span>
+                {:else if optionUnits.has(measures[i])}
+                  {@const reason = reasonOf(position, measure)}
+                  {#if !isAbsent(position[measure])}
+                    <span class="as-returned">{position[measure]}</span>
+                  {:else if reason}
+                    <span class="absence-reason"
+                      >{reason.message ||
+                        reason.code}{#if reason.message}{" "}<code
+                          >{reason.code}</code
+                        >{/if}</span
+                    >
+                  {:else}
+                    <span class="no-reason">No reason returned</span>
+                  {/if}
                 {:else if position.option && measures[i] === "MARKET_VALUE" && isAbsent(position[measure])}
                   <!-- US-471: the ledger sent no value (e.g. an expired option): an empty cell, never 0 or a quote. -->
                 {:else if absentAsDash && isAbsent(position[measure])}
@@ -654,6 +686,42 @@
     font-weight: 400;
     font-size: 0.9em;
     opacity: 0.85;
+  }
+
+  // US-472: an option column's catalog units, under its label.
+  .header-unit {
+    display: block;
+    max-width: 220px;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 0.7rem;
+    font-weight: 400;
+    white-space: normal;
+    opacity: 0.8;
+  }
+
+  .as-returned {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+  }
+
+  .absence-reason {
+    display: block;
+    max-width: 220px;
+    font-size: 0.8rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    opacity: 0.85;
+
+    code {
+      display: block;
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.7rem;
+    }
+  }
+
+  .no-reason {
+    font-size: 0.8rem;
+    font-style: italic;
+    color: #94a3b8;
   }
 
   .not-supported {
