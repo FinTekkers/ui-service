@@ -51,14 +51,12 @@ import { Position } from "@fintekkers/ledger-models/node/wrappers/models/positio
 import { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter";
 import { PositionFilterOperator } from "@fintekkers/ledger-models/node/wrappers/models/position/position_filter_operator";
 import { QueryPositionRequest } from "@fintekkers/ledger-models/node/wrappers/requests/position/QueryPositionRequest";
-import { resolvedPriceDecimal } from "@fintekkers/ledger-models/node/wrappers/models/price/Price";
 import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid";
 import { ZonedDateTime } from "@fintekkers/ledger-models/node/wrappers/models/utils/datetime";
 import {
   decodeDecimal,
   encodeDecimal,
   fromDecimalJs,
-  isUnsetDecimal,
   toDecimalJs,
 } from "@fintekkers/ledger-models/node/wrappers/models/utils/decimal";
 import { dateToLocalDateProto } from "@fintekkers/ledger-models/node/wrappers/models/utils/date";
@@ -338,11 +336,10 @@ async function openingTrades(
           effect !== PositionEffectProto.CLOSE;
     const date = proto.getTradeDate();
     if (!opens || !date) continue;
-    const price = proto.getPrice()
-      ? resolvedPriceDecimal(proto.getPrice()!)
-      : undefined;
+    // The trade's own price, read as the transactions grid reads it.
+    const price = tradePriceOf(proto);
     const tradeDate = isoDate(date);
-    if (!price || isUnsetDecimal(price)) {
+    if (!price) {
       throw new Error(
         `The trade on ${tradeDate} that opened the option has no price`
       );
@@ -354,7 +351,7 @@ async function openingTrades(
       tradeDate,
       asOf: asOf ? [asOf.getSeconds(), asOf.getNanoSeconds()] : [0, 0],
       type,
-      price: toDecimalJs(decodeDecimal(price)),
+      price: new Decimal(price),
       contracts: toDecimalJs(decodeDecimal(proto.getQuantity()!))
         .abs()
         .toNumber(),
