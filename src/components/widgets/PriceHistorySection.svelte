@@ -67,4 +67,15 @@
     color: $error;
     font-weight: 600;
   }
+
+  /* ── Phone (US-491) ── */
+  // The details' 12px phone margins (SecurityDetail, US-487); the chart
+  // fills the box that is left.
+  @media screen and (max-width: $breakingpoint_mobile) {
+    .ph-section {
+      margin: 16px 12px;
+      padding: 14px 12px;
+      min-width: 0;
+    }
+  }
 </style>

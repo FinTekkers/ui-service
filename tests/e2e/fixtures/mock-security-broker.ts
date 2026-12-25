@@ -15,7 +15,11 @@
  *                   error per FieldViolationProto; none otherwise
  *   CreateOrUpdate  US-471: never writes anything; counts the calls and fails
  *   SearchCorporateActions  US-453: the `dividends` option's records for
- *                   the requested security; none otherwise
+ *                   the requested security; none otherwise. US-491: and
+ *                   the `splits` option's
+ *   GetPriceSeries  US-491: the `priceSeries` option's closes for the
+ *                   requested security, one series per requested basis;
+ *                   UNIMPLEMENTED otherwise, as before the handler existed
  *   Position/Search US-453: the `sharesHeld` option's DIRECTED_QUANTITY row
  *                   for a SECURITY_ID filter; US-472: with no SECURITY_ID
  *                   filter, the `optionPositions` rows with the requested
@@ -81,6 +85,13 @@ const {
   PositionService,
 } = require(`${LM}/fintekkers/services/position-service/position_service_grpc_pb.js`);
 const dividend_pb = require(`${LM}/fintekkers/models/security/corporate_action/dividend_pb.js`);
+const {
+  SplitProto,
+} = require(`${LM}/fintekkers/models/security/corporate_action/split_pb.js`);
+const price_series_pb = require(`${LM}/fintekkers/models/price/price_series_pb.js`);
+const {
+  PriceSeriesResponseProto,
+} = require(`${LM}/fintekkers/requests/price/price_series_response_pb.js`);
 const {
   PositionProto,
 } = require(`${LM}/fintekkers/models/position/position_pb.js`);
@@ -210,6 +221,11 @@ const US472_MODELS: Us472LedgerModels = {
 export interface MockSecurityExtras {
   /** DividendProtos by security UUID, built from the ledger-models classes. */
   dividends?: Record<string, (lm: Us453DividendModels) => any[]>;
+  /** US-491: splits by security UUID; ex-date ISO, quantities as decimals. */
+  splits?: Record<string, { exDate: string; from: string; to: string }[]>;
+  /** US-491: GetPriceSeries closes by security UUID, the same points for
+   * every requested basis. */
+  priceSeries?: Record<string, { date: string; value: string }[]>;
   /** Shares held today (DIRECTED_QUANTITY) by security UUID. */
   sharesHeld?: Record<string, string>;
   /** US-472: GetValuation responses by security UUID. */
@@ -267,6 +283,19 @@ export async function startMockSecurityBroker(
       .getIdentifiersList()
       .map((id: any) => `${id.getIdentifierType()}:${id.getIdentifierValue()}`);
     return wanted.every((w) => own.includes(w));
+  }
+
+  function localDate(iso: string): any {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new LocalDateProto().setYear(y).setMonth(m).setDay(d);
+  }
+
+  const decimal = (s: string) => encodeDecimal(parseDecimalString(s));
+
+  function own<T>(record: Record<string, T> | undefined, id: string) {
+    return record && Object.prototype.hasOwnProperty.call(record, id)
+      ? record[id]
+      : undefined;
   }
 
   const server = new grpc.Server();
@@ -336,9 +365,52 @@ export async function startMockSecurityBroker(
           ? extras.dividends![id](DIVIDEND_MODELS)
           : []
       );
+      const splits = ids.flatMap((id) =>
+        (own(extras.splits, id) ?? []).map((s) =>
+          new SplitProto()
+            .setExDate(localDate(s.exDate))
+            .setFromQuantity(decimal(s.from))
+            .setToQuantity(decimal(s.to))
+        )
+      );
       callback(
         null,
-        new QueryCorporateActionsResponseProto().setDividendsList(dividends)
+        new QueryCorporateActionsResponseProto()
+          .setDividendsList(dividends)
+          .setSplitsList(splits)
+      );
+    },
+    getPriceSeries(call: any, callback: any) {
+      const id = UUID.fromU8Array(
+        call.request.getSecurityId().getRawUuid_asU8()
+      ).toString();
+      const points = own(extras.priceSeries, id);
+      if (points === undefined) {
+        callback({
+          code: grpc.status.UNIMPLEMENTED,
+          details: "US-491 mock broker: no price series",
+        });
+        return;
+      }
+      callback(
+        null,
+        new PriceSeriesResponseProto()
+          .setSecurityId(call.request.getSecurityId())
+          .setSeriesList(
+            call.request
+              .getBasesList()
+              .map((basis: number) =>
+                new price_series_pb.PriceSeriesProto()
+                  .setBasis(basis)
+                  .setPointsList(
+                    points.map((p) =>
+                      new price_series_pb.PriceSeriesPointProto()
+                        .setDate(localDate(p.date))
+                        .setValue(decimal(p.value))
+                    )
+                  )
+              )
+          )
       );
     },
     getValuation(call: any, callback: any) {
