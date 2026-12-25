@@ -112,6 +112,10 @@ REGRESSION_SPECS=(
   # server, never 8085.
   tests/e2e/securities-option-valuation.spec.ts
   tests/e2e/positions-option-measures.spec.ts
+  # US-487: an ETF, a bond and an option security page have no sideways
+  # scroll at 375 px, and box widths at 1280 px match origin/main. Its own
+  # mock broker and server, never 8085.
+  tests/e2e/securities-phone-width.spec.ts
   # US-474: /data/options/expired lists the positions marked "expired,
   # awaiting exercise"; only Book sends, once per click; a refusal stays on
   # its row; a booked row drops out. Its own mock broker and server, never
