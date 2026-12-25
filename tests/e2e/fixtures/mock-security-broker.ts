@@ -7,8 +7,13 @@
  *                   landing fans out one search per issuer)
  *   GetByIds        by uuid list (/data/securities/<uuid>, US-419)
  *   Search          by uuid list or by the SECURITY_ISSUER_NAME filter;
- *                   otherwise every fixture
+ *                   otherwise every fixture. US-471: an IDENTIFIER filter
+ *                   matches a security with that identifier type and value
+ *                   exactly (spaces included)
  *   Delete          never deletes anything; counts the calls and fails
+ *   ValidateCreateOrUpdate  US-471: the `violations` option's refusal, one
+ *                   error per FieldViolationProto; none otherwise
+ *   CreateOrUpdate  US-471: never writes anything; counts the calls and fails
  *   SearchCorporateActions  US-453: the `dividends` option's records for
  *                   the requested security; none otherwise
  *   Position/Search US-453: the `sharesHeld` option's DIRECTED_QUANTITY row
@@ -35,6 +40,7 @@ import {
   buildUs417Proto,
   type Us417Fixture,
 } from "../../../src/tests/fixtures/securities-us417";
+import type { Us471Models } from "../../../src/tests/fixtures/option-us471";
 
 const require = createRequire(import.meta.url);
 const LM = "@fintekkers/ledger-models/node";
@@ -97,6 +103,19 @@ const {
   encodeDecimal,
   parseDecimalString,
 } = require(`${LM}/wrappers/models/utils/decimal.js`);
+const {
+  SummaryProto,
+} = require(`${LM}/fintekkers/requests/util/errors/summary_pb.js`);
+const {
+  ErrorProto,
+  ErrorCode,
+} = require(`${LM}/fintekkers/requests/util/errors/error_pb.js`);
+const {
+  Message,
+} = require(`${LM}/fintekkers/requests/util/errors/message_pb.js`);
+const {
+  FieldViolationProto,
+} = require(`${LM}/fintekkers/requests/util/errors/field_violation_pb.js`);
 const { Any } = require("google-protobuf/google/protobuf/any_pb.js");
 const {
   Timestamp,
@@ -108,13 +127,7 @@ const valuation_response_pb = require(`${LM}/fintekkers/requests/valuation/valua
 const {
   OptionDividendInput,
 } = require(`${LM}/fintekkers/requests/valuation/product_inputs_pb.js`);
-const {
-  SummaryProto,
-} = require(`${LM}/fintekkers/requests/util/errors/summary_pb.js`);
 const error_pb = require(`${LM}/fintekkers/requests/util/errors/error_pb.js`);
-const {
-  Message,
-} = require(`${LM}/fintekkers/requests/util/errors/message_pb.js`);
 const { PriceProto } = require(`${LM}/fintekkers/models/price/price_pb.js`);
 const {
   LocalTimestampProto,
@@ -144,6 +157,20 @@ const LEDGER_MODELS = {
   parseDecimalString,
 };
 
+/** US-471: the ledger-models pieces a `securities` builder gets. */
+const OPTION_MODELS: Us471Models = {
+  SecurityProto: security_pb.SecurityProto,
+  OptionDetailsProto: security_pb.OptionDetailsProto,
+  IdentifierProto,
+  LocalDateProto,
+  ProductTypeProto,
+  IdentifierTypeProto,
+  UUID,
+  ZonedDateTime,
+  encodeDecimal,
+  parseDecimalString,
+};
+
 /** US-453: the ledger-models pieces a `dividends` builder gets. */
 const DIVIDEND_MODELS: Us453DividendModels = {
   DividendProto: dividend_pb.DividendProto,
@@ -157,7 +184,7 @@ const DIVIDEND_MODELS: Us453DividendModels = {
 };
 
 /** US-472: the ledger-models pieces the options-us472 builders get. */
-const OPTION_MODELS: Us472LedgerModels = {
+const US472_MODELS: Us472LedgerModels = {
   SecurityValuationResponseProto,
   ValuationResponseProto: valuation_response_pb.ValuationResponseProto,
   OptionInputsUsedProto: valuation_response_pb.OptionInputsUsedProto,
@@ -189,6 +216,10 @@ export interface MockSecurityExtras {
   valuations?: Record<string, Us472Valuation | "unavailable">;
   /** US-472: the rows of a Position/Search with no SECURITY_ID filter. */
   optionPositions?: Us472PositionRow[];
+  /** US-471: more stored securities (e.g. options), built from ledger-models. */
+  securities?: (lm: Us471Models) => any[];
+  /** US-471: the violations ValidateCreateOrUpdate refuses every request with. */
+  violations?: { field: string; message: string }[];
 }
 
 export interface MockSecurityBroker {
@@ -200,6 +231,10 @@ export interface MockSecurityBroker {
   valuationCalls(): string[];
   /** US-472: the MeasureProto values of each Position/Search received. */
   positionMeasures(): number[][];
+  /** US-471: ValidateCreateOrUpdate RPCs received. */
+  validateCalls(): number;
+  /** US-471: CreateOrUpdate RPCs received. Must stay 0. */
+  createCalls(): number;
   close(): Promise<void>;
 }
 
@@ -210,7 +245,29 @@ export async function startMockSecurityBroker(
   let deletes = 0;
   const valuationIds: string[] = [];
   const positionMeasureLists: number[][] = [];
+  let validates = 0;
+  let creates = 0;
   const issuers = [...new Set(fixtures.map((f) => f.issuerName))];
+  const extraSecurities: any[] = extras.securities?.(OPTION_MODELS) ?? [];
+
+  /** "type:value" of each IDENTIFIER filter (an IdentifierProto in an Any). */
+  function identifierFilters(request: any): string[] {
+    return (request.getSearchSecurityInput()?.getFiltersList() ?? [])
+      .filter((e: any) => e.getField() === FieldProto.IDENTIFIER)
+      .map((e: any) => {
+        const id = IdentifierProto.deserializeBinary(
+          e.getFieldValuePacked().getValue_asU8()
+        );
+        return `${id.getIdentifierType()}:${id.getIdentifierValue()}`;
+      });
+  }
+
+  function hasIdentifiers(proto: any, wanted: string[]): boolean {
+    const own = proto
+      .getIdentifiersList()
+      .map((id: any) => `${id.getIdentifierType()}:${id.getIdentifierValue()}`);
+    return wanted.every((w) => own.includes(w));
+  }
 
   const server = new grpc.Server();
   server.addService(SecurityService, {
@@ -224,15 +281,25 @@ export async function startMockSecurityBroker(
       )
         .filter((e: any) => e.getField() === FieldProto.SECURITY_ISSUER_NAME)
         .map((e: any) => e.getStringValue());
+      const identifiers = identifierFilters(request);
       const matches = fixtures.filter(
         (f) =>
           (uuids.length === 0 || uuids.includes(f.uuid)) &&
           issuerFilters.every((issuer) => issuer === f.issuerName)
       );
+      const protos = [
+        ...matches.map((f) => buildUs417Proto(f, LEDGER_MODELS)),
+        ...extraSecurities.filter(
+          (p) =>
+            (uuids.length === 0 ||
+              uuids.includes(
+                UUID.fromU8Array(p.getUuid().getRawUuid_asU8()).toString()
+              )) &&
+            issuerFilters.every((issuer) => issuer === p.getIssuerName())
+        ),
+      ].filter((p) => hasIdentifiers(p, identifiers));
       call.write(
-        new QuerySecurityResponseProto().setSecurityResponseList(
-          matches.map((f) => buildUs417Proto(f, LEDGER_MODELS))
-        )
+        new QuerySecurityResponseProto().setSecurityResponseList(protos)
       );
       call.end();
     },
@@ -292,13 +359,34 @@ export async function startMockSecurityBroker(
         });
         return;
       }
-      callback(null, buildUs472Response(valuation, OPTION_MODELS));
+      callback(null, buildUs472Response(valuation, US472_MODELS));
     },
     delete(_call: any, callback: any) {
       deletes += 1;
       callback({
         code: grpc.status.PERMISSION_DENIED,
         details: "US-417 mock broker: deletes are not allowed",
+      });
+    },
+    validateCreateOrUpdate(_call: any, callback: any) {
+      validates += 1;
+      const summary = new SummaryProto();
+      for (const v of extras.violations ?? []) {
+        const error = new ErrorProto()
+          .setCode(ErrorCode.UNKNOWN_ERROR)
+          .setDetail(new Message().setMessageForUser(v.message));
+        error.addViolations(
+          new FieldViolationProto().setField(v.field).setMessage(v.message)
+        );
+        summary.addErrors(error);
+      }
+      callback(null, summary);
+    },
+    createOrUpdate(_call: any, callback: any) {
+      creates += 1;
+      callback({
+        code: grpc.status.PERMISSION_DENIED,
+        details: "US-471 mock broker: creates are not allowed",
       });
     },
   });
@@ -323,7 +411,7 @@ export async function startMockSecurityBroker(
       if (!filter && extras.optionPositions) {
         call.write(
           new QueryPositionResponseProto().setPositionsList(
-            buildUs472Positions(extras.optionPositions, measures, OPTION_MODELS)
+            buildUs472Positions(extras.optionPositions, measures, US472_MODELS)
           )
         );
         call.end();
@@ -360,6 +448,8 @@ export async function startMockSecurityBroker(
     deleteCalls: () => deletes,
     valuationCalls: () => [...valuationIds],
     positionMeasures: () => positionMeasureLists.map((m) => [...m]),
+    validateCalls: () => validates,
+    createCalls: () => creates,
     close: () =>
       new Promise<void>((resolve) => server.tryShutdown(() => resolve())),
   };

@@ -24,7 +24,6 @@ import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-ty
 import grpc from "@grpc/grpc-js";
 import { getServiceConnection } from "$lib/grpc-auth";
 import { fromDecimalProto } from "$lib/decimal";
-import { armFor } from "$lib/productInputs";
 import {
   securityOptionMeasures,
   type CatalogMeasure,
@@ -38,16 +37,20 @@ import type {
   UsedDividend,
   UsedPrice,
 } from "$lib/optionValuation";
+import { isOption as isOptionSecurity } from "@fintekkers/ledger-models/node/wrappers/models/security/option_rules";
 
 const { ErrorCode } = error_pkg;
 
 /** The call's deadline: a slow valuation becomes the card's error state. */
 export const OPTION_VALUATION_DEADLINE_MS = 20000;
 
-/** True when ledger-models builds this security's ProductInput as an option. */
+/**
+ * True for an option, by ledger-models' option test (option_rules.isOption,
+ * the one US-471's positions columns use); false for anything it can't read.
+ */
 export function isOption(security: SecurityProto): boolean {
   try {
-    return armFor(security) === "option";
+    return isOptionSecurity(security);
   } catch {
     return false;
   }

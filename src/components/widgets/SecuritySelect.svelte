@@ -238,6 +238,16 @@
     color: $black;
   }
 
+  // US-471: on desktop the identifier box fits a whole 21-character OSI
+  // symbol, spaces included (23ch of text plus the padding and border).
+  // Phones keep the full-width box.
+  @media (min-width: 640px) {
+    :global(.security-select-container #identifier-input) {
+      min-width: calc(23ch + 22px);
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+    }
+  }
+
   :global(.security-select-container .filter-select:disabled) {
     background-color: #f0f0f0;
     color: $grey;

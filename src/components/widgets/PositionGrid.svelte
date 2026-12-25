@@ -87,6 +87,11 @@
     }
   });
 
+  // US-471: option columns (strike, expiry, call/put, status, and the
+  // price date with Price used on) show only when some row is an option.
+  // Other rows leave them empty.
+  $: hasOptions = positions.some((p) => p && p.option);
+
   // Sorted positions (reactive) - using universal sort utility
   $: sortedPositions = sortPositionsUtil(
     positions,
@@ -298,6 +303,17 @@
               {getSortIndicatorForColumn(fieldIndex, true)}
             </th>
           {/each}
+          {#if hasOptions}
+            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+              >Strike</th
+            >
+            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+              >Expiry</th
+            >
+            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+              >Call / put</th
+            >
+          {/if}
           {#each measures as measure, measureIndex}
             <th
               class="text-semibold text-lg px-4 py-2 table-width sortable-header"
@@ -314,6 +330,16 @@
               {/if}
             </th>
           {/each}
+          {#if hasOptions && showPrice}
+            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+              >Price date</th
+            >
+          {/if}
+          {#if hasOptions}
+            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+              >Status</th
+            >
+          {/if}
           {#if showPrice}
             <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
               >Price used</th
@@ -351,6 +377,17 @@
                 {/if}
               </td>
             {/each}
+            {#if hasOptions}
+              <td class="table-cell px-4 py-2 option-cell"
+                >{position.option?.strike ?? ""}</td
+              >
+              <td class="table-cell px-4 py-2 option-cell"
+                >{position.option?.expiry ?? ""}</td
+              >
+              <td class="table-cell px-4 py-2"
+                >{position.option?.putCall ?? ""}</td
+              >
+            {/if}
             {#each requestData.measures as measure, i}
               <td
                 class="table-cell px-4 py-2 {getPnlClass(
@@ -374,6 +411,8 @@
                   {:else}
                     <span class="no-reason">No reason returned</span>
                   {/if}
+                {:else if position.option && measures[i] === "MARKET_VALUE" && isAbsent(position[measure])}
+                  <!-- US-471: the ledger sent no value (e.g. an expired option): an empty cell, never 0 or a quote. -->
                 {:else if absentAsDash && isAbsent(position[measure])}
                   &mdash;
                 {:else if measures[i] === "PROFIT_LOSS" || measures[i] === "PROFIT_LOSS_PERCENT" || measures[i] === "REALIZED_PROFIT_LOSS"}
@@ -399,6 +438,16 @@
                 {/if}
               </td>
             {/each}
+            {#if hasOptions && showPrice}
+              <td class="table-cell px-4 py-2 option-cell"
+                >{position.option?.priceDate ?? ""}</td
+              >
+            {/if}
+            {#if hasOptions}
+              <td class="table-cell px-4 py-2 option-status"
+                >{position.option?.status ?? ""}</td
+              >
+            {/if}
             {#if showPrice}
               <td class="table-cell px-4 py-2 price-used">
                 {position.price ?? "—"}
@@ -448,6 +497,11 @@
                 {/if}
               </td>
             {/each}
+            {#if hasOptions}
+              <td class="table-cell px-4 py-2" />
+              <td class="table-cell px-4 py-2" />
+              <td class="table-cell px-4 py-2" />
+            {/if}
             {#each requestData.measures as measure, i}
               <td class="table-cell px-4 py-2">
                 {#if pnlTotals}
@@ -493,6 +547,12 @@
                 {/if}
               </td>
             {/each}
+            {#if hasOptions && showPrice}
+              <td class="table-cell px-4 py-2" />
+            {/if}
+            {#if hasOptions}
+              <td class="table-cell px-4 py-2" />
+            {/if}
             {#if showPrice}
               <td class="table-cell px-4 py-2" />
             {/if}
@@ -549,6 +609,18 @@
 
   .price-used {
     font-family: "IBM Plex Mono", ui-monospace, monospace;
+  }
+
+  .option-cell {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+  }
+
+  // US-471: a long status ("underlier close missing for …") wraps rather
+  // than widen the grid.
+  .option-status {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 320px;
   }
 
   .excludes {
