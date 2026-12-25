@@ -329,12 +329,13 @@ describe("look-through rows", () => {
     expect(rowsStarting("AAPL")[1]).toEqual([
       "AAPL via SPY",
       "Apple Inc.",
-      "$16.80",
+      // US-487: a quantity has no $; market value keeps its $.
+      "16.8",
       "$4,200.45",
       "—",
     ]);
     expect(rowsStarting("NVDA")[0].slice(2)).toEqual([
-      "$301.07",
+      "301.07",
       "$55,697.04",
       "—",
     ]);
@@ -388,7 +389,7 @@ describe("combine", () => {
     expect(apple[0]).toEqual([
       "AAPL direct + via SPY",
       "Apple Inc.",
-      "$66.80",
+      "66.8",
       "—",
       "—",
     ]);
