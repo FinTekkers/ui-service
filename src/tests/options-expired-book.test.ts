@@ -8,6 +8,8 @@
  *
  * - Metric 1: load lists the long and short rows LS-332 marks "expired,
  *   awaiting exercise", not the close-missing, no-status or stock rows.
+ *   Its query filters PRODUCT_TYPE EQUALS EQUITY_VANILLA, and the mock
+ *   then answers with options only.
  * - Metric 2: Book on a long exercise and a short assignment sends one
  *   CreateOrUpdate whose transaction is byte for byte what US-473's
  *   builder makes for the same inputs (uuid and as_of aside).
@@ -33,6 +35,7 @@ import transaction_pkg from "@fintekkers/ledger-models/node/fintekkers/models/tr
 import transaction_type_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_type_pb.js";
 import type { TransactionProto as TransactionProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb";
 import {
+  AMZN_ID,
   AWAITING_TEXT,
   OPTION_ID,
   OPTION_LONG_ID,
@@ -44,7 +47,15 @@ import {
 } from "../../tests/e2e/fixtures/mock-option-broker";
 import type { AwaitingRow } from "$lib/optionExpiry";
 
+import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
+import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
+import position_util_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_util_pb.js";
+import { StringValue } from "google-protobuf/google/protobuf/wrappers_pb";
+
 const { TransactionProto } = transaction_pkg;
+const { FieldProto } = field_pkg;
+const { PositionTypeProto, PositionViewProto } = position_pkg;
+const { PositionFilterOperator } = position_util_pkg;
 const { TransactionTypeProto } = transaction_type_pkg;
 
 const BUSINESS_DATE = "2026-10-19";
@@ -153,6 +164,50 @@ describe("load (metric 1)", () => {
     });
     // The underlier-close-missing row is counted for the link, not listed.
     expect(data.closeMissing).toBe(1);
+  });
+
+  test("the query asks for options only, and the mock answers with options only", async () => {
+    await load();
+    const [search] = broker.log.filter((r) => r.rpc === "Position/Search");
+    const productTypes = search.request
+      .getFilterFields()
+      .getFiltersList()
+      .filter((f: any) => f.getField() === FieldProto.PRODUCT_TYPE);
+    expect(productTypes).toHaveLength(1);
+    expect(productTypes[0].getOperator()).toBe(PositionFilterOperator.EQUALS);
+    expect(
+      StringValue.deserializeBinary(
+        productTypes[0].getFieldValuePacked().getValue_asU8()
+      ).getValue()
+    ).toBe("EQUITY_VANILLA");
+
+    // The same query with and without the filter: AMZN stock only without.
+    const { FetchPosition } = await import("$lib/positions");
+    const { EXPIRED_OPTION_FIELDS, EXPIRED_OPTION_MEASURES } = await import(
+      "$lib/server/expiredOptions"
+    );
+    const securityIds = async (opts: { productType?: string }) =>
+      (
+        await FetchPosition(
+          { fields: EXPIRED_OPTION_FIELDS, measures: EXPIRED_OPTION_MEASURES },
+          PositionViewProto.DEFAULT_VIEW,
+          PositionTypeProto.TRANSACTION,
+          undefined,
+          "asc",
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          "test-key",
+          undefined,
+          opts
+        )
+      ).map((p: any) => String(p[FieldProto.SECURITY_ID]));
+    expect(await securityIds({})).toContain(AMZN_ID);
+    const options = await securityIds({ productType: "EQUITY_VANILLA" });
+    expect(options).toHaveLength(5);
+    expect(options).not.toContain(AMZN_ID);
   });
 });
 

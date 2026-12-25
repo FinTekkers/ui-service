@@ -19,7 +19,9 @@
  *                       portfolio or security filter (US-474's expired
  *                       options query), EXPIRED_POSITIONS with LS-332's
  *                       status warnings, less any option CreateOrUpdate has
- *                       booked since the last reset
+ *                       booked since the last reset; with a PRODUCT_TYPE
+ *                       EQUALS filter, only positions of that product type
+ *                       (EQUITY_VANILLA: the options, not AMZN stock)
  *   Security/GetByIds   the AMZN options, the x10 twin, AMZN and USD by uuid
  *   Security/Search     USD for the IDENTIFIER filter CASH "USD", and the
  *                       options whose OSI symbol is asked for
@@ -83,6 +85,7 @@ const {
 const {
   FieldMapEntry,
   MeasureMapEntry,
+  PositionFilterOperator,
 } = require(`${LM}/fintekkers/models/position/position_util_pb.js`);
 const { FieldProto } = require(`${LM}/fintekkers/models/position/field_pb.js`);
 const {
@@ -115,6 +118,9 @@ const {
   Message,
 } = require(`${LM}/fintekkers/requests/util/errors/message_pb.js`);
 const { Any } = require("google-protobuf/google/protobuf/any_pb.js");
+const {
+  StringValue,
+} = require("google-protobuf/google/protobuf/wrappers_pb.js");
 const { UUID } = require(`${LM}/wrappers/models/utils/uuid.js`);
 const { ZonedDateTime } = require(`${LM}/wrappers/models/utils/datetime.js`);
 const {
@@ -403,6 +409,26 @@ function uuidFilters(filters: any[], field: number): string[] {
     );
 }
 
+/** The string value of each `field` EQUALS filter (packed StringValue). */
+function stringFilters(filters: any[], field: number): string[] {
+  return filters
+    .filter(
+      (e: any) =>
+        e.getField() === field &&
+        e.getOperator() === PositionFilterOperator.EQUALS
+    )
+    .map((e: any) =>
+      StringValue.deserializeBinary(
+        e.getFieldValuePacked().getValue_asU8()
+      ).getValue()
+    );
+}
+
+/** ProductTypeProto value → name, e.g. EQUITY_VANILLA. */
+const ProductTypeName: Record<number, string> = Object.fromEntries(
+  Object.entries(ProductTypeProto).map(([name, value]) => [value, name])
+);
+
 export interface LoggedRequest {
   rpc:
     | "Validate"
@@ -509,6 +535,7 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
       const filters = call.request.getFilterFields()?.getFiltersList() ?? [];
       const portfolios = uuidFilters(filters, FieldProto.PORTFOLIO_ID);
       const securities = uuidFilters(filters, FieldProto.SECURITY_ID);
+      const productTypes = stringFilters(filters, FieldProto.PRODUCT_TYPE);
       const ours = portfolios.includes(PORTFOLIO_ID);
       const positions =
         ours && securities.length === 1
@@ -516,9 +543,14 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
           : ours && securities.length === 0
           ? OPEN_POSITIONS.map(openPositionProto)
           : portfolios.length === 0 && securities.length === 0
-          ? EXPIRED_POSITIONS.filter(([id]) => !mock.booked.has(id)).map(
-              expiredPositionProto
-            )
+          ? EXPIRED_POSITIONS.filter(
+              ([id]) =>
+                !mock.booked.has(id) &&
+                (productTypes.length === 0 ||
+                  productTypes.includes(
+                    ProductTypeName[SECURITIES[id]().getProductType()]
+                  ))
+            ).map(expiredPositionProto)
           : [];
       call.write(new QueryPositionResponseProto().setPositionsList(positions));
       call.end();

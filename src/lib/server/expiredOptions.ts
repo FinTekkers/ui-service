@@ -4,7 +4,8 @@
  * - fetchExpiredOptions reads positions with the existing FetchPosition
  *   (one TRANSACTION position per portfolio and security, DEFAULT_VIEW,
  *   the same request /data/positions sends for these fields and business
- *   date, US-471's option columns) and keeps the rows LS-332 marks
+ *   date, US-471's option columns, filtered to PRODUCT_TYPE EQUALS
+ *   EQUITY_VANILLA so only options are read) and keeps the rows LS-332 marks
  *   "expired, awaiting exercise" ($lib/optionExpiry). No request field is
  *   added and no expiry is worked out here.
  * - reviewExpiredOption and bookExpiredOption take one listed row and build
@@ -56,6 +57,8 @@ export const EXPIRED_OPTION_MEASURES = [
 ];
 export const EXPIRED_OPTION_VIEW = PositionViewProto.DEFAULT_VIEW;
 export const EXPIRED_OPTION_TYPE = PositionTypeProto.TRANSACTION;
+/** Options only: the query filters PRODUCT_TYPE EQUALS this. */
+export const EXPIRED_OPTION_PRODUCT_TYPE = "EQUITY_VANILLA";
 
 /**
  * The business date a review or book request names, as the page's
@@ -96,7 +99,7 @@ export async function fetchExpiredOptions(
     undefined,
     apiKey,
     undefined,
-    { warnings }
+    { warnings, productType: EXPIRED_OPTION_PRODUCT_TYPE }
   );
   const rows = Array.isArray(fetched) ? fetched : [];
   return {

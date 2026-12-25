@@ -10,7 +10,8 @@
  *   under another code, only the long and short awaiting rows are listed.
  * - Guardrail 1: the request is the one /data/positions sends for the same
  *   fields, measures and business date (TRANSACTION, DEFAULT_VIEW, no
- *   look-through): no field is added.
+ *   look-through), plus one PRODUCT_TYPE EQUALS EQUITY_VANILLA filter so
+ *   only options are read; /data/positions' own request has no such filter.
  * - Metric 3: rendered again with the next load's data, a booked row is
  *   gone from the page.
  * - Metric 4: rendering, opening a review row, cancelling and unmounting
@@ -103,6 +104,7 @@ import {
   parseDecimalString,
 } from "@fintekkers/ledger-models/node/wrappers/models/utils/decimal";
 import { Any } from "google-protobuf/google/protobuf/any_pb";
+import { StringValue } from "google-protobuf/google/protobuf/wrappers_pb";
 import { toDecimalProto } from "$lib/decimal";
 import {
   US471_OPTIONS,
@@ -117,7 +119,8 @@ import ExpiredPage from "../routes/(authenticated)/data/options/expired/+page.sv
 const { FieldProto } = fieldPkg;
 const { MeasureProto } = measurePkg;
 const { PositionProto, PositionTypeProto, PositionViewProto } = positionPkg;
-const { FieldMapEntry, MeasureMapEntry } = positionUtilPkg;
+const { FieldMapEntry, MeasureMapEntry, PositionFilterOperator } =
+  positionUtilPkg;
 const { QueryPositionResponseProto } = responsePkg;
 const { QueryPositionRequestProto } = requestPkg;
 const { WarningProto, ErrorCode } = errorPkg;
@@ -294,6 +297,20 @@ describe("load (metric 1, guardrail 1)", () => {
       MeasureProto.MARKET_VALUE,
     ]);
     expect(ours.getLookthrough()).toBe(false);
+    // Options only: one PRODUCT_TYPE EQUALS "EQUITY_VANILLA" filter.
+    const productTypeFilters = ours
+      .getFilterFields()
+      .getFiltersList()
+      .filter((f: any) => f.getField() === FieldProto.PRODUCT_TYPE);
+    expect(productTypeFilters).toHaveLength(1);
+    expect(productTypeFilters[0].getOperator()).toBe(
+      PositionFilterOperator.EQUALS
+    );
+    expect(
+      StringValue.deserializeBinary(
+        productTypeFilters[0].getFieldValuePacked().getValue_asU8()
+      ).getValue()
+    ).toBe("EQUITY_VANILLA");
 
     const qs = new URLSearchParams({
       fields: "PORTFOLIO_ID,PORTFOLIO_NAME,SECURITY_ID,SECURITY",
@@ -307,14 +324,27 @@ describe("load (metric 1, guardrail 1)", () => {
       request: { url: `http://localhost/data/positions?${qs}` },
     } as any);
     expect(mocks.sent).toHaveLength(2);
-    // as_of is the time of each request; everything else must match.
+    // as_of is the time of each request; less the options-only filter,
+    // everything else must match.
     const withoutAsOf = (request: any) => {
       const copy = QueryPositionRequestProto.deserializeBinary(
         request.serializeBinary()
       );
       copy.clearAsOf();
+      const filterFields = copy.getFilterFields();
+      filterFields?.setFiltersList(
+        filterFields
+          .getFiltersList()
+          .filter((f: any) => f.getField() !== FieldProto.PRODUCT_TYPE)
+      );
       return copy.serializeBinary();
     };
+    expect(
+      mocks.sent[1]
+        .getFilterFields()
+        .getFiltersList()
+        .some((f: any) => f.getField() === FieldProto.PRODUCT_TYPE)
+    ).toBe(false);
     expect(withoutAsOf(ours)).toEqual(withoutAsOf(mocks.sent[1]));
   });
 
