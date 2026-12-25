@@ -41,12 +41,14 @@ describe("CorporateActionsSection", () => {
         section: ok({
           dividends: [
             {
+              uuid: null,
               exDate: "2020-11-06",
               amount: "0.205",
               currency: "USD",
               taxSplits: [],
             },
             {
+              uuid: null,
               exDate: "2020-08-07",
               amount: "0.82",
               currency: "USD",
@@ -96,12 +98,19 @@ describe("CorporateActionsSection", () => {
         section: ok({
           dividends: [
             {
+              uuid: null,
               exDate: "2024-11-08",
               amount: null,
               currency: "USD",
               taxSplits: [],
             },
-            { exDate: null, amount: "0.25", currency: null, taxSplits: [] },
+            {
+              uuid: null,
+              exDate: null,
+              amount: "0.25",
+              currency: null,
+              taxSplits: [],
+            },
           ],
           splits: [{ exDate: "2014-06-09", from: null, to: "7" }],
         }),

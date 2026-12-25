@@ -7,6 +7,8 @@
  *    one "$409.06 paid" line; no dividends, no Dividends section (metric 2).
  *  - A failed section says it could not be loaded and the rest still show;
  *    a missing figure shows "—", never 0 (metric 5).
+ *  - US-477: with holdings that have no market value, the Summary shows
+ *    "—" and how many of them have none; with none missing, no such line.
  *  - No item numbers or build notes on screen.
  */
 import { cleanup, render, screen, within } from "@testing-library/svelte";
@@ -18,6 +20,7 @@ import type { TransactionData } from "$lib/transactions";
 import {
   GOLDEN_CREDIT,
   US453_PORTFOLIOS,
+  US453_DIVIDEND_ID,
   US453_SECURITIES,
 } from "./fixtures/income-us453";
 import { US475_NO_DIVIDENDS } from "./fixtures/portfolio-detail-us475";
@@ -51,6 +54,9 @@ function golden(portfolioId: string): PortfolioIncomeSummary {
     {
       portfolioId: OWED.id,
       securityId: US453_SECURITIES.usd.uuid,
+      dividendId: US453_DIVIDEND_ID,
+      // As the load names it from the dividend's uuid.
+      security: "JEPI",
       amount: GOLDEN_CREDIT,
       payDate: null,
     },
@@ -81,7 +87,7 @@ function detail(
   return {
     portfolio,
     today: "2026-12-25",
-    summary: { marketValue: null },
+    summary: { marketValue: null, missingMarketValue: 1, holdingCount: 2 },
     holdings: {
       status: "ok",
       data: {
@@ -304,10 +310,59 @@ describe("portfolio page failures and missing figures (metric 5)", () => {
   });
 
   test("a known market value shows as dollars", () => {
-    renderPage(detail(OWED, { summary: { marketValue: "312486.2" } }));
+    renderPage(
+      detail(OWED, {
+        summary: {
+          marketValue: "312486.2",
+          missingMarketValue: 0,
+          holdingCount: 2,
+        },
+      })
+    );
     expect(screen.getByTestId("summary-market-value").textContent).toBe(
       "$312,486.20"
     );
+  });
+});
+
+describe("holdings with no market value (US-477 metric 3)", () => {
+  test("2 of 3 missing: — and the count, outside the figure", () => {
+    renderPage(
+      detail(OWED, {
+        summary: { marketValue: null, missingMarketValue: 2, holdingCount: 3 },
+      })
+    );
+    expect(screen.getByTestId("summary-market-value").textContent).toBe("—");
+    const missing = screen.getByTestId("summary-market-value-missing");
+    expect(missing.textContent?.trim()).toBe(
+      "2 of 3 holdings have no market value"
+    );
+    const summary = screen.getByRole("region", { name: "Summary" });
+    expect(summary.contains(missing)).toBe(true);
+  });
+
+  test("none missing: no such line", () => {
+    renderPage(
+      detail(OWED, {
+        summary: {
+          marketValue: "312486.2",
+          missingMarketValue: 0,
+          holdingCount: 3,
+        },
+      })
+    );
+    expect(screen.queryByTestId("summary-market-value-missing")).toBeNull();
+    expect(screen.queryByText(/no market value/)).toBeNull();
+  });
+
+  test("holdings not loaded: no count line", () => {
+    renderPage(
+      detail(OWED, {
+        holdings: { status: "unavailable" },
+        summary: { marketValue: null, missingMarketValue: 0, holdingCount: 0 },
+      })
+    );
+    expect(screen.queryByTestId("summary-market-value-missing")).toBeNull();
   });
 });
 

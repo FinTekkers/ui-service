@@ -171,8 +171,20 @@ const BOND_ID = idOf(0x63);
 
 const ACTIONS: CorporateActions = {
   dividends: [
-    { exDate: "2026-11-10", amount: "0.26", currency: null, taxSplits: [] },
-    { exDate: "2020-08-07", amount: null, currency: null, taxSplits: [] },
+    {
+      uuid: null,
+      exDate: "2026-11-10",
+      amount: "0.26",
+      currency: null,
+      taxSplits: [],
+    },
+    {
+      uuid: null,
+      exDate: "2020-08-07",
+      amount: null,
+      currency: null,
+      taxSplits: [],
+    },
   ],
   splits: [{ exDate: "2020-08-31", from: "1.000000", to: "4.000000" }],
   sharesHeld: null,

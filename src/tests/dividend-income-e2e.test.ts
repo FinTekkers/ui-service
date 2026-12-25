@@ -101,6 +101,8 @@ describe.skipIf(!API_KEY)("US-453: JEPI golden fixture on tenant test", () => {
       {
         portfolioId: owedId,
         securityId: expect.anything(),
+        dividendId: expect.anything(),
+        security: null,
         amount: "409.06",
         payDate: expect.anything(),
       },

@@ -13,6 +13,10 @@
  * - Metric 2 (and US-453's golden checks): "JEPI golden owed" has exactly
  *   one dividend line, "$409.06 owed"; "JEPI golden settled" exactly one,
  *   "$409.06 paid", also after a reload. No dividends, no Dividends section.
+ * - US-477: the owed credit sits on the cash security, as the ledger stores
+ *   it; the line names JEPI, found by searching JEPI's dividends (and only
+ *   JEPI's) for its dividend_id. The Summary says how many holdings have no
+ *   market value.
  * - Metric 4: at 375 px neither page scrolls sideways and no dividend amount
  *   is clipped.
  * - Metric 5: a failed income call or positions call says so in its section
@@ -45,6 +49,7 @@ import { portfolioIdFromRow } from "./fixtures/portfolio-row";
 import {
   GOLDEN_CREDIT,
   US453_PORTFOLIOS,
+  US453_SECURITIES,
 } from "../../src/tests/fixtures/income-us453";
 import {
   US475_BOND_ROW,
@@ -285,11 +290,14 @@ test.describe("portfolio page (US-475)", () => {
     const context = await fixtureContext(browser);
     const page = await context.newPage();
     const before = broker.incomeSearches().length;
+    const searchedBefore = broker.corporateActionSearches().length;
 
     await page.goto(`/data/portfolios/${OWED.id}`);
     for (let load = 0; load < 2; load++) {
       await expect(dividendLines(page)).toHaveCount(1, { timeout: 30_000 });
-      await expect(dividendLines(page)).toContainText(`$${GOLDEN_CREDIT} owed`);
+      await expect(dividendLines(page)).toContainText(
+        `JEPI: $${GOLDEN_CREDIT} owed`
+      );
       if (load === 0) await page.reload();
     }
     expect(await sectionNames(page)).toEqual([
@@ -310,6 +318,14 @@ test.describe("portfolio page (US-475)", () => {
       "—",
     ]);
     await expect(page.getByTestId("summary-market-value")).toHaveText("—");
+    await expect(page.getByTestId("summary-market-value-missing")).toHaveText(
+      "1 of 2 holdings has no market value"
+    );
+    // Only the owing holding's dividends are read, once per load.
+    expect(broker.corporateActionSearches().slice(searchedBefore)).toEqual([
+      [US453_SECURITIES.jepi.uuid],
+      [US453_SECURITIES.jepi.uuid],
+    ]);
     await page.screenshot({
       path: testInfo.outputPath("us475-golden-owed.png"),
       fullPage: true,

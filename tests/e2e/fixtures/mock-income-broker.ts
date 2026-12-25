@@ -16,6 +16,9 @@
  *                       the request's TRADE_DATE <= filter, ordered and cut
  *                       to its limit, as the ledger does (LS-335); without:
  *                       the PENDING dividend credit
+ *   Security/SearchCorporateActions  JEPI's dividends, the golden one's
+ *                       uuid the credit's dividend_id (US-477); none for
+ *                       any other security
  *
  * Every other RPC is UNIMPLEMENTED. `failIncome` fails only the
  * DIVIDEND_INCOME searches and `failPositions` only the holdings search;
@@ -25,8 +28,11 @@
  */
 import { createRequire } from "module";
 import {
+  buildDividends,
   buildIncomePositions,
   buildPendingTransactions,
+  US453_SECURITIES,
+  type Us453DividendModels,
   type IncomeSearch,
   type Us453LedgerModels,
 } from "../../../src/tests/fixtures/income-us453";
@@ -49,6 +55,13 @@ const {
 const {
   TransactionService,
 } = require(`${LM}/fintekkers/services/transaction-service/transaction_service_grpc_pb.js`);
+const {
+  SecurityService,
+} = require(`${LM}/fintekkers/services/security-service/security_service_grpc_pb.js`);
+const dividend_pb = require(`${LM}/fintekkers/models/security/corporate_action/dividend_pb.js`);
+const {
+  QueryCorporateActionsResponseProto,
+} = require(`${LM}/fintekkers/requests/security/query_corporate_actions_response_pb.js`);
 const position_pb = require(`${LM}/fintekkers/models/position/position_pb.js`);
 const util_pb = require(`${LM}/fintekkers/models/position/position_util_pb.js`);
 const { FieldProto } = require(`${LM}/fintekkers/models/position/field_pb.js`);
@@ -126,6 +139,17 @@ const LEDGER_MODELS: Us453LedgerModels = {
   parseDecimalString,
 };
 
+const DIVIDEND_MODELS: Us453DividendModels = {
+  DividendProto: dividend_pb.DividendProto,
+  DividendTaxSplitProto: dividend_pb.DividendTaxSplitProto,
+  DividendTaxTypeProto: dividend_pb.DividendTaxTypeProto,
+  DividendTaxSplitStatusProto: dividend_pb.DividendTaxSplitStatusProto,
+  LocalDateProto,
+  UUID,
+  encodeDecimal,
+  parseDecimalString,
+};
+
 /** The request's SETTLEMENT_STATUS filter value, or ALL with none. */
 function searchOf(request: any): IncomeSearch {
   const filter = (request.getFilterFields()?.getFiltersList() ?? []).find(
@@ -179,6 +203,8 @@ export interface MockIncomeBroker {
   incomeSearches(): IncomeSearch[];
   /** Recent-transactions Transaction/Search requests received. */
   recentSearches(): RecentSearch[];
+  /** SearchCorporateActions requests received: their security ids. */
+  corporateActionSearches(): string[][];
   setFailures(f: { income?: boolean; positions?: boolean }): void;
   close(): Promise<void>;
 }
@@ -188,6 +214,7 @@ export async function startMockIncomeBroker(
 ): Promise<MockIncomeBroker> {
   const searches: IncomeSearch[] = [];
   const recent: RecentSearch[] = [];
+  const corporateActions: string[][] = [];
   const failures = {
     income: opts.failIncome === true,
     positions: opts.failPositions === true,
@@ -280,6 +307,22 @@ export async function startMockIncomeBroker(
     },
   });
 
+  server.addService(SecurityService, {
+    searchCorporateActions(call: any, callback: any) {
+      const ids: string[] = call.request
+        .getSecurityIdsList()
+        .map((u: any) => UUID.fromU8Array(u.getRawUuid_asU8()).toString());
+      corporateActions.push(ids);
+      const dividends = ids.includes(US453_SECURITIES.jepi.uuid)
+        ? buildDividends(DIVIDEND_MODELS)
+        : [];
+      callback(
+        null,
+        new QueryCorporateActionsResponseProto().setDividendsList(dividends)
+      );
+    },
+  });
+
   const port: number = await new Promise((resolve, reject) =>
     server.bindAsync(
       "127.0.0.1:0",
@@ -291,6 +334,7 @@ export async function startMockIncomeBroker(
     address: `127.0.0.1:${port}`,
     incomeSearches: () => [...searches],
     recentSearches: () => [...recent],
+    corporateActionSearches: () => corporateActions.map((ids) => [...ids]),
     setFailures: (f) => {
       if (f.income !== undefined) failures.income = f.income;
       if (f.positions !== undefined) failures.positions = f.positions;

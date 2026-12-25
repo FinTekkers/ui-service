@@ -25,6 +25,11 @@
     data.summary.marketValue === null
       ? "—"
       : formatAmount(data.summary.marketValue);
+  // Why the total is "—": the open holdings the page lists with none.
+  $: missing = data.summary.missingMarketValue;
+  $: missingText = `${missing} of ${data.summary.holdingCount} holdings ${
+    missing === 1 ? "has" : "have"
+  } no market value`;
   $: showDividends =
     data.income !== undefined &&
     (data.income.status !== "ok" || hasDividends(data.income.data, id));
@@ -46,6 +51,11 @@
   <div class="summary-figure">
     <p class="label">Market value</p>
     <p class="figure" data-testid="summary-market-value">{marketValue}</p>
+    {#if missing > 0}
+      <p class="missing" data-testid="summary-market-value-missing">
+        {missingText}
+      </p>
+    {/if}
     <p class="as-of">as of {formatBusinessDate(data.today)}</p>
   </div>
 </section>
@@ -126,7 +136,8 @@
   }
 
   .label,
-  .as-of {
+  .as-of,
+  .missing {
     font-size: 0.8rem;
     color: $grey;
   }

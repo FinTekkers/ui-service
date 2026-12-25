@@ -38,11 +38,35 @@ const LIVE_ROWS: CashflowRow[] = LIVE.cashflows.map((cf) => ({
  * dividends, one stored with no amount, and the 2020 4-for-1 split. */
 const AAPL: CorporateActions = {
   dividends: [
-    { exDate: "2026-11-10", amount: "0.260000", currency: null, taxSplits: [] },
-    { exDate: "2026-08-11", amount: "0.26", currency: null, taxSplits: [] },
-    { exDate: "2026-02-09", amount: null, currency: null, taxSplits: [] },
-    { exDate: "2020-08-07", amount: "0.82", currency: null, taxSplits: [] },
-    { exDate: null, amount: "0.5", currency: null, taxSplits: [] },
+    {
+      uuid: null,
+      exDate: "2026-11-10",
+      amount: "0.260000",
+      currency: null,
+      taxSplits: [],
+    },
+    {
+      uuid: null,
+      exDate: "2026-08-11",
+      amount: "0.26",
+      currency: null,
+      taxSplits: [],
+    },
+    {
+      uuid: null,
+      exDate: "2026-02-09",
+      amount: null,
+      currency: null,
+      taxSplits: [],
+    },
+    {
+      uuid: null,
+      exDate: "2020-08-07",
+      amount: "0.82",
+      currency: null,
+      taxSplits: [],
+    },
+    { uuid: null, exDate: null, amount: "0.5", currency: null, taxSplits: [] },
   ],
   splits: [{ exDate: "2020-08-31", from: "1.000000", to: "4.000000" }],
   sharesHeld: null,

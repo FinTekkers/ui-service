@@ -28,8 +28,10 @@ export type TaxSplit = {
 
 /** Ex-date as YYYY-MM-DD; amount as the decimal string sent; currency is
  * the settlement currency's cash id. A missing field is null. An empty
- * `taxSplits` means the split is not known yet, never 0. */
+ * `taxSplits` means the split is not known yet, never 0. `uuid` (US-477)
+ * is the DividendProto's id, which a dividend deposit's dividend_id names. */
 export type Dividend = {
+  uuid: string | null;
   exDate: string | null;
   amount: string | null;
   currency: string | null;

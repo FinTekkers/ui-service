@@ -13,6 +13,9 @@
 
 export const US453_AS_OF = "2026-12-23T15:00:00Z";
 export const GOLDEN_CREDIT = "409.06";
+/** US-477: the golden credit's dividend_id, the uuid of JEPI's 1 Dec 2026
+ * DividendProto (US453_DIVIDENDS[0]). */
+export const US453_DIVIDEND_ID = "45300000-0000-4000-8000-000000000200";
 
 export const US453_PORTFOLIOS = {
   owed: {
@@ -215,6 +218,7 @@ export function buildPendingTransactions(
       );
     }
     if (t.dividend) {
+      // The first is US453_DIVIDEND_ID, JEPI's golden dividend.
       proto.setDividendId(
         uuidProto(
           lm,
@@ -227,13 +231,16 @@ export function buildPendingTransactions(
 }
 
 /** JEPI's dividends for the security page: the 1 Dec 2026 golden split,
- * and an October record with no split stored (made-up amount). */
+ * and an October record with no split stored (made-up amount). The golden
+ * one's uuid is the owed credit's dividend_id (US-477). */
 export const US453_DIVIDENDS: {
+  uuid: string;
   exDate: string;
   amount: string;
   taxSplits: [string, string, string][];
 }[] = [
   {
+    uuid: US453_DIVIDEND_ID,
     exDate: "2026-12-01",
     amount: "0.40906",
     taxSplits: [
@@ -241,7 +248,12 @@ export const US453_DIVIDENDS: {
       ["ORDINARY", "0.342833", "FINAL"],
     ],
   },
-  { exDate: "2026-10-01", amount: "0.388", taxSplits: [] },
+  {
+    uuid: "45300000-0000-4000-8000-0000000002e0",
+    exDate: "2026-10-01",
+    amount: "0.388",
+    taxSplits: [],
+  },
 ];
 
 /** The shares of JEPI held today, across the caller's portfolios. */
@@ -253,6 +265,7 @@ export interface Us453DividendModels {
   DividendTaxTypeProto: Record<string, any>;
   DividendTaxSplitStatusProto: Record<string, any>;
   LocalDateProto: any;
+  UUID: any;
   encodeDecimal: (v: any) => any;
   parseDecimalString: (s: string) => any;
 }
@@ -263,6 +276,7 @@ export function buildDividends(lm: Us453DividendModels): any[] {
   return US453_DIVIDENDS.map((d) => {
     const [y, m, day] = d.exDate.split("-").map(Number);
     return new lm.DividendProto()
+      .setUuid(new lm.UUID(lm.UUID.fromString(d.uuid)).toUUIDProto())
       .setExDate(new lm.LocalDateProto().setYear(y).setMonth(m).setDay(day))
       .setAmount(decimal(d.amount))
       .setTaxSplitsList(

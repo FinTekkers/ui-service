@@ -159,8 +159,27 @@ describe("fetchCorporateActions: request and fields", () => {
     });
     const { dividends } = await fetchCorporateActions(AAPL_ID, KEY, call);
     expect(dividends).toEqual([
-      { exDate: "2020-08-07", amount: "0.82", currency: "USD", taxSplits: [] },
+      {
+        uuid: null,
+        exDate: "2020-08-07",
+        amount: "0.82",
+        currency: "USD",
+        taxSplits: [],
+      },
     ]);
+  });
+
+  test("a dividend's uuid is read hyphenated, the id a deposit's dividend_id names (US-477)", async () => {
+    const DIVIDEND_ID = "47700000-0000-4000-8000-0000000002a1";
+    const { call } = pagedCall({
+      "": page("", [
+        dividend("2026-12-19", "1.9").setUuid(
+          new UUID(UUID.fromString(DIVIDEND_ID)).toUUIDProto()
+        ),
+      ]),
+    });
+    const { dividends } = await fetchCorporateActions(AAPL_ID, KEY, call);
+    expect(dividends.map((d) => d.uuid)).toEqual([DIVIDEND_ID]);
   });
 
   test("an unset ex_date or amount is null, never a default (guardrail 4)", async () => {
@@ -177,8 +196,20 @@ describe("fetchCorporateActions: request and fields", () => {
       call
     );
     expect(dividends).toEqual([
-      { exDate: "2024-11-08", amount: null, currency: "USD", taxSplits: [] },
-      { exDate: null, amount: "0.25", currency: "USD", taxSplits: [] },
+      {
+        uuid: null,
+        exDate: "2024-11-08",
+        amount: null,
+        currency: "USD",
+        taxSplits: [],
+      },
+      {
+        uuid: null,
+        exDate: null,
+        amount: "0.25",
+        currency: "USD",
+        taxSplits: [],
+      },
     ]);
     expect(splits).toEqual([{ exDate: null, from: "1", to: "4" }]);
   });
@@ -274,6 +305,7 @@ describe("CorporateActionsSection: tax split columns (US-453)", () => {
   afterEach(() => cleanup());
 
   const JEPI_DEC: Dividend = {
+    uuid: null,
     exDate: "2026-12-01",
     amount: "0.40906",
     currency: "USD",
@@ -283,6 +315,7 @@ describe("CorporateActionsSection: tax split columns (US-453)", () => {
     ],
   };
   const JEPI_OCT: Dividend = {
+    uuid: null,
     exDate: "2026-10-01",
     amount: "0.388",
     currency: "USD",

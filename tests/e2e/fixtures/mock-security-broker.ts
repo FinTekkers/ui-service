@@ -116,6 +116,7 @@ const DIVIDEND_MODELS: Us453DividendModels = {
   DividendTaxTypeProto: dividend_pb.DividendTaxTypeProto,
   DividendTaxSplitStatusProto: dividend_pb.DividendTaxSplitStatusProto,
   LocalDateProto,
+  UUID,
   encodeDecimal,
   parseDecimalString,
 };
