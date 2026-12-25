@@ -1,0 +1,77 @@
+{
+  "benchmark": "FinTekkers Valuation Bench",
+  "version": "0.1",
+  "generated": "2026-12-24",
+  "rows": [
+    {
+      "model": "claude-cli:opus",
+      "name": "Claude Opus 5.5",
+      "maker": "Anthropic",
+      "track": "closed-book",
+      "reasoning": "default",
+      "set": "test",
+      "tasks": 403,
+      "benchmark_version": "0.1",
+      "score": 88.2,
+      "by_area": {
+        "bonds": 89.5,
+        "equities": 90.0,
+        "rates-fx": 86.4,
+        "options": 85.9
+      },
+      "by_level": { "1": 92.3, "2": 89.0, "3": 85.1, "4": 81.7 },
+      "convention_misses": [
+        { "area": "bonds", "diagnosis": "clean-vs-dirty", "count": 9 }
+      ]
+    },
+    {
+      "model": "claude-cli:sonnet",
+      "name": "Claude Sonnet 5.5",
+      "maker": "Anthropic",
+      "track": "closed-book",
+      "reasoning": "default",
+      "set": "test",
+      "tasks": 403,
+      "benchmark_version": "0.1",
+      "score": 77.6,
+      "by_area": {
+        "bonds": 78.0,
+        "equities": 80.2,
+        "rates-fx": 75.5,
+        "options": 74.1
+      },
+      "by_level": { "1": 84.0, "2": 78.3, "3": 73.9, "4": 70.2 }
+    },
+    {
+      "model": "claude-cli:haiku",
+      "name": "Claude Haiku 4.5",
+      "maker": "Anthropic",
+      "track": "closed-book",
+      "reasoning": "default",
+      "set": "test",
+      "tasks": 30,
+      "benchmark_version": "0.4",
+      "score": 95.0,
+      "by_area": { "options": 95.0 },
+      "by_level": {},
+      "tiers": { "1": 96.0, "2": 93.3, "3": null, "9": 12.5 },
+      "convention_misses": [
+        { "area": "options", "diagnosis": "vol-annualisation", "count": 1 }
+      ]
+    },
+    {
+      "model": "claude-cli:opus",
+      "name": "Claude Opus 5.5",
+      "maker": "Anthropic",
+      "track": "closed-book",
+      "reasoning": "default",
+      "set": "test",
+      "tasks": 30,
+      "benchmark_version": "0.4",
+      "score": 60.0,
+      "by_area": { "options": 60.0 },
+      "by_level": {},
+      "tiers": { "1": 70.0, "2": 60.0, "3": 50.0 }
+    }
+  ]
+}

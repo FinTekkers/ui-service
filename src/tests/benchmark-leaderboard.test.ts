@@ -12,6 +12,9 @@
  *
  * US-466: each test set (benchmark_version, else the file's version) ranks,
  * pairs and dedupes on its own; the header gives the largest set.
+ *
+ * US-489 metric 3: a row's tiers parse to byTier (null without tiers), and
+ * an unknown tier key is ignored without error.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -25,11 +28,16 @@ import {
   formatMeta,
   formatTestSet,
   kitGap,
+  LEVELS,
   missingOn,
   parseLeaderboard,
   rankRows,
   reasoningLevels,
+  sameRun,
   testSetsOn,
+  TIERS,
+  tierColumns,
+  tierValue,
   type BenchRow,
   type LeaderboardView,
 } from "$lib/benchmark/leaderboard";
@@ -259,6 +267,7 @@ describe("parseLeaderboard", () => {
       expect(Object.keys(row).sort()).toEqual([
         "byArea",
         "byLevel",
+        "byTier",
         "conventionErrors",
         "kit",
         "kitExplicit",
@@ -452,6 +461,7 @@ function row(over: Partial<BenchRow>): BenchRow {
     overall: 60,
     byArea: { bonds: null, equities: null, "rates-fx": null, options: null },
     byLevel: { "1": null, "2": null, "3": null, "4": null },
+    byTier: null,
     conventionErrors: [],
     ...over,
   };
@@ -700,5 +710,85 @@ describe("test sets", () => {
     const json = JSON.stringify(setsView());
     expect(json).not.toMatch(/task_set|benchmark_version|cost_usd|run_date/);
     expect(json).not.toMatch(/misses_by_diagnosis|unparsed/);
+  });
+});
+
+describe("option set tiers", () => {
+  const tiersRaw = () =>
+    JSON.parse(
+      readFileSync(
+        path.resolve("src/tests/fixtures/benchmark-leaderboard-tiers.json"),
+        "utf8"
+      )
+    );
+  const tiersView = () => parseLeaderboard(tiersRaw()) as LeaderboardView;
+
+  test("a row with tiers parses to byTier; a row without gets null", () => {
+    const v = tiersView();
+    expect(v.rows).toHaveLength(4);
+    expect(v.rows.map((r) => r.byTier)).toEqual([
+      null,
+      null,
+      { "1": 96.0, "2": 93.3, "3": null },
+      { "1": 70.0, "2": 60.0, "3": 50.0 },
+    ]);
+    expect(tierValue(v.rows[2], "2")).toBe(93.3);
+    expect(tierValue(v.rows[2], "3")).toBeNull();
+    expect(tierValue(v.rows[0], "1")).toBeNull();
+  });
+
+  test("a run includes whether it is the option set: findRow follows it", () => {
+    const raw = tiersRaw();
+    raw.rows = raw.rows.map((r: object) => ({
+      ...r,
+      benchmark_version: "0.1",
+    }));
+    const v = parseLeaderboard(raw) as LeaderboardView;
+    const pick = {
+      model: "Claude Opus 5.5",
+      reasoning: "default",
+      kit: "plain" as const,
+      testSet: "0.1",
+    };
+    expect(findRow(v, "closed-book", pick)?.overall).toBe(88.2);
+    expect(findRow(v, "closed-book", { ...pick, tiered: true })?.overall).toBe(
+      60.0
+    );
+    expect(sameRun(v.rows[0], v.rows[3])).toBe(false);
+  });
+
+  test("an unknown tier key is ignored without error", () => {
+    const raw = tiersRaw();
+    raw.rows[3].tiers = { "1": 70.0, "4": 10.0, extra: "text", "": 1 };
+    let v: LeaderboardView | null = null;
+    expect(() => (v = parseLeaderboard(raw))).not.toThrow();
+    const r = (v as unknown as LeaderboardView).rows[3];
+    expect(r.byTier).toEqual({ "1": 70.0, "2": null, "3": null });
+    expect(tierValue(r, "4")).toBeNull();
+    expect(tierValue(r, "toString")).toBeNull();
+    expect(tierValue(r, "extra")).toBeNull();
+  });
+
+  test("a known tier that isn't a score leaves the row off, as by_level does", () => {
+    const raw = tiersRaw();
+    raw.rows[3].tiers = { "1": "70" };
+    expect(parseLeaderboard(raw)?.rows).toHaveLength(3);
+    raw.rows[3].tiers = [70];
+    expect(parseLeaderboard(raw)?.rows).toHaveLength(3);
+  });
+
+  test("tier columns go by name, in tier order; levels are unchanged", () => {
+    expect(tierColumns()).toEqual([
+      { id: "1", label: "Risk of one book" },
+      { id: "2", label: "Prices move" },
+      { id: "3", label: "A book with a life" },
+    ]);
+    expect(TIERS.map((t) => t.id)).toEqual(["1", "2", "3"]);
+    expect(LEVELS.map((l) => l.label)).toEqual([
+      "Single-step",
+      "Multi-step",
+      "Market conventions",
+      "Messy data",
+    ]);
   });
 });
