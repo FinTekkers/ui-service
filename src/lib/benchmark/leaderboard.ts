@@ -176,6 +176,8 @@ export interface RunKey {
   reasoning: string;
   kit: Kit;
   testSet: string;
+  /** US-489: true for an option set run (a row with tiers). */
+  tiered?: boolean;
 }
 
 /** A test set and the most tasks any of its rows was scored on. */
@@ -436,11 +438,16 @@ export function tierValue(row: BenchRow, id: string): number | null {
   return scores && own(scores, id) ? scores[id] : null;
 }
 
+// A row is an option set run by its tiers, a pick by its flag.
+const isTiered = (k: RunKey | BenchRow): boolean =>
+  "byTier" in k ? k.byTier !== null : k.tiered === true;
+
 export const sameRun = (a: RunKey, b: RunKey): boolean =>
   a.model === b.model &&
   a.reasoning === b.reasoning &&
   a.kit === b.kit &&
-  a.testSet === b.testSet;
+  a.testSet === b.testSet &&
+  isTiered(a) === isTiered(b);
 
 const sameModel = (
   a: { model: string; reasoning: string },

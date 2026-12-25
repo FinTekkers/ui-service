@@ -33,6 +33,7 @@ import {
   parseLeaderboard,
   rankRows,
   reasoningLevels,
+  sameRun,
   testSetsOn,
   TIERS,
   tierColumns,
@@ -734,6 +735,26 @@ describe("option set tiers", () => {
     expect(tierValue(v.rows[2], "2")).toBe(93.3);
     expect(tierValue(v.rows[2], "3")).toBeNull();
     expect(tierValue(v.rows[0], "1")).toBeNull();
+  });
+
+  test("a run includes whether it is the option set: findRow follows it", () => {
+    const raw = tiersRaw();
+    raw.rows = raw.rows.map((r: object) => ({
+      ...r,
+      benchmark_version: "0.1",
+    }));
+    const v = parseLeaderboard(raw) as LeaderboardView;
+    const pick = {
+      model: "Claude Opus 5.5",
+      reasoning: "default",
+      kit: "plain" as const,
+      testSet: "0.1",
+    };
+    expect(findRow(v, "closed-book", pick)?.overall).toBe(88.2);
+    expect(findRow(v, "closed-book", { ...pick, tiered: true })?.overall).toBe(
+      60.0
+    );
+    expect(sameRun(v.rows[0], v.rows[3])).toBe(false);
   });
 
   test("an unknown tier key is ignored without error", () => {

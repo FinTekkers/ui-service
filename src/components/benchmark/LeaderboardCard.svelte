@@ -227,6 +227,7 @@
                         reasoning: row.reasoning,
                         kit: row.kit,
                         testSet: row.testSet,
+                        tiered: row.byTier !== null,
                       })}
                     >{row.model}<span class="visually-hidden"
                       >{runName(row, showKit, manySets)}</span

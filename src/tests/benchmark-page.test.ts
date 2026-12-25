@@ -1089,7 +1089,7 @@ describe("/benchmark with option set rows", () => {
     ).toBeInTheDocument();
   });
 
-  test("a set holding both kinds of rows is two headed tables, ranked apart", () => {
+  test("a set holding both kinds of rows is two headed tables, ranked apart", async () => {
     const raw = tiersFixture();
     raw.rows = raw.rows.map((r) => ({ ...r, benchmark_version: "0.1" }));
     renderWith(raw);
@@ -1114,6 +1114,19 @@ describe("/benchmark with option set rows", () => {
       ["1", "95.0"],
       ["2", "60.0"],
     ]);
+
+    // One model in both tables is two runs: picking one never picks both.
+    const opus = (t: HTMLElement) =>
+      within(t).getByRole("button", { name: /^Claude Opus 5\.5/ });
+    expect(opus(fed)).toHaveAttribute("aria-pressed", "true");
+    expect(opus(options)).toHaveAttribute("aria-pressed", "false");
+    expect(errorItems()).toEqual([["clean-vs-dirty", "Bonds", "9"]]);
+    await fireEvent.click(opus(options));
+    expect(opus(fed)).toHaveAttribute("aria-pressed", "false");
+    expect(opus(fed).closest("tr")).not.toHaveClass("sel");
+    expect(opus(options)).toHaveAttribute("aria-pressed", "true");
+    expect(opus(options).closest("tr")).toHaveClass("sel");
+    expect(within(errorsCard()).queryAllByRole("listitem")).toHaveLength(0);
   });
 
   test("the Analyst kits table never pairs option set rows with the others", async () => {
