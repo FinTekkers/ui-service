@@ -506,6 +506,62 @@ describe("plans", () => {
     expect(ledger.writes).toHaveLength(before);
   });
 
+  // US-482: the seed never copies a live mortgage pool to `test` (LS-348).
+  const pool = (issue: string) =>
+    bond(
+      hex(80),
+      "3140XRUK1",
+      ProductTypeProto.MORTGAGE_BACKED,
+      issue,
+      "2055-01-01"
+    );
+  const treasury = (issue: string) =>
+    bond(
+      hex(81),
+      "91282CKZ3",
+      ProductTypeProto.TREASURY_NOTE,
+      issue,
+      "2031-07-15"
+    );
+  const writtenUuids = (plan: {
+    create: SecurityProto[];
+    update: SecurityProto[];
+  }) => [...plan.create, ...plan.update].map((s) => uuidHexOf(s.getUuid()));
+
+  test("a live mortgage pool test lacks is not created; a live Treasury is", () => {
+    const plan = planSecurities(
+      [usd(), pool("2025-01-01"), treasury("2024-07-15")],
+      [usd()]
+    );
+    expect(plan.create.map((s) => uuidHexOf(s.getUuid()))).toEqual([hex(81)]);
+    expect(plan.update).toEqual([]);
+    expect(writtenUuids(plan)).not.toContain(hex(80));
+  });
+
+  test("a live mortgage pool test holds an older version of is not updated; a live Treasury is", () => {
+    const plan = planSecurities(
+      [usd(), pool("2025-01-01"), treasury("2024-07-15")],
+      [usd(), pool("2024-01-01"), treasury("2024-01-15")]
+    );
+    expect(plan.create).toEqual([]);
+    expect(plan.update.map((s) => uuidHexOf(s.getUuid()))).toEqual([hex(81)]);
+    expect(writtenUuids(plan)).not.toContain(hex(80));
+    expect(plan.remove).toEqual([]);
+  });
+
+  test("a mortgage pool in test is never deleted, even when it holds a live identifier", () => {
+    const clash = bond(
+      hex(82),
+      "91282CJG7",
+      ProductTypeProto.MORTGAGE_BACKED,
+      "2020-01-01",
+      "2050-01-01"
+    );
+    const plan = planSecurities(liveSecurities(), [usd(), clash]);
+    expect(plan.conflicts).toEqual([]);
+    expect(plan.remove).toEqual([]);
+  });
+
   test("a test-only security held only by a junk portfolio's transactions is deleted after that portfolio", async () => {
     // As on tenant `test` (23 Dec): a test-only TBIL with a live identifier,
     // referenced by junk campaign portfolios' transactions. The ledger

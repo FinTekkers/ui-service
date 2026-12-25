@@ -157,11 +157,26 @@ export interface SecurityPlan {
   remove: string[];
 }
 
-/** What to write so `test` holds every live security version as stored. */
+/** Product types the seed never copies to `test`: no e2e spec uses a
+ * mortgage pool, and the ~9k live pools would double ledger_test past what
+ * ledger-service's tests can load (LS-348). */
+const SKIPPED_PRODUCT_TYPES = new Set<number>([
+  ProductTypeProto.MORTGAGE_BACKED,
+]);
+
+/** The securities the seed copies or matches against: all but pools. */
+export function copiedSecurities(list: SecurityProto[]): SecurityProto[] {
+  return list.filter((s) => !SKIPPED_PRODUCT_TYPES.has(s.getProductType()));
+}
+
+/** What to write so `test` holds every copied live security version as
+ * stored. Mortgage pools are skipped both ways: none is created or updated,
+ * and none in `test` is deleted for an identifier clash. */
 export function planSecurities(
-  live: SecurityProto[],
+  allLive: SecurityProto[],
   test: SecurityProto[]
 ): SecurityPlan {
+  const live = copiedSecurities(allLive);
   const testVersions = new Map<string, string>();
   const testUuids = new Set<string>();
   for (const s of test) {
@@ -186,7 +201,7 @@ export function planSecurities(
   }
   const conflicts = new Set<string>();
   const remove = new Set<string>();
-  for (const s of test) {
+  for (const s of copiedSecurities(test)) {
     const uuid = uuidHexOf(s.getUuid());
     if (liveUuids.has(uuid)) continue;
     for (const key of identifierKeys(s)) {
@@ -754,7 +769,7 @@ export async function main(
     }
 
     // 3. Transactions.
-    const latest = latestByUuid(live);
+    const latest = latestByUuid(copiedSecurities(live));
     const byCusip = new Map<string, SecurityProto>();
     for (const s of latest.values()) {
       const cusip = cusipOf(s);
