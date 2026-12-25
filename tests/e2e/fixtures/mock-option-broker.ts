@@ -8,6 +8,8 @@
  *                       carrying `refusal` as its message for the user
  *   Transaction/CreateOrUpdate  echoes the transaction back with its uuid,
  *                       or fails with `createError` (e.g. UNAVAILABLE)
+ *   Both refuse, as the ledger does, a transaction (parent or child) with no
+ *   price: NO_PRICE as the summary's error, or INVALID_ARGUMENT on create.
  *   Transaction/Search  with a portfolio and SECURITY_ID filter, the
  *                       option's trades in OPTION_TRADES; else no
  *                       transactions (the page's list)
@@ -210,6 +212,18 @@ const decimal = (value: string) => encodeDecimal(parseDecimalString(value));
 const uuid = (id: string) => new UUID(UUID.fromString(id)).toUUIDProto();
 const idOf = (proto: any) =>
   UUID.fromU8Array(proto.getRawUuid_asU8()).toString();
+
+/** The ledger's refusal of a transaction with no price. */
+export const NO_PRICE = "price is required for transaction creation";
+
+/** True when `tx`, or any child of it, has no price. */
+function unpriced(tx: any): boolean {
+  if (!tx) return false;
+  return (
+    !tx.hasPrice() ||
+    tx.getChildtransactionsList().some((child: any) => unpriced(child))
+  );
+}
 
 function localDate(value: string) {
   const [year, month, day] = value.split("-").map(Number);
@@ -484,17 +498,22 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
     validateCreateOrUpdate(call: any, callback: any) {
       mock.log.push({ rpc: "Validate", request: call.request });
       const summary = new SummaryProto();
-      if (mock.refusal !== null) {
+      const refusal = unpriced(call.request.getCreateTransactionInput())
+        ? NO_PRICE
+        : mock.refusal;
+      if (refusal !== null) {
         summary.setErrorsList([
-          new ErrorProto().setDetail(
-            new Message().setMessageForUser(mock.refusal)
-          ),
+          new ErrorProto().setDetail(new Message().setMessageForUser(refusal)),
         ]);
       }
       callback(null, summary);
     },
     createOrUpdate(call: any, callback: any) {
       mock.log.push({ rpc: "CreateOrUpdate", request: call.request });
+      if (unpriced(call.request.getCreateTransactionInput())) {
+        callback({ code: grpc.status.INVALID_ARGUMENT, details: NO_PRICE });
+        return;
+      }
       if (mock.createError) {
         callback(mock.createError);
         return;

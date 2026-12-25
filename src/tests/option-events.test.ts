@@ -24,6 +24,10 @@ import transaction_pkg from "@fintekkers/ledger-models/node/fintekkers/models/tr
 import transaction_type_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_type_pb.js";
 import position_effect_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/position_effect_pb.js";
 import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
+import price_type_pkg from "@fintekkers/ledger-models/node/fintekkers/models/price/price_type_pb.js";
+import create_request_pkg from "@fintekkers/ledger-models/node/fintekkers/requests/transaction/create_transaction_request_pb.js";
+import { TransactionClient } from "@fintekkers/ledger-models/node/fintekkers/services/transaction-service/transaction_service_grpc_pb.js";
+import grpc from "@grpc/grpc-js";
 import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
 import type { TransactionProto as TransactionProtoType } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb";
 import Transaction from "@fintekkers/ledger-models/node/wrappers/models/transaction/transaction";
@@ -46,12 +50,15 @@ import {
   USD_ID,
   startMockOptionBroker,
   type MockOptionBroker,
+  NO_PRICE,
 } from "../../tests/e2e/fixtures/mock-option-broker";
 
 const { TransactionProto } = transaction_pkg;
 const { TransactionTypeProto } = transaction_type_pkg;
 const { PositionEffectProto } = position_effect_pkg;
 const { FieldProto } = field_pkg;
+const { PriceTypeProto } = price_type_pkg;
+const { CreateTransactionRequestProto } = create_request_pkg;
 const { PositionTypeProto } = position_pkg;
 
 const CLOSED_PORT = "127.0.0.1:1";
@@ -172,7 +179,11 @@ describe("write and buy-back (metrics 1 and 5)", () => {
   });
 
   test("expiry: OPTION_EXPIRY with no children", async () => {
-    const tx = await recorded({ kind: "EXPIRY", contracts: "1" });
+    const tx = await recorded({
+      kind: "EXPIRY",
+      contracts: "1",
+      tradeDate: "2026-10-16",
+    });
     expect(tx.getTransactionType()).toBe(TransactionTypeProto.OPTION_EXPIRY);
     expect(children(tx)).toHaveLength(0);
   });
@@ -524,6 +535,111 @@ describe("the option pickers (./option-choices)", () => {
   });
 });
 
+describe("US-484: the event parent's price", () => {
+  for (const [kind, fields] of [
+    ["EXERCISE", { optionSecurityId: OPTION_MIX_ID }],
+    ["ASSIGNMENT", {}],
+    ["EXPIRY", { tradeDate: "2026-10-16" }],
+  ] as const) {
+    test(`${kind.toLowerCase()}: the parent carries price 0, ABSOLUTE, the option as its security`, async () => {
+      const tx = await recorded({ kind, contracts: "1", ...fields });
+      expect(tx.hasPrice()).toBe(true);
+      const price = tx.getPrice()!;
+      expect(toDecimalJs(decodeDecimal(price.getPrice()!)).eq(0)).toBe(true);
+      expect(price.getPriceType()).toBe(PriceTypeProto.ABSOLUTE);
+      expect(price.getIsLink()).toBe(false);
+      expect(new Security(price.getSecurity()!).getID().toString()).toBe(
+        fields.optionSecurityId ?? OPTION_ID
+      );
+      for (const child of children(tx)) expect(child.hasPrice()).toBe(true);
+    });
+  }
+
+  test("the preview shows the parent's price as blank (rendered —), not 0", async () => {
+    const result = await post("previewOptionEvent", {
+      kind: "EXPIRY",
+      contracts: "1",
+      tradeDate: "2026-10-16",
+    });
+    expect(result.status).toBe(200);
+    expect(result.optionEvent.rows).toMatchObject([
+      { role: "PARENT", transactionType: "OPTION_EXPIRY", price: "" },
+    ]);
+  });
+});
+
+describe("US-484: an expiry dated before the option's expiry date", () => {
+  test("dated the day before, it is refused naming the date, and nothing is sent", async () => {
+    for (const action of ["previewOptionEvent", "recordOptionEvent"] as const) {
+      broker.reset();
+      const result = await post(action, {
+        kind: "EXPIRY",
+        contracts: "1",
+        tradeDate: "2026-10-15",
+      });
+      expect(result.status).toBe(400);
+      expect(result.optionEvent.ok).toBe(false);
+      expect(result.optionEvent.refusal).toBe(
+        "An expiry can't be dated before the option's expiry date, 2026-10-16"
+      );
+      expect(rpcs()).not.toContain("Validate");
+      expect(rpcs()).not.toContain("CreateOrUpdate");
+    }
+  });
+
+  test("dated on the expiry date, it is accepted", async () => {
+    const tx = await recorded({
+      kind: "EXPIRY",
+      contracts: "1",
+      tradeDate: "2026-10-16",
+    });
+    expect(tx.getTransactionType()).toBe(TransactionTypeProto.OPTION_EXPIRY);
+  });
+});
+
+describe("US-484: the mock broker refuses a transaction with no price, as the ledger does", () => {
+  const client = () =>
+    new TransactionClient(broker.address, grpc.credentials.createInsecure());
+  const request = (tx: TransactionProtoType) =>
+    new CreateTransactionRequestProto().setCreateTransactionInput(tx);
+  const unpricedParent = () =>
+    new TransactionProto()
+      .setTransactionType(TransactionTypeProto.OPTION_EXPIRY)
+      .setQuantity(encodeDecimal(parseDecimalString("1")));
+
+  test("Validate answers with the ledger's message", async () => {
+    const summary: any = await new Promise((done, fail) =>
+      client().validateCreateOrUpdate(request(unpricedParent()), (e, r) =>
+        e ? fail(e) : done(r)
+      )
+    );
+    expect(
+      summary
+        .getErrorsList()
+        .map((e: any) => e.getDetail()?.getMessageForUser())
+    ).toEqual([NO_PRICE]);
+    expect(NO_PRICE).toBe("price is required for transaction creation");
+  });
+
+  test("CreateOrUpdate fails INVALID_ARGUMENT, for an unpriced parent or child", async () => {
+    const priced = (
+      await recorded({
+        kind: "WRITE",
+        contracts: "1",
+        premium: "1.42",
+      })
+    ).cloneMessage() as TransactionProtoType;
+    priced.getChildtransactionsList()[0].clearPrice();
+    for (const tx of [unpricedParent(), priced]) {
+      const error: any = await new Promise((done) =>
+        client().createOrUpdate(request(tx), (e) => done(e))
+      );
+      expect(error?.code).toBe(grpc.status.INVALID_ARGUMENT);
+      expect(error?.details).toBe(NO_PRICE);
+    }
+  });
+});
+
 describe("guardrails", () => {
   test("every call goes to the broker: the client target is BROKER_HOST", async () => {
     expect(brokerUrl).toBe(broker.address);
@@ -546,6 +662,7 @@ describe("guardrails", () => {
         premium: "1.00",
         // An exercise needs a held lot.
         ...(kind === "EXERCISE" ? { optionSecurityId: OPTION_MIX_ID } : {}),
+        ...(kind === "EXPIRY" ? { tradeDate: "2026-10-16" } : {}),
       });
       effects[kind] = tx.getPositionEffect();
       for (const child of children(tx)) {
