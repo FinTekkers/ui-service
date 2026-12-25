@@ -237,4 +237,18 @@
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
+
+  /* ── Phone (US-491) ── */
+  // The details' 12px phone margins (SecurityDetail, US-487), and one
+  // column with no 240px floor: a wide table scrolls in its .scroll box.
+  @media screen and (max-width: $breakingpoint_mobile) {
+    .ca-section {
+      margin: 16px 12px;
+      padding: 14px 12px;
+    }
+
+    .tables {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
 </style>

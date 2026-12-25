@@ -1,6 +1,8 @@
 /**
  * US-487 metric 4: a security page for an ETF, a bond and an option has no
  * sideways page scroll at 375px, and the desktop layout is unchanged.
+ * US-491: SPY also has dividends, a split and a price chart, and the bond a
+ * price chart only; the dividend table scrolls inside its own box.
  *
  * Mocks only, never the live ledger or broker (8085): the in-process mock
  * broker (fixtures/mock-security-broker.ts) serves the fixtures, and its own
@@ -9,7 +11,9 @@
  *
  * Desktop: at 1280px each page's box widths and scrollWidth equal those an
  * origin/main build gave with these same fixtures (measured 25 Dec 2026,
- * before the US-487 phone rules). Numbers, not screenshots.
+ * before the US-487 phone rules; re-measured for US-491 on origin/main
+ * a2a1d32 with its fixtures, before its phone rules). Numbers, not
+ * screenshots.
  */
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import {
@@ -28,6 +32,7 @@ import {
   US472_FULL,
   US472_OPTION,
 } from "../../src/tests/fixtures/options-us472";
+import { buildDividends } from "../../src/tests/fixtures/income-us453";
 
 /** An ETF, as GetByIds returns it. Fixture values, not market data. */
 const SPY: Us417Fixture & { firstTradeDate: string } = {
@@ -41,10 +46,21 @@ const SPY: Us417Fixture & { firstTradeDate: string } = {
   settlementCurrency: "USD",
 };
 
+/** US-491: 120 month-end closes from Jan 2016. Fixture values. */
+const CLOSES = Array.from({ length: 120 }, (_, i) => ({
+  date: new Date(Date.UTC(2016, i + 1, 0)).toISOString().slice(0, 10),
+  value: (200 + i * 2.5 + (i % 7) * 3).toFixed(2),
+}));
+
 const PAGES = [
-  { name: "ETF (SPY)", uuid: SPY.uuid },
-  { name: "bond", uuid: US417_SECURITIES.bond.uuid },
-  { name: "option", uuid: US472_OPTION.uuid },
+  { name: "ETF (SPY)", uuid: SPY.uuid, chart: true, dividends: true },
+  {
+    name: "bond",
+    uuid: US417_SECURITIES.bond.uuid,
+    chart: true,
+    dividends: false,
+  },
+  { name: "option", uuid: US472_OPTION.uuid, chart: false, dividends: false },
 ];
 
 /** The boxes compared at 1280px. */
@@ -59,9 +75,14 @@ const BOXES = [
   ".option-valuation",
   "section",
   "table",
+  ".ca-section",
+  ".ph-section",
+  "[data-testid=price-history-chart]",
 ];
 
-/** origin/main at 1280px (25 Dec 2026), per page: box → widths in order. */
+/** origin/main at 1280px (25 Dec 2026), per page: box → widths in order.
+ * US-491: re-measured on a2a1d32 with SPY's dividends, split and closes
+ * and the bond's closes. */
 const MAIN_1280: Record<string, Record<string, number[]>> = {
   "ETF (SPY)": {
     scrollWidth: [1280],
@@ -74,7 +95,10 @@ const MAIN_1280: Record<string, Record<string, number[]>> = {
     ".card": [292.66, 292.67],
     ".option-valuation": [],
     section: [880, 880],
-    table: [],
+    table: [407, 407],
+    ".ca-section": [880],
+    ".ph-section": [880],
+    "[data-testid=price-history-chart]": [838],
   },
   bond: {
     scrollWidth: [1280],
@@ -88,6 +112,9 @@ const MAIN_1280: Record<string, Record<string, number[]>> = {
     ".option-valuation": [],
     section: [880, 880],
     table: [],
+    ".ca-section": [],
+    ".ph-section": [880],
+    "[data-testid=price-history-chart]": [838],
   },
   option: {
     scrollWidth: [1280],
@@ -101,6 +128,9 @@ const MAIN_1280: Record<string, Record<string, number[]>> = {
     ".option-valuation": [880],
     section: [880, 880, 880],
     table: [660],
+    ".ca-section": [],
+    ".ph-section": [880],
+    "[data-testid=price-history-chart]": [],
   },
 };
 
@@ -115,7 +145,15 @@ test.beforeAll(async ({ browser }) => {
   test.setTimeout(120_000);
   broker = await startMockSecurityBroker(
     [...Object.values(US417_SECURITIES), US472_OPTION, SPY],
-    { valuations: { [US472_OPTION.uuid]: US472_FULL } }
+    {
+      valuations: { [US472_OPTION.uuid]: US472_FULL },
+      dividends: { [SPY.uuid]: buildDividends },
+      splits: { [SPY.uuid]: [{ exDate: "2020-08-31", from: "1", to: "4" }] },
+      priceSeries: {
+        [SPY.uuid]: CLOSES,
+        [US417_SECURITIES.bond.uuid]: CLOSES,
+      },
+    }
   );
   ui = await startMockUiServer(broker.address);
   context = await ui.context(browser);
@@ -127,7 +165,11 @@ test.afterAll(async () => {
   await broker?.close();
 });
 
-async function open(page: Page, uuid: string, width: number) {
+async function open(
+  page: Page,
+  { uuid, chart, dividends }: SecurityPage,
+  width: number
+) {
   await page.setViewportSize({ width, height: 900 });
   await page.goto(`${ui.baseURL}/data/securities/${uuid}`);
   await expect(page.locator(".detail-container")).toBeVisible({
@@ -136,22 +178,82 @@ async function open(page: Page, uuid: string, width: number) {
   await page.waitForLoadState("networkidle");
   // The option's Valuation card streams in after the page.
   await expect(page.getByText("Valuing…")).toHaveCount(0, { timeout: 30_000 });
+  // US-491: Plotly draws the price chart after mount.
+  if (chart) {
+    await expect(
+      page.locator("[data-testid=price-history-chart] .main-svg").first()
+    ).toBeVisible({ timeout: 30_000 });
+  }
+  if (dividends) {
+    await expect(page.getByRole("table", { name: "Dividends" })).toBeVisible();
+    await expect(page.getByRole("table", { name: "Splits" })).toBeVisible();
+  }
 }
 
-for (const { name, uuid } of PAGES) {
+type SecurityPage = (typeof PAGES)[number];
+
+/** Each `inner`'s left and right edges against its closest `outer`. */
+function edges(page: Page, inner: string, outer: string) {
+  return page.evaluate(
+    ([inner, outer]) =>
+      Array.from(document.querySelectorAll(inner)).map((e) => {
+        const box = e.getBoundingClientRect();
+        const parent = e.closest(outer)!.getBoundingClientRect();
+        return {
+          left: box.left - parent.left,
+          right: parent.right - box.right,
+        };
+      }),
+    [inner, outer]
+  );
+}
+
+for (const p of PAGES) {
+  const { name } = p;
   test(`${name}: no sideways page scroll at 375px`, async () => {
     const page = await context.newPage();
-    await open(page, uuid, 375);
+    await open(page, p, 375);
     const scrollWidth = await page.evaluate(
       () => document.documentElement.scrollWidth
     );
     expect(scrollWidth).toBeLessThanOrEqual(375);
+    // US-491: the chart, and the dividend table's scroll box, fit inside
+    // their sections; a wide table scrolls inside its own box.
+    const boxes = [
+      ...(p.chart
+        ? await edges(page, "[data-testid=price-history-chart]", ".ph-section")
+        : []),
+      ...(p.dividends
+        ? await edges(page, ".ca-section .scroll", ".ca-section")
+        : []),
+    ];
+    expect(boxes).toHaveLength((p.chart ? 1 : 0) + (p.dividends ? 1 : 0));
+    for (const b of boxes) {
+      expect(b.left).toBeGreaterThanOrEqual(0);
+      expect(b.right).toBeGreaterThanOrEqual(0);
+    }
+    // The sections keep the details' 12px phone margins, not 40px.
+    const offsets = await page.evaluate(() => {
+      const details = document
+        .querySelector(".detail-container")!
+        .getBoundingClientRect();
+      return Array.from(
+        document.querySelectorAll(".ca-section, .ph-section")
+      ).map((e) => {
+        const box = e.getBoundingClientRect();
+        return [box.left - details.left, details.right - box.right];
+      });
+    });
+    expect(offsets).toHaveLength(1 + (p.dividends ? 1 : 0));
+    for (const offset of offsets.flat()) {
+      expect(Math.abs(offset)).toBeLessThan(1);
+    }
     await page.close();
   });
 
   test(`${name}: desktop box widths match origin/main at 1280px`, async () => {
     const page = await context.newPage();
-    await open(page, uuid, 1280);
+    await open(page, p, 1280);
     const widths = await page.evaluate((selectors) => {
       const out: Record<string, number[]> = {
         scrollWidth: [document.documentElement.scrollWidth],
