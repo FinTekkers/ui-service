@@ -38,7 +38,11 @@ import type { SecurityProto } from "@fintekkers/ledger-models/node/fintekkers/mo
 import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
 const { LookthroughLineKindProto } = position_pkg;
 import identifier_type_pkg from "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_type_pb.js";
-import { pageMessages, warningsOfPosition } from "$lib/positionWarnings";
+import {
+  measureReasonsOfPosition,
+  pageMessages,
+  warningsOfPosition,
+} from "$lib/positionWarnings";
 import { priceOfPosition } from "$lib/positionPrice";
 
 export function searchPositions(
@@ -258,11 +262,13 @@ export async function FetchPosition(
 // US-405: each row also carries `rowId`, its PositionProto.warnings as
 // RowWarnings (`warnings`) and the price its values used (`price`, null
 // without a PRICE field). A measure the server left out stays unset, never 0.
+// US-472: `reasons` says why, per MeasureProto value, when a warning names it.
 function elementsToReturn(results: Position[], lookthrough = false) {
   return results.map((element, index) => {
     const processedElement: any = {
       rowId: `p-${index}`,
       warnings: warningsOfPosition(element.proto),
+      reasons: measureReasonsOfPosition(element.proto),
       price: priceOfPosition(element.proto, marketPriceDecimal),
     };
 

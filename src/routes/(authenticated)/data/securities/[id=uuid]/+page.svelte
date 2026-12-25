@@ -4,6 +4,7 @@
   import SecurityDeleteFlow from "../../../../../components/widgets/SecurityDeleteFlow.svelte";
   import CashflowSchedule from "../../../../../components/widgets/CashflowSchedule.svelte";
   import SecurityExtrasSections from "../../../../../components/widgets/SecurityExtrasSections.svelte";
+  import OptionValuationCard from "../../../../../components/widgets/OptionValuationCard.svelte";
 
   export let data: import("./$types").PageData;
   export let form: import("./$types").ActionData;
@@ -24,6 +25,14 @@
     security={data.security}
     on:requestDelete={(e) => deleteFlow.request(e.detail)}
   />
+  <!-- US-472: an option's Valuation card, streamed after the page. -->
+  {#if data.streamed?.option}
+    {#await data.streamed.option}
+      <OptionValuationCard valuation={null} />
+    {:then valuation}
+      <OptionValuationCard {valuation} />
+    {/await}
+  {/if}
   {#if data.cashflows}
     <CashflowSchedule schedule={data.cashflows} />
   {/if}

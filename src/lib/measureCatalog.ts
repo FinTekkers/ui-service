@@ -85,6 +85,33 @@ export function productGroups(): ProductGroup[] {
     .map(({ g }) => g);
 }
 
+/** US-472: the hierarchy node every option product type sits under. */
+export const OPTION_NODE = "OPTION";
+
+/**
+ * US-472: the measures the catalog defines only for options (every
+ * applies_to entry is OPTION_NODE or under it), in catalog order. Measures
+ * that also apply to other products, e.g. MARKET_VALUE, are left out.
+ */
+export function optionMeasures(): CatalogMeasure[] {
+  return MEASURES.filter(
+    (m) =>
+      m.applies_to.length > 0 &&
+      m.applies_to.every(
+        (node) => node === OPTION_NODE || isDescendantOf(node, OPTION_NODE)
+      )
+  );
+}
+
+/**
+ * US-472: the option measures of one security, with no holding: those that
+ * do not depend on a position's tax lots (DELTA_SHARES is signed by the
+ * position, so it is a positions column only).
+ */
+export function securityOptionMeasures(): CatalogMeasure[] {
+  return optionMeasures().filter((m) => !m.depends_on.includes("TAX_LOTS"));
+}
+
 export type CellState = "defined" | "excluded";
 
 /**

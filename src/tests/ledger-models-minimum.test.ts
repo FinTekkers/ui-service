@@ -1,5 +1,10 @@
 /**
- * US-475: the minimum is raised to 1.1.152, the LM-699 release (first with
+ * US-472: the minimum is raised to 1.1.156, the LM-704 release (first with
+ * Security.GetValuation and SecurityValuationRequestProto/ResponseProto,
+ * which an option's /data/securities/<uuid> Valuation card calls,
+ * src/lib/server/option-valuation.ts; 1.1.155 lacks them, checked in its
+ * tarball).
+ * US-475 had raised it to 1.1.152, the LM-699 release (first with
  * QueryTransactionRequestProto.order_by / TransactionOrderByProto and the
  * TransactionService orderBy argument, which the portfolio page's Recent
  * transactions send, src/lib/server/requests/portfolioDetail.ts; checked in
@@ -67,7 +72,7 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, test } from "vitest";
 
-const MINIMUM = "1.1.152";
+const MINIMUM = "1.1.156";
 
 const readJson = (file: string) =>
   JSON.parse(fs.readFileSync(path.resolve(file), "utf-8"));
@@ -83,7 +88,7 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-describe("ledger-models minimum is the LM-699 release", () => {
+describe("ledger-models minimum is the LM-704 release", () => {
   test(`package.json declares exactly ">=${MINIMUM}"`, () => {
     expect(
       readJson("package.json").dependencies["@fintekkers/ledger-models"]
