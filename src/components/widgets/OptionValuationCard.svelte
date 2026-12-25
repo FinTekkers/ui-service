@@ -1,10 +1,13 @@
 <script lang="ts">
   import type { OptionValuation } from "$lib/optionValuation";
+  import { formatOptionMeasure } from "$lib/formatUtils";
 
   // US-472: an option's Valuation card on /data/securities/<uuid>. Every
-  // figure shows exactly as Security/GetValuation returned it, with its
-  // ledger-models catalog label and units. An absent figure shows the
-  // response's reason, never 0 or a blank. null while the call is running.
+  // figure shows Security/GetValuation's value, formatted by measure
+  // (US-487: implied volatility as a percent, the rest with at most 4
+  // decimals), with its ledger-models catalog label and units. An absent
+  // figure shows the response's reason, never 0 or a blank. null while the
+  // call is running.
   export let valuation: OptionValuation | null;
 
   $: anyProjected =
@@ -35,7 +38,7 @@
         <li class="tile" class:absent={tile.value === null}>
           <p class="label">{tile.label}</p>
           {#if tile.value !== null}
-            <p class="value">{tile.value}</p>
+            <p class="value">{formatOptionMeasure(tile.measure, tile.value)}</p>
           {:else if tile.reason}
             <p class="reason">{tile.reason.message || tile.reason.code}</p>
             {#if tile.reason.message}

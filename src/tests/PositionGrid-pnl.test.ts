@@ -43,7 +43,7 @@ describe("the TAX_LOT / TRANSACTION toggle", () => {
     const taxLot = screen.getByRole("button", { name: "TAX_LOT" });
     const transaction = screen.getByRole("button", { name: "TRANSACTION" });
     expect(taxLot.getAttribute("aria-pressed")).toBe("true");
-    expect(rowOf("AAPL", "2026-05-20")["Directed Quantity"]).toBe("$50.00");
+    expect(rowOf("AAPL", "2026-05-20")["Directed Quantity"]).toBe("50");
     expect(positionRows()).toHaveLength(8);
 
     await fireEvent.click(transaction);
@@ -53,7 +53,7 @@ describe("the TAX_LOT / TRANSACTION toggle", () => {
     expect(positionRows()).toHaveLength(7);
     // One AAPL row of 110 shares, with its realised P&L: TRANSACTION only.
     const aapl = rowOf("AAPL");
-    expect(aapl["Directed Quantity"]).toBe("$110.00");
+    expect(aapl["Directed Quantity"]).toBe("110");
     expect(aapl["Realized P&L"]).toBe("$1,600.00");
     expect(screen.queryByText("Tax Lot Open Date")).toBeNull();
   });

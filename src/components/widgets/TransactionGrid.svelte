@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { TransactionData } from "$lib/transactions";
-  import { formatAmount } from "$lib/formatUtils";
+  import { formatQuantity } from "$lib/formatUtils";
   import {
     sortData,
     getSortIndicator,
@@ -117,7 +117,7 @@
             {#each columns as column}
               <td class="table-cell px-4 py-2">
                 {#if column.key === "transactionQuantity"}
-                  {formatAmount(row[column.key])}
+                  {formatQuantity(row[column.key])}
                 {:else if column.key === "transactionPortfolioId"}
                   {#if row.transactionPortfolioId}
                     <button
@@ -152,7 +152,7 @@
               {#if column.key === "transactionId"}
                 Total
               {:else if column.key === "transactionQuantity"}
-                {formatAmount(totalQuantity.toString())}
+                {formatQuantity(totalQuantity)}
               {:else}
                 &nbsp;
               {/if}

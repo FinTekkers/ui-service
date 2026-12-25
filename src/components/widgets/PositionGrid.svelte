@@ -1,7 +1,9 @@
 <script lang="ts">
   import {
     formatAmount,
+    formatOptionMeasure,
     formatPercent,
+    formatQuantity,
     formatRatioPercent,
   } from "$lib/formatUtils";
   import { onMount } from "svelte";
@@ -226,8 +228,9 @@
   })();
 
   // US-472: the catalog's option-only measures (greeks, DELTA_SHARES). Their
-  // headers carry the catalog units, their values print exactly as
-  // returned, and an absent one shows the reason the response gave.
+  // headers carry the catalog units, their values print by measure
+  // (US-487: formatOptionMeasure), and an absent one shows the reason the
+  // response gave.
   const optionUnits = new Map<string, string | null>(
     optionMeasures().map((m) => [m.name, m.units])
   );
@@ -400,7 +403,12 @@
                 {:else if optionUnits.has(measures[i])}
                   {@const reason = reasonOf(position, measure)}
                   {#if !isAbsent(position[measure])}
-                    <span class="as-returned">{position[measure]}</span>
+                    <span class="as-returned"
+                      >{formatOptionMeasure(
+                        measures[i],
+                        position[measure]
+                      )}</span
+                    >
                   {:else if reason}
                     <span class="absence-reason"
                       >{reason.message ||
@@ -433,6 +441,8 @@
                   {/if}
                 {:else if measures[i] === "CURRENT_YIELD"}
                   {formatPercent(position[measure])}
+                {:else if measures[i] === "DIRECTED_QUANTITY"}
+                  {formatQuantity(position[measure])}
                 {:else}
                   {formatAmount(position[measure])}
                 {/if}

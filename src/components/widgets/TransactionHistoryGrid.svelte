@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { TransactionData } from "$lib/transactions";
-  import { formatAmount } from "$lib/formatUtils";
+  import { formatQuantity } from "$lib/formatUtils";
 
   export let transactions: TransactionData[] = [];
   export let portfolioId: string | null = null;
@@ -47,7 +47,7 @@
               >
               <td class="table-cell px-4 py-2" data-label="Quantity"
                 >{txn.transactionQuantity
-                  ? formatAmount(txn.transactionQuantity)
+                  ? formatQuantity(txn.transactionQuantity)
                   : "—"}</td
               >
               <td class="table-cell px-4 py-2" data-label="Price"

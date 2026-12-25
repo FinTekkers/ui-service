@@ -75,4 +75,15 @@
     font-weight: 700;
     margin-bottom: 4px;
   }
+
+  // US-487: on a phone, the same 12px side margins as SecurityDetail.
+  @media screen and (max-width: $breakingpoint_mobile) {
+    .back-link {
+      margin: 16px 12px 0;
+    }
+
+    .unavailable {
+      margin: 16px 12px;
+    }
+  }
 </style>

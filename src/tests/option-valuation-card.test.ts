@@ -54,16 +54,26 @@ describe("US-472: the card's measures come from the catalog", () => {
 });
 
 describe("US-472 metric 5: every measure returned", () => {
-  test("seven tiles with label, value as returned and catalog units, 4 + 3", () => {
+  test("seven tiles with label, formatted value and catalog units, 4 + 3", () => {
     const { container } = render(OptionValuationCard, {
       props: { valuation: view(US472_FULL) },
     });
     expect(tiles(container)).toHaveLength(7);
+    // US-487: implied volatility as a percent, the rest at most 4 decimals.
+    const shown: Record<string, string> = {
+      MODEL_PRICE: "1.42",
+      IMPLIED_VOLATILITY: "38.60%",
+      DELTA: "0.142",
+      GAMMA: "0.0121",
+      VEGA: "0.104",
+      THETA: "-0.086",
+      RHO: "0.1235",
+    };
     for (const measure of CARD) {
       const entry = measureByName(measure)!;
       const tile = tileFor(container, measure);
       expect(tile.querySelector(".value")?.textContent?.trim()).toBe(
-        US472_FULL.values[measure]
+        shown[measure]
       );
       expect(entry.units).toBeTruthy();
       expect(tile.querySelector(".unit")?.textContent?.trim()).toBe(
@@ -102,13 +112,36 @@ describe("US-472 metric 5: every measure returned", () => {
     ).toBeTruthy();
   });
 
-  test(`a long decimal shows verbatim (${US472_LONG_DECIMAL})`, () => {
+  test(`US-487: a long decimal (${US472_LONG_DECIMAL}) shows at most 4 decimals`, () => {
     const { container } = render(OptionValuationCard, {
       props: { valuation: view(US472_FULL) },
     });
     expect(
       tileFor(container, "RHO").querySelector(".value")?.textContent?.trim()
-    ).toBe(US472_LONG_DECIMAL);
+    ).toBe("0.1235");
+  });
+
+  test("US-487: a 28-digit volatility shows as 29.67%; a tiny greek keeps 4 significant digits", () => {
+    const { container } = render(OptionValuationCard, {
+      props: {
+        valuation: view({
+          ...US472_FULL,
+          values: {
+            ...US472_FULL.values,
+            IMPLIED_VOLATILITY: "0.2967123456789012345678901234",
+            GAMMA: "0.0000123456789",
+          },
+        }),
+      },
+    });
+    expect(
+      tileFor(container, "IMPLIED_VOLATILITY")
+        .querySelector(".value")
+        ?.textContent?.trim()
+    ).toBe("29.67%");
+    expect(
+      tileFor(container, "GAMMA").querySelector(".value")?.textContent?.trim()
+    ).toBe("0.00001235");
   });
 });
 

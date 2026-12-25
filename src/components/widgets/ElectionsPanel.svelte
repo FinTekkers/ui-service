@@ -53,6 +53,12 @@
     return iso ? `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` : "—";
   }
 
+  // US-487: a never-saved portfolio has no as_of, or a zero one that
+  // asOfIso turns into the epoch; either way there is no save date to show.
+  function neverSaved(iso: string): boolean {
+    return iso === "" || iso.startsWith("1970-01-01T00:00:00");
+  }
+
   function focusOnOpen(node: HTMLElement) {
     node.focus();
   }
@@ -68,9 +74,12 @@
     <p class="panel-error" role="alert">{error}</p>
   {:else if elections}
     <p class="panel-note">
-      Fixed for this portfolio: they apply to every lot. Last saved {formatAsOf(
-        elections.asOf
-      )}.
+      Fixed for this portfolio: they apply to every lot.
+      {#if neverSaved(elections.asOf)}
+        Not saved yet: these are the defaults.
+      {:else}
+        Last saved {formatAsOf(elections.asOf)}.
+      {/if}
     </p>
 
     {#if result?.ok}
