@@ -18,7 +18,7 @@
 import { SecurityClient } from "@fintekkers/ledger-models/node/fintekkers/services/security-service/security_service_grpc_pb.js";
 import { QuerySecurityRequestProto } from "@fintekkers/ledger-models/node/fintekkers/requests/security/query_security_request_pb.js";
 import type { SecurityProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/security_pb.js";
-import { ZonedDateTime } from "@fintekkers/ledger-models/node/wrappers/models/utils/datetime";
+import type { ZonedDateTime } from "@fintekkers/ledger-models/node/wrappers/models/utils/datetime";
 import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid";
 import Security from "@fintekkers/ledger-models/node/wrappers/models/security/security";
 import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-types";
