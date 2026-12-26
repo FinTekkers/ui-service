@@ -392,6 +392,29 @@ else
   fi
 fi
 
+# US-488: settlement stays on the picked date with the New York end-of-day
+# as-of (one TIPS, one RunCurve), read-only through the tenant proxy. Both
+# tests must pass: a skip fails the check.
+SETTLE_REPORT="$(mktemp -t e2e-settle.XXXXXX.json)"
+npx vitest run --config vitest.integration.config.js \
+  src/tests/as-of-settlement-e2e.test.ts --reporter=verbose --reporter=json \
+  --outputFile.json="$SETTLE_REPORT" || true
+if ! node -e '
+  // Vitest 0.34 counts a skipped test in numPassedTests: read each status.
+  const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+  const statuses = r.testResults.flatMap((f) =>
+    f.assertionResults.map((a) => a.status)
+  );
+  console.log(`e2e: as-of-settlement-e2e.test.ts: ${statuses.join(", ")}`);
+  if (statuses.length !== 2 || statuses.some((s) => s !== "passed"))
+    process.exit(1);
+' "$SETTLE_REPORT"; then
+  rm -f "$SETTLE_REPORT"
+  echo "e2e: FAIL as-of-settlement-e2e.test.ts did not pass both tests (failed or skipped)" >&2
+  exit 1
+fi
+rm -f "$SETTLE_REPORT"
+
 # US-436: no broker call of the run was refused or sent a tenant its proxy
 # role may not (only the seed's Security/Search may be `production`), and
 # the seed, the server and the specs each made calls through a proxy, the
