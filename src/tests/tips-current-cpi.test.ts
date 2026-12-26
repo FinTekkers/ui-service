@@ -225,6 +225,7 @@ import {
   readingMonthsFor,
 } from "$lib/cpi";
 import { load } from "../routes/(authenticated)/data/calculators/+page.server";
+import { nyEndOfDay, stampOf } from "./helpers/nyEndOfDay";
 
 function runLoad(query: Record<string, string>) {
   const qs = new URLSearchParams({ tab: "tips", ...query }).toString();
@@ -415,11 +416,7 @@ describe("US-229: calculators load, TIPS Current CPI", () => {
     expect(data.tipsResult.indexRatio).toBe("1.07486");
     expect(data.tipsCpi.value).toBe("321.46512");
     const req = valuationRequests[0];
-    expect(
-      new Date(
-        req.getAsofDatetime().getTimestamp().getSeconds() * 1000
-      ).toISOString()
-    ).toBe("2026-10-15T00:00:00.000Z");
+    expect(stampOf(req.getAsofDatetime())).toEqual(nyEndOfDay("2026-10-15"));
     expect(readingsSent(req).length).toBe(2);
   });
 

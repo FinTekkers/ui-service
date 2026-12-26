@@ -46,12 +46,12 @@ function newSecurityClient(apiKey?: string): SecurityClient {
 
 function buildGetByIdsRequest(
   uuidStrs: readonly string[],
-  asOf: Date,
+  asOf: ZonedDateTime,
   lookthrough: boolean
 ): QuerySecurityRequestProto {
   const request = new QuerySecurityRequestProto();
   stampOwn(request);
-  request.setAsOf(ZonedDateTime.from(asOf).toProto());
+  request.setAsOf(asOf.toProto());
   request.setLookthrough(lookthrough);
   for (const uuidStr of uuidStrs) {
     const uuidProto = new UUID(UUID.fromString(uuidStr)).toUUIDProto();
@@ -88,7 +88,7 @@ function unaryGetByIds(
  */
 export async function fetchIndexConstituentUuids(
   indexUuid: string,
-  asOf: Date,
+  asOf: ZonedDateTime,
   apiKey?: string
 ): Promise<string[]> {
   const client = newSecurityClient(apiKey);
@@ -127,7 +127,7 @@ export async function fetchIndexConstituentUuids(
  */
 export async function fetchSecuritiesByUuids(
   uuidStrs: readonly string[],
-  asOf: Date,
+  asOf: ZonedDateTime,
   apiKey?: string
 ): Promise<Security[]> {
   if (uuidStrs.length === 0) return [];

@@ -18,6 +18,7 @@ import {
   fetchSecuritiesByUuids,
 } from "$lib/indexLookthrough";
 import { fetchPricesForSecurity, priceOn } from "$lib/curvePrices";
+import { asOfFromDate } from "$lib/asOf";
 import { identifierString, productTypeNameOf } from "$lib/security";
 import type Security from "@fintekkers/ledger-models/node/wrappers/models/security/security";
 
@@ -47,11 +48,11 @@ export interface CurveConstituent {
   maturityDate: Date | null;
   couponRate: number; // % — 0 for TBILL
   productType: string; // leaf product type name (TBILL/TREASURY_NOTE/...)
-  cleanPrice: number | null; // price on asOf's UTC date; null when none
+  cleanPrice: number | null; // price on the asOf date; null when none
 }
 
 export interface ConstituentBundle {
-  asOf: Date;
+  asOf: string; // the curve date, YYYY-MM-DD
   constituents: CurveConstituent[]; // in TENOR_BUCKETS order (1M → 30Y)
   pricedCount: number;
   fullyPriced: boolean;
@@ -85,7 +86,10 @@ function monthsBetween(from: Date, to: Date): number {
  * issue/maturity dates by stamping null on the relevant fields — caller's
  * downstream code (RunCurve input build / display row) can skip those.
  */
-function toCurveConstituent(security: Security, asOf: Date): CurveConstituent {
+function toCurveConstituent(
+  security: Security,
+  isoDate: string
+): CurveConstituent {
   // #302: ledger-models v0.4.x getIssueDate / getMaturityDate now return
   // `Date | null` directly (was `LocalDate` with `.toDate()` pre-v0.4).
   // Calling `.toDate()` here threw `TypeError` for every bond, swallowed
@@ -106,7 +110,9 @@ function toCurveConstituent(security: Security, asOf: Date): CurveConstituent {
     couponRate = security.getCouponRate()?.toNumber() ?? 0;
   }
 
-  const monthsToMaturity = maturityDate ? monthsBetween(asOf, maturityDate) : 0;
+  const monthsToMaturity = maturityDate
+    ? monthsBetween(new Date(Date.parse(isoDate)), maturityDate)
+    : 0;
   const bucket = bucketForMonths(monthsToMaturity);
 
   return {
@@ -123,29 +129,34 @@ function toCurveConstituent(security: Security, asOf: Date): CurveConstituent {
 }
 
 /**
- * Resolve the Treasury Curve index for one asOf and decorate each
- * constituent with its price on asOf's UTC date (US-413: never an earlier
- * day's). Returns the bundle ordered by TENOR_BUCKETS — a constituent assigned to a bucket already present
+ * Resolve the Treasury Curve index for one date (YYYY-MM-DD), as of the
+ * end of that day in New York (US-488), and decorate each constituent with
+ * its price on that date (US-413: never an earlier day's). Returns the bundle ordered by TENOR_BUCKETS — a constituent assigned to a bucket already present
  * resolves to the most-recently-issued one (resolver-side rule, mirrored
  * here just to keep the display deterministic).
  */
 export async function loadTreasuryCurveBundle(
-  asOf: Date,
+  isoDate: string,
   apiKey?: string
 ): Promise<ConstituentBundle> {
+  const asOf = asOfFromDate(isoDate);
   const uuids = await fetchIndexConstituentUuids(
     TREASURY_CURVE_INDEX_UUID,
     asOf,
     apiKey
   );
   if (uuids.length === 0) {
-    return { asOf, constituents: [], pricedCount: 0, fullyPriced: false };
+    return {
+      asOf: isoDate,
+      constituents: [],
+      pricedCount: 0,
+      fullyPriced: false,
+    };
   }
 
   const securities = await fetchSecuritiesByUuids(uuids, asOf, apiKey);
 
   // Decorate with prices in parallel.
-  const isoDate = asOf.toISOString().slice(0, 10);
   const priceLookups = await Promise.all(
     securities.map(async (s) => {
       try {
@@ -164,7 +175,7 @@ export async function loadTreasuryCurveBundle(
   // resolver returned more than one candidate for the same bucket, keep
   // the most-recently-issued (matches the on-the-run pick rule).
   const rows = securities.map((s, i) => {
-    const row = toCurveConstituent(s, asOf);
+    const row = toCurveConstituent(s, isoDate);
     row.cleanPrice = priceLookups[i];
     return row;
   });
@@ -189,7 +200,7 @@ export async function loadTreasuryCurveBundle(
 
   const pricedCount = ordered.filter((c) => c.cleanPrice !== null).length;
   return {
-    asOf,
+    asOf: isoDate,
     constituents: ordered,
     pricedCount,
     fullyPriced:
@@ -199,8 +210,8 @@ export async function loadTreasuryCurveBundle(
 }
 
 export interface LatestBuildable {
-  /** First date scanned where the bundle is fullyPriced; null if none in window. */
-  date: Date | null;
+  /** First date (YYYY-MM-DD) scanned where the bundle is fullyPriced; null if none in window. */
+  date: string | null;
   /** The bundle for `date`, returned to avoid a second round-trip on the same day. */
   bundle: ConstituentBundle | null;
   /** Number of days scanned (1 = seed only). */
@@ -208,7 +219,7 @@ export interface LatestBuildable {
 }
 
 /**
- * Walk asOf backward from `seed` (inclusive) up to `maxDaysBack` days, the
+ * Walk asOf backward from `seed`'s UTC date (inclusive) up to `maxDaysBack` days, the
  * first hit returning a fully-priced bundle. Used to default `/data/curves`
  * + `/data/treasury_curve` to a date that actually renders when the user
  * lands on the page without `?asof=` (Bug 4 from #263).
@@ -226,8 +237,9 @@ export async function findLatestBuildableDate(
 ): Promise<LatestBuildable> {
   let bestPartial: ConstituentBundle | null = null;
   for (let i = 0; i <= maxDaysBack; i++) {
-    const probe = new Date(seed);
-    probe.setUTCDate(probe.getUTCDate() - i);
+    const day = new Date(seed);
+    day.setUTCDate(day.getUTCDate() - i);
+    const probe = day.toISOString().slice(0, 10);
     const bundle = await loadTreasuryCurveBundle(probe, apiKey);
     if (bundle.fullyPriced) {
       return { date: probe, bundle, scannedDays: i + 1 };

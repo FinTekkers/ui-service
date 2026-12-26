@@ -7,6 +7,7 @@ import { Identifier } from '@fintekkers/ledger-models/node/wrappers/models/secur
 import { PositionFilter } from '@fintekkers/ledger-models/node/wrappers/models/position/positionfilter';
 import Price, { marketPriceDecimal } from '@fintekkers/ledger-models/node/wrappers/models/price/Price';
 import { ZonedDateTime } from '@fintekkers/ledger-models/node/wrappers/models/utils/datetime';
+import { endOfDay, fromInstant } from '@fintekkers/ledger-models/node/wrappers/models/utils/localTimestamp';
 import { decodeDecimal, encodeDecimal, parseDecimalString, toCanonicalString, toDecimalJs } from '@fintekkers/ledger-models/node/wrappers/models/utils/decimal';
 import { stampOwn } from '@fintekkers/ledger-models/node/wrappers/util/object-types';
 import { IdentifierProto } from '@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_pb.js';
@@ -116,8 +117,8 @@ if (!yearAgoLevel) throw new Error(`No CPI-U level for ${yearAgo}`);
 const inflationRate = toDecimalJs(parseDecimalString(level(history.get(latestMonth)!)))
   .dividedBy(toDecimalJs(parseDecimalString(yearAgoLevel))).minus(1).times(100).toFixed();
 
-// 6. Three valuations of the TIPS's face, as of the price date: the figures,
-// accrued interest, and the cashflows projected at that rate.
+// 6. Three valuations of the TIPS's face, as of the end of the price date in
+// New York: the figures, accrued interest, and the cashflows projected at that rate.
 const face = toCanonicalString(decodeDecimal(tips.proto.getBondDetails()!.getFaceValue()!));
 const cpi = new InflationIndexInput().setReadings(new MonthlyIndexReadings().setReadingsList(
   readings.map((r) => new MonthlyIndexReading().setYear(r.year).setMonth(r.month).setValue(decimal(r.value)))));
@@ -127,7 +128,7 @@ function value(measures: readonly (keyof typeof MeasureProto)[], assumedInflatio
     .setMeasureDecimalValue(decimal(face))]);
   const input = forSecurity(tips.proto, new PriceProto().setPrice(decimal(price)), { cpi });
   if (assumedInflationRate) input.getTips()!.setAssumedInflationRate(decimal(assumedInflationRate));
-  const request = ValuationRequests.typed(ZonedDateTime.from(new Date(`${priceDate}T00:00:00Z`)).toProto(),
+  const request = ValuationRequests.typed(fromInstant(endOfDay(priceDate, 'America/New_York'), 'America/New_York'),
     input, position, measures.map((name) => MeasureProto[name]))
     .setOperationType(RequestOperationTypeProto.GET);
   return valuations.runValuation(request);

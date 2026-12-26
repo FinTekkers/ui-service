@@ -37,6 +37,7 @@ import {
 import { SOMA_POSITION_TYPE, SOMA_VIEW } from "$lib/server/requests/soma";
 import { somaPnlRequest } from "$lib/server/requests/somaPnl";
 import { captureRequests, plainRequest } from "./helpers/captureRequests";
+import { dateIn } from "@fintekkers/ledger-models/node/wrappers/models/utils/localTimestamp";
 
 const { FieldProto } = field_pkg;
 const { MeasureProto } = measure_pkg;
@@ -81,10 +82,10 @@ function position(
   return new Position(proto);
 }
 
-/** The ISO date a captured request values positions at. */
+/** The ISO date a captured request values positions at, read in its own
+ * zone (LM-707). */
 function asOfOf(request: QueryPositionRequestProto): string {
-  const seconds = request.getAsOf()!.getTimestamp()!.getSeconds();
-  return new Date(seconds * 1000).toISOString().slice(0, 10);
+  return dateIn(request.getAsOf()!);
 }
 
 beforeEach(() => {

@@ -60,6 +60,7 @@ import {
   SHOWN,
   WEEK,
 } from "./fixtures/soma-mbs-2026-12-09";
+import { dateIn } from "@fintekkers/ledger-models/node/wrappers/models/utils/localTimestamp";
 
 const { FieldProto } = field_pkg;
 
@@ -150,8 +151,7 @@ describe("metric 1: SOMA mortgage-backed vs the H.4.1 MBS line", () => {
       string
     ];
     expect(key).toBe("test-key");
-    const seconds = request.getAsOf()?.getTimestamp()?.getSeconds() ?? 0;
-    expect(new Date(seconds * 1000).toISOString().slice(0, 10)).toBe(WEEK);
+    expect(dateIn(request.getAsOf()!)).toBe(WEEK);
     expect(request.getFieldsList()).toEqual(MBS_TIEOUT_FIELDS);
     expect(request.getFieldsList()).toEqual([FieldProto.PRODUCT_TYPE]);
 

@@ -13,8 +13,8 @@ import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/positi
 import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
 import { PositionFilterOperator } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_util_pb.js";
 import { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter";
-import { ZonedDateTime } from "@fintekkers/ledger-models/node/wrappers/models/utils/datetime";
 import { QueryPositionRequest } from "@fintekkers/ledger-models/node/wrappers/requests/position/QueryPositionRequest";
+import { asOfFromDate } from "$lib/asOf";
 
 const { FieldProto } = field_pkg;
 const { MeasureProto } = measure_pkg;
@@ -24,9 +24,6 @@ const { PositionTypeProto, PositionViewProto } = position_pkg;
 export const SOMA_PORTFOLIO_NAME = "Federal Reserve SOMA Holdings";
 export const SOMA_POSITION_TYPE = PositionTypeProto.TRANSACTION;
 export const SOMA_VIEW = PositionViewProto.DEFAULT_VIEW;
-
-/** Each search values positions as of this time, UTC, on its date. */
-export const SOMA_HORIZON_TIME = "23:59:59";
 
 /** The year-ago week: 52 weeks back, so also a Wednesday. */
 export const PRIOR_WEEK_DAYS = 364;
@@ -124,7 +121,8 @@ export function somaProbeSearch(upTo: string): SomaSearch {
 }
 
 /** The position search for one week: SOMA trades on or before it, valued
- * as of the end of its UTC day, grouped by `fields`, with `measures`. */
+ * as of the end of that day in New York (US-488), grouped by `fields`,
+ * with `measures`. */
 export function somaRequest(
   asOf: string,
   fields = SOMA_FIELDS,
@@ -145,7 +143,7 @@ export function somaRequest(
     SOMA_VIEW,
     fields,
     measures,
-    ZonedDateTime.from(new Date(`${asOf}T${SOMA_HORIZON_TIME}Z`))
+    asOfFromDate(asOf)
   );
 }
 

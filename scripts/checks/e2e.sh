@@ -116,6 +116,11 @@ REGRESSION_SPECS=(
   # scroll at 375 px, and box widths at 1280 px match origin/main. Its own
   # mock broker and server, never 8085.
   tests/e2e/securities-phone-width.spec.ts
+  # US-488: picking 24 Dec 2026 on /data/curves, /data/treasury_curve, the
+  # TIPS Pricer and an option's page (?asOf=) shows 24 Dec and sends the end
+  # of 24 Dec in New York, with the browser in UTC and America/Los_Angeles.
+  # Its own mock brokers and servers, never 8085.
+  tests/e2e/as-of-picked-date.spec.ts
   # US-474: /data/options/expired lists the positions marked "expired,
   # awaiting exercise"; only Book sends, once per click; a refusal stays on
   # its row; a booked row drops out. Its own mock broker and server, never

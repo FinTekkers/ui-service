@@ -1,5 +1,10 @@
 /**
- * US-472: the minimum is raised to 1.1.156, the LM-704 release (first with
+ * US-488: the minimum is raised to 1.1.157, the LM-707 release (first with
+ * endOfDay and fromInstant in node/wrappers/models/utils/localTimestamp,
+ * which $lib/asOf and the /free TIPS and SOMA samples build every as-of
+ * from a date with; 1.1.156 has no localTimestamp module, checked in its
+ * tarball).
+ * US-472 had raised it to 1.1.156, the LM-704 release (first with
  * Security.GetValuation and SecurityValuationRequestProto/ResponseProto,
  * which an option's /data/securities/<uuid> Valuation card calls,
  * src/lib/server/option-valuation.ts; 1.1.155 lacks them, checked in its
@@ -85,7 +90,7 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, test } from "vitest";
 
-const MINIMUM = "1.1.156";
+const MINIMUM = "1.1.157";
 
 const readJson = (file: string) =>
   JSON.parse(fs.readFileSync(path.resolve(file), "utf-8"));
@@ -101,7 +106,7 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-describe("ledger-models minimum is the LM-704 release", () => {
+describe("ledger-models minimum is the LM-707 release", () => {
   test("the spec is a minimum only: >=, no upper bound, no exact version", () => {
     const spec: string =
       readJson("package.json").dependencies["@fintekkers/ledger-models"];

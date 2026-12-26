@@ -46,7 +46,7 @@ vi.mock("$lib/treasuryCurveData", async (importOriginal) => {
     cleanPrice,
   });
   const bundle = {
-    asOf: new Date("2026-10-09T12:00:00Z"),
+    asOf: "2026-10-09",
     constituents: [constituent("2Y", 99.25), constituent("10Y", 101.5)],
     pricedCount: actual.EXPECTED_CONSTITUENT_COUNT,
     fullyPriced: true,

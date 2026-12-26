@@ -45,6 +45,7 @@ import {
   PRIOR_POSITIONS,
 } from "./fixtures/soma-2026-11-04";
 import { SOMA_FIELDS, SOMA_POSITION_FIELDS } from "$lib/server/requests/soma";
+import { dateIn } from "@fintekkers/ledger-models/node/wrappers/models/utils/localTimestamp";
 
 const { FieldProto } = field_pkg;
 const { MeasureProto } = measure_pkg;
@@ -89,10 +90,9 @@ function requests(): QueryPositionRequestProto[] {
   return mocks.searchPositions.mock.calls.map(([request]) => request);
 }
 
-/** The UTC date of a request's as_of. */
+/** The date of a request's as_of, read in its own zone (LM-707). */
 function asOfOf(request: QueryPositionRequestProto): string {
-  const seconds = request.getAsOf()?.getTimestamp()?.getSeconds() ?? 0;
-  return new Date(seconds * 1000).toISOString().slice(0, 10);
+  return dateIn(request.getAsOf()!);
 }
 
 function respond(rows = ROWS, prior = PRIOR_ROWS) {

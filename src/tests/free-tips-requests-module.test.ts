@@ -23,8 +23,10 @@ import {
   cpiMonthWindow,
   cpiReadingMonths,
   priceSearchAsOf,
+  VALUATION_ZONE,
   valuationAsOf,
 } from "$lib/free/requests/tips";
+import { BUSINESS_ZONE } from "$lib/asOf";
 import {
   FREE_TIPS_ACCRUAL_MEASURES,
   FREE_TIPS_CUSIP,
@@ -95,13 +97,17 @@ describe("the loader's values come from the module", () => {
     );
   });
 
-  test("the price read's as-of rounds up to the second; valuations are at 00:00Z", () => {
+  test("the price read's as-of rounds up to the second; valuations are at the end of the day in New York", () => {
     expect(priceSearchAsOf(new Date("2026-10-28T15:00:00.001Z"))).toBe(
       "2026-10-28T15:00:01.000Z"
     );
     expect(priceSearchAsOf(new Date("2026-10-28T15:00:00.000Z"))).toBe(
       "2026-10-28T15:00:00.000Z"
     );
-    expect(valuationAsOf("2026-10-23")).toBe("2026-10-23T00:00:00.000Z");
+    expect(valuationAsOf("2026-10-23")).toEqual({
+      date: "2026-10-23",
+      timeZone: BUSINESS_ZONE,
+    });
+    expect(VALUATION_ZONE).toBe(BUSINESS_ZONE);
   });
 });

@@ -54,6 +54,7 @@ import {
 } from "$lib/indexLookthrough";
 import type { UUIDProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/uuid_pb";
 import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid";
+import { asOfFromDate } from "$lib/asOf";
 
 function uuidProtoFromString(uuid: string): UUIDProto {
   return new UUID(UUID.fromString(uuid)).toUUIDProto();
@@ -100,7 +101,7 @@ describe("fetchIndexConstituentUuids", () => {
 
     await fetchIndexConstituentUuids(
       TREASURY_CURVE_INDEX_UUID,
-      new Date("2026-05-13")
+      asOfFromDate("2026-05-13")
     );
 
     expect(captured).toHaveLength(1);
@@ -120,7 +121,7 @@ describe("fetchIndexConstituentUuids", () => {
 
     const got = await fetchIndexConstituentUuids(
       TREASURY_CURVE_INDEX_UUID,
-      new Date("2026-05-13")
+      asOfFromDate("2026-05-13")
     );
     expect(got).toEqual(expected);
   });
@@ -129,7 +130,7 @@ describe("fetchIndexConstituentUuids", () => {
     mockResponseFactory = () => ({ getSecurityResponseList: () => [] });
     const got = await fetchIndexConstituentUuids(
       TREASURY_CURVE_INDEX_UUID,
-      new Date("2026-05-13")
+      asOfFromDate("2026-05-13")
     );
     expect(got).toEqual([]);
   });
@@ -140,7 +141,7 @@ describe("fetchIndexConstituentUuids", () => {
     });
     const got = await fetchIndexConstituentUuids(
       TREASURY_CURVE_INDEX_UUID,
-      new Date("2026-05-13")
+      asOfFromDate("2026-05-13")
     );
     expect(got).toEqual([]);
   });
@@ -153,7 +154,7 @@ describe("fetchSecuritiesByUuids", () => {
 
   test("short-circuits with no RPC call when the UUID list is empty", async () => {
     mockResponseFactory = () => ({ getSecurityResponseList: () => [] });
-    const got = await fetchSecuritiesByUuids([], new Date("2026-05-13"));
+    const got = await fetchSecuritiesByUuids([], asOfFromDate("2026-05-13"));
     expect(got).toEqual([]);
     expect(captured).toHaveLength(0);
   });
@@ -164,7 +165,7 @@ describe("fetchSecuritiesByUuids", () => {
       "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
       "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
     ];
-    await fetchSecuritiesByUuids(uuids, new Date("2026-05-13"));
+    await fetchSecuritiesByUuids(uuids, asOfFromDate("2026-05-13"));
     expect(captured).toHaveLength(1);
     expect(captured[0].lookthrough).toBe(false);
     expect(captured[0].uuidCount).toBe(2);

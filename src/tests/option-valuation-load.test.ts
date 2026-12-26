@@ -24,6 +24,7 @@ import {
   buildUs472Response,
 } from "./fixtures/options-us472";
 import { US417_SECURITIES } from "./fixtures/securities-us417";
+import { dateIn } from "@fintekkers/ledger-models/node/wrappers/models/utils/localTimestamp";
 
 // Plain functions, not vi.fn(): Vitest 0.34's spy reports a rejection it
 // passes through as a test failure even when the caller catches it.
@@ -123,11 +124,7 @@ describe("US-472: an option's page streams its valuation", () => {
     expect(
       UUID.fromU8Array(request.getSecurityId()!.getRawUuid_asU8()).toString()
     ).toBe(US472_OPTION.uuid);
-    expect(
-      new Date(request.getAsofDatetime()!.getTimestamp()!.getSeconds() * 1000)
-        .toISOString()
-        .slice(0, 10)
-    ).toBe("2026-09-30");
+    expect(dateIn(request.getAsofDatetime()!)).toBe("2026-09-30");
     expect(request.getMeasuresList()).toEqual(
       securityOptionMeasures().map((m) => m.enum_value)
     );

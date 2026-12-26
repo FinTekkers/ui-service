@@ -16,28 +16,13 @@ import {
 } from "@fintekkers/ledger-models/node/fintekkers/requests/valuation/curve_request_pb.js";
 import type { CurveResponseProto } from "@fintekkers/ledger-models/node/fintekkers/requests/valuation/curve_response_pb.js";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
-import { ZonedDateTime } from "@fintekkers/ledger-models/node/wrappers/models/utils/datetime";
 import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-types";
 import { getServiceConnection } from "$lib/grpc-auth";
 import { fromDecimalProto, toDecimalProto } from "$lib/decimal";
+import { asOfFromDate } from "$lib/asOf";
 import type { CurveConstituent } from "$lib/treasuryCurveData";
 
 const { MeasureProto } = measure_pkg;
-
-function endOfDayProto(asOf: Date) {
-  const eod = new Date(
-    Date.UTC(
-      asOf.getUTCFullYear(),
-      asOf.getUTCMonth(),
-      asOf.getUTCDate(),
-      23,
-      59,
-      59,
-      999
-    )
-  );
-  return ZonedDateTime.from(eod).toProto();
-}
 
 /**
  * Build the par-yields-only CurveRequest. /data/treasury_curve doesn't
@@ -47,11 +32,11 @@ function endOfDayProto(asOf: Date) {
  */
 function buildParYieldRequest(
   constituents: CurveConstituent[],
-  asOf: Date
+  isoDate: string
 ): CurveRequestProto {
   const request = new CurveRequestProto();
   stampOwn(request);
-  request.setAsofDatetime(endOfDayProto(asOf));
+  request.setAsofDatetime(asOfFromDate(isoDate).toProto());
   request.setCurveTypesList([MeasureProto.PAR_YIELD]);
   for (const c of constituents) {
     if (c.cleanPrice === null) continue;
@@ -120,13 +105,13 @@ function joinByMaturityYears(
  */
 export async function runCurveParYieldsByTenor(
   constituents: CurveConstituent[],
-  asOf: Date,
+  isoDate: string,
   apiKey?: string
 ): Promise<Map<string, number>> {
   const priced = constituents.filter((c) => c.cleanPrice !== null);
   if (priced.length < 2) return new Map();
 
-  const request = buildParYieldRequest(priced, asOf);
+  const request = buildParYieldRequest(priced, isoDate);
   if (request.getCurveInputsList().length < 2) return new Map();
 
   let response: CurveResponseProto;
@@ -164,5 +149,9 @@ export async function runCurveParYieldsByTenor(
     }
   }
 
-  return joinByMaturityYears(constituents, parPoints, asOf);
+  return joinByMaturityYears(
+    constituents,
+    parPoints,
+    new Date(Date.parse(isoDate))
+  );
 }

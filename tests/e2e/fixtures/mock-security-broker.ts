@@ -25,7 +25,10 @@
  *                   filter, the `optionPositions` rows with the requested
  *                   measures; no rows otherwise
  *   GetValuation    US-472: the `valuations` option's response for the
- *                   requested security, or UNAVAILABLE for "unavailable"
+ *                   requested security, or UNAVAILABLE for "unavailable".
+ *                   US-488: each request's as-of is recorded; with
+ *                   `pricedOnAsOfDate`, the security price is dated the
+ *                   as-of's date, read in its own zone (LM-707 dateIn)
  *
  * Every other RPC is UNIMPLEMENTED. ledger-models and grpc-js are CommonJS,
  * so they load through createRequire (this package is "type": "module").
@@ -109,6 +112,7 @@ const {
 } = require(`${LM}/fintekkers/requests/position/query_position_response_pb.js`);
 const { UUIDProto } = require(`${LM}/fintekkers/models/util/uuid_pb.js`);
 const { UUID } = require(`${LM}/wrappers/models/utils/uuid.js`);
+const { dateIn } = require(`${LM}/wrappers/models/utils/localTimestamp.js`);
 const { ZonedDateTime } = require(`${LM}/wrappers/models/utils/datetime.js`);
 const {
   encodeDecimal,
@@ -230,6 +234,8 @@ export interface MockSecurityExtras {
   sharesHeld?: Record<string, string>;
   /** US-472: GetValuation responses by security UUID. */
   valuations?: Record<string, Us472Valuation | "unavailable">;
+  /** US-488: date the security price on the requested as-of's date. */
+  pricedOnAsOfDate?: boolean;
   /** US-472: the rows of a Position/Search with no SECURITY_ID filter. */
   optionPositions?: Us472PositionRow[];
   /** US-471: more stored securities (e.g. options), built from ledger-models. */
@@ -245,6 +251,8 @@ export interface MockSecurityBroker {
   deleteCalls(): number;
   /** US-472: the security UUID of each GetValuation received. */
   valuationCalls(): string[];
+  /** US-488: the as-of (seconds, nanos, zone) of each GetValuation. */
+  valuationAsOfs(): { seconds: number; nanos: number; timeZone: string }[];
   /** US-472: the MeasureProto values of each Position/Search received. */
   positionMeasures(): number[][];
   /** US-471: ValidateCreateOrUpdate RPCs received. */
@@ -260,6 +268,8 @@ export async function startMockSecurityBroker(
 ): Promise<MockSecurityBroker> {
   let deletes = 0;
   const valuationIds: string[] = [];
+  const valuationAsOfs: { seconds: number; nanos: number; timeZone: string }[] =
+    [];
   const positionMeasureLists: number[][] = [];
   let validates = 0;
   let creates = 0;
@@ -418,6 +428,12 @@ export async function startMockSecurityBroker(
         call.request.getSecurityId().getRawUuid_asU8()
       ).toString();
       valuationIds.push(id);
+      const asOf = call.request.getAsofDatetime();
+      valuationAsOfs.push({
+        seconds: asOf?.getTimestamp()?.getSeconds() ?? NaN,
+        nanos: asOf?.getTimestamp()?.getNanos() ?? NaN,
+        timeZone: asOf?.getTimeZone() ?? "",
+      });
       const valuation = Object.prototype.hasOwnProperty.call(
         extras.valuations ?? {},
         id
@@ -431,7 +447,17 @@ export async function startMockSecurityBroker(
         });
         return;
       }
-      callback(null, buildUs472Response(valuation, US472_MODELS));
+      const priced =
+        extras.pricedOnAsOfDate && valuation.securityPrice && asOf
+          ? {
+              ...valuation,
+              securityPrice: {
+                ...valuation.securityPrice,
+                asOf: `${dateIn(asOf)}T21:00:00Z`,
+              },
+            }
+          : valuation;
+      callback(null, buildUs472Response(priced, US472_MODELS));
     },
     delete(_call: any, callback: any) {
       deletes += 1;
@@ -519,6 +545,7 @@ export async function startMockSecurityBroker(
     address: `127.0.0.1:${port}`,
     deleteCalls: () => deletes,
     valuationCalls: () => [...valuationIds],
+    valuationAsOfs: () => valuationAsOfs.map((a) => ({ ...a })),
     positionMeasures: () => positionMeasureLists.map((m) => [...m]),
     validateCalls: () => validates,
     createCalls: () => creates,
