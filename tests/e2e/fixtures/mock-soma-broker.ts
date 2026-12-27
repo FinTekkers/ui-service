@@ -85,11 +85,11 @@ function decodeRecording(file: string, key: string): any[] {
   const recording = JSON.parse(
     readFileSync(path.resolve("src/tests/fixtures", file), "utf8")
   );
-  const bytes = gunzipSync(Buffer.from(recording[key], "base64"));
+  const bytes = gunzipSync(Buffer.from(recording[key].positions, "base64"));
   const out: any[] = [];
   let at = 0;
   while (at < bytes.length) {
-    const length = bytes.readUInt32LE(at);
+    const length = bytes.readUInt32BE(at);
     at += 4;
     out.push(PositionProto.deserializeBinary(bytes.subarray(at, at + length)));
     at += length;

@@ -267,7 +267,7 @@ describe("somaNotesSpec labels", () => {
         ax?: number;
       }[]
     ).find((a) => a.text.startsWith("Lowest"));
-    expect(narrow?.ax).toBe(26);
+    expect(narrow?.ax).toBe(10);
   });
 
   test("spreadEndLabels pushes close labels apart, keeps the order and the plot", () => {

@@ -186,9 +186,8 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
 
   /** The notes card settled with its chart drawn, at `width` px. */
   async function openNotes(browser: Browser, width: number): Promise<Page> {
-    const page = await browser.newPage({
-      viewport: width === 375 ? { width: 375, height: 812 } : { width, height: 800 },
-    });
+    const context = await ui!.context(browser, { viewport: width < 480 ? { width, height: 812 } : { width, height: 800 } });
+    const page = await context.newPage();
     await page.goto("/free/soma");
     const section = page.getByRole("region", {
       name: "What the Fed's notes pay",
@@ -200,7 +199,7 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
     await expect(section.locator(".js-plotly-plot")).toBeVisible({
       timeout: 60_000,
     });
-    if (width === 375) {
+    if (width < 480) {
       // The key renders only once the narrow spec has drawn.
       await expect(section.locator(".legend li").first()).toBeVisible({
         timeout: 30_000,
@@ -265,7 +264,7 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
     }
   });
 
-  for (const width of [1280, 375]) {
+  for (const width of [1280, 375, 360]) {
     test(`at ${width} px nothing scrolls sideways and no label or headline figure overlaps`, async ({
       browser,
     }) => {

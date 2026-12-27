@@ -429,6 +429,9 @@ describe("/free/soma page", () => {
       "The portfolio is growing again",
       "Bills compared with a year ago",
       "A large TIPS holder",
+      "Under-1-year share, past year",
+      "Average maturity, now vs a year ago",
+      "Lowest under-1-year share",
     ]);
     expect(container.querySelectorAll(".fill")).toHaveLength(6);
     expect(screen.getByTestId("hist-plot")).toBeTruthy();

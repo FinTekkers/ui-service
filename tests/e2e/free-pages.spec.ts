@@ -195,13 +195,13 @@ for (const route of ["/free", "/free/soma", "/free/tips"]) {
   });
 }
 
-test("/free shows the same 8 SOMA sections as /free/soma, in order", async ({
+test("/free shows the same 9 SOMA sections as /free/soma, in order", async ({
   page,
 }) => {
   const sectionTitles = async (route: string): Promise<string[]> => {
     await page.goto(route);
     const h2s = page.getByRole("main").locator("h2");
-    await expect(h2s).toHaveCount(8);
+    await expect(h2s).toHaveCount(9);
     await expect(h2s).toHaveText(H2S);
     return h2s.allTextContents();
   };
@@ -210,7 +210,7 @@ test("/free shows the same 8 SOMA sections as /free/soma, in order", async ({
   );
 });
 
-test("/free/soma returns 200 with the 8 artboard sections", async ({
+test("/free/soma returns 200 with the 9 artboard sections", async ({
   page,
 }) => {
   const response = await page.goto("/free/soma");
@@ -478,8 +478,8 @@ for (const route of ["/free/soma", "/free"]) {
       name: "Pull SOMA data from the API",
     });
     for (const [name, file] of [
-      ["The four position searches, TypeScript sample", "soma.ts"],
-      ["The four position searches, Python sample", "soma.py"],
+      ["The five position searches, TypeScript sample", "soma.ts"],
+      ["The five position searches, Python sample", "soma.py"],
     ]) {
       const source = readFileSync(
         path.resolve("src/lib/free/samples", file),

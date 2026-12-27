@@ -1528,10 +1528,8 @@ export function somaNotesSpec(
   const lowText = `Lowest ${view.low.pct.toFixed(2)}%<br>${weekLabel(
     view.low.date
   )}`;
-  const lowAx = narrow ? 26 : 55;
-  const lowWidth = labelPx(
-    Math.max(...lowText.split("<br>").map((part) => part.length))
-  );
+  const lowAx = narrow ? 10 : 55;
+  const lowWidth = Math.ceil(Math.max(...lowText.split("<br>").map((part) => part.length)) * 7.3);
   const firstMs = Date.parse(view.fed[0].date);
   const lastMs = Date.parse(view.fed[view.fed.length - 1].date);
   const roomPx =
