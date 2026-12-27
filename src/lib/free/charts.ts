@@ -1453,10 +1453,12 @@ export function spreadEndLabels(
  * US-500 /free/soma What the Fed's notes pay: the Fed's average coupon
  * (thick), the funds target's upper bound (stepped) and all Treasury
  * notes (light dotted), one point per month. Each line ends with its
- * latest value and name in the right margin; the Fed's lowest point is
- * marked below the lines. A missing series draws no trace. `plotWidth`
- * is the plot area's width in px (US-467): under SOMA_NOTES_NARROW_PX
- * the end labels keep the value only.
+ * latest value and name in the right margin, in paper coordinates so the
+ * date axis ends at the last point; the Fed's lowest point is marked
+ * below-right of the point, or not at all when there is no room to its
+ * right. A missing series draws no trace. `plotWidth` is the plot area's
+ * width in px (US-467): under SOMA_NOTES_NARROW_PX the end labels keep
+ * the value only.
  */
 export function somaNotesSpec(
   view: SomaNotesView,
@@ -1507,32 +1509,53 @@ export function somaNotesSpec(
   const labelOf = (name: string, pct: number) =>
     narrow ? `${pct.toFixed(2)}%` : `${pct.toFixed(2)}% · ${name}`;
   const font = { family: MONO, size: 12, color: INK };
-  const annotations = [
-    ...lines.map((line, i) => ({
-      x: ends[i].date,
-      y: toValue(spread[i]),
-      text: labelOf(SOMA_NOTES_LINE_NAMES[line.key], ends[i].pct),
-      showarrow: false,
-      xanchor: "left",
-      yanchor: "middle",
-      font,
-      bgcolor: "rgba(255, 255, 255, 0.9)",
-    })),
-    {
+  // In the right margin, in paper coordinates: at a data x they would
+  // stretch the date axis past the last point.
+  const annotations: Record<string, unknown>[] = lines.map((line, i) => ({
+    xref: "paper",
+    x: 1,
+    xshift: 6,
+    y: toValue(spread[i]),
+    text: labelOf(SOMA_NOTES_LINE_NAMES[line.key], ends[i].pct),
+    showarrow: false,
+    xanchor: "left",
+    yanchor: "middle",
+    font,
+    bgcolor: "rgba(255, 255, 255, 0.9)",
+  }));
+  // Below-right of the low point, off the lines; left out when there is
+  // no room to its right (an earlier week picked).
+  const lowText = `Lowest ${view.low.pct.toFixed(2)}%<br>${weekLabel(
+    view.low.date
+  )}`;
+  const lowAx = narrow ? 26 : 55;
+  const lowWidth = labelPx(
+    Math.max(...lowText.split("<br>").map((part) => part.length))
+  );
+  const firstMs = Date.parse(view.fed[0].date);
+  const lastMs = Date.parse(view.fed[view.fed.length - 1].date);
+  const roomPx =
+    lastMs > firstMs
+      ? ((lastMs - Date.parse(view.low.date)) / (lastMs - firstMs)) *
+        (plotWidth ?? 800)
+      : 0;
+  if (roomPx >= lowAx + lowWidth) {
+    annotations.push({
       x: view.low.date,
       y: view.low.pct,
-      text: `Lowest ${view.low.pct.toFixed(2)}% · ${weekLabel(view.low.date)}`,
+      text: lowText,
+      align: "left",
       showarrow: true,
       arrowhead: 0,
       arrowcolor: MUTED,
-      ax: 0,
-      ay: 40,
-      xanchor: "center",
+      ax: lowAx,
+      ay: 20,
+      xanchor: "left",
       yanchor: "top",
       font,
       bgcolor: "rgba(255, 255, 255, 0.9)",
-    },
-  ];
+    });
+  }
   const data = lines.map((line) => ({
     type: "scatter",
     mode: line.points.length > 1 ? "lines" : "lines+markers",
@@ -1551,7 +1574,9 @@ export function somaNotesSpec(
     marker: { color: line.color, size: 6 },
     hovertemplate: `${SOMA_NOTES_LINE_NAMES[line.key]}: %{y:.2f}%<extra></extra>`,
   }));
-  const labels = annotations.map((a) => a.text.length);
+  const endLengths = lines.map(
+    (_, i) => (annotations[i].text as string).length
+  );
   const layout = layoutFor(
     "",
     DAY_FORMAT,
@@ -1559,7 +1584,7 @@ export function somaNotesSpec(
       yaxis: yAxis("", ranges.yaxis, { ticksuffix: "%" }),
     },
     {
-      margin: { l: 8, r: labelPx(Math.max(...labels)), t: 44, b: 8 },
+      margin: { l: 8, r: labelPx(Math.max(...endLengths)) + 6, t: 44, b: 8 },
       annotations,
     }
   );

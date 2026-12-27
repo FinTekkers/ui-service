@@ -203,6 +203,37 @@ describe("somaNotesView", () => {
     });
   });
 
+  test("metric 1: 1.4300 then 1.4285 marks the second month", () => {
+    const weeks: SomaNotesWeeks = {
+      badFrom: null,
+      weeks: [
+        { week: "2019-01-30", avgCouponPct: 1.43, face: "100" },
+        { week: "2019-02-27", avgCouponPct: 1.4285, face: "100" },
+      ],
+    };
+    const view = somaNotesView(weeks, "2019-02-27", [], []);
+    expect(view?.fed).toEqual([
+      { date: "2019-01-30", pct: 1.43, face: "100" },
+      { date: "2019-02-27", pct: 1.43, face: "100" },
+    ]);
+    expect(view?.low).toEqual({ date: "2019-02-27", pct: 1.43 });
+    expect(view?.risingMonths).toBe(0);
+  });
+
+  test("metric 1: 2.7417 then 2.7440 counts as a rise", () => {
+    const weeks: SomaNotesWeeks = {
+      badFrom: null,
+      weeks: [
+        { week: "2019-01-30", avgCouponPct: 2.7417, face: "100" },
+        { week: "2019-02-27", avgCouponPct: 2.744, face: "100" },
+      ],
+    };
+    const view = somaNotesView(weeks, "2019-02-27", [], []);
+    expect(view?.fed.map((p) => p.pct)).toEqual([2.74, 2.74]);
+    expect(view?.low).toEqual({ date: "2019-01-30", pct: 2.74 });
+    expect(view?.risingMonths).toBe(1);
+  });
+
   test("guardrail 1: a holiday Wednesday gives no EFFR point, and the lines never bridge a gap", () => {
     const view = somaNotesView(
       weeksOf(
@@ -253,9 +284,18 @@ describe("somaNotesView", () => {
     if (!view) throw new Error("expected a view");
     const spec = somaNotesSpec(view);
     const label = (
-      spec.layout.annotations as { x: string; text: string }[]
+      spec.layout.annotations as {
+        xref?: string;
+        x: number;
+        xshift?: number;
+        text: string;
+      }[]
     ).find((a) => a.text.endsWith(SOMA_NOTES_LINE_NAMES.fiscal));
-    expect(label?.x).toBe("2026-11-30");
+    // In the right margin, off the date axis: the axis ends at the last
+    // point.
+    expect(label?.xref).toBe("paper");
+    expect(label?.x).toBe(1);
+    expect(label?.xshift).toBe(6);
     expect(label?.text).toContain("3.45%");
   });
 });

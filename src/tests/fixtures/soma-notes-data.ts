@@ -114,9 +114,11 @@ export function buildSomaNotesPositions(
 
 /**
  * Deterministic fixture trades, December 2018 to December 2026: one note
- * bought in 2018 and one on the 15th of every month after, coupons
- * climbing from 0.50%, plus a bond and a cash leg outside the note
- * scope. The average dips to its low in 2020, then rises every month.
+ * bought in 2018 and one on the 15th of every month after, plus a bond
+ * and a cash leg outside the note scope. The coupons shape the average
+ * like the real one: 2.15% in January 2019, falling every month to its
+ * low of 1.43% in March 2022, then rising every month to 2.83% in
+ * December 2026.
  */
 export const SOMA_NOTES_E2E_TRADES: SomaNoteTrade[] = (() => {
   const trades: SomaNoteTrade[] = [
@@ -124,8 +126,8 @@ export const SOMA_NOTES_E2E_TRADES: SomaNoteTrade[] = (() => {
       tradeDate: "2018-12-19",
       productType: "TREASURY_NOTE",
       cusip: "500N00000",
-      maturityDate: "2028-12-15",
-      couponPct: "2.00",
+      maturityDate: "2038-12-15",
+      couponPct: "2.30",
       directedQuantity: "100000000000",
     },
   ];
@@ -133,12 +135,21 @@ export const SOMA_NOTES_E2E_TRADES: SomaNoteTrade[] = (() => {
   for (let y = 2019; y <= 2026; y++) {
     for (let m = 1; m <= 12; m++) {
       const mm = String(m).padStart(2, "0");
+      // n = 0 is January 2019, n = 38 March 2022, n = 39 April 2022.
+      // Every coupon up to the low sits below the running average, and
+      // every one after sits above it, so the low is exactly March 2022.
+      let coupon: string;
+      if (n === 0) coupon = "0.65";
+      else if (n <= 20) coupon = "1.25";
+      else if (n <= 38) coupon = "1.19";
+      else if (n === 39) coupon = "4.23";
+      else coupon = "4.03";
       trades.push({
         tradeDate: `${y}-${mm}-15`,
         productType: "TREASURY_NOTE",
         cusip: `500N${String(n + 1).padStart(5, "0")}`,
         maturityDate: `${y + 10}-${mm}-15`,
-        couponPct: (0.5 + n * 0.035).toFixed(2),
+        couponPct: coupon,
         directedQuantity: "10000000000",
       });
       n++;

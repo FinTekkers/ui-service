@@ -82,7 +82,7 @@ describe("SomaNotesRate with a series missing", () => {
     expect(labelTexts(view)).toEqual([
       `3.45% · ${SOMA_NOTES_LINE_NAMES.fiscal}`,
       `2.15% · ${SOMA_NOTES_LINE_NAMES.fed}`,
-      "Lowest 2.10% · Oct 28, 2026",
+      "Lowest 2.10%<br>Oct 28, 2026",
     ]);
 
     const { container, unmount } = render(SomaNotesRate, {
@@ -115,7 +115,7 @@ describe("SomaNotesRate with a series missing", () => {
     expect(labelTexts(view)).toEqual([
       `4.25% · ${SOMA_NOTES_LINE_NAMES.effr}`,
       `2.15% · ${SOMA_NOTES_LINE_NAMES.fed}`,
-      "Lowest 2.10% · Oct 28, 2026",
+      "Lowest 2.10%<br>Oct 28, 2026",
     ]);
 
     const { container, unmount } = render(SomaNotesRate, {
@@ -220,6 +220,54 @@ describe("somaNotesSpec labels", () => {
       "4.25%",
       "2.15%",
     ]);
+  });
+
+  test("with no room to its right the low-point label is left out", () => {
+    // Averages fall to the page's week: the low is the latest point.
+    const falling: SomaNotesWeeks = {
+      badFrom: null,
+      weeks: [
+        { week: "2026-10-28", avgCouponPct: 2.15, face: "1000000000000" },
+        { week: "2026-11-25", avgCouponPct: 2.12, face: "1500000000000" },
+        { week: "2026-12-23", avgCouponPct: 2.1, face: "1200000000000" },
+      ],
+    };
+    const view = viewOf(EFFR, FISCAL, falling);
+    expect(view.low).toEqual({ date: "2026-12-23", pct: 2.1 });
+    for (const plotWidth of [undefined, 375]) {
+      const texts = labelTexts(view, plotWidth);
+      expect(texts).toHaveLength(3);
+      expect(texts.some((t) => t.startsWith("Lowest"))).toBe(false);
+    }
+  });
+
+  test("the low-point label sits below-right of the point", () => {
+    const view = viewOf(EFFR, FISCAL);
+    const low = (
+      somaNotesSpec(view).layout.annotations as {
+        x: string;
+        text: string;
+        align?: string;
+        xanchor?: string;
+        yanchor?: string;
+        ax?: number;
+        ay?: number;
+      }[]
+    ).find((a) => a.text.startsWith("Lowest"));
+    expect(low?.x).toBe("2026-10-28");
+    expect(low?.text).toBe("Lowest 2.10%<br>Oct 28, 2026");
+    expect(low?.align).toBe("left");
+    expect(low?.xanchor).toBe("left");
+    expect(low?.yanchor).toBe("top");
+    expect(low?.ax).toBe(55);
+    expect(low?.ay).toBe(20);
+    const narrow = (
+      somaNotesSpec(view, 375).layout.annotations as {
+        text: string;
+        ax?: number;
+      }[]
+    ).find((a) => a.text.startsWith("Lowest"));
+    expect(narrow?.ax).toBe(26);
   });
 
   test("spreadEndLabels pushes close labels apart, keeps the order and the plot", () => {

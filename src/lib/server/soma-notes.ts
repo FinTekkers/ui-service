@@ -176,9 +176,10 @@ function lastWednesdayOfMonth(ms: number): string {
 /**
  * The chart's points for the page's week `asOf`: the last Wednesday of
  * each month from January 2019 before `asOf`'s month, then `asOf` itself.
- * Each point is rounded to 2 dp. A date with no week is left out, never
- * carried forward. Null when no date up to `asOf` has notes, or a row the
- * weeks could not use is dated on or before it.
+ * Each point displays rounded to 2 dp, but the low and the rises compare
+ * unrounded averages. A date with no week is left out, never carried
+ * forward. Null when no date up to `asOf` has notes, or a row the weeks
+ * could not use is dated on or before it.
  */
 export function somaNotesView(
   notes: SomaNotesWeeks,
@@ -202,15 +203,23 @@ export function somaNotesView(
   }
   dates.push(asOf);
   const fed: SomaNotesPoint[] = [];
+  const raw: number[] = [];
   for (const date of dates) {
     const week = byWeek.get(date);
     if (!week) continue;
     fed.push({ date, pct: round2(week.avgCouponPct), face: week.face });
+    raw.push(week.avgCouponPct);
   }
   if (fed.length === 0) return null;
-  const low = fed.reduce((low, p) => (p.pct < low.pct ? p : low));
+  // Unrounded, so 1.4300 then 1.4285 marks the second month and 2.7417
+  // then 2.7440 counts as a rise, though each pair displays the same.
+  let lowIdx = 0;
+  for (let i = 1; i < raw.length; i++) {
+    if (raw[i] < raw[lowIdx]) lowIdx = i;
+  }
+  const low = fed[lowIdx];
   let risingMonths = 0;
-  for (let i = fed.length - 1; i > 0 && fed[i].pct > fed[i - 1].pct; i--) {
+  for (let i = raw.length - 1; i > 0 && raw[i] > raw[i - 1]; i--) {
     risingMonths++;
   }
   const peak = fed.reduce((peak, p) =>
