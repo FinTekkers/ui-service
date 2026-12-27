@@ -1,0 +1,45 @@
+{
+  "refRates": [
+    {
+      "effectiveDate": "2019-01-30",
+      "type": "EFFR",
+      "targetRateFrom": 2.25,
+      "targetRateTo": 2.5
+    },
+    {
+      "effectiveDate": "2019-02-27",
+      "type": "EFFR",
+      "targetRateFrom": 2.25,
+      "targetRateTo": 2.5
+    },
+    {
+      "effectiveDate": "2024-12-24",
+      "type": "EFFR",
+      "targetRateFrom": 4.25,
+      "targetRateTo": 4.5
+    },
+    {
+      "effectiveDate": "2024-12-26",
+      "type": "EFFR",
+      "targetRateFrom": 4.25,
+      "targetRateTo": 4.5
+    },
+    {
+      "effectiveDate": "2026-11-25",
+      "type": "EFFR",
+      "targetRateFrom": 4.0,
+      "targetRateTo": 4.25
+    },
+    {
+      "effectiveDate": "2026-12-23",
+      "type": "EFFR",
+      "targetRateFrom": 4.0,
+      "targetRateTo": 4.25
+    },
+    {
+      "effectiveDate": "not-a-date",
+      "type": "EFFR",
+      "targetRateTo": "high"
+    }
+  ]
+}

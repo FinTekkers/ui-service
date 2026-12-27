@@ -39,7 +39,10 @@ function freePort(): Promise<number> {
 }
 
 export async function startMockUiServer(
-  brokerAddress: string
+  brokerAddress: string,
+  // US-500: /free/soma's public rate series point at a closed local port
+  // unless overridden here, so no mock spec reaches the outside sites.
+  extraEnv: Record<string, string> = {}
 ): Promise<MockUiServer> {
   if (!existsSync("build/index.js")) {
     throw new Error(
@@ -47,6 +50,7 @@ export async function startMockUiServer(
     );
   }
   const port = await freePort();
+  const ratesPort = await freePort();
   const baseURL = `http://127.0.0.1:${port}`;
   let log = "";
   const server: ChildProcess = spawn(process.execPath, ["build/index.js"], {
@@ -57,6 +61,9 @@ export async function startMockUiServer(
       ORIGIN: baseURL,
       // The mock, never the host broker e2e.sh exports.
       BROKER_HOST: brokerAddress,
+      FREE_RATES_NYFED_URL: `http://127.0.0.1:${ratesPort}/nyfed`,
+      FREE_RATES_FISCAL_URL: `http://127.0.0.1:${ratesPort}/fiscal`,
+      ...extraEnv,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

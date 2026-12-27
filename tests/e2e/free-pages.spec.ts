@@ -103,6 +103,7 @@ const H2S = [
   "When the holdings come due",
   "Holdings over time",
   "Maturity mix over time",
+  "What the Fed's notes pay",
   "Positions by CUSIP",
   "Pull SOMA data from the API",
 ];
@@ -194,13 +195,13 @@ for (const route of ["/free", "/free/soma", "/free/tips"]) {
   });
 }
 
-test("/free shows the same 8 SOMA sections as /free/soma, in order", async ({
+test("/free shows the same 9 SOMA sections as /free/soma, in order", async ({
   page,
 }) => {
   const sectionTitles = async (route: string): Promise<string[]> => {
     await page.goto(route);
     const h2s = page.getByRole("main").locator("h2");
-    await expect(h2s).toHaveCount(8);
+    await expect(h2s).toHaveCount(9);
     await expect(h2s).toHaveText(H2S);
     return h2s.allTextContents();
   };
@@ -209,7 +210,29 @@ test("/free shows the same 8 SOMA sections as /free/soma, in order", async ({
   );
 });
 
-test("/free/soma returns 200 with the 8 artboard sections", async ({
+// US-500: the loading state has the heading too, so the count alone passes
+// before the card settles. Wait for its chart, a plain missing-source line or
+// its unavailable text; the card lands after history and mix on a cold cache.
+for (const route of ["/free/soma", "/free"]) {
+  test(`${route} settles What the Fed's notes pay on its chart or a plain message`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.goto(route);
+    const card = page.getByRole("region", { name: "What the Fed's notes pay" });
+    const plot = card.getByTestId("notes-plot");
+    const message = card.getByText(/not shown:|Unavailable for /);
+    await expect(plot.or(message).first()).toBeVisible({ timeout: 60_000 });
+    test.info().annotations.push({
+      type: "live-data",
+      description: (await plot.count())
+        ? "notes chart drawn"
+        : "notes card message",
+    });
+  });
+}
+
+test("/free/soma returns 200 with the 9 artboard sections", async ({
   page,
 }) => {
   const response = await page.goto("/free/soma");
@@ -477,8 +500,8 @@ for (const route of ["/free/soma", "/free"]) {
       name: "Pull SOMA data from the API",
     });
     for (const [name, file] of [
-      ["The four position searches, TypeScript sample", "soma.ts"],
-      ["The four position searches, Python sample", "soma.py"],
+      ["The five position searches, TypeScript sample", "soma.ts"],
+      ["The five position searches, Python sample", "soma.py"],
     ]) {
       const source = readFileSync(
         path.resolve("src/lib/free/samples", file),

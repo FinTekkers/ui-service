@@ -61,6 +61,15 @@ export const SOMA_MIX_FIELDS = [
 ];
 export const SOMA_MIX_MEASURES = [MeasureProto.DIRECTED_QUANTITY];
 
+/** US-500: What the Fed's notes pay's grouping, every SOMA trade date at
+ * once. The coupon and maturity come from each row's SECURITY. */
+export const SOMA_NOTES_FIELDS = [
+  FieldProto.TRADE_DATE,
+  FieldProto.PRODUCT_TYPE,
+  FieldProto.SECURITY,
+];
+export const SOMA_NOTES_MEASURES = [MeasureProto.DIRECTED_QUANTITY];
+
 /** US-365: the caches' check for a newer week: SOMA's trade dates up to
  * the latest week. (The ledger ignores a TRADE_DATE MORE_THAN_OR_EQUALS
  * filter, so the probe can't ask for only the dates after a week.) */
@@ -74,8 +83,13 @@ export interface SomaSearch {
   measures: number[];
 }
 
-/** The page's four data searches; the samples make the same four. */
-export type SomaSearchName = "holdings" | "priorWeek" | "history" | "mix";
+/** The page's five data searches; the samples make the same five. */
+export type SomaSearchName =
+  | "holdings"
+  | "priorWeek"
+  | "history"
+  | "mix"
+  | "notes";
 
 /** The ISO date `days` days before `iso`. */
 function minusDays(iso: string, days: number): string {
@@ -85,9 +99,10 @@ function minusDays(iso: string, days: number): string {
 }
 
 /**
- * The page's four searches for the week `asOf`: its holdings by CUSIP and
+ * The page's five searches for the week `asOf`: its holdings by CUSIP and
  * the year-ago week's by type and maturity, and, for every trade up to the
- * latest week `upTo`, Holdings over time's and Maturity mix over time's.
+ * latest week `upTo`, Holdings over time's, Maturity mix over time's and
+ * What the Fed's notes pay's.
  */
 export function somaSearches(
   asOf: string,
@@ -107,6 +122,11 @@ export function somaSearches(
       measures: SOMA_HISTORY_MEASURES,
     },
     mix: { asOf: upTo, fields: SOMA_MIX_FIELDS, measures: SOMA_MIX_MEASURES },
+    notes: {
+      asOf: upTo,
+      fields: SOMA_NOTES_FIELDS,
+      measures: SOMA_NOTES_MEASURES,
+    },
   };
 }
 

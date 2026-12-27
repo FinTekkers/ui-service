@@ -1,0 +1,50 @@
+{
+  "data": [
+    {
+      "record_date": "2019-01-31",
+      "security_type_desc": "Marketable",
+      "security_desc": "Treasury Notes",
+      "avg_interest_rate_amt": "2.552"
+    },
+    {
+      "record_date": "2019-02-28",
+      "security_type_desc": "Marketable",
+      "security_desc": "Treasury Notes",
+      "avg_interest_rate_amt": "2.561"
+    },
+    {
+      "record_date": "2024-12-31",
+      "security_type_desc": "Marketable",
+      "security_desc": "Treasury Notes",
+      "avg_interest_rate_amt": "3.102"
+    },
+    {
+      "record_date": "2026-10-31",
+      "security_type_desc": "Marketable",
+      "security_desc": "Treasury Notes",
+      "avg_interest_rate_amt": "3.421"
+    },
+    {
+      "record_date": "2026-11-30",
+      "security_type_desc": "Marketable",
+      "security_desc": "Treasury Notes",
+      "avg_interest_rate_amt": "3.450"
+    },
+    {
+      "record_date": "2026-11-30",
+      "security_type_desc": "Nonmarketable",
+      "security_desc": "Treasury Notes",
+      "avg_interest_rate_amt": "9.999"
+    },
+    {
+      "record_date": "2026-12-31",
+      "security_type_desc": "Marketable",
+      "security_desc": "Treasury Notes",
+      "avg_interest_rate_amt": "not-a-rate"
+    }
+  ],
+  "meta": {
+    "count": 7,
+    "total-count": 7
+  }
+}

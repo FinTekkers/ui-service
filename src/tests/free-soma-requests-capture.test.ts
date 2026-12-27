@@ -6,9 +6,10 @@
  * each as_of to the end of its date in New York (was 23:59:59Z), and
  * changed nothing else in the recording.
  *
- * One cold load for the latest week (holdings, prior week, history, mix),
- * then, past the caches' check interval, a load for ?asOf=2026-10-14
- * (holdings and prior week for that week, and the caches' probe).
+ * One cold load for the latest week (holdings, prior week, history,
+ * mix, notes), then, past the caches' check interval, a load for
+ * ?asOf=2026-10-14 (holdings and prior week for that week, and the
+ * caches' probe).
  */
 import prettier from "prettier";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -27,18 +28,24 @@ import {
 } from "./fixtures/soma-2026-11-04";
 import { MIX_POSITIONS } from "./fixtures/soma-2026-11-18";
 import { captureRequests, fixClock } from "./helpers/captureRequests";
+import { SOMA_NOTES_E2E_TRADES } from "./fixtures/soma-notes-data";
+import { somaNotesPositionsOf } from "./helpers/somaNotes";
 
 const { FieldProto } = field_pkg;
+const NOTES_POSITIONS = somaNotesPositionsOf(SOMA_NOTES_E2E_TRADES);
 
 const SENTINEL = "sentinel-homepage-key-420";
 // A Thursday: the latest H.4.1 week is the day before.
 const NOW = new Date("2026-11-05T15:00:00Z");
 
-/** The recorded positions for each search, by its grouping. */
+/** The recorded positions for each search, by its grouping. The notes
+ * search answers with the recorded note trades: an empty answer isn't
+ * cached, so it would be asked for twice. */
 function respond(request: QueryPositionRequestProto) {
   const fields = request.getFieldsList();
   if (fields[0] === FieldProto.IDENTIFIER) return FINE_POSITIONS;
   if (fields[0] === FieldProto.PRODUCT_TYPE) return PRIOR_POSITIONS;
+  if (fields.includes(FieldProto.SECURITY)) return NOTES_POSITIONS;
   if (fields.includes(FieldProto.MATURITY_DATE)) return MIX_POSITIONS;
   return HISTORY_POSITIONS;
 }
@@ -61,16 +68,24 @@ describe("/free/soma loader's Position.Search requests", () => {
     const calls = captureRequests(mocks.searchPositions, respond);
 
     const cold = await loadFreeSoma(SENTINEL, null, NOW);
-    await Promise.all([cold.streamed.history, cold.streamed.mix]);
+    await Promise.all([
+      cold.streamed.history,
+      cold.streamed.mix,
+      cold.streamed.notes,
+    ]);
 
     const later = new Date(NOW.getTime() + SOMA_LATEST_PROBE_MS + 60_000);
     vi.setSystemTime(later);
     const picked = await loadFreeSoma(SENTINEL, "2026-10-14", later);
-    await Promise.all([picked.streamed.history, picked.streamed.mix]);
+    await Promise.all([
+      picked.streamed.history,
+      picked.streamed.mix,
+      picked.streamed.notes,
+    ]);
 
-    // Cold: holdings, prior week, history, mix; picked: holdings, prior
-    // week, and one probe shared by both caches.
-    expect(calls).toHaveLength(7);
+    // Cold: holdings, prior week, history, mix, notes; picked: holdings,
+    // prior week, and one probe shared by all three caches.
+    expect(calls).toHaveLength(8);
     expect(calls.every((call) => call.apiKey === SENTINEL)).toBe(true);
     // Formatted as the repo's Prettier would, so `npm run lint` passes it.
     await expect(

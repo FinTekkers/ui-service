@@ -43,13 +43,24 @@ const holdings = await search(week,
 const priorWeek = await search(yearAgo,
   [FieldProto.PRODUCT_TYPE, FieldProto.MATURITY_DATE],
   [MeasureProto.DIRECTED_QUANTITY, MeasureProto.INFLATION_COMPENSATION]);
-// Every trade up to the week: by type, and by type and maturity.
+// Every trade up to the week: by type, by type and maturity, and by type
+// and security (the coupon is on each security).
 const history = await search(week,
   [FieldProto.TRADE_DATE, FieldProto.TRANSACTION_TYPE, FieldProto.PRODUCT_TYPE],
   [MeasureProto.DIRECTED_QUANTITY]);
 const mix = await search(week,
   [FieldProto.TRADE_DATE, FieldProto.PRODUCT_TYPE, FieldProto.MATURITY_DATE],
   [MeasureProto.DIRECTED_QUANTITY]);
+const notes = await search(week,
+  [FieldProto.TRADE_DATE, FieldProto.PRODUCT_TYPE, FieldProto.SECURITY],
+  [MeasureProto.DIRECTED_QUANTITY]);
 
-export const positions = { holdings, priorWeek, history, mix };
-console.log(week, holdings.length, priorWeek.length, history.length, mix.length);
+export const positions = { holdings, priorWeek, history, mix, notes };
+console.log(
+  week,
+  holdings.length,
+  priorWeek.length,
+  history.length,
+  mix.length,
+  notes.length
+);

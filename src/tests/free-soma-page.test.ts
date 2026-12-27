@@ -9,16 +9,20 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { tick } from "svelte";
 import { describe, expect, test } from "vitest";
 import Decimal from "decimal.js";
 import {
   SOMA_BUCKET_LABELS,
   SOMA_SCOPE_NOTE,
   SOMA_TOTAL_LABEL,
+  somaNotesUnavailable,
   somaUnavailable,
+  type SomaHistoryView,
   type SomaPageWithHistory,
 } from "$lib/free/soma";
 import { bucketOf, somaRowsToView, type SomaRow } from "$lib/server/free-soma";
+import { somaMixView, type SomaMixWeeks } from "$lib/server/soma-mix";
 import SomaPage from "../routes/free/soma/+page.svelte";
 import FreePage from "../routes/free/+page.svelte";
 import {
@@ -349,11 +353,101 @@ describe("/free/soma page", () => {
     ).toBe(true);
   });
 
+  test("US-500: notes failed leaves the other cards alone", async () => {
+    const rows = ROWS.map((r, i) => ({
+      ...r,
+      cusip: `9100000${String(i).padStart(2, "0")}`,
+    }));
+    const history: SomaHistoryView = {
+      firstWeek: AS_OF,
+      points: [
+        {
+          week: AS_OF,
+          par: { bills: "1", notesBonds: "2", tips: "3", frns: "4" },
+          total: "10",
+        },
+      ],
+    };
+    const mixWeeks: SomaMixWeeks = {
+      badFrom: null,
+      weeks: [
+        "2025-12-31",
+        "2026-03-25",
+        "2026-06-24",
+        "2026-09-30",
+        "2026-10-14",
+      ].map((week) => ({
+        week,
+        shares: [20, 20, 20, 20, 10, 10],
+        avgYears: 8,
+      })),
+    };
+    const mix = somaMixView(mixWeeks, AS_OF);
+    if (!mix) throw new Error("expected a mix view");
+    const data: SomaPageWithHistory = {
+      ...pageData(rows),
+      streamed: {
+        history: Promise.resolve({ ok: true, data: history }),
+        mix: Promise.resolve({ ok: true, data: mix }),
+        notes: Promise.resolve({
+          ok: false,
+          message: somaNotesUnavailable(WEEK),
+        }),
+      },
+    };
+    const { container } = render(SomaPage, { props: { data } });
+    await tick();
+    await tick();
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)
+    ).toEqual([
+      "What is the Federal Reserve SOMA?",
+      "Federal Reserve SOMA Holdings",
+      "What the portfolio is telling us",
+      "When the holdings come due",
+      "Holdings over time",
+      "Maturity mix over time",
+      "What the Fed's notes pay",
+      "Positions by CUSIP",
+      "Pull SOMA data from the API",
+    ]);
+
+    const notes = screen.getByRole("region", {
+      name: "What the Fed's notes pay",
+    });
+    expect(notes.textContent).toContain(somaNotesUnavailable(WEEK));
+    expect(screen.getAllByText(somaNotesUnavailable(WEEK))).toHaveLength(1);
+    expect(container.querySelector("[data-testid=notes-plot]")).toBeNull();
+
+    expect(
+      screen.getByRole("region", { name: "Federal Reserve SOMA Holdings" })
+        .textContent
+    ).toContain("$4.57T");
+    expect(
+      screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)
+    ).toEqual([
+      "The portfolio is growing again",
+      "Bills compared with a year ago",
+      "A large TIPS holder",
+      "Under-1-year share, past year",
+      "Average maturity, now vs a year ago",
+      "Lowest under-1-year share",
+    ]);
+    expect(container.querySelectorAll(".fill")).toHaveLength(6);
+    expect(screen.getByTestId("hist-plot")).toBeTruthy();
+    expect(screen.getByTestId("mix-plot")).toBeTruthy();
+    expect(
+      container.querySelectorAll(
+        'section[aria-labelledby="pos-title"] tbody tr'
+      ).length
+    ).toBe(rows.length);
+  });
+
   test("each code card shows its sample file verbatim", () => {
     renderPage();
     for (const [name, file] of [
-      ["The four position searches, TypeScript sample", "soma.ts"],
-      ["The four position searches, Python sample", "soma.py"],
+      ["The five position searches, TypeScript sample", "soma.ts"],
+      ["The five position searches, Python sample", "soma.py"],
     ]) {
       const source = readFileSync(
         path.resolve("src/lib/free/samples", file),

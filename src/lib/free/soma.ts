@@ -433,6 +433,101 @@ export function mixTooltip(point: SomaMixPoint): {
   };
 }
 
+/** US-500: one published rate: the NY Fed's EFFR target or the Treasury's
+ * average. `date` is the series' own date (ISO), `pct` its percent. */
+export interface RatePoint {
+  date: string;
+  pct: number;
+}
+
+/** US-500: one month of the Fed's notes: the face-weighted average coupon
+ * (`pct`, %), and the face held (`face`, exact dollars). */
+export interface SomaNotesPoint {
+  /** ISO date: a month-end Wednesday, or the page's week. */
+  date: string;
+  pct: number;
+  face: string;
+}
+
+export interface SomaNotesView {
+  /** The Fed's notes, one point per month from January 2019. */
+  fed: SomaNotesPoint[];
+  /** The NY Fed's target upper bound, at the Fed's dates it publishes. */
+  effr: RatePoint[];
+  /** All Treasury notes, at the Fiscal Data series' own month-ends. */
+  fiscal: RatePoint[];
+  /** The Fed's lowest point; a tie goes to the earliest date. */
+  low: { date: string; pct: number };
+  /** Months in a row the Fed's average has risen, back from the latest. */
+  risingMonths: number;
+  /** The face held at the page's week, exact dollars. */
+  faceNow: string;
+  /** The month-end point with the most face, and its month in words. */
+  peak: { month: string; face: string };
+  /** True when the peak is the latest point: the face held now. */
+  peakIsNow: boolean;
+  /** One plain sentence per public series that could not be read. */
+  missing: string[];
+}
+
+/** US-500: the three lines, as the chart and the key name them. */
+export const SOMA_NOTES_LINE_NAMES = {
+  fed: "The Fed's notes",
+  effr: "Fed funds target, upper bound",
+  fiscal: "All Treasury notes",
+} as const;
+
+/** US-500: where each line comes from. */
+export const SOMA_NOTES_SOURCES = [
+  {
+    name: "the FinTekkers ledger's SOMA positions",
+    href: "https://github.com/FinTekkers/ledger-models",
+  },
+  {
+    name: "the New York Fed's EFFR target range",
+    href: "https://www.newyorkfed.org/markets/reference-rates/effr",
+  },
+  {
+    name: "the Treasury's average interest rates",
+    href: "https://fiscaldata.treasury.gov/datasets/average-interest-rates-treasury-securities/average-interest-rates-on-u-s-treasury-securities",
+  },
+] as const;
+
+/** US-500: what the Fed's rate is, under the chart. */
+export const SOMA_NOTES_NOTE =
+  "The Fed's rate is the coupon on face value, not the yield the Fed earns on what it paid.";
+
+const FULL_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** "2026-01-15" → "January 2026". */
+export function monthLabel(iso: string): string {
+  const [year, month] = iso.split("-").map(Number);
+  return `${FULL_MONTHS[month - 1]} ${year}`;
+}
+
+/** Exact dollars of face in $ trillions, e.g. "$2.02 trillion". */
+export function somaTrillions(face: string): string {
+  return `$${(Number(face) / 1e12).toFixed(2)} trillion`;
+}
+
+/** The section message when What the Fed's notes pay could not be loaded. */
+export function somaNotesUnavailable(asOfLabel: string): string {
+  return `Unavailable for ${asOfLabel}: the Fed's notes rate could not be loaded.`;
+}
+
 export interface SomaPageData {
   /** The H.4.1 week shown (a Wednesday, ISO) and the same in words. */
   asOf: string;
@@ -449,10 +544,12 @@ export interface SomaPageData {
  * rest of the page: SvelteKit streams a promise nested in the data (a
  * top-level one it awaits), and this one never rejects. US-365: so does
  * Maturity mix over time, from its own search; optional only so pages
- * built without it still type-check. */
+ * built without it still type-check. US-500: so does What the Fed's
+ * notes pay, from its own search. */
 export type SomaPageWithHistory = SomaPageData & {
   streamed: {
     history: Promise<Section<SomaHistoryView>>;
     mix?: Promise<Section<SomaMixView>>;
+    notes?: Promise<Section<SomaNotesView>>;
   };
 };
