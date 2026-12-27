@@ -207,11 +207,12 @@ describe("US-417: ledger-models minimum", () => {
   // (LM-636), US-428 to 1.1.135 (LM-654), US-423 to 1.1.137 (LM-661),
   // US-453 to 1.1.143 (LM-676), US-475 to 1.1.152 (LM-699), US-471
   // (LS-332's release) and US-473 (LM-690) to 1.1.155, and US-472 to
-  // 1.1.156 (LM-704), and US-488 to 1.1.157 (LM-707); all still have both.
+  // 1.1.156 (LM-704), US-488 to 1.1.157 (LM-707), and US-495 to 1.1.159
+  // (LM-712); all still have both.
   test("package.json declares a release with first_trade_date and product class as its minimum", () => {
     const pkg = JSON.parse(
       readFileSync(resolve(__dirname, "../../package.json"), "utf8")
     );
-    expect(pkg.dependencies["@fintekkers/ledger-models"]).toBe(">=1.1.157");
+    expect(pkg.dependencies["@fintekkers/ledger-models"]).toBe(">=1.1.159");
   });
 });

@@ -5,9 +5,8 @@ import pytz
 from fintekkers.models.position.field_pb2 import FieldProto
 from fintekkers.models.position.measure_pb2 import MeasureProto
 from fintekkers.models.position.position_pb2 import PositionViewProto
-from fintekkers.wrappers.models.util.local_timestamp import end_of_day, from_instant
+from fintekkers.wrappers.models.util.local_timestamp import end_of_day
 from fintekkers.wrappers.requests.portfolio import QueryPortfolioRequest
-from fintekkers.wrappers.requests.position import QueryPositionRequest
 from fintekkers.wrappers.services.portfolio import PortfolioService
 from fintekkers.wrappers.services.position import PositionService
 
@@ -38,17 +37,13 @@ def soma_pnl_positions():
         # interest, and the face value.
         horizon = end_of_day(date.fromisoformat(as_of), "America/New_York").astimezone(
             pytz.timezone("America/New_York"))
-        request = QueryPositionRequest.create_query_request(
+        rows = service.search(
             portfolio, PositionViewProto.DEFAULT_VIEW, horizon, FieldProto.TRADE_DATE,
             [FieldProto.PRODUCT_TYPE],
             [MeasureProto.COUPON_INCOME, MeasureProto.MATURITY_PROFIT_LOSS,
              MeasureProto.REALIZED_PROFIT_LOSS, MeasureProto.PROFIT_LOSS,
              MeasureProto.MARKET_VALUE, MeasureProto.ACCRUED_INTEREST,
              MeasureProto.DIRECTED_QUANTITY])
-        # The request's own stamp reads horizon's wall clock as this machine's
-        # local time: send the true moment, labelled New York.
-        request.proto.as_of.CopyFrom(from_instant(horizon, "America/New_York"))
-        rows = service._search(request)
         # The Python search takes no product type filter: leave out agency
         # MBS here, as the page's search does.
         return [row for row in rows

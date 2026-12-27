@@ -8,7 +8,8 @@
  * values src/lib/server/requests/soma.ts holds: the service and method, the
  * portfolio, view, each search's fields and measures, the year-ago days,
  * the horizon (US-488: the end of the day in New York, from ledger-models'
- * end_of_day, sent through from_instant) and $FINTEKKERS_API_KEY. The check reads values
+ * end_of_day; US-495: passed to the public PositionService.search, which
+ * stamps it) and $FINTEKKERS_API_KEY. The check reads values
  * (string and number literals, enum names, bracketed lists) with comments
  * dropped, never layout or quote style, so a reformat can't break it. It
  * also allows no write call. The Python PositionService searches by a
@@ -112,7 +113,7 @@ function problems(source: string): string[] {
   need(
     strings.includes(BUSINESS_ZONE) &&
       /\bend_of_day\s*\(/.test(code) &&
-      /\bas_of\.CopyFrom\(\s*from_instant\(/.test(code),
+      /\bservice\.search\(/.test(code),
     `${BUSINESS_ZONE} end-of-day horizon`
   );
   const numbers: string[] = code.match(/\b\d+\b/g) ?? [];

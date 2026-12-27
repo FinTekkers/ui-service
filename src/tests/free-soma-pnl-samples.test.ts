@@ -164,7 +164,6 @@ describe("Python sample (samples/soma-pnl.py)", () => {
       SOMA_PORTFOLIO_NAME,
       `"${SOMA_PNL_EXCLUDED_TYPE}"`,
       `end_of_day(date.fromisoformat(as_of), "${BUSINESS_ZONE}")`,
-      `as_of.CopyFrom(from_instant(horizon, "${BUSINESS_ZONE}"))`,
       '"FINTEKKERS_API_KEY"',
       `PositionViewProto.${nameOf(PositionViewProto, SOMA_VIEW)}`,
       "[FieldProto.PRODUCT_TYPE]",
