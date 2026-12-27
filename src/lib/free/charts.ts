@@ -18,13 +18,16 @@ import {
   SOMA_MIX_BUCKETS,
   SOMA_MIX_COLORS,
   SOMA_MIX_YEARS_RANGE,
+  SOMA_NOTES_LINE_NAMES,
   SOMA_STACKS,
   SOMA_STACK_COLORS,
   SOMA_STACK_LABELS,
   mixTooltip,
+  weekLabel,
   weekTooltip,
   type SomaHistoryPoint,
   type SomaMixPoint,
+  type SomaNotesView,
 } from "./soma";
 import { percentLabel, type Close, type DrawdownPoint } from "./techVsSp500";
 import { sigmaLabel, type SigmaPoint } from "./sigma";
@@ -1363,6 +1366,25 @@ export function somaPnlYearsSpec(
   };
 }
 
+/** US-500: What the Fed's notes pay's lines: the Fed's (thick), the
+ * funds target's (stepped) and all notes' (light dotted). */
+export const SOMA_NOTES_FED_COLOR = "#0d1b2a";
+export const SOMA_NOTES_EFFR_COLOR = "#e8a33d";
+export const SOMA_NOTES_FISCAL_COLOR = "#8fb2f5";
+
+/** Below this plot width (px) the end labels drop the line name and keep
+ * the value; the key under the chart carries the names. */
+export const SOMA_NOTES_NARROW_PX = 480;
+
+/** The end labels' smallest vertical gap, px. */
+const SOMA_NOTES_LABEL_GAP_PX = 18;
+
+/** The plot area's nominal height, px, for spreading the end labels. */
+const SOMA_NOTES_PLOT_H_PX = 260;
+
+/** A mono label's width in px: `chars` of the 12 px font, plus padding. */
+const labelPx = (chars: number) => Math.ceil(chars * 7.3 + 16);
+
 export const SOMA_PNL_MARKET_COLOR = "#1b3a7a";
 
 /**
@@ -1400,4 +1422,146 @@ export function somaPnlMarketSpec(
     config: CONFIG,
     fit: [],
   };
+}
+
+/**
+ * US-500: `ys` (px from the top of a `heightPx` plot) pushed apart so no
+ * two are closer than `minGapPx`, in order, clamped to the plot; the
+ * stack shifts up when it runs past the bottom. The output is in the
+ * input's order.
+ */
+export function spreadEndLabels(
+  ys: number[],
+  minGapPx: number,
+  heightPx: number
+): number[] {
+  const order = ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b]);
+  const placed = new Array<number>(ys.length);
+  let prev = -Infinity;
+  for (const i of order) {
+    const y = Math.min(Math.max(ys[i], 0), heightPx);
+    prev = placed[i] = Math.max(y, prev + minGapPx);
+  }
+  const overflow = prev - heightPx;
+  if (overflow > 0) {
+    for (const i of order) placed[i] -= overflow;
+  }
+  return placed;
+}
+
+/**
+ * US-500 /free/soma What the Fed's notes pay: the Fed's average coupon
+ * (thick), the funds target's upper bound (stepped) and all Treasury
+ * notes (light dotted), one point per month. Each line ends with its
+ * latest value and name in the right margin; the Fed's lowest point is
+ * marked below the lines. A missing series draws no trace. `plotWidth`
+ * is the plot area's width in px (US-467): under SOMA_NOTES_NARROW_PX
+ * the end labels keep the value only.
+ */
+export function somaNotesSpec(
+  view: SomaNotesView,
+  plotWidth?: number
+): PlotSpec {
+  const narrow = plotWidth !== undefined && plotWidth < SOMA_NOTES_NARROW_PX;
+  const lines = [
+    {
+      key: "fiscal" as const,
+      points: view.fiscal,
+      color: SOMA_NOTES_FISCAL_COLOR,
+      width: 2,
+    },
+    {
+      key: "effr" as const,
+      points: view.effr,
+      color: SOMA_NOTES_EFFR_COLOR,
+      width: 2,
+    },
+    {
+      key: "fed" as const,
+      points: view.fed,
+      color: SOMA_NOTES_FED_COLOR,
+      width: 3,
+    },
+  ].filter((line) => line.points.length > 0);
+  const fit: FitTarget[] = [
+    {
+      axis: "yaxis",
+      zero: false,
+      rows: lines.flatMap((line) =>
+        line.points.map((p) => ({ x: p.date, lo: p.pct, hi: p.pct }))
+      ),
+    },
+  ];
+  const ranges = withRanges(fit);
+  const [lo, hi] = ranges.yaxis ?? [0, 1];
+  const span = hi - lo || 1;
+  const toPx = (v: number) => (1 - (v - lo) / span) * SOMA_NOTES_PLOT_H_PX;
+  const toValue = (px: number) =>
+    Math.round((hi - (px / SOMA_NOTES_PLOT_H_PX) * span) * 100) / 100;
+  const ends = lines.map((line) => line.points[line.points.length - 1]);
+  const spread = spreadEndLabels(
+    ends.map((p) => toPx(p.pct)),
+    SOMA_NOTES_LABEL_GAP_PX,
+    SOMA_NOTES_PLOT_H_PX
+  );
+  const labelOf = (name: string, pct: number) =>
+    narrow ? `${pct.toFixed(2)}%` : `${pct.toFixed(2)}% · ${name}`;
+  const font = { family: MONO, size: 12, color: INK };
+  const annotations = [
+    ...lines.map((line, i) => ({
+      x: ends[i].date,
+      y: toValue(spread[i]),
+      text: labelOf(SOMA_NOTES_LINE_NAMES[line.key], ends[i].pct),
+      showarrow: false,
+      xanchor: "left",
+      yanchor: "middle",
+      font,
+      bgcolor: "rgba(255, 255, 255, 0.9)",
+    })),
+    {
+      x: view.low.date,
+      y: view.low.pct,
+      text: `Lowest ${view.low.pct.toFixed(2)}% · ${weekLabel(view.low.date)}`,
+      showarrow: true,
+      arrowhead: 0,
+      arrowcolor: MUTED,
+      ax: 0,
+      ay: 40,
+      xanchor: "center",
+      yanchor: "top",
+      font,
+      bgcolor: "rgba(255, 255, 255, 0.9)",
+    },
+  ];
+  const data = lines.map((line) => ({
+    type: "scatter",
+    mode: line.points.length > 1 ? "lines" : "lines+markers",
+    name: SOMA_NOTES_LINE_NAMES[line.key],
+    x: line.points.map((p) => p.date),
+    y: line.points.map((p) => p.pct),
+    connectgaps: false,
+    // The hv step joins monthly samples: a target change shows at a
+    // month boundary, not on its real date.
+    line: {
+      color: line.color,
+      width: line.width,
+      ...(line.key === "effr" ? { shape: "hv" } : {}),
+      ...(line.key === "fiscal" ? { dash: "dot" } : {}),
+    },
+    marker: { color: line.color, size: 6 },
+    hovertemplate: `${SOMA_NOTES_LINE_NAMES[line.key]}: %{y:.2f}%<extra></extra>`,
+  }));
+  const labels = annotations.map((a) => a.text.length);
+  const layout = layoutFor(
+    "",
+    DAY_FORMAT,
+    {
+      yaxis: yAxis("", ranges.yaxis, { ticksuffix: "%" }),
+    },
+    {
+      margin: { l: 8, r: labelPx(Math.max(...labels)), t: 44, b: 8 },
+      annotations,
+    }
+  );
+  return { data, layout, config: CONFIG, fit };
 }

@@ -42,9 +42,28 @@ import {
 import {
   AS_OF as RECORDED_AS_OF,
   FINE_POSITIONS,
+  HISTORY_POSITIONS,
   PRIOR_POSITIONS,
 } from "./fixtures/soma-2026-11-04";
-import { SOMA_FIELDS, SOMA_POSITION_FIELDS } from "$lib/server/requests/soma";
+import { MIX_POSITIONS } from "./fixtures/soma-2026-11-18";
+import nyfedRates from "./fixtures/rates-nyfed-effr.json";
+import fiscalRates from "./fixtures/rates-fiscal-notes.json";
+import type { SomaNoteTrade } from "./fixtures/soma-notes-data";
+import { somaNotesPositionsOf } from "./helpers/somaNotes";
+import { loadFreeSoma, resetSomaCaches } from "$lib/server/free-soma";
+import {
+  resetRatesCaches,
+  type FetchImpl,
+} from "$lib/server/rates-public";
+import { somaNotesUnavailable } from "$lib/free/soma";
+import {
+  SOMA_FIELDS,
+  SOMA_HISTORY_FIELDS,
+  SOMA_MIX_FIELDS,
+  SOMA_NOTES_FIELDS,
+  SOMA_POSITION_FIELDS,
+  SOMA_PROBE_FIELDS,
+} from "$lib/server/requests/soma";
 import { dateIn } from "@fintekkers/ledger-models/node/wrappers/models/utils/localTimestamp";
 
 const { FieldProto } = field_pkg;
@@ -410,4 +429,134 @@ test("/free's load names the SOMA dataset; /free/soma's does not", async () => {
   expect(free.dataset).toBe("soma");
   expect(soma.dataset).toBeUndefined();
   expect(free.asOf).toBe(LATEST_WEEK);
+});
+
+describe("What the Fed's notes pay streaming (US-500)", () => {
+  // Two notes held for years: the control load's card draws.
+  const CONTROL_TRADES: SomaNoteTrade[] = [
+    {
+      tradeDate: "2019-01-02",
+      productType: "TREASURY_NOTE",
+      cusip: "500L00001",
+      maturityDate: "2030-01-15",
+      couponPct: "2.00",
+      directedQuantity: "100",
+    },
+    {
+      tradeDate: "2020-01-02",
+      productType: "TREASURY_NOTE",
+      cusip: "500L00002",
+      maturityDate: "2030-01-15",
+      couponPct: "3.00",
+      directedQuantity: "100",
+    },
+  ];
+
+  /** The recorded public series, answered by URL. */
+  function stubRates(): FetchImpl {
+    return (async (url: string) => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      text: async () =>
+        JSON.stringify(
+          url.includes("avg_interest_rates") ? fiscalRates : nyfedRates
+        ),
+    })) as unknown as FetchImpl;
+  }
+
+  function respondWith(notes: () => Promise<Position[]>) {
+    mocks.searchPositions.mockImplementation(
+      async (request: QueryPositionRequestProto) => {
+        const fields = JSON.stringify(request.getFieldsList());
+        if (fields === JSON.stringify(SOMA_POSITION_FIELDS)) {
+          return FINE_POSITIONS;
+        }
+        if (fields === JSON.stringify(SOMA_FIELDS)) return PRIOR_POSITIONS;
+        if (fields === JSON.stringify(SOMA_HISTORY_FIELDS)) {
+          return HISTORY_POSITIONS;
+        }
+        if (fields === JSON.stringify(SOMA_MIX_FIELDS)) return MIX_POSITIONS;
+        if (fields === JSON.stringify(SOMA_NOTES_FIELDS)) return notes();
+        if (fields === JSON.stringify(SOMA_PROBE_FIELDS)) {
+          return HISTORY_POSITIONS;
+        }
+        throw new Error(`unexpected search ${fields}`);
+      }
+    );
+  }
+
+  beforeEach(() => {
+    resetSomaCaches();
+    resetRatesCaches();
+    process.env.FT_HOMEPAGE_API_KEY = SENTINEL;
+  });
+
+  afterEach(() => {
+    resetSomaCaches();
+    resetRatesCaches();
+  });
+
+  test(
+    "metric 4: only the notes search fails: notes is unavailable and every other section keeps its figures",
+    async () => {
+      const control = somaNotesPositionsOf(CONTROL_TRADES);
+      respondWith(async () => control);
+      const good = await loadFreeSoma(SENTINEL, null, NOW, stubRates());
+      const goodNotes = await good.streamed.notes;
+      if (!goodNotes?.ok) throw new Error("the control notes failed");
+      expect(goodNotes.data.fed.length).toBeGreaterThan(0);
+
+      resetSomaCaches();
+      resetRatesCaches();
+      respondWith(() => Promise.reject(new Error("14 UNAVAILABLE")));
+      const bad = await loadFreeSoma(SENTINEL, null, NOW, stubRates());
+      expect(await bad.streamed.notes).toEqual({
+        ok: false,
+        message: somaNotesUnavailable("Nov 4, 2026"),
+      });
+      expect(bad.snapshot).toEqual(good.snapshot);
+      expect(bad.findings).toEqual(good.findings);
+      expect(bad.maturity).toEqual(good.maturity);
+      expect(bad.positions).toEqual(good.positions);
+      expect(await bad.streamed.history).toEqual(await good.streamed.history);
+      expect(await bad.streamed.mix).toEqual(await good.streamed.mix);
+    }
+  );
+
+  test(
+    "guardrail 2: a notes search and public reads that never answer leave the page and the other streamed sections resolved",
+    async () => {
+      respondWith(() => new Promise<Position[]>(() => undefined));
+      const pending = new Promise<never>(() => undefined);
+      const never = (() => pending) as unknown as FetchImpl;
+      const data = await loadFreeSoma(SENTINEL, null, NOW, never);
+      expect([
+        data.snapshot.ok,
+        data.findings.ok,
+        data.maturity.ok,
+        data.positions.ok,
+      ]).toEqual([true, true, true, true]);
+      expect((await data.streamed.history).ok).toBe(true);
+      expect((await data.streamed.mix)?.ok).toBe(true);
+      const winner = await Promise.race([
+        (data.streamed.notes as Promise<unknown>).then(() => "notes"),
+        new Promise((resolve) => setTimeout(() => resolve("timeout"), 50)),
+      ]);
+      expect(winner).toBe("timeout");
+    }
+  );
+
+  test("with no key the notes card is unavailable and no public read starts", async () => {
+    const fetchImpl = vi.fn(async () => {
+      throw new Error("must not be called");
+    }) as unknown as FetchImpl;
+    const data = await loadFreeSoma(undefined, null, NOW, fetchImpl);
+    expect(mocks.searchPositions).not.toHaveBeenCalled();
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await data.streamed.notes).toEqual({
+      ok: false,
+      message: somaNotesUnavailable("Nov 4, 2026"),
+    });
+  });
 });

@@ -103,6 +103,7 @@ const H2S = [
   "When the holdings come due",
   "Holdings over time",
   "Maturity mix over time",
+  "What the Fed's notes pay",
   "Positions by CUSIP",
   "Pull SOMA data from the API",
 ];

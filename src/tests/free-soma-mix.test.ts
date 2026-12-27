@@ -47,6 +47,7 @@ import {
   SOMA_HISTORY_FIELDS,
   SOMA_HISTORY_TIMEOUT_MS,
   SOMA_MIX_FIELDS,
+  SOMA_NOTES_FIELDS,
   SOMA_POSITION_FIELDS,
   SOMA_PROBE_FIELDS,
   resetSomaCaches,
@@ -94,7 +95,7 @@ function call(
   return load({ url: new URL(href, "http://localhost") });
 }
 
-type Kind = "week" | "prior" | "history" | "mix" | "probe";
+type Kind = "week" | "prior" | "history" | "mix" | "notes" | "probe";
 
 function kindOf(request: QueryPositionRequestProto): Kind {
   const fields = JSON.stringify(request.getFieldsList());
@@ -102,13 +103,14 @@ function kindOf(request: QueryPositionRequestProto): Kind {
   if (fields === JSON.stringify(SOMA_FIELDS)) return "prior";
   if (fields === JSON.stringify(SOMA_HISTORY_FIELDS)) return "history";
   if (fields === JSON.stringify(SOMA_MIX_FIELDS)) return "mix";
+  if (fields === JSON.stringify(SOMA_NOTES_FIELDS)) return "notes";
   if (fields === JSON.stringify(SOMA_PROBE_FIELDS)) return "probe";
   throw new Error(`unexpected search ${fields}`);
 }
 
 /** How many of each search were made. */
 function counts(): Record<Kind, number> {
-  const out = { week: 0, prior: 0, history: 0, mix: 0, probe: 0 };
+  const out = { week: 0, prior: 0, history: 0, mix: 0, notes: 0, probe: 0 };
   for (const [request] of mocks.searchPositions.mock.calls) {
     out[kindOf(request)]++;
   }
@@ -196,7 +198,9 @@ interface Answers {
 }
 
 /** Each search answered: the recorded week and history, the small mix and
- * a probe naming the history's latest trade date, unless overridden. */
+ * a probe naming the history's latest trade date, unless overridden. The
+ * notes search (US-500) answers nothing here: this suite never awaits
+ * that card. */
 function respond(answers: Answers = {}) {
   const history = answers.history ?? (async () => HISTORY_POSITIONS);
   const mix = answers.mix ?? (async () => SMALL_MIX.map(mixPositionOf));
@@ -212,6 +216,8 @@ function respond(answers: Answers = {}) {
           return history();
         case "mix":
           return mix();
+        case "notes":
+          return [];
         case "probe":
           return probe();
       }
@@ -764,21 +770,21 @@ describe("the cache (metric 6)", () => {
     expect(counts()).toMatchObject({ history: 1, mix: 2, probe: 0 });
   });
 
-  test("on a cold cache the holdings search starts before the mix's, after the week's two", async () => {
-    respond();
-    await (
-      await call()
-    ).streamed.mix;
-    expect(mocks.searchPositions.mock.calls.map(([r]) => kindOf(r))).toEqual([
-      "week",
-      "prior",
-      "history",
-      "mix",
-    ]);
-    for (const [, key] of mocks.searchPositions.mock.calls) {
-      expect(key).toBe(SENTINEL);
+  test(
+    "on a cold cache the holdings search starts before the mix's, after the week's two, and the notes' last",
+    async () => {
+      respond();
+      await (
+        await call()
+      ).streamed.mix;
+      expect(mocks.searchPositions.mock.calls.map(([r]) => kindOf(r))).toEqual(
+        ["week", "prior", "history", "mix", "notes"]
+      );
+      for (const [, key] of mocks.searchPositions.mock.calls) {
+        expect(key).toBe(SENTINEL);
+      }
     }
-  });
+  );
 });
 
 describe("SomaMaturityMix", () => {

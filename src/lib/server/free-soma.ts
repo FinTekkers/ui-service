@@ -35,6 +35,12 @@
  * unchanged. Both whole-history results are
  * cached in this process, keyed by the latest SOMA trade date
  * (soma-cache.ts), so a page view normally makes neither search.
+ *
+ * US-500: What the Fed's notes pay is a fifth search, streamed the same
+ * way and started once the fourth has settled: SOMA's trades by
+ * TRADE_DATE, PRODUCT_TYPE and SECURITY (soma-notes.ts does the maths;
+ * the coupon and maturity come from each row's security). Its two public
+ * series (rates-public.ts) feed only this card, never the awaited page.
  */
 import Decimal from "decimal.js";
 import type { FieldMapEntry } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_util_pb";
@@ -64,9 +70,21 @@ import {
   type SomaMixWeeks,
 } from "./soma-mix";
 import {
+  loadFedFundsTarget,
+  loadTreasuryNotesAvg,
+  type FetchImpl,
+} from "./rates-public";
+import {
+  somaNotesView,
+  somaNotesWeeks,
+  type SomaNotesRow,
+  type SomaNotesWeeks,
+} from "./soma-notes";
+import {
   SOMA_BUCKET_LABELS,
   SOMA_STACKS,
   SOMA_TOTAL_LABEL,
+  somaNotesUnavailable,
   somaUnavailable,
   somaWeek,
   weekLabel,
@@ -76,6 +94,7 @@ import {
   type SomaHistoryView,
   type SomaMaturityView,
   type SomaMixView,
+  type SomaNotesView,
   type SomaPageData,
   type SomaPageWithHistory,
   type SomaPosition,
@@ -100,6 +119,8 @@ export {
   SOMA_MEASURES,
   SOMA_MIX_FIELDS,
   SOMA_MIX_MEASURES,
+  SOMA_NOTES_FIELDS,
+  SOMA_NOTES_MEASURES,
   SOMA_PORTFOLIO_NAME,
   SOMA_POSITION_FIELDS,
   SOMA_PROBE_FIELDS,
@@ -739,6 +760,60 @@ export function somaMixTreasuryRows(rows: SomaMixRow[]): SomaMixRow[] {
   return kept;
 }
 
+/** US-500: a ledger position from What the Fed's notes pay's search as a
+ * SomaNotesRow. The coupon (in percent, as sent) and maturity come from
+ * the row's SECURITY; the CUSIP is its CUSIP identifier. */
+export function somaNotesRowOf(position: Position): SomaNotesRow {
+  const out: SomaNotesRow = {
+    tradeDate: null,
+    productType: "",
+    cusip: null,
+    maturityDate: null,
+    couponPct: null,
+    directedQuantity: null,
+  };
+  for (const entry of position.getFields()) {
+    if (entry.getField() === FieldProto.PRODUCT_TYPE) {
+      out.productType = enumNameOf(entry, ProductTypeProto);
+    } else if (
+      entry.getField() === FieldProto.TRADE_DATE &&
+      entry.getFieldValuePacked()
+    ) {
+      out.tradeDate = isoDate(Position.unpackField(entry));
+    } else if (entry.getField() === FieldProto.SECURITY) {
+      try {
+        // Duck-typed, as in income.ts holdingOf: the SSR build can bundle
+        // the wrapper class twice, so instanceof is not reliable.
+        const value: any = position.getField(entry);
+        if (value?.proto && typeof value.getID === "function") {
+          const bond = value.proto.getBondDetails?.();
+          out.couponPct = fromDecimalProto(bond?.getCouponRate?.()) || null;
+          const maturity = bond?.getMaturityDate?.();
+          out.maturityDate = maturity?.getYear() ? isoDate(maturity) : null;
+          const cusip = value.proto
+            .getIdentifiersList?.()
+            ?.find(
+              (id: IdentifierProto) =>
+                id.getIdentifierType() === IdentifierTypeProto.CUSIP
+            )
+            ?.getIdentifierValue();
+          out.cusip = cusip || null;
+        }
+      } catch {
+        // An unreadable security leaves its coupon, maturity and CUSIP
+        // unknown; the row then marks badFrom.
+      }
+    }
+  }
+  for (const entry of position.getMeasures()) {
+    if (entry.getMeasure() === MeasureProto.DIRECTED_QUANTITY) {
+      out.directedQuantity =
+        fromDecimalProto(entry.getMeasureDecimalValue()) || null;
+    }
+  }
+  return out;
+}
+
 function zeroStacks(): Record<SomaStack, Decimal> {
   const zero = new Decimal(0);
   return { bills: zero, notesBonds: zero, tips: zero, frns: zero };
@@ -914,6 +989,45 @@ export async function fetchSomaMixWeeks(
   }
 }
 
+/**
+ * US-500: What the Fed's notes pay's one search for every trade up to
+ * `upTo`, as every week's notes: what the cache holds, with the latest
+ * trade date it read. Null, logged, when the search fails, times out or
+ * gives no week. Only the computed weeks are kept; the rows are not.
+ */
+export async function fetchSomaNotesWeeks(
+  apiKey: string,
+  upTo: string
+): Promise<Computed<SomaNotesWeeks> | null> {
+  const started = Date.now();
+  try {
+    const positions = await withTimeout(
+      searchPositions(
+        somaRequestOf(somaSearches(upTo, upTo).notes).toProto(),
+        apiKey
+      )
+    );
+    const rows = positions.map(somaNotesRowOf);
+    const latestWeek = latestDate(rows);
+    const notes = somaNotesWeeks(rows, upTo);
+    console.log(
+      `SOMA notes rate for ${upTo}: ${positions.length} rows, ${
+        notes?.weeks.length ?? 0
+      } weeks, in ${Date.now() - started} ms`
+    );
+    return latestWeek && notes ? { latestWeek, value: notes } : null;
+  } catch (error) {
+    // The message only: the error object can carry request metadata.
+    console.log(
+      `Could not fetch SOMA notes rate for ${upTo} after ${
+        Date.now() - started
+      } ms`,
+      (error as Error)?.message
+    );
+    return null;
+  }
+}
+
 /** US-365: the ledger's latest SOMA trade date on or before `upTo`, or
  * null when it has none; throws when the search fails or times out. */
 export async function fetchSomaLatestTrade(
@@ -930,11 +1044,14 @@ export async function fetchSomaLatestTrade(
 export const somaHistoryCache =
   createWeekCache<SomaHistoryByDate>("SOMA history");
 export const somaMixCache = createWeekCache<SomaMixWeeks>("SOMA maturity mix");
+export const somaNotesCache =
+  createWeekCache<SomaNotesWeeks>("SOMA notes rate");
 
-/** Empties both caches: for tests. */
+/** Empties the caches: for tests. */
 export function resetSomaCaches(): void {
   somaHistoryCache.reset();
   somaMixCache.reset();
+  somaNotesCache.reset();
 }
 
 /**
@@ -942,13 +1059,16 @@ export function resetSomaCaches(): void {
  * Holdings over time under `streamed`, started at once but not awaited, so
  * a slow or failed history never holds up the rest of the page. US-365:
  * Maturity mix over time likewise, from its own search, started once the
- * history's has settled. Both read through their caches for the latest week, then cut
- * to the page's week. No key: unavailable, and no call is made.
+ * history's has settled. US-500: What the Fed's notes pay likewise, from
+ * its own search, started once the mix's has settled. All three read
+ * through their caches for the latest week, then cut to the page's week.
+ * No key: unavailable, and no call is made.
  */
 export async function loadFreeSoma(
   apiKey: string | undefined,
   requestedAsOf: string | null,
-  now: Date
+  now: Date,
+  fetchImpl: FetchImpl = fetch
 ): Promise<SomaPageWithHistory> {
   const page = fetchFreeSoma(apiKey, requestedAsOf, now);
   const today = now.toISOString().slice(0, 10);
@@ -957,19 +1077,24 @@ export async function loadFreeSoma(
     ok: false as const,
     message: somaUnavailable(weekLabel(asOf)),
   };
+  const notesUnavailable = {
+    ok: false as const,
+    message: somaNotesUnavailable(weekLabel(asOf)),
+  };
   if (!apiKey) {
     return {
       ...(await page),
       streamed: {
         history: Promise.resolve(unavailable),
         mix: Promise.resolve(unavailable),
+        notes: Promise.resolve(notesUnavailable),
       },
     };
   }
   // The caches hold every trade up to the latest week; a picked week is
   // cut from that.
   const upTo = somaWeek(null, today);
-  // One probe per request, shared by both caches when both check.
+  // One probe per request, shared by the caches when they check.
   let latest: Promise<string | null> | undefined;
   const probe = () => (latest ??= fetchSomaLatestTrade(apiKey, upTo));
   const byDate = somaHistoryCache.get(
@@ -984,6 +1109,15 @@ export async function loadFreeSoma(
   const startMix = () =>
     somaMixCache.get(upTo, (week) => fetchSomaMixWeeks(apiKey, week), probe);
   const mixWeeks = byDate.then(startMix, startMix);
+  // The notes' search starts once the mix's has settled, for the same
+  // reason. Registered before the mix's own mapping, so it starts first.
+  const startNotes = () =>
+    somaNotesCache.get(
+      upTo,
+      (week) => fetchSomaNotesWeeks(apiKey, week),
+      probe
+    );
+  const notesWeeks = mixWeeks.then(startNotes, startNotes);
   const history: Promise<Section<SomaHistoryView>> = byDate
     .then((sums) => {
       const view = sums && somaHistoryWalk(sums, asOf);
@@ -996,5 +1130,21 @@ export async function loadFreeSoma(
       return view ? { ok: true as const, data: view } : unavailable;
     })
     .catch(() => unavailable);
-  return { ...(await page), streamed: { history, mix } };
+  // The two public series feed only this card, started together: they are
+  // never awaited on the page path, so a slow NY Fed or Fiscal Data can't
+  // hold up the rest of the page.
+  const effr = loadFedFundsTarget(fetchImpl);
+  const fiscal = loadTreasuryNotesAvg(fetchImpl);
+  const notes: Promise<Section<SomaNotesView>> = Promise.all([
+    notesWeeks,
+    effr,
+    fiscal,
+  ])
+    .then(([weeks, effrSeries, fiscalSeries]) => {
+      const view =
+        weeks && somaNotesView(weeks, asOf, effrSeries, fiscalSeries);
+      return view ? { ok: true as const, data: view } : notesUnavailable;
+    })
+    .catch(() => notesUnavailable);
+  return { ...(await page), streamed: { history, mix, notes } };
 }
