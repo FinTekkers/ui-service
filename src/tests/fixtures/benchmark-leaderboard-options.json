@@ -70,8 +70,7 @@
       "benchmark_version": "0.4",
       "score": 60.0,
       "by_area": { "options": 60.0 },
-      "by_level": {},
-      "tiers": { "1": 70.0, "2": 60.0, "3": 50.0 }
+      "by_level": {}
     }
   ]
 }
