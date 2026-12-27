@@ -71,6 +71,7 @@ import {
   LEDGER_PAR,
   PRIOR_POSITIONS,
 } from "./fixtures/soma-2026-11-04";
+import { nyEndOfDay, stampOf } from "./helpers/nyEndOfDay";
 
 const { PositionTypeProto } = position_pkg;
 const { FieldProto } = field_pkg;
@@ -417,10 +418,7 @@ describe.each(LOADS)("%s server load", (route, load) => {
     expect([date.getYear(), date.getMonth(), date.getDay()]).toEqual([
       2026, 11, 4,
     ]);
-    const seconds = search.getAsOf()?.getTimestamp()?.getSeconds() ?? 0;
-    expect(new Date(seconds * 1000).toISOString()).toBe(
-      "2026-11-04T23:59:59.000Z"
-    );
+    expect(stampOf(search.getAsOf())).toEqual(nyEndOfDay("2026-11-04"));
     expect(mocks.searchPositions.mock.calls[2][1]).toBe(SENTINEL);
   });
 

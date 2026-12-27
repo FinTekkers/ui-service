@@ -238,7 +238,7 @@ describe("US-212 metric 4: new data round-trips through write and read paths", (
       } as unknown as CurveConstituent);
     await runCurveParYieldsByTenor(
       [constituent("2Y", 99.25), constituent("10Y", 101.5)],
-      new Date("2026-10-09T00:00:00Z")
+      "2026-10-09"
     );
     expect(capturedCurves).toHaveLength(1);
     const [first, second] = capturedCurves[0].getCurveInputsList();

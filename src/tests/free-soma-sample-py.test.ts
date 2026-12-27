@@ -7,7 +7,8 @@
  * US-420: soma.py makes the page's four data searches, so it must name the
  * values src/lib/server/requests/soma.ts holds: the service and method, the
  * portfolio, view, each search's fields and measures, the year-ago days,
- * the 23:59:59 horizon and $FINTEKKERS_API_KEY. The check reads values
+ * the horizon (US-488: the end of the day in New York, from ledger-models'
+ * end_of_day, sent through from_instant) and $FINTEKKERS_API_KEY. The check reads values
  * (string and number literals, enum names, bracketed lists) with comments
  * dropped, never layout or quote style, so a reformat can't break it. It
  * also allows no write call. The Python PositionService searches by a
@@ -23,11 +24,11 @@ import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/positi
 import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
 import {
   PRIOR_WEEK_DAYS,
-  SOMA_HORIZON_TIME,
   SOMA_PORTFOLIO_NAME,
   SOMA_VIEW,
   somaSearches,
 } from "$lib/server/requests/soma";
+import { BUSINESS_ZONE } from "$lib/asOf";
 
 const { FieldProto } = field_pkg;
 const { MeasureProto } = measure_pkg;
@@ -109,8 +110,10 @@ function problems(source: string): string[] {
   need(strings.includes(SOMA_PORTFOLIO_NAME), SOMA_PORTFOLIO_NAME);
   need(strings.includes("FINTEKKERS_API_KEY"), "FINTEKKERS_API_KEY");
   need(
-    strings.some((s) => s.includes(SOMA_HORIZON_TIME)),
-    `${SOMA_HORIZON_TIME} horizon`
+    strings.includes(BUSINESS_ZONE) &&
+      /\bend_of_day\s*\(/.test(code) &&
+      /\bas_of\.CopyFrom\(\s*from_instant\(/.test(code),
+    `${BUSINESS_ZONE} end-of-day horizon`
   );
   const numbers: string[] = code.match(/\b\d+\b/g) ?? [];
   need(numbers.includes(String(PRIOR_WEEK_DAYS)), `${PRIOR_WEEK_DAYS} days`);

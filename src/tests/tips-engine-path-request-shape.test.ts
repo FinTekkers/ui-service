@@ -40,6 +40,7 @@ import { InflationIndexInput } from "@fintekkers/ledger-models/node/fintekkers/r
 import { LookupCurrentCpi, RunTipsValuation } from "$lib/valuation";
 import { fromDecimalProto } from "$lib/decimal";
 import type { TipsCalculatorInputs } from "$lib/valuation";
+import { nyEndOfDay, stampOf } from "./helpers/nyEndOfDay";
 
 const MANUAL_TIPS: TipsCalculatorInputs = {
   mode: "manual",
@@ -93,12 +94,11 @@ describe("TIPS engine-path request shape (#207)", () => {
     expect(req.getOperationType()).toBeGreaterThan(0);
   });
 
-  test("US-229: the settlement date is sent as asof_datetime (00:00 UTC)", async () => {
+  test("US-229/US-488: the settlement date is sent as asof_datetime (end of day, New York)", async () => {
     capturedRequests.length = 0;
     await RunTipsValuation(MANUAL_TIPS);
-    const ts = capturedRequests[0].getAsofDatetime().getTimestamp();
-    expect(new Date(ts.getSeconds() * 1000).toISOString()).toBe(
-      "2026-03-19T00:00:00.000Z"
+    expect(stampOf(capturedRequests[0].getAsofDatetime())).toEqual(
+      nyEndOfDay("2026-03-19")
     );
   });
 
@@ -153,11 +153,7 @@ describe("TIPS engine-path request shape (#207)", () => {
     expect(capturedRequests.length).toBe(1);
     const req = capturedRequests[0];
     expect(req.getMeasuresList()).toEqual([28]); // MeasureProto.REFERENCE_CPI
-    expect(
-      new Date(
-        req.getAsofDatetime().getTimestamp().getSeconds() * 1000
-      ).toISOString()
-    ).toBe("2026-10-15T00:00:00.000Z");
+    expect(stampOf(req.getAsofDatetime())).toEqual(nyEndOfDay("2026-10-15"));
     expect(req.getProductInput().getTips().getCpi().hasReadings()).toBe(true);
   });
 

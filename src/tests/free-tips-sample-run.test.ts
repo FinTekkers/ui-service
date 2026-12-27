@@ -135,6 +135,7 @@ import {
 } from "$lib/free/requests/tips";
 import {
   NOW,
+  row,
   sorted,
   tipsBackend,
   tipsPrices,
@@ -142,6 +143,8 @@ import {
   type TipsRequests,
 } from "./fixtures/tips/responses";
 import { fixClock } from "./helpers/captureRequests";
+import { nyEndOfDay } from "./helpers/nyEndOfDay";
+import { endOfDay } from "@fintekkers/ledger-models/node/wrappers/models/utils/localTimestamp";
 
 const { MeasureProto } = measure_pkg;
 
@@ -210,7 +213,10 @@ type PlainPrice = {
 };
 type PlainValuation = {
   measuresList: number[];
-  asofDatetime: { timestamp: { seconds: number } };
+  asofDatetime: {
+    timestamp: { seconds: number; nanos: number };
+    timeZone: string;
+  };
 };
 
 const seconds = (iso: string) => Date.parse(iso) / 1000;
@@ -326,10 +332,47 @@ describe("TIPS TypeScript sample, run (samples/tips.ts)", () => {
         names(ACCRUAL_MEASURE_NAMES),
         names(PROJECTION_MEASURE_NAMES),
       ]);
+      const { date, timeZone } = valuationAsOf("2026-10-23");
+      const end = endOfDay(date, timeZone).toMillis();
       for (const v of valuations) {
-        expect(v.asofDatetime.timestamp.seconds).toBe(
-          seconds(valuationAsOf("2026-10-23"))
-        );
+        expect(v.asofDatetime).toEqual({
+          timestamp: {
+            seconds: Math.floor(end / 1000),
+            nanos: (end % 1000) * 1_000_000,
+          },
+          timeZone,
+        });
+      }
+    },
+    RUN_TIMEOUT_MS
+  );
+
+  test(
+    "US-488: a price on 24 Dec 2026 is valued as of the end of 24 Dec in New York",
+    async () => {
+      restoreClock();
+      restoreClock = fixClock(new Date("2026-12-28T15:00:00Z"));
+      process.env.FINTEKKERS_API_KEY = SAMPLE_KEY;
+      // Stamped 21:00Z, the close: its UTC date is still 24 Dec. CPI-U for
+      // m-3 and m-2 (September and October); October 2025, the year-ago
+      // level, is Treasury's fill.
+      const backend = useBackend({
+        tipsRows: [row("2026-12-24T21:00:00Z", { price: "99.5" })],
+        cpiRows: [
+          row("2026-09-11T12:30:00Z", { price: "331.050" }),
+          row("2026-10-15T12:30:00Z", { price: "332.111" }),
+        ],
+      });
+      await runSample();
+      const valuations = backend.requests.valuation as PlainValuation[];
+      expect(valuations).toHaveLength(3);
+      const expected = nyEndOfDay("2026-12-24");
+      for (const v of valuations) {
+        expect({
+          seconds: v.asofDatetime.timestamp.seconds,
+          nanos: v.asofDatetime.timestamp.nanos,
+          timeZone: v.asofDatetime.timeZone,
+        }).toEqual(expected);
       }
     },
     RUN_TIMEOUT_MS

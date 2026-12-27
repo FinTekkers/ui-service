@@ -23,6 +23,7 @@ import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid"
 import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-types";
 import grpc from "@grpc/grpc-js";
 import { getServiceConnection } from "$lib/grpc-auth";
+import { asOfFromDate } from "$lib/asOf";
 import { fromDecimalProto } from "$lib/decimal";
 import {
   securityOptionMeasures,
@@ -160,11 +161,9 @@ export function optionValuationView(
   };
 }
 
-/** `?asOf=YYYY-MM-DD` as the end of that UTC day; now when absent. */
+/** `?asOf=YYYY-MM-DD` as the end of that day in New York; now when absent. */
 function asOfTime(asOf: string | undefined): ZonedDateTime {
-  return asOf
-    ? ZonedDateTime.from(new Date(`${asOf}T23:59:59Z`))
-    : ZonedDateTime.now();
+  return asOf ? asOfFromDate(asOf) : ZonedDateTime.now();
 }
 
 /** Security/GetValuation through the broker. Rejects on any failure,

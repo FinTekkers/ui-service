@@ -50,6 +50,7 @@ import {
 import { fetchFixings } from "$lib/fixings";
 import { FetchSecurityProtoByCusip } from "$lib/security";
 import { mbsInputsFor } from "$lib/mbsInputs";
+import { asOfFromDate } from "$lib/asOf";
 
 const { MeasureProto } = measure_pkg;
 const { RequestOperationTypeProto } = operation_pkg;
@@ -917,11 +918,12 @@ function buildInflationIndexInput(
   return new InflationIndexInput().setReferenceCpi(toDecimalProto(typed));
 }
 
-/** Settlement date at 00:00 UTC (valuation-service reads its UTC date). */
+/** The end of the settlement date in New York (US-488; valuation-service
+ * reads the date in the request's zone, VS-271). */
 function settlementAsOf(settlementDate?: string): ZonedDateTime | undefined {
-  const d = parseSettlementDate(settlementDate?.trim());
-  if (!d) return undefined;
-  return ZonedDateTime.from(new Date(Date.UTC(d.year, d.month - 1, d.day)));
+  const date = settlementDate?.trim();
+  if (!parseSettlementDate(date)) return undefined;
+  return asOfFromDate(date!);
 }
 
 async function buildTipsSecurity(

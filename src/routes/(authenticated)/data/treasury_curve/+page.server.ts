@@ -78,20 +78,20 @@ export async function load({
   const apiKey = locals.user?.apiKey;
   const dateParam = url.searchParams.get("date");
 
-  let asOfDate: Date;
+  let selectedDate: string;
   let bundle: ConstituentBundle | null = null;
   let asofWasDefaulted: boolean;
   let latestBuildableDateStr: string | null = null;
 
   if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
-    asOfDate = new Date(dateParam + "T12:00:00");
+    selectedDate = dateParam;
     asofWasDefaulted = false;
     try {
-      bundle = await loadTreasuryCurveBundle(asOfDate, apiKey);
+      bundle = await loadTreasuryCurveBundle(selectedDate, apiKey);
     } catch (e: any) {
       console.error("Error fetching securities for curve:", e?.message ?? e);
       bundle = {
-        asOf: asOfDate,
+        asOf: selectedDate,
         constituents: [],
         pricedCount: 0,
         fullyPriced: false,
@@ -103,9 +103,7 @@ export async function load({
         LATEST_DATE_SCAN_DAYS,
         apiKey
       );
-      latestBuildableDateStr = latest.date
-        ? latest.date.toISOString().slice(0, 10)
-        : null;
+      latestBuildableDateStr = latest.date;
     } catch {
       /* hint is non-critical */
     }
@@ -117,25 +115,21 @@ export async function load({
         LATEST_DATE_SCAN_DAYS,
         apiKey
       );
-      asOfDate = latest.date ?? new Date();
+      selectedDate = latest.date ?? new Date().toISOString().slice(0, 10);
       bundle =
-        latest.bundle ?? (await loadTreasuryCurveBundle(asOfDate, apiKey));
-      latestBuildableDateStr = latest.date
-        ? latest.date.toISOString().slice(0, 10)
-        : null;
+        latest.bundle ?? (await loadTreasuryCurveBundle(selectedDate, apiKey));
+      latestBuildableDateStr = latest.date;
     } catch (e: any) {
       console.error("Error scanning for latest curve date:", e?.message ?? e);
-      asOfDate = new Date();
+      selectedDate = new Date().toISOString().slice(0, 10);
       bundle = {
-        asOf: asOfDate,
+        asOf: selectedDate,
         constituents: [],
         pricedCount: 0,
         fullyPriced: false,
       };
     }
   }
-
-  const selectedDate = asOfDate.toISOString().slice(0, 10);
 
   // #305 part B: fit a par-yield curve via RunCurve from the priced
   // constituents and join back per-tenor so the page can plot real
@@ -146,7 +140,7 @@ export async function load({
   try {
     parYieldsByTenor = await runCurveParYieldsByTenor(
       bundle.constituents,
-      asOfDate,
+      selectedDate,
       apiKey
     );
   } catch (e: any) {

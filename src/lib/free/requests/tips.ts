@@ -95,8 +95,17 @@ export type TipsMeasureName =
   | (typeof ACCRUAL_MEASURE_NAMES)[number]
   | (typeof PROJECTION_MEASURE_NAMES)[number];
 
+/** The zone a valuation's date is read in: $lib/asOf's BUSINESS_ZONE,
+ * copied (free-tips-requests-module.test.ts checks they are equal). */
+export const VALUATION_ZONE = "America/New_York";
+
 /** Each valuation is of the security's face (DIRECTED_QUANTITY), as of the
- * price date at 00:00Z (valuation-service reads its UTC date). */
-export function valuationAsOf(priceDate: string): string {
-  return `${priceDate}T00:00:00.000Z`;
+ * end of the price date in New York (US-488): ledger-models'
+ * endOfDay(date, timeZone). Plain data, so this module stays import-free;
+ * valuation-service reads the date in the request's zone (VS-271). */
+export function valuationAsOf(priceDate: string): {
+  date: string;
+  timeZone: string;
+} {
+  return { date: priceDate, timeZone: VALUATION_ZONE };
 }

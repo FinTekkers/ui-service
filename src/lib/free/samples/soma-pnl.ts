@@ -1,6 +1,7 @@
 import { PositionService } from '@fintekkers/ledger-models/node/wrappers/services/position-service/PositionService';
 import { PositionFilter } from '@fintekkers/ledger-models/node/wrappers/models/position/positionfilter';
 import { ZonedDateTime } from '@fintekkers/ledger-models/node/wrappers/models/utils/datetime';
+import { endOfDay, fromInstant } from '@fintekkers/ledger-models/node/wrappers/models/utils/localTimestamp';
 import { QueryPositionRequest } from '@fintekkers/ledger-models/node/wrappers/requests/position/QueryPositionRequest';
 import { PositionFilterOperator } from '@fintekkers/ledger-models/node/fintekkers/models/position/position_util_pb.js';
 import field_pkg from '@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js';
@@ -36,8 +37,8 @@ const measures = [
   MeasureProto.DIRECTED_QUANTITY,
 ];
 
-// SOMA's trades on or before `asOf`, valued at 23:59:59 UTC that day, by
-// product type, leaving out agency MBS.
+// SOMA's trades on or before `asOf`, valued at the end of that day in New
+// York, by product type, leaving out agency MBS.
 function search(asOf: string) {
   const [y, m, d] = asOf.split('-').map(Number);
   const filter = new PositionFilter()
@@ -49,7 +50,7 @@ function search(asOf: string) {
   return service.search(new QueryPositionRequest(
     filter, PositionTypeProto.TRANSACTION, PositionViewProto.DEFAULT_VIEW,
     [FieldProto.PRODUCT_TYPE], measures,
-    ZonedDateTime.from(new Date(`${asOf}T23:59:59Z`))));
+    new ZonedDateTime(fromInstant(endOfDay(asOf, 'America/New_York'), 'America/New_York'))));
 }
 
 // One search per date, side by side, keyed by its date.

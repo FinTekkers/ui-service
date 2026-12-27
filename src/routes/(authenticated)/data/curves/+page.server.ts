@@ -25,9 +25,9 @@ import {
 } from "@fintekkers/ledger-models/node/fintekkers/requests/valuation/curve_request_pb.js";
 import type { CurveResponseProto } from "@fintekkers/ledger-models/node/fintekkers/requests/valuation/curve_response_pb.js";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
-import { ZonedDateTime } from "@fintekkers/ledger-models/node/wrappers/models/utils/datetime";
 import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-types";
 import { getServiceConnection } from "$lib/grpc-auth";
+import { asOfFromDate } from "$lib/asOf";
 import { fromDecimalProto, toDecimalProto } from "$lib/decimal";
 import { curvePointYears } from "$lib/curveTenor";
 import {
@@ -69,33 +69,18 @@ interface PageData {
 }
 
 /**
- * End-of-day timestamp at 23:59:59.999 UTC for the given calendar date.
- * Per #203 decision table: as-of semantics are end-of-day.
+ * The curve request as of the end of `isoDate` in New York (US-488). Per
+ * #203 decision table: as-of semantics are end-of-day.
  */
-function endOfDayProto(asOf: Date) {
-  const eod = new Date(
-    Date.UTC(
-      asOf.getUTCFullYear(),
-      asOf.getUTCMonth(),
-      asOf.getUTCDate(),
-      23,
-      59,
-      59,
-      999
-    )
-  );
-  return ZonedDateTime.from(eod).toProto();
-}
-
 function buildCurveRequest(
   constituents: CurveConstituent[],
-  asOf: Date,
+  isoDate: string,
   termYears: ForwardTermYears
 ): { request: CurveRequestProto; warnings: string[] } {
   const warnings: string[] = [];
   const request = new CurveRequestProto();
   stampOwn(request);
-  request.setAsofDatetime(endOfDayProto(asOf));
+  request.setAsofDatetime(asOfFromDate(isoDate).toProto());
   request.setCurveTypesList([
     MeasureProto.PAR_YIELD,
     MeasureProto.SPOT_YIELD,
@@ -190,19 +175,19 @@ export async function load({
   // Asof resolution. Explicit ?asof= → use it (no scan). Missing → scan
   // backward from today for the latest fully-priced date. The scan also
   // populates the hint shown unconditionally on the page.
-  let asOf: Date;
+  let curveDate: string;
   let bundle: ConstituentBundle;
   let asofWasDefaulted: boolean;
   let latestBuildableDateStr: string | null;
 
   if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
-    asOf = new Date(dateParam + "T12:00:00Z");
+    curveDate = dateParam;
     asofWasDefaulted = false;
     try {
-      bundle = await loadTreasuryCurveBundle(asOf, apiKey);
+      bundle = await loadTreasuryCurveBundle(curveDate, apiKey);
     } catch (e: any) {
       return emptyPage(
-        asOf.toISOString().slice(0, 10),
+        curveDate,
         termYears,
         [],
         `Failed to resolve Treasury curve constituents: ${e.message ?? e}`,
@@ -220,9 +205,7 @@ export async function load({
         LATEST_DATE_SCAN_DAYS,
         apiKey
       );
-      latestBuildableDateStr = latest.date
-        ? latest.date.toISOString().slice(0, 10)
-        : null;
+      latestBuildableDateStr = latest.date;
     } catch {
       /* hint is non-critical */
     }
@@ -234,11 +217,10 @@ export async function load({
         LATEST_DATE_SCAN_DAYS,
         apiKey
       );
-      asOf = latest.date ?? new Date();
-      bundle = latest.bundle ?? (await loadTreasuryCurveBundle(asOf, apiKey));
-      latestBuildableDateStr = latest.date
-        ? latest.date.toISOString().slice(0, 10)
-        : null;
+      curveDate = latest.date ?? new Date().toISOString().slice(0, 10);
+      bundle =
+        latest.bundle ?? (await loadTreasuryCurveBundle(curveDate, apiKey));
+      latestBuildableDateStr = latest.date;
     } catch (e: any) {
       return emptyPage(
         new Date().toISOString().slice(0, 10),
@@ -250,8 +232,6 @@ export async function load({
       );
     }
   }
-
-  const curveDate = asOf.toISOString().slice(0, 10);
 
   if (bundle.constituents.length === 0) {
     return emptyPage(
@@ -266,7 +246,7 @@ export async function load({
 
   const { request, warnings } = buildCurveRequest(
     bundle.constituents,
-    asOf,
+    curveDate,
     termYears
   );
 

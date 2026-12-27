@@ -9,8 +9,10 @@
  *
  * fixtures/tips/loader-requests.json was recorded from the loader before
  * its values moved to src/lib/free/requests/tips.ts, and must match
- * unchanged after: the move changed no request. The test only reads the
- * fixture: a missing fixture fails, and it is never rewritten here.
+ * unchanged after: the move changed no request. US-488 changed one value by
+ * hand: each valuation's as-of, now the end of the price date in New York
+ * (2026-10-24T03:59:59.999Z, was 2026-10-23T00:00:00Z). The test only reads
+ * the fixture: a missing fixture fails, and it is never rewritten here.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";

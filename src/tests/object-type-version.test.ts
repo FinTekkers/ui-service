@@ -132,7 +132,7 @@ describe("US-220 metric 2: messages carry their own object_type and version 0.0.
   test("runCurve.ts writes a CurveRequestProto", async () => {
     await runCurveParYieldsByTenor(
       [constituent("2Y", 99.25), constituent("10Y", 101.5)],
-      new Date("2026-10-09T00:00:00Z")
+      "2026-10-09"
     );
     expect(capturedCurves).toHaveLength(1);
     const decoded = CurveRequestProto.deserializeBinary(
@@ -144,7 +144,7 @@ describe("US-220 metric 2: messages carry their own object_type and version 0.0.
   test("runCurve.ts receives a CurveResponseProto decoded from the wire", async () => {
     await runCurveParYieldsByTenor(
       [constituent("2Y", 99.25), constituent("10Y", 101.5)],
-      new Date("2026-10-09T00:00:00Z")
+      "2026-10-09"
     );
     expect(receivedCurveResponses).toHaveLength(1);
     const reply = receivedCurveResponses[0];

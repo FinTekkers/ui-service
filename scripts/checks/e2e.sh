@@ -116,6 +116,11 @@ REGRESSION_SPECS=(
   # scroll at 375 px, and box widths at 1280 px match origin/main. Its own
   # mock broker and server, never 8085.
   tests/e2e/securities-phone-width.spec.ts
+  # US-488: picking 24 Dec 2026 on /data/curves, /data/treasury_curve, the
+  # TIPS Pricer and an option's page (?asOf=) shows 24 Dec and sends the end
+  # of 24 Dec in New York, with the browser in UTC and America/Los_Angeles.
+  # Its own mock brokers and servers, never 8085.
+  tests/e2e/as-of-picked-date.spec.ts
   # US-474: /data/options/expired lists the positions marked "expired,
   # awaiting exercise"; only Book sends, once per click; a refusal stays on
   # its row; a booked row drops out. Its own mock broker and server, never
@@ -386,6 +391,29 @@ else
     exit 1
   fi
 fi
+
+# US-488: settlement stays on the picked date with the New York end-of-day
+# as-of (one TIPS, one RunCurve), read-only through the tenant proxy. Both
+# tests must pass: a skip fails the check.
+SETTLE_REPORT="$(mktemp -t e2e-settle.XXXXXX.json)"
+npx vitest run --config vitest.integration.config.js \
+  src/tests/as-of-settlement-e2e.test.ts --reporter=verbose --reporter=json \
+  --outputFile.json="$SETTLE_REPORT" || true
+if ! node -e '
+  // Vitest 0.34 counts a skipped test in numPassedTests: read each status.
+  const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+  const statuses = r.testResults.flatMap((f) =>
+    f.assertionResults.map((a) => a.status)
+  );
+  console.log(`e2e: as-of-settlement-e2e.test.ts: ${statuses.join(", ")}`);
+  if (statuses.length !== 2 || statuses.some((s) => s !== "passed"))
+    process.exit(1);
+' "$SETTLE_REPORT"; then
+  rm -f "$SETTLE_REPORT"
+  echo "e2e: FAIL as-of-settlement-e2e.test.ts did not pass both tests (failed or skipped)" >&2
+  exit 1
+fi
+rm -f "$SETTLE_REPORT"
 
 # US-436: no broker call of the run was refused or sent a tenant its proxy
 # role may not (only the seed's Security/Search may be `production`), and

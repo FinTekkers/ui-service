@@ -31,7 +31,7 @@
         ]
       },
       "asOf": {
-        "timestamp": { "seconds": 1793836799, "nanos": 0 },
+        "timestamp": { "seconds": 1793854799, "nanos": 999000000 },
         "timeZone": "America/New_York"
       },
       "lookthrough": false
@@ -70,7 +70,7 @@
         ]
       },
       "asOf": {
-        "timestamp": { "seconds": 1762387199, "nanos": 0 },
+        "timestamp": { "seconds": 1762405199, "nanos": 999000000 },
         "timeZone": "America/New_York"
       },
       "lookthrough": false
@@ -109,7 +109,7 @@
         ]
       },
       "asOf": {
-        "timestamp": { "seconds": 1793836799, "nanos": 0 },
+        "timestamp": { "seconds": 1793854799, "nanos": 999000000 },
         "timeZone": "America/New_York"
       },
       "lookthrough": false
@@ -148,7 +148,7 @@
         ]
       },
       "asOf": {
-        "timestamp": { "seconds": 1793836799, "nanos": 0 },
+        "timestamp": { "seconds": 1793854799, "nanos": 999000000 },
         "timeZone": "America/New_York"
       },
       "lookthrough": false
@@ -187,7 +187,7 @@
         ]
       },
       "asOf": {
-        "timestamp": { "seconds": 1792022399, "nanos": 0 },
+        "timestamp": { "seconds": 1792036799, "nanos": 999000000 },
         "timeZone": "America/New_York"
       },
       "lookthrough": false
@@ -226,7 +226,7 @@
         ]
       },
       "asOf": {
-        "timestamp": { "seconds": 1760572799, "nanos": 0 },
+        "timestamp": { "seconds": 1760587199, "nanos": 999000000 },
         "timeZone": "America/New_York"
       },
       "lookthrough": false
@@ -265,7 +265,7 @@
         ]
       },
       "asOf": {
-        "timestamp": { "seconds": 1793836799, "nanos": 0 },
+        "timestamp": { "seconds": 1793854799, "nanos": 999000000 },
         "timeZone": "America/New_York"
       },
       "lookthrough": false

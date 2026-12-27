@@ -22,6 +22,7 @@ from fintekkers.requests.valuation.product_inputs_pb2 import (
 from fintekkers.wrappers.models.position_filter import PositionFilter
 from fintekkers.wrappers.models.price import market_price_decimal
 from fintekkers.wrappers.models.security.product_inputs import MarketData, for_security
+from fintekkers.wrappers.models.util.local_timestamp import end_of_day, from_instant
 from fintekkers.wrappers.models.util.serialization import ProtoSerializationUtil
 from fintekkers.wrappers.requests.price import QueryPriceRequest
 from fintekkers.wrappers.requests.security import QuerySecurityRequest
@@ -136,8 +137,8 @@ def tips():
         raise SystemExit(f"No CPI-U level for {year_ago}")
     inflation_rate = (level(history[latest_month]) / Decimal(year_ago_level) - 1) * 100
 
-    # 6. Three valuations of the TIPS's face, as of the price date at 00:00Z:
-    # the figures, accrued interest, and the cashflows projected at that rate.
+    # 6. Three valuations of the TIPS's face, as of the end of the price date in
+    # New York: the figures, accrued interest, and the cashflows projected at that rate.
     # run_valuation can't send TipsInput.assumed_inflation_rate, so each
     # request is built with ValuationRequests.typed and sent on the wrapper's
     # own channel (the broker, with your key).
@@ -146,7 +147,7 @@ def tips():
     position = PositionProto(measures=[MeasureMapEntry(
         measure=MeasureProto.DIRECTED_QUANTITY,
         measure_decimal_value=ProtoSerializationUtil.serialize(bond.get_face_value()))])
-    valuation_as_of = instant(datetime(price_date.year, price_date.month, price_date.day, tzinfo=timezone.utc))
+    valuation_as_of = from_instant(end_of_day(price_date, "America/New_York"), "America/New_York")
     service = ValuationService()
 
     def value(measures, assumed_inflation_rate=None):

@@ -2,7 +2,9 @@
  * US-420: every Position.Search request /free/soma's loader sends, recorded
  * through the reusable capture helper. The fixture was recorded against the
  * loader before its searches moved to src/lib/server/requests/soma.ts, and
- * must match it unchanged after: the move changed no request.
+ * must match it unchanged after: the move changed no request. US-488 moved
+ * each as_of to the end of its date in New York (was 23:59:59Z), and
+ * changed nothing else in the recording.
  *
  * One cold load for the latest week (holdings, prior week, history, mix),
  * then, past the caches' check interval, a load for ?asOf=2026-10-14

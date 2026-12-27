@@ -4,14 +4,22 @@
  * ft_api_key cookie and aborts third-party requests. The same start-up as
  * securities-detail-page.spec.ts. Needs a fresh `npm run build`.
  */
-import type { Browser, BrowserContext } from "@playwright/test";
+import type {
+  Browser,
+  BrowserContext,
+  BrowserContextOptions,
+} from "@playwright/test";
 import { spawn, type ChildProcess } from "child_process";
 import { existsSync } from "fs";
 import { createServer } from "net";
 
 export interface MockUiServer {
   baseURL: string;
-  context(browser: Browser): Promise<BrowserContext>;
+  /** US-488: `options` adds to the context's, e.g. a timezoneId. */
+  context(
+    browser: Browser,
+    options?: BrowserContextOptions
+  ): Promise<BrowserContext>;
   close(): void;
 }
 
@@ -75,8 +83,8 @@ export async function startMockUiServer(
 
   return {
     baseURL,
-    async context(browser) {
-      const context = await browser.newContext({ baseURL });
+    async context(browser, options = {}) {
+      const context = await browser.newContext({ ...options, baseURL });
       await context.addCookies([
         { name: "ft_api_key", value: "e2e-fixture", url: baseURL },
       ]);

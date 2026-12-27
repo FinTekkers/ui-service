@@ -8,7 +8,8 @@
  *   $FINTEKKERS_API_KEY, and compiles against the installed ledger-models.
  * - Python (samples/soma-pnl.py): names the request module's values (the
  *   portfolio, view, field, every measure, the MBS exclusion, the dates
- *   and the 23:59:59 horizon), reads $FINTEKKERS_API_KEY and parses.
+ *   and the horizon, the end of the day in New York), reads
+ *   $FINTEKKERS_API_KEY and parses.
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -41,11 +42,8 @@ vi.mock(
 import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
 import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
-import {
-  SOMA_HORIZON_TIME,
-  SOMA_PORTFOLIO_NAME,
-  SOMA_VIEW,
-} from "$lib/server/requests/soma";
+import { SOMA_PORTFOLIO_NAME, SOMA_VIEW } from "$lib/server/requests/soma";
+import { BUSINESS_ZONE } from "$lib/asOf";
 import {
   SOMA_PNL_EXCLUDED_TYPE,
   SOMA_PNL_MEASURES,
@@ -165,7 +163,8 @@ describe("Python sample (samples/soma-pnl.py)", () => {
     const missing = [
       SOMA_PORTFOLIO_NAME,
       `"${SOMA_PNL_EXCLUDED_TYPE}"`,
-      SOMA_HORIZON_TIME,
+      `end_of_day(date.fromisoformat(as_of), "${BUSINESS_ZONE}")`,
+      `as_of.CopyFrom(from_instant(horizon, "${BUSINESS_ZONE}"))`,
       '"FINTEKKERS_API_KEY"',
       `PositionViewProto.${nameOf(PositionViewProto, SOMA_VIEW)}`,
       "[FieldProto.PRODUCT_TYPE]",

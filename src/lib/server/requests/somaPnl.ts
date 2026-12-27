@@ -5,9 +5,9 @@
  * against the same values.
  *
  * Each request is /free/soma's (requests/soma.ts: the SOMA portfolio,
- * trades on or before the date, valued at 23:59:59 UTC, in the TRANSACTION
- * position type the LM-668 measures are defined in), grouped by
- * PRODUCT_TYPE and with agency MBS filtered out.
+ * trades on or before the date, valued at the end of that day in New York,
+ * in the TRANSACTION position type the LM-668 measures are defined in),
+ * grouped by PRODUCT_TYPE and with agency MBS filtered out.
  */
 import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";

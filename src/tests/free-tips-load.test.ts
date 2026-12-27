@@ -86,6 +86,7 @@ import TipsCalculatorDisplay from "../components/free/TipsCalculatorDisplay.svel
 import { load } from "../routes/free/tips/+page.server";
 import TipsPage from "../routes/free/tips/+page.svelte";
 import { LIVE, liveWithout, mockFiguresIn } from "./fixtures/free-tips-live";
+import { dateIn } from "@fintekkers/ledger-models/node/wrappers/models/utils/localTimestamp";
 
 const { MeasureProto } = measure_pkg;
 const { IndexTypeProto } = index_type_pkg;
@@ -372,11 +373,7 @@ describe("/free/tips load", () => {
     const request = requests.find(isMain);
     const tips = request.getProductInput().getTips();
     expect(fromDecimalProto(tips.getCleanPrice())).toBe("98.4375");
-    expect(
-      new Date(request.getAsofDatetime().getTimestamp().getSeconds() * 1000)
-        .toISOString()
-        .slice(0, 10)
-    ).toBe("2026-10-23");
+    expect(dateIn(request.getAsofDatetime())).toBe("2026-10-23");
     const cpi = tips.getCpi();
     expect(cpi.getCpiCase()).toBe(InflationIndexInput.CpiCase.READINGS);
     expect(

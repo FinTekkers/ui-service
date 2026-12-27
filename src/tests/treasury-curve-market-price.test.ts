@@ -153,9 +153,7 @@ describe("/data/treasury_curve reads the market price on the requested date", ()
       null
     );
 
-    const bundle = await loadTreasuryCurveBundle(
-      new Date("2026-12-18T12:00:00Z")
-    );
+    const bundle = await loadTreasuryCurveBundle("2026-12-18");
     expect(bundle.pricedCount).toBe(1);
     expect(
       bundle.constituents.find((c) => c.tenor === "20Y")?.cleanPrice

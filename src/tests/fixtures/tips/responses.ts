@@ -117,7 +117,7 @@ function stamp(isoDateTime: string): LocalTimestampProto {
     .setTimeZone("America/New_York");
 }
 
-function row(
+export function row(
   isoDateTime: string,
   value: { price?: string; bid?: string; ask?: string }
 ) {
@@ -269,6 +269,8 @@ export interface TipsBackendOptions {
   truncateFirstRead?: boolean;
   /** The TIPS's price reads return this many rows instead. */
   tipsRows?: PriceProto[];
+  /** CPI-U's reads return these levels instead (US-488). */
+  cpiRows?: PriceProto[];
 }
 
 /**
@@ -331,7 +333,9 @@ export function tipsBackend(options: TipsBackendOptions = {}) {
       }
       received.prices.push(rows);
     } else if (id === cpiId) {
-      response.setPriceResponseList(cpiLevels().filter(inRange));
+      response.setPriceResponseList(
+        (options.cpiRows ?? cpiLevels()).filter(inRange)
+      );
     }
     return stream([response]);
   }
