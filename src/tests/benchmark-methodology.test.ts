@@ -253,10 +253,8 @@ describe("/benchmark/methodology without difficulty levels (US-498 metric 2)", (
     expect(text).toContain(
       "A task passes only if every answer in it is right."
     );
-    expect(
-      within(region("How answers are checked and scored")).getByRole("heading", {
-        name: "Pass or fail",
-      })
-    ).toBeInTheDocument();
+    const scoring = within(region("How answers are checked and scored"));
+    const heading = scoring.getByRole("heading", { name: "Pass or fail" });
+    expect(heading).toBeInTheDocument();
   });
 });
