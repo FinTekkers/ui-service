@@ -5,9 +5,8 @@ import pytz
 from fintekkers.models.position.field_pb2 import FieldProto
 from fintekkers.models.position.measure_pb2 import MeasureProto
 from fintekkers.models.position.position_pb2 import PositionViewProto
-from fintekkers.wrappers.models.util.local_timestamp import end_of_day, from_instant
+from fintekkers.wrappers.models.util.local_timestamp import end_of_day
 from fintekkers.wrappers.requests.portfolio import QueryPortfolioRequest
-from fintekkers.wrappers.requests.position import QueryPositionRequest
 from fintekkers.wrappers.services.portfolio import PortfolioService
 from fintekkers.wrappers.services.position import PositionService
 
@@ -32,12 +31,8 @@ def soma_positions():
     def search(as_of, fields, measures):
         # SOMA's trades on or before as_of, valued at the end of that day in New York.
         horizon = end_of_day(as_of, "America/New_York").astimezone(pytz.timezone("America/New_York"))
-        request = QueryPositionRequest.create_query_request(portfolio, PositionViewProto.DEFAULT_VIEW,
-                                                            horizon, FieldProto.TRADE_DATE, fields, measures)
-        # The request's own stamp reads horizon's wall clock as this machine's
-        # local time: send the true moment, labelled New York.
-        request.proto.as_of.CopyFrom(from_instant(horizon, "America/New_York"))
-        return list(service._search(request))
+        return list(service.search(portfolio, PositionViewProto.DEFAULT_VIEW, horizon,
+                                   FieldProto.TRADE_DATE, fields, measures))
 
     return {
         # The week's holdings by CUSIP, and the year-ago week's by type and maturity.
