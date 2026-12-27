@@ -16,6 +16,8 @@
  */
 import { describe, expect, test, beforeEach, afterEach, vi } from "vitest";
 import grpc from "@grpc/grpc-js";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 import {
   getTenantInterceptor,
@@ -143,5 +145,42 @@ describe("tenant header — getServiceConnection includes the tenant interceptor
     expect(conn.interceptors.length).toBe(1);
     const md = runInterceptor(conn.interceptors[0]);
     expect(md.get("x-fintekkers-tenant")).toEqual(["test"]);
+  });
+});
+
+describe("getServiceConnection — client options (US-503)", () => {
+  const WINDOW_KEY = "grpc-node.flow_control_window";
+  const SIXTEEN_MB = 16 * 1024 * 1024;
+  const SIXTY_FOUR_MB = 64 * 1024 * 1024;
+
+  test.each([
+    ["with an API key", "ftk_live_abc123"],
+    ["without an API key", undefined],
+  ])("%s: 16 MB receive window and unchanged 64 MB limits", (_, apiKey) => {
+    const { clientOptions } = getServiceConnection(apiKey);
+    expect(clientOptions[WINDOW_KEY]).toBe(SIXTEEN_MB);
+    expect(clientOptions["grpc.max_receive_message_length"]).toBe(
+      SIXTY_FOUR_MB
+    );
+    expect(clientOptions["grpc.max_send_message_length"]).toBe(SIXTY_FOUR_MB);
+  });
+
+  test("the window is set once, in src/lib/grpc-auth.ts only", () => {
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = path.join(dir, entry.name);
+        return entry.isDirectory() ? walk(full) : [full];
+      });
+    const self = "src/tests/grpc-tenant-header.test.ts";
+    const files = walk(path.resolve("src"))
+      .map((file) =>
+        path.relative(process.cwd(), file).split(path.sep).join("/")
+      )
+      .filter(
+        (file) =>
+          file !== self &&
+          readFileSync(file, "utf8").includes("flow_control_window")
+      );
+    expect(files).toEqual(["src/lib/grpc-auth.ts"]);
   });
 });

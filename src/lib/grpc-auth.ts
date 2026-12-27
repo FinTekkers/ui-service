@@ -331,9 +331,19 @@ export function getBrokerURL(): string {
  * a one-off large allocation.
  */
 const GRPC_MAX_RECEIVE_MB = 64;
+/**
+ * HTTP/2 receive window. grpc-js otherwise uses Node's default of 64 KB,
+ * so a 21 MB reply (the `/free/soma` notes search) paused hundreds of
+ * times waiting for window updates: the website sat idle ~9 of 11 s while
+ * the broker answered in 2.4 s. Measured 27 Dec 2026 against the live
+ * broker: notes search 11.2 s -> 2.1-2.8 s, Maturity mix 3.1 s -> 1.2 s.
+ * Costs up to 16 MB buffered per open stream (US-503).
+ */
+const GRPC_FLOW_CONTROL_WINDOW_MB = 16;
 const GRPC_CLIENT_OPTIONS: Record<string, number | string> = {
   "grpc.max_receive_message_length": GRPC_MAX_RECEIVE_MB * 1024 * 1024,
   "grpc.max_send_message_length": GRPC_MAX_RECEIVE_MB * 1024 * 1024,
+  "grpc-node.flow_control_window": GRPC_FLOW_CONTROL_WINDOW_MB * 1024 * 1024,
 };
 
 /**
@@ -343,8 +353,9 @@ const GRPC_CLIENT_OPTIONS: Record<string, number | string> = {
  *
  * The returned `clientOptions` MUST be spread into the third argument of
  * every `new XxxClient(url, credentials, options)` constructor so the
- * 64 MB ceiling applies. Pre-fix the construction sites passed only
- * `{ interceptors }`, leaving the gRPC default 4 MB limit in place.
+ * 64 MB ceiling and the 16 MB receive window apply. Pre-fix the
+ * construction sites passed only `{ interceptors }`, leaving the gRPC
+ * default 4 MB limit in place.
  */
 export function getServiceConnection(apiKey?: string): {
   url: string;
