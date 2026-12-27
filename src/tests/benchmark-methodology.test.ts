@@ -1,15 +1,19 @@
 /**
  * US-389 metrics 1-4 at render level: /benchmark/methodology. The header
  * (eyebrow, H1) then exactly six named sections in order, inside the public
- * shell with "AI Benchmark" current; a levels table of 4 rows and a products
- * table of 14; the back, practice-set and Contact us links; the figures 141
- * and 24; no banned words and no max-width on any paragraph; and a static
- * page (no form, no load file). FreeHeader keeps its lede cap by default.
+ * shell with "AI Benchmark" current; an areas card with no table and a
+ * products table of 15; the back, practice-set and Contact us links; the
+ * figures 141 and 24; no banned words and no max-width on any paragraph;
+ * and a static page (no form, no load file). FreeHeader keeps its lede cap
+ * by default.
  *
  * US-462 metric 5: the copy names the 40-char Valuation-bench commit of
  * docs/site/methodology-page.md it comes from (shown and linked), has the
  * Fed P&L product row and both kits, and the Analyst text no longer says
  * numpy only (only the Plain kit, as the md says).
+ *
+ * US-498 metric 2: the page shows no difficulty level and no partial
+ * credit; a task passes only if every answer in it is right.
  */
 import { render, screen, within } from "@testing-library/svelte";
 import { existsSync } from "node:fs";
@@ -19,10 +23,10 @@ import MethodologyPage from "../routes/benchmark/methodology/+page.svelte";
 import FreeHeader from "../components/free/FreeHeader.svelte";
 import {
   ANALYST_TEXT,
+  AREAS_INTRO,
   KITS_COMPARED,
   KIT_BLOCKS,
   MD_SOURCE_COMMIT,
-  METHOD_LEVELS,
   PRACTICE_SET,
   PRODUCTS,
   TRACKS,
@@ -31,7 +35,7 @@ import {
 const REPO = "https://github.com/FinTekkers/Valuation-bench";
 const SECTIONS = [
   "Tracks",
-  "Areas and levels, by track",
+  "Areas, by track",
   "Products covered",
   "How answers are checked and scored",
   "Practice set",
@@ -86,43 +90,25 @@ describe("/benchmark/methodology", () => {
     expect(container.querySelector("form")).toBeNull();
   });
 
-  test("levels table: Level | What it tests | Closed-book | Analyst and 4 rows", () => {
+  test("areas card: the areas intro and no table", () => {
     render(MethodologyPage);
-    const name = "Areas and levels, by track";
-    expect(headers(name)).toEqual([
-      "Level",
-      "What it tests",
-      "Closed-book",
-      "Analyst",
-    ]);
-    const rows = bodyRows(name);
-    expect(rows).toHaveLength(4);
-    expect(rows).toHaveLength(METHOD_LEVELS.length);
-    expect(rows.map((r) => r[0])).toEqual([
-      "Single-step",
-      "Multi-step",
-      "Market conventions",
-      "Messy data",
-    ]);
-    for (const r of rows) {
-      expect(r).toHaveLength(4);
-      expect(r.every((c) => c.length > 0)).toBe(true);
-    }
+    const card = region("Areas, by track");
+    expect(card).toHaveTextContent(AREAS_INTRO);
+    expect(within(card).queryByRole("table")).toBeNull();
   });
 
-  test("products table: 15 rows, each with an example and a level", () => {
+  test("products table: 15 rows, each with an example", () => {
     render(MethodologyPage);
     const name = "Products covered";
-    expect(headers(name)).toEqual(["Product", "Example task", "Level"]);
+    expect(headers(name)).toEqual(["Product", "Example task"]);
     const rows = bodyRows(name);
     expect(rows).toHaveLength(15);
     expect(rows).toHaveLength(PRODUCTS.length);
     expect(rows[0][0]).toBe("US Treasury bills");
     expect(rows[14][0]).toBe("Option strategies");
-    for (const [product, example, level] of rows) {
+    for (const [product, example] of rows) {
       expect(product).not.toBe("");
       expect(example).not.toBe("");
-      expect(level).not.toBe("");
     }
   });
 
@@ -216,12 +202,11 @@ describe("/benchmark/methodology, synced for kits and Fed P&L (US-462)", () => {
       product: "Fed P&L",
       example:
         "From the Fed's raw records of its Treasury holdings, purchases, sales and auctions, with prices and CPI, work out what the portfolio made or lost over a period, split into interest, maturities, sales and change in market value.",
-      level: "Messy data",
     });
     render(MethodologyPage);
     const rows = bodyRows("Products covered");
     const i = rows.findIndex((r) => r[0] === "Fed P&L");
-    expect(rows[i]).toEqual([fed?.product, fed?.example, fed?.level]);
+    expect(rows[i]).toEqual([fed?.product, fed?.example]);
     // Where the md puts it: after bond portfolios, before common stock.
     expect(rows[i - 1][0]).toBe("Bond portfolios and accounts");
     expect(rows[i + 1][0]).toBe("Common stock");
@@ -253,5 +238,23 @@ describe("/benchmark/methodology, synced for kits and Fed P&L (US-462)", () => {
   test("no scored windows or CUSIP subset", () => {
     const { container } = render(MethodologyPage);
     expect(container.textContent).not.toMatch(/scored windows|CUSIP subset/i);
+  });
+});
+
+describe("/benchmark/methodology without difficulty levels (US-498 metric 2)", () => {
+  test("no difficulty level or partial credit; a task passes only if every answer in it is right", () => {
+    const { container } = render(MethodologyPage);
+    const text = container.textContent ?? "";
+    expect(text).not.toMatch(
+      /Level|Single-step|Multi-step|Market conventions|Messy data/
+    );
+    expect(text).not.toMatch(/difficulty level/i);
+    expect(text).not.toMatch(/partial credit/i);
+    expect(text).toContain(
+      "A task passes only if every answer in it is right."
+    );
+    const scoring = within(region("How answers are checked and scored"));
+    const heading = scoring.getByRole("heading", { name: "Pass or fail" });
+    expect(heading).toBeInTheDocument();
   });
 });

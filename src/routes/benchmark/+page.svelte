@@ -18,7 +18,6 @@
     rankRows,
     reasoningLevels,
     testSetsOn,
-    type Breakdown,
     type LeaderboardView,
     type RunKey,
     type Track,
@@ -31,7 +30,6 @@
 
   let track: Track = "closed-book";
   let reasoning = ALL;
-  let by: Breakdown = "area";
 
   $: view = data.leaderboard;
   // The top-ranked row of the first tab's largest test set is selected on
@@ -69,7 +67,7 @@
     meta={view ? formatMeta(view) : null}
   />
   {#if view}
-    <LeaderboardCard {view} bind:track bind:reasoning bind:by bind:selected />
+    <LeaderboardCard {view} bind:track bind:reasoning bind:selected />
     <ConventionErrorsCard
       {track}
       {selected}

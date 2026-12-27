@@ -35,7 +35,7 @@
     font-size: 15px;
     line-height: 1.55;
   }
-  /* The two tables scroll sideways inside the card on narrow screens. */
+  /* A table scrolls sideways inside the card on narrow screens. */
   .card-body :global(.table-scroll) {
     overflow-x: auto;
     min-width: 0;

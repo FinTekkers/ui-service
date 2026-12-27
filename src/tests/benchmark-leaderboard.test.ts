@@ -2,7 +2,7 @@
  * US-386 metric 1 and guardrail 1: /benchmark's pure leaderboard helpers,
  * from a fixture in the shape `valuation-bench leaderboard` writes
  * (FinTekkers/Valuation-bench, src/valuation_bench/cli.py). Ranking per
- * track, the Reasoning filter, the Area/Level columns, models missing from
+ * track, the Reasoning filter, the area columns, models missing from
  * a track, and parseLeaderboard's schema checks and field whitelist.
  *
  * US-462 metrics 2-4 and guardrail 1: rows with a kit. A file from before
@@ -15,6 +15,10 @@
  *
  * US-497 metric 3: a row that still carries tiers parses like the same row
  * without them; the field is ignored.
+ *
+ * US-498 metric 1: a results file whose rows have no by_level parses to
+ * the same rows, ranks and area scores as the same file with it; a row
+ * that still has it shows as normal and the field is ignored.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -110,18 +114,12 @@ test("reasoningLevels lists the track's levels, most reasoning first", () => {
   expect(reasoningLevels(v, "analyst")).toEqual(["high", "medium", "default"]);
 });
 
-test("Area and Level switch the four breakdown columns, levels by name", () => {
-  expect(breakdownColumns("area").map((c) => c.label)).toEqual([
+test("the breakdown columns are the four areas", () => {
+  expect(breakdownColumns().map((c) => c.label)).toEqual([
     "Bonds",
     "Equities",
     "Rates & FX",
     "Options",
-  ]);
-  expect(breakdownColumns("level").map((c) => c.label)).toEqual([
-    "Single-step",
-    "Multi-step",
-    "Market conventions",
-    "Messy data",
   ]);
 });
 
@@ -148,7 +146,6 @@ describe("parseLeaderboard", () => {
       { label: "ignore-dividends", area: "equities", count: 9 },
       { label: "daycount-30-360-us", area: "bonds", count: 8 },
     ]);
-    expect(sonnet?.byLevel["4"]).toBeNull();
   });
 
   test("rejects a file with no rows", () => {
@@ -261,7 +258,6 @@ describe("parseLeaderboard", () => {
     for (const row of (v as LeaderboardView).rows) {
       expect(Object.keys(row).sort()).toEqual([
         "byArea",
-        "byLevel",
         "conventionErrors",
         "kit",
         "kitExplicit",
@@ -454,7 +450,6 @@ function row(over: Partial<BenchRow>): BenchRow {
     tasks: 25,
     overall: 60,
     byArea: { bonds: null, equities: null, "rates-fx": null, options: null },
-    byLevel: { "1": null, "2": null, "3": null, "4": null },
     conventionErrors: [],
     ...over,
   };
@@ -746,5 +741,59 @@ describe("rows with tiers", () => {
       ["Claude Haiku 4.5", 95.0],
       ["Claude Opus 5.5", 60.0],
     ]);
+  });
+});
+
+describe("rows without by_level (US-498 metric 1)", () => {
+  const FILES = [
+    "benchmark-leaderboard.json",
+    "benchmark-leaderboard-kits.json",
+    "benchmark-leaderboard-sets.json",
+    "benchmark-leaderboard-options.json",
+  ];
+  const load = (name: string) =>
+    JSON.parse(
+      readFileSync(path.resolve(`src/tests/fixtures/${name}`), "utf8")
+    ) as { rows: Record<string, unknown>[] };
+
+  test("a results file without by_level shows the same rows, ranks and area scores as the same file with it", () => {
+    // Every fixture but the kits one still carries the field: the
+    // "still has it" case the file must read as normal.
+    for (const name of FILES) {
+      if (name === "benchmark-leaderboard-kits.json") continue;
+      expect(load(name).rows.some((r) => "by_level" in r)).toBe(true);
+    }
+    for (const name of FILES) {
+      const raw = load(name);
+      const withLevels = parseLeaderboard(raw) as LeaderboardView;
+      for (const r of raw.rows) delete r.by_level;
+      const without = parseLeaderboard(raw) as LeaderboardView;
+      expect(without.rows).toEqual(withLevels.rows);
+      expect(without.rows[0]).not.toHaveProperty("byLevel");
+      for (const track of ["closed-book", "analyst"] as const) {
+        for (const set of testSetsOn(withLevels, track)) {
+          const ranked = (v: LeaderboardView) =>
+            rankRows(v, track, ALL, set.id).map((r) => [
+              r.model,
+              r.reasoning,
+              r.kit,
+              r.overall,
+              r.byArea,
+            ]);
+          expect(ranked(without)).toEqual(ranked(withLevels));
+        }
+      }
+    }
+  });
+
+  test("a row with a bad by_level is kept; the field is ignored whatever it holds", () => {
+    for (const bad of [null, "70", [{ "1": 70 }]]) {
+      const raw = load("benchmark-leaderboard.json");
+      raw.rows[0].by_level = bad;
+      const v = parseLeaderboard(raw) as LeaderboardView;
+      expect(v.rows).toHaveLength(raw.rows.length);
+      expect(v.rows[0]).not.toHaveProperty("byLevel");
+      expect(v.rows[0].overall).toBe(82.6);
+    }
   });
 });

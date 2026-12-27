@@ -22,7 +22,6 @@
  *     "task_set"?: "<64 hex: a one-way fingerprint of the scored tasks>",
  *     "score": 71.25 (% of tasks correct, null if none),
  *     "by_area": { "bonds" | "equities" | "rates-fx" | "options": % | null },
- *     "by_level": { "1" | "2" | "3" | "4": % | null },
  *     "convention_misses": [{ "area": "bonds", "diagnosis": "...",
  *                             "count": 18 }, ...] (most common first),
  *     ...run metadata the page doesn't show }
@@ -46,8 +45,6 @@ import { ANALYST_TEXT } from "./methodology";
 
 export type Track = "closed-book" | "analyst";
 export type AreaId = "bonds" | "equities" | "rates-fx" | "options";
-export type LevelId = "1" | "2" | "3" | "4";
-export type Breakdown = "area" | "level";
 export type Kit = "plain" | "ledger-models";
 
 export const ALL = "All";
@@ -75,30 +72,6 @@ export const AREAS: readonly { id: AreaId; label: string }[] = [
   { id: "equities", label: "Equities" },
   { id: "rates-fx", label: "Rates & FX" },
   { id: "options", label: "Options" },
-];
-
-// The benchmark's levels 1-4, always shown by name.
-export const LEVELS: readonly { id: LevelId; label: string; line: string }[] = [
-  {
-    id: "1",
-    label: "Single-step",
-    line: "One calculation from clean inputs.",
-  },
-  {
-    id: "2",
-    label: "Multi-step",
-    line: "Several calculations chained together.",
-  },
-  {
-    id: "3",
-    label: "Market conventions",
-    line: "The right day count, settlement or quoting convention decides the answer.",
-  },
-  {
-    id: "4",
-    label: "Messy data",
-    line: "Inputs are incomplete or inconsistent, as they often are in practice.",
-  },
 ];
 
 // valuation-bench's --effort values, plus "default", most reasoning first.
@@ -140,7 +113,6 @@ export interface BenchRow {
   tasks: number | null;
   overall: number;
   byArea: Record<AreaId, number | null>;
-  byLevel: Record<LevelId, number | null>;
   conventionErrors: ConventionError[];
 }
 
@@ -254,9 +226,8 @@ function parseRow(raw: unknown, version: string): BenchRow | null {
   if (kit === "ledger-models" && track === "closed-book") return null;
   const taskSet = raw.task_set;
   const byArea = scores(raw.by_area, AREAS);
-  const byLevel = scores(raw.by_level, LEVELS);
   const conventionErrors = parseErrors(raw.convention_misses);
-  if (!byArea || !byLevel || !conventionErrors) return null;
+  if (!byArea || !conventionErrors) return null;
   return {
     model: name ?? model,
     maker: maker ? maker : null,
@@ -271,7 +242,6 @@ function parseRow(raw: unknown, version: string): BenchRow | null {
     tasks: isScore(tasks) ? tasks : null,
     overall: score,
     byArea,
-    byLevel,
     conventionErrors,
   };
 }
@@ -390,20 +360,15 @@ export function rankRows(
     .sort((a, b) => b.overall - a.overall);
 }
 
-export function breakdownColumns(by: Breakdown): Column[] {
-  return (by === "area" ? AREAS : LEVELS).map(({ id, label }) => ({
+export function breakdownColumns(): Column[] {
+  return AREAS.map(({ id, label }) => ({
     id,
     label,
   }));
 }
 
-export function breakdownValue(
-  row: BenchRow,
-  by: Breakdown,
-  id: string
-): number | null {
-  const scores: Record<string, number | null> =
-    by === "area" ? row.byArea : row.byLevel;
+export function breakdownValue(row: BenchRow, id: string): number | null {
+  const scores: Record<string, number | null> = row.byArea;
   return own(scores, id) ? scores[id] : null;
 }
 
