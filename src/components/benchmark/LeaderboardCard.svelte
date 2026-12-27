@@ -1,11 +1,12 @@
 <!-- US-386: /benchmark's Leaderboard card, from the approved design (Option
-     B): one tab per track, Reasoning and Break down by selectors, and a
-     ranked table whose Model-cell button selects a row. The page holds the
-     state; every value here comes from leaderboard.json. US-462: once a row
-     names its kit, the Analyst tab gets a Kit column (each kit is its own
-     row) and the plain vs ledger-models table under the ranking. US-466:
-     each test set is its own ranked table (and kits table), largest first,
-     headed by its set and task count when the tab has more than one. -->
+     B): one tab per track, a Reasoning selector, and a ranked table whose
+     Model-cell button selects a row. The page holds the state; every value
+     here comes from leaderboard.json. US-462: once a row names its kit,
+     the Analyst tab gets a Kit column (each kit is its own row) and the
+     plain vs ledger-models table under the ranking. US-466: each test set
+     is its own ranked table (and kits table), largest first, headed by
+     its set and task count when the tab has more than one. US-498: the
+     breakdown is by area only. -->
 <script lang="ts">
   import AnalystKitsTable from "./AnalystKitsTable.svelte";
   import {
@@ -25,7 +26,6 @@
     testSetLabel,
     testSetsOn,
     type BenchRow,
-    type Breakdown,
     type LeaderboardView,
     type RunKey,
     type TestSet,
@@ -35,13 +35,7 @@
   export let view: LeaderboardView;
   export let track: Track;
   export let reasoning: string;
-  export let by: Breakdown;
   export let selected: RunKey | null;
-
-  const BREAKDOWNS: { id: Breakdown; label: string }[] = [
-    { id: "area", label: "Area" },
-    { id: "level", label: "Level" },
-  ];
 
   const tabs: HTMLButtonElement[] = [];
 
@@ -57,7 +51,7 @@
     ? ranked
     : [{ set: null as TestSet | null, rows: [] as BenchRow[] }];
   $: manySets = sets.length > 1;
-  $: columns = breakdownColumns(by);
+  $: columns = breakdownColumns();
   $: missing = missingOn(view, track);
   // Kits are Analyst sandboxes, and files from before kits show none.
   $: showKit = view.hasKits && track === "analyst";
@@ -135,19 +129,6 @@
           {/each}
         </div>
       </div>
-      <div class="selector">
-        <span id="benchmark-by-label">Break down by</span>
-        <div class="group" role="group" aria-labelledby="benchmark-by-label">
-          {#each BREAKDOWNS as b (b.id)}
-            <button
-              type="button"
-              class="toggle"
-              aria-pressed={b.id === by}
-              on:click={() => (by = b.id)}>{b.label}</button
-            >
-          {/each}
-        </div>
-      </div>
     </div>
   </div>
   <div
@@ -209,7 +190,7 @@
                 </td>
                 {#each columns as c, j (c.id)}
                   <td class:first-bd={j === 0}
-                    >{formatScore(breakdownValue(row, by, c.id))}</td
+                    >{formatScore(breakdownValue(row, c.id))}</td
                   >
                 {/each}
               </tr>

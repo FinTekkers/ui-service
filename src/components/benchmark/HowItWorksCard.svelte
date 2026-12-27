@@ -1,10 +1,9 @@
-<!-- US-386: how the Valuation Bench works, from the approved design: four
-     short blocks, the four difficulty levels by name, and the repo link. It
-     renders with or without results. US-389 adds the link to
-     /benchmark/methodology. US-462: the Analyst text comes from
-     $lib/benchmark/methodology. -->
+<!-- US-386: how the Valuation Bench works, from the approved design:
+     four short blocks and the repo link. It renders with or without
+     results. US-389 adds the link to /benchmark/methodology. US-462:
+     the Analyst text comes from $lib/benchmark/methodology. US-498:
+     the difficulty levels block went with the levels. -->
 <script lang="ts">
-  import { LEVELS } from "$lib/benchmark/leaderboard";
   import { ANALYST_TEXT } from "$lib/benchmark/methodology";
 
   const REPO_URL = "https://github.com/FinTekkers/Valuation-bench";
@@ -41,15 +40,6 @@
           <p>{b.text}</p>
         </div>
       {/each}
-    </div>
-    <div class="levels">
-      <h3>Difficulty levels</h3>
-      <dl>
-        {#each LEVELS as level (level.id)}
-          <dt>{level.label}</dt>
-          <dd>{level.line}</dd>
-        {/each}
-      </dl>
     </div>
     <p class="repo-link">
       Code, the dev set and how to test other models:
@@ -95,25 +85,6 @@
     line-height: 1.5;
     color: var(--muted);
   }
-  .levels {
-    margin-top: 18px;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
-  }
-  dl {
-    margin: 6px 0 0;
-    display: grid;
-    grid-template-columns: 170px 1fr;
-    gap: 6px 16px;
-    font-size: 14px;
-  }
-  dt {
-    font-weight: 600;
-  }
-  dd {
-    margin: 0;
-    color: var(--muted);
-  }
   .repo-link {
     margin: 16px 0 0;
     font-size: 14px;
@@ -141,15 +112,8 @@
     .card-body {
       padding: 12px 16px 16px;
     }
-    .blocks,
-    dl {
+    .blocks {
       grid-template-columns: 1fr;
-    }
-    dl {
-      gap: 0;
-    }
-    dd {
-      margin-bottom: 8px;
     }
   }
 </style>

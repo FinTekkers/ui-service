@@ -2,14 +2,13 @@
  * US-389: /benchmark/methodology, logged out. The journey from /benchmark's
  * "How it works" card to the page and back; at 1280 px every paragraph on
  * the page has computed max-width none (the lede included); at 375 px the
- * page never scrolls sideways, while both tables scroll inside their cards
- * and the cards stay on screen. Each layout test then saves a screenshot of
- * the whole page (the app layout scrolls an inner div, so a fullPage shot
- * would stop at the viewport; the viewport grows to the page's height
- * instead) under test-results/, so after
- * deploy the same spec run with
- * PLAYWRIGHT_BASE_URL=https://www.fintekkers.org gives the metric-5
- * evidence.
+ * page never scrolls sideways, while the products table scrolls inside
+ * its card and the cards stay on screen. Each layout test then saves
+ * a screenshot of the whole page (the app layout scrolls an inner div,
+ * so a fullPage shot would stop at the viewport; the viewport grows to
+ * the page's height instead) under test-results/, so after deploy the
+ * same spec run with PLAYWRIGHT_BASE_URL=https://www.fintekkers.org
+ * gives the metric-5 evidence.
  */
 import { test, expect, type Page } from "@playwright/test";
 
@@ -96,8 +95,8 @@ test("375 px: no sideways page scroll; tables scroll inside their cards", async 
   expect(overflow).toEqual([0, 0]);
 
   const scrollers = page.locator(".table-scroll");
-  await expect(scrollers).toHaveCount(2);
-  for (const name of ["Areas and levels, by track", "Products covered"]) {
+  await expect(scrollers).toHaveCount(1);
+  for (const name of ["Products covered"]) {
     const card = page.getByRole("region", { name });
     const scroller = card.locator(".table-scroll");
     await expect(scroller).toHaveCSS("overflow-x", "auto");

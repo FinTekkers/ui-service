@@ -1,7 +1,7 @@
 /**
  * US-386 metrics 1-4 at render level: /benchmark from a fixture
- * leaderboard.json. Each tab ranks its rows; the Reasoning and Break down
- * by selectors filter and switch columns; a row's Model-cell button shows
+ * leaderboard.json. Each tab ranks its rows; the Reasoning selector
+ * filters; a row's Model-cell button shows
  * its convention errors exactly as in the fixture; How it works links to
  * the repo and (US-389) to /benchmark/methodology; Contact us links to /contactus; the nav has exactly one new
  * link; no form; and with no results the page says "Results unavailable"
@@ -18,6 +18,10 @@
  * each set in its own table, headed by its set and task count, largest
  * first; the kits table pairs within a set; a click follows one run, set
  * included; a file with one set renders as today.
+ *
+ * US-498 metrics 2-3 at render level: the page shows no difficulty level,
+ * no level switch and no partial credit; today's published file renders
+ * every row, rank and score.
  */
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { readFileSync } from "node:fs";
@@ -25,7 +29,13 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 import BenchmarkPage from "../routes/benchmark/+page.svelte";
 import {
+  ALL,
+  AREAS,
+  formatScore,
   parseLeaderboard,
+  rankRows,
+  testSetsOn,
+  trackLabel,
   type LeaderboardView,
 } from "$lib/benchmark/leaderboard";
 
@@ -166,37 +176,6 @@ describe("/benchmark with results", () => {
       ]);
     }
   );
-
-  test("Break down by switches the four column headers, and levels go by name", async () => {
-    const { container } = renderWith();
-    expect(headers().slice(4)).toEqual([
-      "Bonds",
-      "Equities",
-      "Rates & FX",
-      "Options",
-    ]);
-    const by = group("Break down by");
-    await fireEvent.click(within(by).getByRole("button", { name: "Level" }));
-    expect(within(by).getByRole("button", { name: "Level" })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
-    expect(headers().slice(4)).toEqual([
-      "Single-step",
-      "Multi-step",
-      "Market conventions",
-      "Messy data",
-    ]);
-    // Claude Sonnet 5.5's Messy data score is null in the fixture.
-    const sonnet = within(screen.getByRole("table")).getAllByRole("row")[3];
-    expect(
-      within(sonnet)
-        .getAllByRole("cell")
-        .slice(4)
-        .map((c) => c.textContent?.trim())
-    ).toEqual(["88.3", "70.1", "52.0", "—"]);
-    expect(container.textContent).not.toMatch(/\bL[1-4]\b/);
-  });
 
   test("Reasoning lists All plus the track's levels; each filters, All shows every row", async () => {
     renderWith();
@@ -415,7 +394,7 @@ type Captured = Record<
   { headers: string[]; rows: string[][]; notes: string[]; tables: number }
 >;
 
-/** What the page shows on one tab and breakdown, as the capture recorded it. */
+/** What the page shows on one tab, as the capture recorded it. */
 function snapshot() {
   const tables = screen.getAllByRole("table");
   const table = tables[0];
@@ -449,13 +428,8 @@ describe("/benchmark with rows from before kits", () => {
     renderWith();
     for (const tab of ["Closed-book", "Analyst"]) {
       await fireEvent.click(screen.getByRole("tab", { name: tab }));
-      for (const by of ["Area", "Level"]) {
-        await fireEvent.click(
-          within(group("Break down by")).getByRole("button", { name: by })
-        );
-        expect(snapshot()).toEqual(want[`${tab}/${by}`]);
-        expect(headers()).not.toContain("Kit");
-      }
+      expect(snapshot()).toEqual(want[`${tab}/Area`]);
+      expect(headers()).not.toContain("Kit");
     }
     expect(
       screen.queryByRole("table", { name: "Analyst scores by kit" })
@@ -980,12 +954,7 @@ describe("/benchmark with rows without tiers", () => {
     renderWith(raw());
     for (const tab of ["Closed-book", "Analyst"]) {
       await fireEvent.click(screen.getByRole("tab", { name: tab }));
-      for (const by of ["Area", "Level"]) {
-        await fireEvent.click(
-          within(group("Break down by")).getByRole("button", { name: by })
-        );
-        expect(panelMarkup()).toMatchSnapshot(`${tab}/${by}`);
-      }
+      expect(panelMarkup()).toMatchSnapshot(`${tab}/Area`);
     }
   });
 });
@@ -1086,5 +1055,98 @@ describe("/benchmark with option results", () => {
     await fireEvent.click(haiku);
     expect(haiku).toHaveAttribute("aria-pressed", "true");
     expect(errorItems()).toEqual([["vol-annualisation", "Options", "1"]]);
+  });
+});
+
+describe("/benchmark without difficulty levels (US-498 metric 2)", () => {
+  test.each([
+    ["a file from before kits", fixture],
+    ["a file with kit rows", kitsFixture],
+  ])(
+    "%s shows no difficulty level, level switch or partial credit",
+    async (_name, raw) => {
+      const { container } = renderWith(raw());
+      for (const tab of ["Closed-book", "Analyst"]) {
+        await fireEvent.click(screen.getByRole("tab", { name: tab }));
+        const text = container.textContent ?? "";
+        expect(text).not.toMatch(
+          /Level|Single-step|Multi-step|Market conventions|Messy data/
+        );
+        expect(text).not.toMatch(/difficulty level/i);
+        expect(text).not.toMatch(/partial credit/i);
+      }
+      expect(screen.queryByRole("group", { name: "Break down by" })).toBeNull();
+    }
+  );
+});
+
+/**
+ * US-498 metric 3: today's published results/leaderboard.json, captured as
+ * a fixture on 2026-12-27. The page keeps every row, rank and score.
+ */
+function publishedFixture(): Record<string, unknown> & {
+  rows: Record<string, unknown>[];
+} {
+  return JSON.parse(
+    readFileSync(
+      path.resolve(
+        "src/tests/fixtures/benchmark-leaderboard-published-2026-12-27.json"
+      ),
+      "utf8"
+    )
+  );
+}
+
+describe("/benchmark from today's published file (US-498 metric 3)", () => {
+  test("keeps every row, rank and score", async () => {
+    const raw = publishedFixture();
+    const leaderboard = parseLeaderboard(raw) as LeaderboardView;
+    expect(leaderboard.rows).toHaveLength(raw.rows.length);
+    render(BenchmarkPage, { props: { data: { leaderboard } } });
+    let shown = 0;
+    for (const track of ["closed-book", "analyst"] as const) {
+      await fireEvent.click(
+        screen.getByRole("tab", { name: trackLabel(track) })
+      );
+      const kits = screen.queryAllByRole("table", {
+        name: /^Analyst scores by kit/,
+      });
+      const ranked = screen
+        .getAllByRole("table")
+        .filter((t) => !kits.includes(t));
+      const sets = testSetsOn(leaderboard, track);
+      expect(ranked).toHaveLength(sets.length);
+      sets.forEach((set, i) => {
+        const table = ranked[i];
+        const head = within(table)
+          .getAllByRole("columnheader")
+          .map((th) => th.textContent?.trim());
+        expect(head.slice(head.indexOf("Overall"))).toEqual([
+          "Overall",
+          "Bonds",
+          "Equities",
+          "Rates & FX",
+          "Options",
+        ]);
+        const want = rankRows(leaderboard, track, ALL, set.id);
+        const rows = within(table).getAllByRole("row").slice(1);
+        expect(rows).toHaveLength(want.length);
+        rows.forEach((tr, j) => {
+          const cells = within(tr).getAllByRole("cell");
+          const overallAt = head.indexOf("Overall");
+          const button = within(cells[1]).getByRole("button");
+          expect(button.firstChild?.textContent?.trim()).toBe(want[j].model);
+          expect(cells[0].textContent?.trim()).toBe(String(j + 1));
+          expect(cells[overallAt].textContent?.trim()).toBe(
+            formatScore(want[j].overall)
+          );
+          expect(
+            cells.slice(overallAt + 1).map((c) => c.textContent?.trim())
+          ).toEqual(AREAS.map((a) => formatScore(want[j].byArea[a.id])));
+        });
+        shown += want.length;
+      });
+    }
+    expect(shown).toBe(raw.rows.length);
   });
 });
