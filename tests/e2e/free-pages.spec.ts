@@ -210,6 +210,28 @@ test("/free shows the same 9 SOMA sections as /free/soma, in order", async ({
   );
 });
 
+// US-500: the loading state has the heading too, so the count alone passes
+// before the card settles. Wait for its chart, a plain missing-source line or
+// its unavailable text; the card lands after history and mix on a cold cache.
+for (const route of ["/free/soma", "/free"]) {
+  test(`${route} settles What the Fed's notes pay on its chart or a plain message`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.goto(route);
+    const card = page.getByRole("region", { name: "What the Fed's notes pay" });
+    const plot = card.getByTestId("notes-plot");
+    const message = card.getByText(/not shown:|Unavailable for /);
+    await expect(plot.or(message).first()).toBeVisible({ timeout: 60_000 });
+    test.info().annotations.push({
+      type: "live-data",
+      description: (await plot.count())
+        ? "notes chart drawn"
+        : "notes card message",
+    });
+  });
+}
+
 test("/free/soma returns 200 with the 9 artboard sections", async ({
   page,
 }) => {
