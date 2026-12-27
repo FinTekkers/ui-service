@@ -159,7 +159,7 @@ export const SOMA_NOTES_E2E_TRADES: SomaNoteTrade[] = (() => {
     {
       tradeDate: "2020-06-15",
       productType: "TREASURY_BOND",
-      cusip: "500B00001",
+      cusip: "912B00001",
       maturityDate: "2050-05-15",
       couponPct: "3.00",
       directedQuantity: "50000000000",

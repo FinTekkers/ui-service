@@ -1529,7 +1529,9 @@ export function somaNotesSpec(
     view.low.date
   )}`;
   const lowAx = narrow ? 10 : 55;
-  const lowWidth = Math.ceil(Math.max(...lowText.split("<br>").map((part) => part.length)) * 7.3);
+  const lowWidth = Math.ceil(
+    Math.max(...lowText.split("<br>").map((part) => part.length)) * 7.3
+  );
   const firstMs = Date.parse(view.fed[0].date);
   const lastMs = Date.parse(view.fed[view.fed.length - 1].date);
   const roomPx =
@@ -1570,7 +1572,9 @@ export function somaNotesSpec(
       ...(line.key === "fiscal" ? { dash: "dot" } : {}),
     },
     marker: { color: line.color, size: 6 },
-    hovertemplate: `${SOMA_NOTES_LINE_NAMES[line.key]}: %{y:.2f}%<extra></extra>`,
+    hovertemplate: `${
+      SOMA_NOTES_LINE_NAMES[line.key]
+    }: %{y:.2f}%<extra></extra>`,
   }));
   const endLengths = lines.map(
     (_, i) => (annotations[i].text as string).length

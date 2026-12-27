@@ -126,7 +126,12 @@ describe("somaNotesView", () => {
   ];
 
   test("metric 1: rise, rise, flat, rise gives 1; the peak month comes from the data", () => {
-    const view = somaNotesView(weeksOf(BUYS, "2019-04-03"), "2019-04-03", [], []);
+    const view = somaNotesView(
+      weeksOf(BUYS, "2019-04-03"),
+      "2019-04-03",
+      [],
+      []
+    );
     expect(view?.fed).toEqual([
       // 100×1 ÷ 100.
       { date: "2019-01-30", pct: 1, face: "100" },

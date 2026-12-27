@@ -248,7 +248,7 @@ function runSearches(sample: string, fn: string, tz: string) {
 
 // The year-ago week is 364 days back; soma-pnl.py also asks for each 31 Dec.
 const SEARCHES = {
-  "soma.py": ["soma_positions", [WEEK, "2025-12-24", WEEK, WEEK]],
+  "soma.py": ["soma_positions", [WEEK, "2025-12-24", WEEK, WEEK, WEEK]],
   "soma-pnl.py": [
     "soma_pnl_positions",
     [...Array.from({ length: 16 }, (_, i) => `${2010 + i}-12-31`), WEEK],

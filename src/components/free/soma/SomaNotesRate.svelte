@@ -34,9 +34,9 @@
   $: latest = view ? view.fed[view.fed.length - 1] : null;
   $: peakLine =
     view && !view.peakIsNow
-      ? `of notes held now, down from ${somaTrillions(
-          view.peak.face
-        )} in ${view.peak.month}`
+      ? `of notes held now, down from ${somaTrillions(view.peak.face)} in ${
+          view.peak.month
+        }`
       : "of notes held now, the most held";
   $: keyEntries = view
     ? [

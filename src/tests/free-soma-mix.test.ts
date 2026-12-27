@@ -770,21 +770,22 @@ describe("the cache (metric 6)", () => {
     expect(counts()).toMatchObject({ history: 1, mix: 2, probe: 0 });
   });
 
-  test(
-    "on a cold cache the holdings search starts before the mix's, after the week's two, and the notes' last",
-    async () => {
-      respond();
-      await (
-        await call()
-      ).streamed.mix;
-      expect(mocks.searchPositions.mock.calls.map(([r]) => kindOf(r))).toEqual(
-        ["week", "prior", "history", "mix", "notes"]
-      );
-      for (const [, key] of mocks.searchPositions.mock.calls) {
-        expect(key).toBe(SENTINEL);
-      }
+  test("on a cold cache the holdings search starts before the mix's, after the week's two, and the notes' last", async () => {
+    respond();
+    await (
+      await call()
+    ).streamed.mix;
+    expect(mocks.searchPositions.mock.calls.map(([r]) => kindOf(r))).toEqual([
+      "week",
+      "prior",
+      "history",
+      "mix",
+      "notes",
+    ]);
+    for (const [, key] of mocks.searchPositions.mock.calls) {
+      expect(key).toBe(SENTINEL);
     }
-  );
+  });
 });
 
 describe("SomaMaturityMix", () => {

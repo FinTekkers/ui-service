@@ -50,9 +50,7 @@ const {
 } = require(`${LM}/fintekkers/models/util/local_date_pb.js`);
 const { UUID } = require(`${LM}/wrappers/models/utils/uuid.js`);
 const { Any } = require("google-protobuf/google/protobuf/any_pb.js");
-const {
-  pack,
-} = require(`${LM}/wrappers/models/utils/serialization.util.js`);
+const { pack } = require(`${LM}/wrappers/models/utils/serialization.util.js`);
 const {
   encodeDecimal,
   parseDecimalString,

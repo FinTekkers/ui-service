@@ -30,9 +30,10 @@ export type FetchImpl = (
 
 /** The EFFR search, from January 2019 to `today` (ISO). */
 export function nyfedEffrUrl(today: string): string {
-  const base = (
-    process.env.FREE_RATES_NYFED_URL?.trim() || NYFED_BASE
-  ).replace(/\/+$/, "");
+  const base = (process.env.FREE_RATES_NYFED_URL?.trim() || NYFED_BASE).replace(
+    /\/+$/,
+    ""
+  );
   return `${base}/api/rates/unsecured/effr/search.json?startDate=2019-01-01&endDate=${today}`;
 }
 

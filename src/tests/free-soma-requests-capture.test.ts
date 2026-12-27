@@ -28,20 +28,24 @@ import {
 } from "./fixtures/soma-2026-11-04";
 import { MIX_POSITIONS } from "./fixtures/soma-2026-11-18";
 import { captureRequests, fixClock } from "./helpers/captureRequests";
+import { SOMA_NOTES_E2E_TRADES } from "./fixtures/soma-notes-data";
+import { somaNotesPositionsOf } from "./helpers/somaNotes";
 
 const { FieldProto } = field_pkg;
+const NOTES_POSITIONS = somaNotesPositionsOf(SOMA_NOTES_E2E_TRADES);
 
 const SENTINEL = "sentinel-homepage-key-420";
 // A Thursday: the latest H.4.1 week is the day before.
 const NOW = new Date("2026-11-05T15:00:00Z");
 
 /** The recorded positions for each search, by its grouping. The notes
- * search answers nothing: only its request is recorded here. */
+ * search answers with the recorded note trades: an empty answer isn't
+ * cached, so it would be asked for twice. */
 function respond(request: QueryPositionRequestProto) {
   const fields = request.getFieldsList();
   if (fields[0] === FieldProto.IDENTIFIER) return FINE_POSITIONS;
   if (fields[0] === FieldProto.PRODUCT_TYPE) return PRIOR_POSITIONS;
-  if (fields.includes(FieldProto.SECURITY)) return [];
+  if (fields.includes(FieldProto.SECURITY)) return NOTES_POSITIONS;
   if (fields.includes(FieldProto.MATURITY_DATE)) return MIX_POSITIONS;
   return HISTORY_POSITIONS;
 }

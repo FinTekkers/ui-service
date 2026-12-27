@@ -24,9 +24,7 @@ function stubFetch(bodies: Record<string, string> = {}) {
   const calls: string[] = [];
   const fetchImpl: FetchImpl = (async (url: string) => {
     calls.push(url);
-    const body = Object.entries(bodies).find(([key]) =>
-      url.includes(key)
-    )?.[1];
+    const body = Object.entries(bodies).find(([key]) => url.includes(key))?.[1];
     if (body === undefined) throw new Error(`no stub for ${url}`);
     return {
       ok: true,
@@ -91,18 +89,15 @@ describe("loadFedFundsTarget", () => {
     ["a 500", { ok: false, status: 500, body: "{}" }],
     ["bad JSON", { ok: true, status: 200, body: "{" }],
     ["no usable row", { ok: true, status: 200, body: '{"refRates":[]}' }],
-  ])(
-    "metric 3: %s is null, never a throw",
-    async (_, { ok, status, body }) => {
-      const fetchImpl = (async () => ({
-        ok,
-        status,
-        headers: { get: () => null },
-        text: async () => body,
-      })) as unknown as FetchImpl;
-      await expect(loadFedFundsTarget(fetchImpl)).resolves.toBeNull();
-    }
-  );
+  ])("metric 3: %s is null, never a throw", async (_, { ok, status, body }) => {
+    const fetchImpl = (async () => ({
+      ok,
+      status,
+      headers: { get: () => null },
+      text: async () => body,
+    })) as unknown as FetchImpl;
+    await expect(loadFedFundsTarget(fetchImpl)).resolves.toBeNull();
+  });
 });
 
 describe("loadTreasuryNotesAvg", () => {

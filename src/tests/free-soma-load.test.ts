@@ -51,10 +51,7 @@ import fiscalRates from "./fixtures/rates-fiscal-notes.json";
 import type { SomaNoteTrade } from "./fixtures/soma-notes-data";
 import { somaNotesPositionsOf } from "./helpers/somaNotes";
 import { loadFreeSoma, resetSomaCaches } from "$lib/server/free-soma";
-import {
-  resetRatesCaches,
-  type FetchImpl,
-} from "$lib/server/rates-public";
+import { resetRatesCaches, type FetchImpl } from "$lib/server/rates-public";
 import { somaNotesUnavailable } from "$lib/free/soma";
 import {
   SOMA_FIELDS,
@@ -497,55 +494,49 @@ describe("What the Fed's notes pay streaming (US-500)", () => {
     resetRatesCaches();
   });
 
-  test(
-    "metric 4: only the notes search fails: notes is unavailable and every other section keeps its figures",
-    async () => {
-      const control = somaNotesPositionsOf(CONTROL_TRADES);
-      respondWith(async () => control);
-      const good = await loadFreeSoma(SENTINEL, null, NOW, stubRates());
-      const goodNotes = await good.streamed.notes;
-      if (!goodNotes?.ok) throw new Error("the control notes failed");
-      expect(goodNotes.data.fed.length).toBeGreaterThan(0);
+  test("metric 4: only the notes search fails: notes is unavailable and every other section keeps its figures", async () => {
+    const control = somaNotesPositionsOf(CONTROL_TRADES);
+    respondWith(async () => control);
+    const good = await loadFreeSoma(SENTINEL, null, NOW, stubRates());
+    const goodNotes = await good.streamed.notes;
+    if (!goodNotes?.ok) throw new Error("the control notes failed");
+    expect(goodNotes.data.fed.length).toBeGreaterThan(0);
 
-      resetSomaCaches();
-      resetRatesCaches();
-      respondWith(() => Promise.reject(new Error("14 UNAVAILABLE")));
-      const bad = await loadFreeSoma(SENTINEL, null, NOW, stubRates());
-      expect(await bad.streamed.notes).toEqual({
-        ok: false,
-        message: somaNotesUnavailable("Nov 4, 2026"),
-      });
-      expect(bad.snapshot).toEqual(good.snapshot);
-      expect(bad.findings).toEqual(good.findings);
-      expect(bad.maturity).toEqual(good.maturity);
-      expect(bad.positions).toEqual(good.positions);
-      expect(await bad.streamed.history).toEqual(await good.streamed.history);
-      expect(await bad.streamed.mix).toEqual(await good.streamed.mix);
-    }
-  );
+    resetSomaCaches();
+    resetRatesCaches();
+    respondWith(() => Promise.reject(new Error("14 UNAVAILABLE")));
+    const bad = await loadFreeSoma(SENTINEL, null, NOW, stubRates());
+    expect(await bad.streamed.notes).toEqual({
+      ok: false,
+      message: somaNotesUnavailable("Nov 4, 2026"),
+    });
+    expect(bad.snapshot).toEqual(good.snapshot);
+    expect(bad.findings).toEqual(good.findings);
+    expect(bad.maturity).toEqual(good.maturity);
+    expect(bad.positions).toEqual(good.positions);
+    expect(await bad.streamed.history).toEqual(await good.streamed.history);
+    expect(await bad.streamed.mix).toEqual(await good.streamed.mix);
+  });
 
-  test(
-    "guardrail 2: a notes search and public reads that never answer leave the page and the other streamed sections resolved",
-    async () => {
-      respondWith(() => new Promise<Position[]>(() => undefined));
-      const pending = new Promise<never>(() => undefined);
-      const never = (() => pending) as unknown as FetchImpl;
-      const data = await loadFreeSoma(SENTINEL, null, NOW, never);
-      expect([
-        data.snapshot.ok,
-        data.findings.ok,
-        data.maturity.ok,
-        data.positions.ok,
-      ]).toEqual([true, true, true, true]);
-      expect((await data.streamed.history).ok).toBe(true);
-      expect((await data.streamed.mix)?.ok).toBe(true);
-      const winner = await Promise.race([
-        (data.streamed.notes as Promise<unknown>).then(() => "notes"),
-        new Promise((resolve) => setTimeout(() => resolve("timeout"), 50)),
-      ]);
-      expect(winner).toBe("timeout");
-    }
-  );
+  test("guardrail 2: a notes search and public reads that never answer leave the page and the other streamed sections resolved", async () => {
+    respondWith(() => new Promise<Position[]>(() => undefined));
+    const pending = new Promise<never>(() => undefined);
+    const never = (() => pending) as unknown as FetchImpl;
+    const data = await loadFreeSoma(SENTINEL, null, NOW, never);
+    expect([
+      data.snapshot.ok,
+      data.findings.ok,
+      data.maturity.ok,
+      data.positions.ok,
+    ]).toEqual([true, true, true, true]);
+    expect((await data.streamed.history).ok).toBe(true);
+    expect((await data.streamed.mix)?.ok).toBe(true);
+    const winner = await Promise.race([
+      (data.streamed.notes as Promise<unknown>).then(() => "notes"),
+      new Promise((resolve) => setTimeout(() => resolve("timeout"), 50)),
+    ]);
+    expect(winner).toBe("timeout");
+  });
 
   test("with no key the notes card is unavailable and no public read starts", async () => {
     const fetchImpl = vi.fn(async () => {

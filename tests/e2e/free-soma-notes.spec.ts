@@ -13,7 +13,10 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import type { Address } from "node:net";
 import { startMockSomaBroker } from "./fixtures/mock-soma-broker";
-import { startMockUiServer, type MockUiServer } from "./fixtures/mock-ui-server";
+import {
+  startMockUiServer,
+  type MockUiServer,
+} from "./fixtures/mock-ui-server";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -115,8 +118,8 @@ async function startRatesStub(): Promise<RatesStub> {
     const body = url.includes("avg_interest_rates")
       ? fiscal
       : url.includes("/effr/")
-        ? nyfed
-        : null;
+      ? nyfed
+      : null;
     if (!body) {
       res.statusCode = 404;
       res.end("no such stub");
@@ -125,9 +128,7 @@ async function startRatesStub(): Promise<RatesStub> {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify(body));
   });
-  await new Promise<void>((resolve) =>
-    server.listen(0, "127.0.0.1", resolve)
-  );
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as Address;
   return {
     baseURL: `http://127.0.0.1:${port}`,
@@ -186,7 +187,9 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
 
   /** The notes card settled with its chart drawn, at `width` px. */
   async function openNotes(browser: Browser, width: number): Promise<Page> {
-    const context = await ui!.context(browser, { viewport: width < 480 ? { width, height: 812 } : { width, height: 800 } });
+    const context = await ui!.context(browser, {
+      viewport: width < 480 ? { width, height: 812 } : { width, height: 800 },
+    });
     const page = await context.newPage();
     await page.goto("/free/soma");
     const section = page.getByRole("region", {
@@ -254,9 +257,8 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
       const min = entries.reduce((a, b) => (b[1] < a[1] ? b : a));
       expect(min[0]).toBe("2022-03-30");
       expect(entries[entries.length - 1][1]).toBeCloseTo(2.83, 2);
-      const texts = (await plot.evaluate(
-        (el: any) =>
-          (el.layout?.annotations ?? []).map((a: any) => String(a.text))
+      const texts = (await plot.evaluate((el: any) =>
+        (el.layout?.annotations ?? []).map((a: any) => String(a.text))
       )) as string[];
       expect(texts).toContain("Lowest 1.43%<br>Mar 30, 2022");
     } finally {
@@ -275,19 +277,17 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
           scrollWidth: document.documentElement.scrollWidth,
           innerWidth: window.innerWidth,
         }));
-        expect(
-          scroll.scrollWidth,
-          "no sideways scroll"
-        ).toBeLessThanOrEqual(scroll.innerWidth);
+        expect(scroll.scrollWidth, "no sideways scroll").toBeLessThanOrEqual(
+          scroll.innerWidth
+        );
 
         const section = page.getByRole("region", {
           name: "What the Fed's notes pay",
         });
         const plot = section.getByTestId("notes-plot");
         // The labels by their visible text, from the drawn figure.
-        const texts = (await plot.evaluate(
-          (el: any) =>
-            (el.layout?.annotations ?? []).map((a: any) => String(a.text))
+        const texts = (await plot.evaluate((el: any) =>
+          (el.layout?.annotations ?? []).map((a: any) => String(a.text))
         )) as string[];
         expect(texts.length).toBeGreaterThanOrEqual(4);
         const boxes: { text: string; box: Box }[] = [];
@@ -371,10 +371,7 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
             y1: lowBox.y + lowBox.height + 1,
           };
           const inside = (x: number, y: number) =>
-            x >= zone.x0 &&
-            x <= zone.x1 &&
-            y >= zone.y0 &&
-            y <= zone.y1;
+            x >= zone.x0 && x <= zone.x1 && y >= zone.y0 && y <= zone.y1;
           const cross = (
             a: number[],
             b: number[],
@@ -383,9 +380,7 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
           ) => {
             const o = (p: number[], q: number[], r: number[]) =>
               (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
-            return (
-              o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0
-            );
+            return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
           };
           const corners = [
             [zone.x0, zone.y0],

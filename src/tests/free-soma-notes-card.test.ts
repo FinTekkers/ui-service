@@ -16,10 +16,7 @@ import {
   type Section,
   type SomaNotesView,
 } from "$lib/free/soma";
-import {
-  somaNotesView,
-  type SomaNotesWeeks,
-} from "$lib/server/soma-notes";
+import { somaNotesView, type SomaNotesWeeks } from "$lib/server/soma-notes";
 import SomaNotesRate from "../components/free/soma/SomaNotesRate.svelte";
 
 const AS_OF = "2026-12-23";
