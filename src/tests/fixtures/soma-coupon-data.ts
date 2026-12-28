@@ -1,12 +1,13 @@
 /**
- * US-500: What the Fed's notes pay's fixture trades: plain data plus a
- * builder that packs them as the notes search returns them (TRADE_DATE ×
- * PRODUCT_TYPE × SECURITY, DIRECTED_QUANTITY). The builder takes its
+ * US-500: the average coupon's fixture trades: plain data plus a builder
+ * that packs them as the coupon search returns them (TRADE_DATE ×
+ * PRODUCT_TYPE × SECURITY, DIRECTED_QUANTITY). US-505 renamed the card
+ * and widened its line from notes only. The builder takes its
  * ledger-models pieces as `lm`, so the vitest suites and the Playwright
  * mock SOMA broker (which loads ledger-models through createRequire)
  * share it. No $lib imports: Playwright can't resolve the alias.
  */
-export interface SomaNoteTrade {
+export interface SomaCouponTrade {
   tradeDate: string | null;
   productType: string;
   cusip: string | null;
@@ -15,8 +16,8 @@ export interface SomaNoteTrade {
   directedQuantity: string | null;
 }
 
-/** The ledger-models pieces buildSomaNotesPositions needs (any copy). */
-export interface SomaNotesLedgerModels {
+/** The ledger-models pieces buildSomaCouponPositions needs (any copy). */
+export interface SomaCouponLedgerModels {
   PositionProto: any;
   FieldMapEntry: any;
   MeasureMapEntry: any;
@@ -43,9 +44,9 @@ function enumValue(e: Record<string, number>, name: string): number {
 }
 
 /** `trades` as the broker's PositionProtos, in order. */
-export function buildSomaNotesPositions(
-  trades: SomaNoteTrade[],
-  lm: SomaNotesLedgerModels
+export function buildSomaCouponPositions(
+  trades: SomaCouponTrade[],
+  lm: SomaCouponLedgerModels
 ): any[] {
   const decimal = (s: string) => lm.encodeDecimal(lm.parseDecimalString(s));
   const date = (iso: string) => {
@@ -114,20 +115,22 @@ export function buildSomaNotesPositions(
 
 /**
  * Deterministic fixture trades, December 2018 to December 2026: one note
- * bought in 2018 and one on the 15th of every month after, plus a bond
- * and a cash leg outside the note scope. The coupons shape the average
- * like the real one: 2.15% in January 2019, falling every month to its
- * low of 1.43% in March 2022, then rising every month to 2.83% in
- * December 2026.
+ * bought in 2018 and one security on the 15th of every month after (a
+ * bond in November 2019 and a TIPS in September 2020, notes otherwise),
+ * plus a bill and a floating-rate note outside the coupon scope but
+ * counted as face left out, and a mortgage bond and a cash leg dropped
+ * outright. The coupons shape the average like the real one: 2.65% in
+ * January 2019, falling every month to its low of 1.93% in March 2022,
+ * then rising every month to 3.33% in December 2026.
  */
-export const SOMA_NOTES_E2E_TRADES: SomaNoteTrade[] = (() => {
-  const trades: SomaNoteTrade[] = [
+export const SOMA_COUPON_E2E_TRADES: SomaCouponTrade[] = (() => {
+  const trades: SomaCouponTrade[] = [
     {
       tradeDate: "2018-12-19",
       productType: "TREASURY_NOTE",
       cusip: "500N00000",
       maturityDate: "2038-12-15",
-      couponPct: "2.30",
+      couponPct: "2.80",
       directedQuantity: "100000000000",
     },
   ];
@@ -139,14 +142,18 @@ export const SOMA_NOTES_E2E_TRADES: SomaNoteTrade[] = (() => {
       // Every coupon up to the low sits below the running average, and
       // every one after sits above it, so the low is exactly March 2022.
       let coupon: string;
-      if (n === 0) coupon = "0.65";
-      else if (n <= 20) coupon = "1.25";
-      else if (n <= 38) coupon = "1.19";
-      else if (n === 39) coupon = "4.23";
-      else coupon = "4.03";
+      if (n === 0) coupon = "1.15";
+      else if (n <= 20) coupon = "1.75";
+      else if (n <= 38) coupon = "1.69";
+      else if (n === 39) coupon = "4.73";
+      else coupon = "4.53";
+      // Two months buy the other coupon-paying types, at the same face
+      // and coupon a note would have: the average counts all three.
+      const productType =
+        n === 10 ? "TREASURY_BOND" : n === 20 ? "TIPS" : "TREASURY_NOTE";
       trades.push({
         tradeDate: `${y}-${mm}-15`,
-        productType: "TREASURY_NOTE",
+        productType,
         cusip: `500N${String(n + 1).padStart(5, "0")}`,
         maturityDate: `${y + 10}-${mm}-15`,
         couponPct: coupon,
@@ -156,13 +163,32 @@ export const SOMA_NOTES_E2E_TRADES: SomaNoteTrade[] = (() => {
     }
   }
   trades.push(
+    // Left out of the SOMA line, with face shown: far-future maturities
+    // keep them held whenever the suite runs.
+    {
+      tradeDate: "2026-01-15",
+      productType: "TBILL",
+      cusip: "500B00001",
+      maturityDate: "2035-01-15",
+      couponPct: null,
+      directedQuantity: "150000000000",
+    },
+    {
+      tradeDate: "2026-03-15",
+      productType: "TREASURY_FRN",
+      cusip: "500F00001",
+      maturityDate: "2031-03-15",
+      couponPct: null,
+      directedQuantity: "25000000000",
+    },
+    // Dropped outright: a mortgage bond and a cash leg.
     {
       tradeDate: "2020-06-15",
-      productType: "TREASURY_BOND",
-      cusip: "912B00001",
-      maturityDate: "2050-05-15",
+      productType: "MORTGAGE_BACKED",
+      cusip: "500M00001",
+      maturityDate: "2050-06-15",
       couponPct: "3.00",
-      directedQuantity: "50000000000",
+      directedQuantity: "200000000000",
     },
     {
       tradeDate: "2020-06-15",
@@ -170,7 +196,7 @@ export const SOMA_NOTES_E2E_TRADES: SomaNoteTrade[] = (() => {
       cusip: null,
       maturityDate: null,
       couponPct: null,
-      directedQuantity: "-50000000000",
+      directedQuantity: "-200000000000",
     }
   );
   return trades;

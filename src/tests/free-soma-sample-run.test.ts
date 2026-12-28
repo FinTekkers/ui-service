@@ -1,7 +1,7 @@
 /**
  * US-420: /free/soma's TypeScript sample (src/lib/free/samples/soma.ts),
  * run with the ledger-models PositionService mocked, a fixed clock and the
- * recorded SOMA positions. It must make the page's five data searches from
+ * recorded SOMA positions. It must make the page's four data searches from
  * src/lib/server/requests/soma.ts (the same requests the loader sends, and no
  * other call), with the key from $FINTEKKERS_API_KEY only, and export the
  * positions those searches return.
@@ -66,13 +66,7 @@ const LOADER_KEY = "sentinel-homepage-key-420";
 // Each run re-imports the sample and ledger-models in a child process,
 // which can pass Vitest's 5 s default on a loaded host.
 const RUN_TIMEOUT_MS = 30_000;
-const NAMES: SomaSearchName[] = [
-  "holdings",
-  "priorWeek",
-  "history",
-  "mix",
-  "notes",
-];
+const NAMES: SomaSearchName[] = ["holdings", "priorWeek", "history", "mix"];
 
 /** The recorded positions for each search, by its grouping. */
 function respond(request: QueryPositionRequestProto): Position[] {
@@ -80,7 +74,6 @@ function respond(request: QueryPositionRequestProto): Position[] {
   if (fields[0] === FieldProto.IDENTIFIER) return FINE_POSITIONS;
   if (fields[0] === FieldProto.PRODUCT_TYPE) return PRIOR_POSITIONS;
   if (fields.includes(FieldProto.MATURITY_DATE)) return MIX_POSITIONS;
-  if (fields.includes(FieldProto.SECURITY)) return [];
   return HISTORY_POSITIONS;
 }
 
@@ -103,11 +96,7 @@ async function runSample() {
 async function loaderRequests(now: Date): Promise<unknown[]> {
   const calls = captureRequests(mocks.searchPositions, answer);
   const page = await loadFreeSoma(LOADER_KEY, null, now);
-  await Promise.all([
-    page.streamed.history,
-    page.streamed.mix,
-    page.streamed.notes,
-  ]);
+  await Promise.all([page.streamed.history, page.streamed.mix]);
   return stableSort(calls).map((call) => call.request);
 }
 
@@ -146,7 +135,7 @@ describe("SOMA TypeScript sample, run (samples/soma.ts)", () => {
     // Wednesday in UTC, still Tuesday evening in New York.
     ["UTC Wednesday, New York Tuesday", "2026-11-04T02:00:00Z"],
   ])(
-    "on a %s, sends the loader's five data searches with $FINTEKKERS_API_KEY and returns their positions",
+    "on a %s, sends the loader's four data searches with $FINTEKKERS_API_KEY and returns their positions",
     async (_, iso) => {
       const now = new Date(iso);
       restoreClock = fixClock(now);
@@ -163,11 +152,11 @@ describe("SOMA TypeScript sample, run (samples/soma.ts)", () => {
       );
       const sample = await runSample();
 
-      // The key from $FINTEKKERS_API_KEY, once, and only the five searches.
+      // The key from $FINTEKKERS_API_KEY, once, and only the four searches.
       expect(mocks.constructed).toEqual([SAMPLE_KEY]);
-      expect(mocks.search).toHaveBeenCalledTimes(5);
+      expect(mocks.search).toHaveBeenCalledTimes(4);
 
-      // The request module's five searches, in order...
+      // The request module's four searches, in order...
       const expected = NAMES.map((name) =>
         plainRequest(somaRequestOf(searches[name]))
       );

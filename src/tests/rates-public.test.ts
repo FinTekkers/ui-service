@@ -1,21 +1,26 @@
 /**
  * US-500: the two public rate series (src/lib/server/rates-public.ts) on
  * small recorded copies (fixtures/rates-nyfed-effr.json and
- * rates-fiscal-notes.json). Guardrail 3: the fetch is always injected, so
- * no test reaches the outside sites.
+ * rates-fiscal-debt.json). US-505 reads the Total Interest-bearing Debt
+ * row instead of Treasury notes. Guardrail 4: the fetch is always
+ * injected, so no test reaches the outside sites.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   RATES_CACHE_MS,
-  fiscalNotesUrl,
+  fiscalDebtUrl,
   loadFedFundsTarget,
-  loadTreasuryNotesAvg,
+  loadGovDebtAvg,
   nyfedEffrUrl,
   resetRatesCaches,
   type FetchImpl,
 } from "$lib/server/rates-public";
+import {
+  somaCouponView,
+  type SomaCouponWeeks,
+} from "$lib/server/soma-coupon";
 import nyfed from "./fixtures/rates-nyfed-effr.json";
-import fiscal from "./fixtures/rates-fiscal-notes.json";
+import fiscal from "./fixtures/rates-fiscal-debt.json";
 
 const NOW = new Date("2026-12-24T15:00:00Z");
 
@@ -100,19 +105,21 @@ describe("loadFedFundsTarget", () => {
   });
 });
 
-describe("loadTreasuryNotesAvg", () => {
-  test("metric 3: parses the recorded Marketable rows, dropping the rest", async () => {
+describe("loadGovDebtAvg", () => {
+  test("metric 1: parses only the recorded Total Interest-bearing Debt rows, dropping the Notes row and the rest", async () => {
     const { calls, fetchImpl } = stubFetch(BODIES);
-    expect(await loadTreasuryNotesAvg(fetchImpl)).toEqual([
-      { date: "2019-01-31", pct: 2.552 },
-      { date: "2019-02-28", pct: 2.561 },
-      { date: "2024-12-31", pct: 3.102 },
-      { date: "2026-10-31", pct: 3.421 },
-      { date: "2026-11-30", pct: 3.45 },
+    expect(await loadGovDebtAvg(fetchImpl)).toEqual([
+      { date: "2019-01-31", pct: 2.572 },
+      { date: "2019-02-28", pct: 2.581 },
+      { date: "2024-12-31", pct: 3.282 },
+      { date: "2026-10-31", pct: 3.611 },
+      { date: "2026-11-30", pct: 3.63 },
     ]);
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toBe(fiscalNotesUrl());
-    expect(calls[0]).toContain("security_desc:eq:Treasury%20Notes");
+    expect(calls[0]).toBe(fiscalDebtUrl());
+    expect(calls[0]).toContain(
+      "security_desc:eq:Total%20Interest-bearing%20Debt"
+    );
   });
 
   test("a failed read is null and never cached: the next load fetches again", async () => {
@@ -120,21 +127,63 @@ describe("loadTreasuryNotesAvg", () => {
       throw new Error("connection refused");
     }) as unknown as FetchImpl;
     const { calls, fetchImpl } = stubFetch(BODIES);
-    expect(await loadTreasuryNotesAvg(fail)).toBeNull();
-    expect(await loadTreasuryNotesAvg(fetchImpl)).not.toBeNull();
+    expect(await loadGovDebtAvg(fail)).toBeNull();
+    expect(await loadGovDebtAvg(fetchImpl)).not.toBeNull();
     expect(calls).toHaveLength(1);
   });
+
+  // The view ends the monthly line at the last record on or before asOf.
+  const WEEKS: SomaCouponWeeks = {
+    badFrom: null,
+    leftOutBadFrom: null,
+    weeks: [
+      {
+        week: "2026-10-28",
+        avgCouponPct: 2.1,
+        face: "1000000000000",
+        leftOut: { bills: "0", frns: "0" },
+      },
+      {
+        week: "2026-11-18",
+        avgCouponPct: 2.12,
+        face: "1000000000000",
+        leftOut: { bills: "0", frns: "0" },
+      },
+      {
+        week: "2026-12-23",
+        avgCouponPct: 2.15,
+        face: "1000000000000",
+        leftOut: { bills: "0", frns: "0" },
+      },
+    ],
+  };
+
+  test.each([
+    ["2026-11-18", "2026-10-31"],
+    ["2026-12-23", "2026-11-30"],
+  ])(
+    "metric 1 (R3): with asOf %s the government-debt line ends at %s",
+    async (asOf, last) => {
+      const { fetchImpl } = stubFetch(BODIES);
+      const govDebt = await loadGovDebtAvg(fetchImpl);
+      const view = somaCouponView(WEEKS, asOf, [], govDebt);
+      expect(view?.govDebt.map((p) => p.date).at(-1)).toBe(last);
+      expect(
+        view?.govDebt.every((p) => p.date <= asOf)
+      ).toBe(true);
+    }
+  );
 });
 
 describe("the caches", () => {
   test("a good copy is served for 24 h with no fetch, then fetched again", async () => {
     const { calls, fetchImpl } = stubFetch(BODIES);
     const first = await loadFedFundsTarget(fetchImpl);
-    const second = await loadTreasuryNotesAvg(fetchImpl);
+    const second = await loadGovDebtAvg(fetchImpl);
     expect(calls).toHaveLength(2);
     vi.setSystemTime(NOW.getTime() + RATES_CACHE_MS - 1);
     expect(await loadFedFundsTarget(fetchImpl)).toBe(first);
-    expect(await loadTreasuryNotesAvg(fetchImpl)).toBe(second);
+    expect(await loadGovDebtAvg(fetchImpl)).toBe(second);
     expect(calls).toHaveLength(2);
     vi.setSystemTime(NOW.getTime() + RATES_CACHE_MS + 1);
     expect(await loadFedFundsTarget(fetchImpl)).not.toBe(first);
@@ -173,7 +222,7 @@ describe("the caches", () => {
       "/fiscal/": JSON.stringify(fiscal),
     });
     expect(await loadFedFundsTarget(fetchImpl)).not.toBeNull();
-    expect(await loadTreasuryNotesAvg(fetchImpl)).not.toBeNull();
+    expect(await loadGovDebtAvg(fetchImpl)).not.toBeNull();
     expect(calls).toEqual([
       expect.stringMatching(/^http:\/\/127\.0\.0\.1:9\/nyfed\/api\//),
       expect.stringMatching(/^http:\/\/127\.0\.0\.1:9\/fiscal\/services\//),

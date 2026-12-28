@@ -1,12 +1,14 @@
-<!-- US-444: the links between the two SOMA pages, Holdings (/free/soma)
-     and Profit and loss (/free/soma-pnl), from the approved design.
+<!-- US-444: the links between the SOMA pages, Holdings (/free/soma),
+     Profit and loss (/free/soma-pnl) and Average coupon
+     (/free/soma-coupon, US-505), from the approved design.
      `current` marks the page shown. -->
 <script lang="ts">
-  export let current: "holdings" | "pnl";
+  export let current: "holdings" | "pnl" | "coupon";
 
   const TABS = [
     { id: "holdings", label: "Holdings", href: "/free/soma" },
     { id: "pnl", label: "Profit and loss", href: "/free/soma-pnl" },
+    { id: "coupon", label: "Average coupon", href: "/free/soma-coupon" },
   ] as const;
 </script>
 
@@ -23,7 +25,8 @@
 <style>
   nav {
     display: flex;
-    gap: 24px;
+    flex-wrap: wrap;
+    gap: 8px 24px;
     border-bottom: 1px solid var(--line);
   }
   a {
@@ -32,6 +35,7 @@
     font-weight: 500;
     text-decoration: none;
     color: var(--muted);
+    white-space: nowrap;
   }
   a:hover {
     color: var(--ink);

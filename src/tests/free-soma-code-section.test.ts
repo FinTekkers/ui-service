@@ -39,7 +39,7 @@ describe.each([
 
     const cards = ["TypeScript", "Python"].map(
       (lang) =>
-        scoped.getByLabelText(`The five position searches, ${lang} sample`)
+        scoped.getByLabelText(`The four position searches, ${lang} sample`)
           .parentElement as HTMLElement
     );
     for (const card of cards) {

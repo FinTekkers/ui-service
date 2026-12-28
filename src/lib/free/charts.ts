@@ -18,7 +18,7 @@ import {
   SOMA_MIX_BUCKETS,
   SOMA_MIX_COLORS,
   SOMA_MIX_YEARS_RANGE,
-  SOMA_NOTES_LINE_NAMES,
+  SOMA_COUPON_LINE_NAMES,
   SOMA_STACKS,
   SOMA_STACK_COLORS,
   SOMA_STACK_LABELS,
@@ -27,7 +27,7 @@ import {
   weekTooltip,
   type SomaHistoryPoint,
   type SomaMixPoint,
-  type SomaNotesView,
+  type SomaCouponView,
 } from "./soma";
 import { percentLabel, type Close, type DrawdownPoint } from "./techVsSp500";
 import { sigmaLabel, type SigmaPoint } from "./sigma";
@@ -1366,21 +1366,23 @@ export function somaPnlYearsSpec(
   };
 }
 
-/** US-500: What the Fed's notes pay's lines: the Fed's (thick), the
- * funds target's (stepped) and all notes' (light dotted). */
-export const SOMA_NOTES_FED_COLOR = "#0d1b2a";
-export const SOMA_NOTES_EFFR_COLOR = "#e8a33d";
-export const SOMA_NOTES_FISCAL_COLOR = "#8fb2f5";
+/** US-500: the average-coupon chart's lines: the Fed's (thick), the
+ * funds target's (stepped) and all government debt's (light dotted).
+ * US-505 renamed the card's page and widened its lines. */
+export const SOMA_COUPON_FED_COLOR = "#0d1b2a";
+export const SOMA_COUPON_EFFR_COLOR = "#e8a33d";
+export const SOMA_COUPON_GOVDEBT_COLOR = "#8fb2f5";
 
 /** Below this plot width (px) the end labels drop the line name and keep
  * the value; the key under the chart carries the names. */
-export const SOMA_NOTES_NARROW_PX = 480;
+export const SOMA_COUPON_NARROW_PX = 480;
 
 /** The end labels' smallest vertical gap, px. */
-const SOMA_NOTES_LABEL_GAP_PX = 18;
+const SOMA_COUPON_LABEL_GAP_PX = 18;
 
-/** The plot area's nominal height, px, for spreading the end labels. */
-const SOMA_NOTES_PLOT_H_PX = 260;
+/** The plot area's nominal height, px, for spreading the end labels and
+ * placing the low label. */
+const SOMA_COUPON_PLOT_H_PX = 260;
 
 /** A mono label's width in px: `chars` of the 12 px font, plus padding. */
 const labelPx = (chars: number) => Math.ceil(chars * 7.3 + 16);
@@ -1449,39 +1451,162 @@ export function spreadEndLabels(
   return placed;
 }
 
+/** US-505: the low label's text for `view`. */
+export function couponLowText(view: SomaCouponView): string {
+  return `Lowest ${view.low.pct.toFixed(2)}%<br>${weekLabel(view.low.date)}`;
+}
+
+/** US-505: the low label's box in px, from its two lines of 12 px mono. */
+function couponLowBox(text: string): { width: number; height: number } {
+  return {
+    width: Math.ceil(
+      Math.max(...text.split("<br>").map((part) => part.length)) * 7.3 + 8
+    ),
+    height: 34,
+  };
+}
+
+interface LowCandidate {
+  ax: number;
+  ay: number;
+  xanchor: "left" | "right";
+  yanchor: "top" | "bottom";
+}
+
+/** True when the segment a–b touches the box (in px, y down). */
+function segmentHitsBox(
+  a: [number, number],
+  b: [number, number],
+  box: { x0: number; y0: number; x1: number; y1: number }
+): boolean {
+  const inside = (x: number, y: number) =>
+    x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1;
+  if (inside(a[0], a[1]) || inside(b[0], b[1])) return true;
+  const orient = (p: number[], q: number[], r: number[]) =>
+    (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const cross = (c: number[], d: number[]) =>
+    orient(a, b, c) * orient(a, b, d) < 0 &&
+    orient(c, d, a) * orient(c, d, b) < 0;
+  const corners = [
+    [box.x0, box.y0],
+    [box.x1, box.y0],
+    [box.x1, box.y1],
+    [box.x0, box.y1],
+  ];
+  return corners.some((c, k) => cross(c, corners[(k + 1) % 4]));
+}
+
 /**
- * US-500 /free/soma What the Fed's notes pay: the Fed's average coupon
- * (thick), the funds target's upper bound (stepped) and all Treasury
- * notes (light dotted), one point per month. Each line ends with its
- * latest value and name in the right margin, in paper coordinates so the
- * date axis ends at the last point; the Fed's lowest point is marked
- * below-right of the point, or not at all when there is no room to its
- * right. A missing series draws no trace. `plotWidth` is the plot area's
- * width in px (US-467): under SOMA_NOTES_NARROW_PX the end labels keep
- * the value only.
+ * US-505: where the low label goes so it crosses none of the three
+ * lines: above-right, above-left, below-right, then below-left of the
+ * low point, nearest first, then the same corners further out (on a
+ * narrow plot the label covers more dates, so the near corners may all
+ * be crossed). The first box that clears every drawn segment (the funds
+ * target's hv steps included) in a `plotWidth` by `heightPx` plot with
+ * the y range `yRange` wins. Null when no corner fits: the low is still
+ * in the headline. Dates map across the lines' own first to last date.
  */
-export function somaNotesSpec(
-  view: SomaNotesView,
+export function lowLabelPlacement(
+  view: SomaCouponView,
+  plotWidth: number,
+  heightPx: number,
+  yRange: [number, number]
+): { ax: number; ay: number; yanchor: "top" | "bottom" } | null {
+  const [lo, hi] = yRange;
+  const span = hi - lo || 1;
+  const all = [...view.fed, ...view.effr, ...view.govDebt];
+  const firstMs = Math.min(...all.map((p) => Date.parse(p.date)));
+  const lastMs = Math.max(...all.map((p) => Date.parse(p.date)));
+  const xSpan = lastMs - firstMs || 1;
+  const toX = (date: string) =>
+    ((Date.parse(date) - firstMs) / xSpan) * plotWidth;
+  const toY = (v: number) => (1 - (v - lo) / span) * heightPx;
+  // Every drawn segment in px: the funds target steps through its hv
+  // corners, the other lines straight between their points.
+  const segments: [[number, number], [number, number]][] = [];
+  const stepped = (key: string) => key === "effr";
+  for (const [key, points] of [
+    ["fed", view.fed],
+    ["effr", view.effr],
+    ["govDebt", view.govDebt],
+  ] as const) {
+    const pts = points.map(
+      (p) => [toX(p.date), toY(p.pct)] as [number, number]
+    );
+    for (let i = 0; i + 1 < pts.length; i++) {
+      if (stepped(key)) {
+        segments.push([pts[i], [pts[i + 1][0], pts[i][1]]]);
+        segments.push([[pts[i + 1][0], pts[i][1]], pts[i + 1]]);
+      } else {
+        segments.push([pts[i], pts[i + 1]]);
+      }
+    }
+  }
+  const { width, height } = couponLowBox(couponLowText(view));
+  const at = (c: LowCandidate) => {
+    const px = toX(view.low.date);
+    const py = toY(view.low.pct);
+    const x = px + c.ax;
+    const y = py + c.ay;
+    return {
+      x0: c.xanchor === "left" ? x : x - width,
+      x1: c.xanchor === "left" ? x + width : x,
+      y0: c.yanchor === "top" ? y : y - height,
+      y1: c.yanchor === "top" ? y + height : y,
+    };
+  };
+  const candidates: LowCandidate[] = [14, 54, 94].flatMap((dy) => [
+    { ax: 12, ay: -dy, xanchor: "left", yanchor: "bottom" },
+    { ax: -12, ay: -dy, xanchor: "right", yanchor: "bottom" },
+    { ax: 12, ay: dy, xanchor: "left", yanchor: "top" },
+    { ax: -12, ay: dy, xanchor: "right", yanchor: "top" },
+  ]);
+  for (const c of candidates) {
+    const box = at(c);
+    if (box.x0 < 0 || box.x1 > plotWidth || box.y0 < 0 || box.y1 > heightPx) {
+      continue;
+    }
+    if (segments.some(([a, b]) => segmentHitsBox(a, b, box))) continue;
+    return { ax: c.ax, ay: c.ay, yanchor: c.yanchor };
+  }
+  return null;
+}
+
+/**
+ * US-500 /free/soma-coupon's average coupon (US-505 moved the card from
+ * /free/soma and widened its lines): the Fed's average coupon (thick),
+ * the funds target's upper bound (stepped) and all US government debt
+ * (light dotted), one point per month. Each line ends with its latest
+ * value and name in the right margin, in paper coordinates so the date
+ * axis ends at the last point; the Fed's lowest point is marked where
+ * lowLabelPlacement clears all three lines, or not at all when no
+ * corner fits. A missing series draws no trace. `plotWidth` is the plot
+ * area's width in px (US-467): under SOMA_COUPON_NARROW_PX the end
+ * labels keep the value only.
+ */
+export function somaCouponSpec(
+  view: SomaCouponView,
   plotWidth?: number
 ): PlotSpec {
-  const narrow = plotWidth !== undefined && plotWidth < SOMA_NOTES_NARROW_PX;
+  const narrow =
+    plotWidth !== undefined && plotWidth < SOMA_COUPON_NARROW_PX;
   const lines = [
     {
-      key: "fiscal" as const,
-      points: view.fiscal,
-      color: SOMA_NOTES_FISCAL_COLOR,
+      key: "govDebt" as const,
+      points: view.govDebt,
+      color: SOMA_COUPON_GOVDEBT_COLOR,
       width: 2,
     },
     {
       key: "effr" as const,
       points: view.effr,
-      color: SOMA_NOTES_EFFR_COLOR,
+      color: SOMA_COUPON_EFFR_COLOR,
       width: 2,
     },
     {
       key: "fed" as const,
       points: view.fed,
-      color: SOMA_NOTES_FED_COLOR,
+      color: SOMA_COUPON_FED_COLOR,
       width: 3,
     },
   ].filter((line) => line.points.length > 0);
@@ -1497,14 +1622,14 @@ export function somaNotesSpec(
   const ranges = withRanges(fit);
   const [lo, hi] = ranges.yaxis ?? [0, 1];
   const span = hi - lo || 1;
-  const toPx = (v: number) => (1 - (v - lo) / span) * SOMA_NOTES_PLOT_H_PX;
+  const toPx = (v: number) => (1 - (v - lo) / span) * SOMA_COUPON_PLOT_H_PX;
   const toValue = (px: number) =>
-    Math.round((hi - (px / SOMA_NOTES_PLOT_H_PX) * span) * 100) / 100;
+    Math.round((hi - (px / SOMA_COUPON_PLOT_H_PX) * span) * 100) / 100;
   const ends = lines.map((line) => line.points[line.points.length - 1]);
   const spread = spreadEndLabels(
     ends.map((p) => toPx(p.pct)),
-    SOMA_NOTES_LABEL_GAP_PX,
-    SOMA_NOTES_PLOT_H_PX
+    SOMA_COUPON_LABEL_GAP_PX,
+    SOMA_COUPON_PLOT_H_PX
   );
   const labelOf = (name: string, pct: number) =>
     narrow ? `${pct.toFixed(2)}%` : `${pct.toFixed(2)}% · ${name}`;
@@ -1516,42 +1641,35 @@ export function somaNotesSpec(
     x: 1,
     xshift: 6,
     y: toValue(spread[i]),
-    text: labelOf(SOMA_NOTES_LINE_NAMES[line.key], ends[i].pct),
+    text: labelOf(SOMA_COUPON_LINE_NAMES[line.key], ends[i].pct),
     showarrow: false,
     xanchor: "left",
     yanchor: "middle",
     font,
     bgcolor: "rgba(255, 255, 255, 0.9)",
   }));
-  // Below-right of the low point, off the lines; left out when there is
-  // no room to its right (an earlier week picked).
-  const lowText = `Lowest ${view.low.pct.toFixed(2)}%<br>${weekLabel(
-    view.low.date
-  )}`;
-  const lowAx = narrow ? 10 : 55;
-  const lowWidth = Math.ceil(
-    Math.max(...lowText.split("<br>").map((part) => part.length)) * 7.3
+  // Where it clears all three lines, off the point; left out when no
+  // corner fits (an earlier week picked, or the lines all around it).
+  const lowText = couponLowText(view);
+  const placed = lowLabelPlacement(
+    view,
+    plotWidth ?? 800,
+    SOMA_COUPON_PLOT_H_PX,
+    ranges.yaxis ?? [0, 1]
   );
-  const firstMs = Date.parse(view.fed[0].date);
-  const lastMs = Date.parse(view.fed[view.fed.length - 1].date);
-  const roomPx =
-    lastMs > firstMs
-      ? ((lastMs - Date.parse(view.low.date)) / (lastMs - firstMs)) *
-        (plotWidth ?? 800)
-      : 0;
-  if (roomPx >= lowAx + lowWidth) {
+  if (placed) {
     annotations.push({
       x: view.low.date,
       y: view.low.pct,
       text: lowText,
-      align: "left",
+      align: placed.ax >= 0 ? "left" : "right",
       showarrow: true,
       arrowhead: 0,
       arrowcolor: MUTED,
-      ax: lowAx,
-      ay: 20,
-      xanchor: "left",
-      yanchor: "top",
+      ax: placed.ax,
+      ay: placed.ay,
+      xanchor: placed.ax >= 0 ? "left" : "right",
+      yanchor: placed.yanchor,
       font,
       bgcolor: "rgba(255, 255, 255, 0.9)",
     });
@@ -1559,7 +1677,7 @@ export function somaNotesSpec(
   const data = lines.map((line) => ({
     type: "scatter",
     mode: line.points.length > 1 ? "lines" : "lines+markers",
-    name: SOMA_NOTES_LINE_NAMES[line.key],
+    name: SOMA_COUPON_LINE_NAMES[line.key],
     x: line.points.map((p) => p.date),
     y: line.points.map((p) => p.pct),
     connectgaps: false,
@@ -1569,11 +1687,11 @@ export function somaNotesSpec(
       color: line.color,
       width: line.width,
       ...(line.key === "effr" ? { shape: "hv" } : {}),
-      ...(line.key === "fiscal" ? { dash: "dot" } : {}),
+      ...(line.key === "govDebt" ? { dash: "dot" } : {}),
     },
     marker: { color: line.color, size: 6 },
     hovertemplate: `${
-      SOMA_NOTES_LINE_NAMES[line.key]
+      SOMA_COUPON_LINE_NAMES[line.key]
     }: %{y:.2f}%<extra></extra>`,
   }));
   const endLengths = lines.map(

@@ -42,17 +42,13 @@ def soma_positions():
         "prior_week": search(year_ago,
                              [FieldProto.PRODUCT_TYPE, FieldProto.MATURITY_DATE],
                              [MeasureProto.DIRECTED_QUANTITY, MeasureProto.INFLATION_COMPENSATION]),
-        # Every trade up to the week: by type, by type and maturity, and by
-        # type and security (the coupon is on each security).
+        # Every trade up to the week: by type, and by type and maturity.
         "history": search(week,
                           [FieldProto.TRADE_DATE, FieldProto.TRANSACTION_TYPE, FieldProto.PRODUCT_TYPE],
                           [MeasureProto.DIRECTED_QUANTITY]),
         "mix": search(week,
                       [FieldProto.TRADE_DATE, FieldProto.PRODUCT_TYPE, FieldProto.MATURITY_DATE],
                       [MeasureProto.DIRECTED_QUANTITY]),
-        "notes": search(week,
-                        [FieldProto.TRADE_DATE, FieldProto.PRODUCT_TYPE, FieldProto.SECURITY],
-                        [MeasureProto.DIRECTED_QUANTITY]),
     }
 
 

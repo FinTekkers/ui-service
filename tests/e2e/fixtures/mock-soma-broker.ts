@@ -1,22 +1,23 @@
 /**
- * US-500: an in-process gRPC Position service for the notes-rate e2e, so
- * it never reaches the live broker (8085) or ledger. Position/Search
- * answers /free/soma's five data searches plus the latest-trade probe:
- * the week's two and the history from the recorded week
- * (src/tests/fixtures/soma-2026-11-04), the mix from soma-2026-11-18,
- * and the notes from soma-notes-data.ts's fixture trades. Every other
- * RPC is UNIMPLEMENTED. ledger-models and grpc-js are CommonJS, so they
- * load through createRequire (this package is "type": "module").
+ * US-500: an in-process gRPC Position service for the SOMA e2e specs, so
+ * they never reach the live broker (8085) or ledger. Position/Search
+ * answers by grouping: /free/soma's four data searches (the week's two
+ * and the history from the recorded week
+ * src/tests/fixtures/soma-2026-11-04, the mix from soma-2026-11-18),
+ * /free/soma-coupon's one search (soma-coupon-data.ts's fixture trades),
+ * and the latest-trade probe. Every other RPC is UNIMPLEMENTED.
+ * ledger-models and grpc-js are CommonJS, so they load through
+ * createRequire (this package is "type": "module").
  */
 import { createRequire } from "module";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import path from "node:path";
 import {
-  SOMA_NOTES_E2E_TRADES,
-  buildSomaNotesPositions,
-  type SomaNotesLedgerModels,
-} from "../../../src/tests/fixtures/soma-notes-data";
+  SOMA_COUPON_E2E_TRADES,
+  buildSomaCouponPositions,
+  type SomaCouponLedgerModels,
+} from "../../../src/tests/fixtures/soma-coupon-data";
 
 const require = createRequire(import.meta.url);
 const LM = "@fintekkers/ledger-models/node";
@@ -59,7 +60,7 @@ const {
   QueryPositionResponseProto,
 } = require(`${LM}/fintekkers/requests/position/query_position_response_pb.js`);
 
-const NOTES_MODELS: SomaNotesLedgerModels = {
+const COUPON_MODELS: SomaCouponLedgerModels = {
   PositionProto,
   FieldMapEntry,
   MeasureMapEntry,
@@ -107,7 +108,10 @@ export async function startMockSomaBroker(): Promise<MockSomaBroker> {
   const prior = decodeRecording("soma-2026-11-04.positions.json", "prior");
   const history = decodeRecording("soma-2026-11-04.history.json", "history");
   const mix = decodeRecording("soma-2026-11-18.mix.json", "mix");
-  const notes = buildSomaNotesPositions(SOMA_NOTES_E2E_TRADES, NOTES_MODELS);
+  const coupon = buildSomaCouponPositions(
+    SOMA_COUPON_E2E_TRADES,
+    COUPON_MODELS
+  );
   const calls: number[][] = [];
 
   const byFields: { fields: number[]; positions: any[] }[] = [
@@ -145,7 +149,7 @@ export async function startMockSomaBroker(): Promise<MockSomaBroker> {
         FieldProto.PRODUCT_TYPE,
         FieldProto.SECURITY,
       ],
-      positions: notes,
+      positions: coupon,
     },
     // The latest-trade probe: any rows with a trade date do.
     { fields: [FieldProto.TRADE_DATE], positions: history },

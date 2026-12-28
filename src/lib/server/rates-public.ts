@@ -1,8 +1,10 @@
 /**
- * US-500: /free/soma's two public rate series, read server-side only, for
- * What the Fed's notes pay: the New York Fed's EFFR target upper bound
- * (`targetRateTo`) and the Treasury Fiscal Data average on Treasury
- * notes. Both are keyless and free. Each is held in this process:
+ * US-500: /free/soma-coupon's two public rate series, read server-side
+ * only, for the SOMA average coupon (US-505 renamed the card's page and
+ * widened its lines): the New York Fed's EFFR target upper bound
+ * (`targetRateTo`) and the Treasury Fiscal Data average on all
+ * interest-bearing debt. Both are keyless and free. Each is held in this
+ * process:
  *
  * - A request waits at most RATES_TIMEOUT_MS for the body.
  * - A good copy is served with no fetch for RATES_CACHE_MS (24 h).
@@ -37,14 +39,22 @@ export function nyfedEffrUrl(today: string): string {
   return `${base}/api/rates/unsecured/effr/search.json?startDate=2019-01-01&endDate=${today}`;
 }
 
-/** The Fiscal Data average-interest-rates series on Treasury notes. */
-export function fiscalNotesUrl(): string {
+/** US-505: the Fiscal Data row the government-debt line reads, defined
+ * once: the URL filter and the parse filter below must use this same
+ * string. */
+export const FISCAL_TOTAL_DEBT_DESC = "Total Interest-bearing Debt";
+
+/** The Fiscal Data average-interest-rates series on all interest-bearing
+ * debt. */
+export function fiscalDebtUrl(): string {
   const base = (
     process.env.FREE_RATES_FISCAL_URL?.trim() || FISCAL_BASE
   ).replace(/\/+$/, "");
   return (
     `${base}/services/api/fiscal_service/v2/accounting/od/avg_interest_rates` +
-    `?filter=security_desc:eq:Treasury%20Notes,record_date:gte:2019-01-01` +
+    `?filter=security_desc:eq:${encodeURIComponent(
+      FISCAL_TOTAL_DEBT_DESC
+    )},record_date:gte:2019-01-01` +
     `&fields=record_date,security_type_desc,security_desc,avg_interest_rate_amt` +
     `&sort=record_date&page[size]=1000`
   );
@@ -80,9 +90,9 @@ function parseEffr(json: unknown): RatePoint[] | null {
 }
 
 /**
- * The Fiscal Data body's Marketable rows' `avg_interest_rate_amt` per
- * `record_date`. A row that doesn't parse is dropped; null when no row
- * is usable.
+ * The Fiscal Data body's `avg_interest_rate_amt` per `record_date`, from
+ * the FISCAL_TOTAL_DEBT_DESC rows only: the reply holds other rows too.
+ * A row that doesn't parse is dropped; null when no row is usable.
  */
 function parseFiscal(json: unknown): RatePoint[] | null {
   const rows = (json as { data?: unknown } | null)?.data;
@@ -91,10 +101,10 @@ function parseFiscal(json: unknown): RatePoint[] | null {
   for (const row of rows) {
     const r = row as {
       record_date?: unknown;
-      security_type_desc?: unknown;
+      security_desc?: unknown;
       avg_interest_rate_amt?: unknown;
     } | null;
-    if (r?.security_type_desc !== "Marketable") continue;
+    if (r?.security_desc !== FISCAL_TOTAL_DEBT_DESC) continue;
     if (typeof r.record_date !== "string" || !ISO_DATE.test(r.record_date)) {
       continue;
     }
@@ -189,8 +199,8 @@ const effrCache = publicJsonCache<RatePoint[]>({
 });
 
 const fiscalCache = publicJsonCache<RatePoint[]>({
-  name: "Fiscal Data Treasury notes average",
-  url: fiscalNotesUrl,
+  name: "Fiscal Data total interest-bearing debt",
+  url: fiscalDebtUrl,
   parse: parseFiscal,
 });
 
@@ -201,8 +211,9 @@ export function loadFedFundsTarget(
   return effrCache.load(fetchImpl);
 }
 
-/** The Fiscal Data average on Treasury notes, or null. Never rejects. */
-export function loadTreasuryNotesAvg(
+/** The Fiscal Data average on all interest-bearing debt, or null.
+ * Never rejects. */
+export function loadGovDebtAvg(
   fetchImpl: FetchImpl = fetch
 ): Promise<RatePoint[] | null> {
   return fiscalCache.load(fetchImpl);

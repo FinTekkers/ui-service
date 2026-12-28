@@ -1,54 +1,58 @@
-<!-- US-500: What the Fed's notes pay, below Maturity mix over time on
-     /free/soma. The face-weighted average coupon on the Fed's Treasury
-     notes since January 2019, against the funds target's upper bound and
-     all Treasury notes. The server load streams it from its own search:
-     `notes` is null while it loads. On a narrow plot the lines' end
-     labels keep the value only, and the key under the chart names them. -->
+<!-- US-505: the SOMA average coupon, the one chart card on
+     /free/soma-coupon (moved from /free/soma's What the Fed's notes pay,
+     US-500). The face-weighted average coupon on the Fed's Treasury
+     notes, bonds and inflation-protected securities since January 2019,
+     against the funds target's upper bound and all US government debt.
+     The server load streams it from its own search: `coupon` is null
+     while it loads. On a narrow plot the lines' end labels keep the
+     value only, and the key under the chart names them. -->
 <script lang="ts">
   import PlotlyChart from "../PlotlyChart.svelte";
   import {
-    SOMA_NOTES_EFFR_COLOR,
-    SOMA_NOTES_FED_COLOR,
-    SOMA_NOTES_FISCAL_COLOR,
-    SOMA_NOTES_NARROW_PX,
-    somaNotesSpec,
+    SOMA_COUPON_EFFR_COLOR,
+    SOMA_COUPON_FED_COLOR,
+    SOMA_COUPON_GOVDEBT_COLOR,
+    SOMA_COUPON_NARROW_PX,
+    somaCouponSpec,
   } from "$lib/free/charts";
   import {
-    SOMA_NOTES_LINE_NAMES,
-    SOMA_NOTES_NOTE,
-    SOMA_NOTES_SOURCES,
+    SOMA_COUPON_LINE_NAMES,
+    SOMA_COUPON_NOTE,
+    SOMA_COUPON_SCOPE,
+    SOMA_COUPON_SOURCES,
+    monthLabel,
+    somaCouponLeftOut,
     somaTrillions,
     weekLabel,
     type Section,
-    type SomaNotesView,
+    type SomaCouponView,
   } from "$lib/free/soma";
 
-  export let notes: Section<SomaNotesView> | null;
+  export let coupon: Section<SomaCouponView> | null;
   export let asOfLabel: string;
 
   let plotWidth: number | undefined = undefined;
 
-  $: view = notes && notes.ok ? notes.data : null;
-  $: spec = view ? somaNotesSpec(view, plotWidth) : null;
-  $: narrow = plotWidth !== undefined && plotWidth < SOMA_NOTES_NARROW_PX;
+  $: view = coupon && coupon.ok ? coupon.data : null;
+  $: spec = view ? somaCouponSpec(view, plotWidth) : null;
+  $: narrow = plotWidth !== undefined && plotWidth < SOMA_COUPON_NARROW_PX;
   $: latest = view ? view.fed[view.fed.length - 1] : null;
-  $: peakLine =
-    view && !view.peakIsNow
-      ? `of notes held now, down from ${somaTrillions(view.peak.face)} in ${
-          view.peak.month
-        }`
-      : "of notes held now, the most held";
   $: keyEntries = view
     ? [
-        { name: SOMA_NOTES_LINE_NAMES.fed, color: SOMA_NOTES_FED_COLOR },
+        { name: SOMA_COUPON_LINE_NAMES.fed, color: SOMA_COUPON_FED_COLOR },
         ...(view.effr.length
-          ? [{ name: SOMA_NOTES_LINE_NAMES.effr, color: SOMA_NOTES_EFFR_COLOR }]
-          : []),
-        ...(view.fiscal.length
           ? [
               {
-                name: SOMA_NOTES_LINE_NAMES.fiscal,
-                color: SOMA_NOTES_FISCAL_COLOR,
+                name: SOMA_COUPON_LINE_NAMES.effr,
+                color: SOMA_COUPON_EFFR_COLOR,
+              },
+            ]
+          : []),
+        ...(view.govDebt.length
+          ? [
+              {
+                name: SOMA_COUPON_LINE_NAMES.govDebt,
+                color: SOMA_COUPON_GOVDEBT_COLOR,
               },
             ]
           : []),
@@ -56,42 +60,52 @@
     : [];
   $: label =
     view && latest
-      ? `What the Fed's notes pay, January 2019 to ${asOfLabel}: ` +
-        `the Fed's notes from ${view.fed[0].pct.toFixed(2)}% to ` +
+      ? `What the Fed's Treasury debt pays, January 2019 to ${asOfLabel}: ` +
+        `SOMA Treasury debt from ${view.fed[0].pct.toFixed(2)}% to ` +
         `${latest.pct.toFixed(2)}%, lowest ${view.low.pct.toFixed(2)}% on ` +
         `${weekLabel(view.low.date)}` +
         (view.effr.length
-          ? `; ${SOMA_NOTES_LINE_NAMES.effr} ends ` +
+          ? `; ${SOMA_COUPON_LINE_NAMES.effr} ends ` +
             `${view.effr[view.effr.length - 1].pct.toFixed(2)}%`
           : "") +
-        (view.fiscal.length
-          ? `; ${SOMA_NOTES_LINE_NAMES.fiscal} ends ` +
-            `${view.fiscal[view.fiscal.length - 1].pct.toFixed(2)}%`
+        (view.govDebt.length
+          ? `; ${SOMA_COUPON_LINE_NAMES.govDebt} ends ` +
+            `${view.govDebt[view.govDebt.length - 1].pct.toFixed(2)}%`
           : "")
       : "";
 </script>
 
-<section aria-labelledby="notes-title" class="notes">
-  <h2 id="notes-title" class="panel-title">What the Fed's notes pay</h2>
-  {#if !notes}
-    <p class="status">Loading the Fed's notes rate for {asOfLabel}…</p>
-  {:else if !notes.ok}
-    <p class="status">{notes.message}</p>
+<section aria-labelledby="coupon-title" class="coupon">
+  <h2 id="coupon-title" class="panel-title">
+    What the Fed's Treasury debt pays
+  </h2>
+  {#if !coupon}
+    <p class="status">Loading the SOMA average coupon for {asOfLabel}…</p>
+  {:else if !coupon.ok}
+    <p class="status">{coupon.message}</p>
   {:else if view && spec && latest}
     <div class="headline-grid">
       <div class="headline">
+        <span class="figure">{latest.pct.toFixed(2)}%</span>
+        <p>average coupon on SOMA Treasury debt</p>
+      </div>
+      <div class="headline">
         <span class="figure">{view.risingMonths}</span>
-        <p>months in a row the Fed's average has risen</p>
+        <p>months in a row the average has risen</p>
+      </div>
+      <div class="headline">
+        <span class="figure">{view.low.pct.toFixed(2)}%</span>
+        <p>lowest month, {monthLabel(view.low.date)}</p>
       </div>
       <div class="headline">
         <span class="figure">{somaTrillions(view.faceNow)}</span>
-        <p>{peakLine}</p>
+        <p>of SOMA Treasury debt counted</p>
       </div>
     </div>
     <PlotlyChart
       {spec}
       {label}
-      testid="notes-plot"
+      testid="coupon-plot"
       onPlotWidth={(w) => (plotWidth = w)}
     />
     {#if narrow}
@@ -107,9 +121,11 @@
     {#each view.missing as line}
       <p class="missing">{line}</p>
     {/each}
+    <p class="caption">{somaCouponLeftOut(view.leftOut)}</p>
+    <p class="caption">{SOMA_COUPON_SCOPE}</p>
     <p class="caption">
-      {SOMA_NOTES_NOTE} Sources:{" "}
-      {#each SOMA_NOTES_SOURCES as source, i}
+      {SOMA_COUPON_NOTE} Sources:{" "}
+      {#each SOMA_COUPON_SOURCES as source, i}
         {#if i > 0}{" · "}{/if}<a href={source.href}>{source.name}</a>
       {/each}.
     </p>
@@ -117,7 +133,7 @@
 </section>
 
 <style>
-  .notes {
+  .coupon {
     background: #ffffff;
     border: 1px solid var(--line);
     border-radius: 12px;

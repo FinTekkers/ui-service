@@ -61,14 +61,15 @@ export const SOMA_MIX_FIELDS = [
 ];
 export const SOMA_MIX_MEASURES = [MeasureProto.DIRECTED_QUANTITY];
 
-/** US-500: What the Fed's notes pay's grouping, every SOMA trade date at
- * once. The coupon and maturity come from each row's SECURITY. */
-export const SOMA_NOTES_FIELDS = [
+/** US-500: the SOMA average coupon's grouping, every SOMA trade date at
+ * once (US-505 moved it to its own page). The coupon and maturity come
+ * from each row's SECURITY. */
+export const SOMA_COUPON_FIELDS = [
   FieldProto.TRADE_DATE,
   FieldProto.PRODUCT_TYPE,
   FieldProto.SECURITY,
 ];
-export const SOMA_NOTES_MEASURES = [MeasureProto.DIRECTED_QUANTITY];
+export const SOMA_COUPON_MEASURES = [MeasureProto.DIRECTED_QUANTITY];
 
 /** US-365: the caches' check for a newer week: SOMA's trade dates up to
  * the latest week. (The ledger ignores a TRADE_DATE MORE_THAN_OR_EQUALS
@@ -83,13 +84,9 @@ export interface SomaSearch {
   measures: number[];
 }
 
-/** The page's five data searches; the samples make the same five. */
-export type SomaSearchName =
-  | "holdings"
-  | "priorWeek"
-  | "history"
-  | "mix"
-  | "notes";
+/** The page's four data searches; the samples make the same four.
+ * US-505 moved the fifth, the average coupon's, to its own page. */
+export type SomaSearchName = "holdings" | "priorWeek" | "history" | "mix";
 
 /** The ISO date `days` days before `iso`. */
 function minusDays(iso: string, days: number): string {
@@ -99,10 +96,9 @@ function minusDays(iso: string, days: number): string {
 }
 
 /**
- * The page's five searches for the week `asOf`: its holdings by CUSIP and
+ * The page's four searches for the week `asOf`: its holdings by CUSIP and
  * the year-ago week's by type and maturity, and, for every trade up to the
- * latest week `upTo`, Holdings over time's, Maturity mix over time's and
- * What the Fed's notes pay's.
+ * latest week `upTo`, Holdings over time's and Maturity mix over time's.
  */
 export function somaSearches(
   asOf: string,
@@ -122,11 +118,16 @@ export function somaSearches(
       measures: SOMA_HISTORY_MEASURES,
     },
     mix: { asOf: upTo, fields: SOMA_MIX_FIELDS, measures: SOMA_MIX_MEASURES },
-    notes: {
-      asOf: upTo,
-      fields: SOMA_NOTES_FIELDS,
-      measures: SOMA_NOTES_MEASURES,
-    },
+  };
+}
+
+/** US-505: /free/soma-coupon's one search: every SOMA trade up to the
+ * latest week `upTo`, for the average coupon's maths. */
+export function somaCouponSearch(upTo: string): SomaSearch {
+  return {
+    asOf: upTo,
+    fields: SOMA_COUPON_FIELDS,
+    measures: SOMA_COUPON_MEASURES,
   };
 }
 
