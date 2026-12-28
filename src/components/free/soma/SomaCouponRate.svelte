@@ -123,12 +123,13 @@
     {/each}
     <p class="caption">{somaCouponLeftOut(view.leftOut)}</p>
     <p class="caption">{SOMA_COUPON_SCOPE}</p>
-    <p class="caption">
-      {SOMA_COUPON_NOTE} Sources:{" "}
-      {#each SOMA_COUPON_SOURCES as source, i}
-        {#if i > 0}{" · "}{/if}<a href={source.href}>{source.name}</a>
-      {/each}.
-    </p>
+    <p class="caption">{SOMA_COUPON_NOTE}</p>
+    <p class="caption sources-title">Where each line comes from:</p>
+    <ul class="sources">
+      {#each SOMA_COUPON_SOURCES as source}
+        <li><a href={source.href}>{source.line}</a>: {source.text}.</li>
+      {/each}
+    </ul>
   {/if}
 </section>
 
@@ -207,6 +208,23 @@
     border-radius: 3px;
   }
   .caption a {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+  .sources-title {
+    margin-bottom: -8px;
+  }
+  .sources {
+    margin: 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .sources a {
     color: var(--accent);
     text-decoration: underline;
   }

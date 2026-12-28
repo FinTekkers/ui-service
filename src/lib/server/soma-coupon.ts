@@ -164,10 +164,7 @@ export function somaCouponWeeks(
       !row.maturityDate ||
       !row.couponPct
     ) {
-      console.log(
-        "SOMA trade row unusable for the SOMA average coupon",
-        row
-      );
+      console.log("SOMA trade row unusable for the SOMA average coupon", row);
       const from = row.tradeDate ?? "";
       if (badFrom === null || from < badFrom) badFrom = from;
       continue;
@@ -347,7 +344,7 @@ export function somaCouponView(
     leftOut:
       weeks.leftOutBadFrom !== null && weeks.leftOutBadFrom <= asOf
         ? null
-        : (byWeek.get(latest.date)?.leftOut ?? null),
+        : byWeek.get(latest.date)?.leftOut ?? null,
     missing,
   };
 }

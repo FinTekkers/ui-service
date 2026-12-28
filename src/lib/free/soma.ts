@@ -479,19 +479,22 @@ export const SOMA_COUPON_LINE_NAMES = {
   govDebt: "All US government debt",
 } as const;
 
-/** US-500: where each line comes from. */
+/** US-505: where each line comes from, one linked entry per line. */
 export const SOMA_COUPON_SOURCES = [
   {
-    name: "the FinTekkers ledger's SOMA positions",
-    href: "https://github.com/FinTekkers/ledger-models",
+    line: "SOMA Treasury debt",
+    href: "https://www.newyorkfed.org/markets/soma-holdings",
+    text: "the coupon on every Treasury note, bond and inflation-protected security in the New York Fed's SOMA holdings report, weighted by face value",
   },
   {
-    name: "the New York Fed's EFFR target range",
-    href: "https://www.newyorkfed.org/markets/reference-rates/effr",
-  },
-  {
-    name: "the Treasury's average interest rates",
+    line: "All US government debt",
     href: "https://fiscaldata.treasury.gov/datasets/average-interest-rates-treasury-securities/average-interest-rates-on-u-s-treasury-securities",
+    text: "the Treasury's own monthly average interest rate on all its interest-bearing debt, including bills and debt that is not traded, such as savings bonds",
+  },
+  {
+    line: "Fed funds target",
+    href: "https://www.newyorkfed.org/markets/reference-rates/effr",
+    text: "the upper end, from the New York Fed",
   },
 ] as const;
 
@@ -502,10 +505,12 @@ export const SOMA_COUPON_NOTE =
 /** US-505: what the SOMA line leaves out, under the chart. The amounts
  * come from the week's left-out face; when that figure is blank the
  * sentence still names the types, with no dollar figure. */
-export function somaCouponLeftOut(leftOut: {
-  bills: string;
-  frns: string;
-} | null): string {
+export function somaCouponLeftOut(
+  leftOut: {
+    bills: string;
+    frns: string;
+  } | null
+): string {
   const amounts =
     leftOut === null
       ? "Bills and floating-rate notes are left out of the SOMA line"

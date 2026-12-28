@@ -1588,8 +1588,7 @@ export function somaCouponSpec(
   view: SomaCouponView,
   plotWidth?: number
 ): PlotSpec {
-  const narrow =
-    plotWidth !== undefined && plotWidth < SOMA_COUPON_NARROW_PX;
+  const narrow = plotWidth !== undefined && plotWidth < SOMA_COUPON_NARROW_PX;
   const lines = [
     {
       key: "govDebt" as const,

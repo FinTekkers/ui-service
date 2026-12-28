@@ -1,17 +1,27 @@
 /**
- * US-500 metric 5: /free/soma's What the Fed's notes pay on recorded data
- * (the mock SOMA broker's fixture trades plus a local stub for the two
- * public series, through the FREE_RATES_* overrides): the stub's funds
- * target has the real steps and the Fed averages are shaped like the
- * real ones; at 1280 px and 375 px the page has no sideways scroll, no
- * two line-end labels or headline figures overlap, the low-point label
- * sits below the Fed's line, clear of every line, and the date axis ends
- * at the last point. Guardrail 3: nothing here reaches the outside
- * sites.
+ * US-505 metrics 2 and 4: /free/soma-coupon on recorded data (the mock
+ * SOMA broker's seven-type fixture trades plus a local stub for the two
+ * public series, through the FREE_RATES_* overrides), signed out.
+ *
+ * Metric 2: the title, the three SOMA tabs, the three lines, the headline
+ * figures, the sources list and the left-out text; the tab and the /free
+ * dataset entry open the page; the Business date picker reloads it with
+ * ?asOf= for that week. Metric 4: at 1280 px and 375 px the page has no
+ * sideways scroll, no two end labels, key entries or headline figures
+ * overlap, and the low-point label — with holdings and rates shaped like
+ * the real March 2022 (the SOMA low of 1.93%, government debt at 1.61%,
+ * the funds target stepping from 0.25% to 0.50%) — sits clear of every
+ * line, off the first position tried. Guardrail 4: nothing here reaches
+ * the outside sites.
  */
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import type { Address } from "node:net";
+import {
+  SOMA_COUPON_LINE_NAMES,
+  SOMA_COUPON_SCOPE,
+  SOMA_COUPON_SOURCES,
+} from "../../src/lib/free/soma";
 import { startMockSomaBroker } from "./fixtures/mock-soma-broker";
 import {
   startMockUiServer,
@@ -19,6 +29,10 @@ import {
 } from "./fixtures/mock-ui-server";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The pinned week the content and label tests open: deterministic
+ * whatever day the suite runs. */
+const PINNED_AS_OF = "2026-12-23";
 
 /** The last Wednesday of month `m` (0-based) of year `y`, ISO. */
 function lastWednesday(y: number, m: number): string {
@@ -38,6 +52,9 @@ function latestWednesday(now: Date): string {
 
 interface RatesStub {
   baseURL: string;
+  /** The decoy Notes value for November 2026: the govDebt line's last
+   * point must be the Total row, not this. */
+  notesNov2026: string;
   close: () => Promise<void>;
 }
 
@@ -74,10 +91,41 @@ function targetTo(effectiveDate: string): number {
   return to;
 }
 
+/** The owner's real Total Interest-bearing Debt anchors: [month, %]. */
+const TOTAL_ANCHORS: [string, number][] = [
+  ["2019-01", 2.57],
+  ["2022-01", 1.56],
+  ["2022-03", 1.61],
+  ["2022-12", 2.36],
+  ["2023-12", 3.11],
+  ["2024-12", 3.28],
+  ["2025-11", 3.35],
+  ["2026-11", 3.63],
+];
+
+/** The stub's Total value for month `ym`: linear between the anchors,
+ * flat past the last one. */
+function totalAt(ym: string): number {
+  if (ym <= TOTAL_ANCHORS[0][0]) return TOTAL_ANCHORS[0][1];
+  for (let i = 1; i < TOTAL_ANCHORS.length; i++) {
+    if (ym <= TOTAL_ANCHORS[i][0]) {
+      const [prev, v0] = TOTAL_ANCHORS[i - 1];
+      const [next, v1] = TOTAL_ANCHORS[i];
+      const m0 = Number(prev.slice(0, 4)) * 12 + Number(prev.slice(5));
+      const m1 = Number(next.slice(0, 4)) * 12 + Number(next.slice(5));
+      const m = Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5));
+      return v0 + ((v1 - v0) * (m - m0)) / (m1 - m0);
+    }
+  }
+  return TOTAL_ANCHORS[TOTAL_ANCHORS.length - 1][1];
+}
+
 /** The two public series as small generated bodies: EFFR on every
- * month-end Wednesday plus the page's week, with the real target steps
- * (0.25% from March 2020 to March 2022), and Fiscal Data month-ends
- * ramping 3.000% to 3.450%. */
+ * month-end Wednesday plus the latest week and the pinned week, with the
+ * real target steps (0.25% from March 2020 to March 2022, 0.50% after);
+ * Fiscal Data month-ends with a Total row shaped like the real series
+ * (1.61% in March 2022, 3.63% in November 2026), a decoy Treasury Notes
+ * row ramping 3.000% to 3.450%, and a yearly Non-marketable row. */
 async function startRatesStub(): Promise<RatesStub> {
   const now = new Date();
   const wednesdays: string[] = [];
@@ -91,6 +139,8 @@ async function startRatesStub(): Promise<RatesStub> {
     cursor.setUTCMonth(m + 1);
   }
   const dates = [...new Set([...wednesdays, latestWednesday(now)])].sort();
+  if (!dates.includes(PINNED_AS_OF)) dates.push(PINNED_AS_OF);
+  dates.sort();
   const nyfed = {
     refRates: dates.map((effectiveDate) => {
       const targetRateTo = targetTo(effectiveDate);
@@ -102,17 +152,35 @@ async function startRatesStub(): Promise<RatesStub> {
       };
     }),
   };
+  const last = Math.max(1, monthEnds.length - 1);
+  const notesAt = (i: number) => (3 + (0.45 * i) / last).toFixed(3);
   const fiscal = {
-    data: monthEnds.map((record_date, i) => ({
-      record_date,
-      security_type_desc: "Marketable",
-      security_desc: "Treasury Notes",
-      avg_interest_rate_amt: (
-        3 +
-        (0.45 * i) / Math.max(1, monthEnds.length - 1)
-      ).toFixed(3),
-    })),
+    data: monthEnds.flatMap((record_date, i) => [
+      {
+        record_date,
+        security_type_desc: "Interest-bearing Debt",
+        security_desc: "Total Interest-bearing Debt",
+        avg_interest_rate_amt: totalAt(record_date.slice(0, 7)).toFixed(3),
+      },
+      {
+        record_date,
+        security_type_desc: "Marketable",
+        security_desc: "Treasury Notes",
+        avg_interest_rate_amt: notesAt(i),
+      },
+      ...(i % 12 === 0
+        ? [
+            {
+              record_date,
+              security_type_desc: "Non-marketable",
+              security_desc: "Total Non-marketable",
+              avg_interest_rate_amt: "3.100",
+            },
+          ]
+        : []),
+    ]),
   };
+  const notesNov2026 = notesAt(monthEnds.findIndex((d) => d === "2026-11-30"));
   const server: Server = createServer((req, res) => {
     const url = req.url ?? "";
     const body = url.includes("avg_interest_rates")
@@ -132,6 +200,7 @@ async function startRatesStub(): Promise<RatesStub> {
   const { port } = server.address() as Address;
   return {
     baseURL: `http://127.0.0.1:${port}`,
+    notesNov2026,
     close: () =>
       new Promise((resolve, reject) =>
         server.close((err) => (err ? reject(err) : resolve()))
@@ -160,15 +229,19 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
+test.describe("US-505 /free/soma-coupon, mock broker", () => {
   test.describe.configure({ mode: "serial" });
   let ui: MockUiServer | undefined;
   let closeBroker: (() => Promise<void>) | undefined;
   let closeStub: (() => Promise<void>) | undefined;
+  let notesNov2026 = "";
 
   test.beforeAll(async () => {
+    // Set timeout for this hook: the UI server takes a while to boot.
+    test.setTimeout(120_000);
     const stub = await startRatesStub();
     closeStub = stub.close;
+    notesNov2026 = stub.notesNov2026;
     const broker = await startMockSomaBroker();
     closeBroker = broker.close;
     process.env.FT_HOMEPAGE_API_KEY = "e2e-fixture-key";
@@ -176,7 +249,7 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
       FREE_RATES_NYFED_URL: stub.baseURL,
       FREE_RATES_FISCAL_URL: stub.baseURL,
     });
-  }, 120_000);
+  });
 
   test.afterAll(async () => {
     await ui?.close();
@@ -185,17 +258,38 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
     delete process.env.FT_HOMEPAGE_API_KEY;
   });
 
-  /** The notes card settled with its chart drawn, at `width` px. */
-  async function openNotes(browser: Browser, width: number): Promise<Page> {
+  /** A signed-out page: the mock context's fixture cookie cleared. */
+  async function signedOutPage(
+    browser: Browser,
+    width: number,
+    height: number
+  ): Promise<{ page: Page; close: () => Promise<void> }> {
     const context = await ui!.context(browser, {
-      viewport: width < 480 ? { width, height: 812 } : { width, height: 800 },
+      viewport: { width, height },
     });
+    await context.clearCookies();
     const page = await context.newPage();
-    await page.goto("/free/soma");
-    const section = page.getByRole("region", {
-      name: "What the Fed's notes pay",
+    return {
+      page,
+      close: async () => {
+        await page.close();
+        await context.close();
+      },
+    };
+  }
+
+  /** The coupon card settled with its chart drawn, at `width` px. */
+  async function openCoupon(
+    browser: Browser,
+    width: number,
+    route = `/free/soma-coupon?asOf=${PINNED_AS_OF}`
+  ): Promise<{ page: Page; close: () => Promise<void> }> {
+    const held = await signedOutPage(browser, width, width < 480 ? 812 : 800);
+    await held.page.goto(route);
+    const section = held.page.getByRole("region", {
+      name: "What the Fed's Treasury debt pays",
     });
-    await expect(section.getByTestId("notes-plot")).toBeVisible({
+    await expect(section.getByTestId("coupon-plot")).toBeVisible({
       timeout: 60_000,
     });
     // The drawn chart: Plotly's plot node under the card.
@@ -208,70 +302,274 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
         timeout: 30_000,
       });
     }
-    return page;
+    return held;
   }
 
-  test("the recorded funds target has the real steps and the Fed averages are shaped like the real ones", async ({
+  /** Every trace's points by date, and the traces' names in order. */
+  async function tracesOf(page: Page): Promise<{
+    names: string[];
+    points: Record<string, Record<string, number>>;
+  }> {
+    const plot = page
+      .getByRole("region", { name: "What the Fed's Treasury debt pays" })
+      .getByTestId("coupon-plot");
+    return plot.evaluate((el: any) => {
+      const points: Record<string, Record<string, number>> = {};
+      for (const trace of el.data as any[]) {
+        const byDate: Record<string, number> = {};
+        (trace.x as string[]).forEach((x, i) => {
+          byDate[x] = (trace.y as number[])[i];
+        });
+        points[trace.name] = byDate;
+      }
+      return {
+        names: (el.data as any[]).map((t) => t.name as string),
+        points,
+      };
+    });
+  }
+
+  test("metric 2: signed out, the page shows the title, tabs, three lines, headline, sources and left-out text", async ({
     browser,
   }) => {
     test.setTimeout(90_000);
-    const page = await openNotes(browser, 1280);
+    const { page, close } = await openCoupon(browser, 1280);
     try {
-      const section = page.getByRole("region", {
-        name: "What the Fed's notes pay",
-      });
-      const plot = section.getByTestId("notes-plot");
-      const traces = (await plot.evaluate((el: any) => {
-        const at = (name: string) => {
-          const trace = (el.data as any[]).find((t) => t.name === name);
-          const points: Record<string, number> = {};
-          (trace.x as string[]).forEach((x, i) => {
-            points[x] = (trace.y as number[])[i];
-          });
-          return points;
-        };
-        return {
-          fed: at("The Fed's notes"),
-          effr: at("Fed funds target, upper bound"),
-        };
-      })) as { fed: Record<string, number>; effr: Record<string, number> };
-      // The real target steps, sampled at the chart's month-ends: the
-      // July sample still reads 1.75%, the day before the 2.50% hike.
-      expect(traces.effr["2022-03-30"]).toBe(0.5);
-      expect(traces.effr["2022-04-27"]).toBe(0.5);
-      expect(traces.effr["2022-05-25"]).toBe(1);
-      expect(traces.effr["2022-06-29"]).toBe(1.75);
-      expect(traces.effr["2022-07-27"]).toBe(1.75);
-      expect(traces.effr["2022-08-31"]).toBe(2.5);
-      expect(traces.effr["2022-09-28"]).toBe(3.25);
-      for (const [date, pct] of Object.entries(traces.effr)) {
-        if (date >= "2020-04-01" && date <= "2022-02-28") {
-          expect(pct, `funds target at ${date}`).toBe(0.25);
-        }
-      }
-      // Shaped like the real averages: 2.15% in January 2019, the
-      // 1.43% low in March 2022, 2.83% at the latest week.
-      expect(traces.fed["2019-01-30"]).toBeCloseTo(2.15, 2);
-      expect(traces.fed["2022-03-30"]).toBeCloseTo(1.43, 2);
-      const entries = Object.entries(traces.fed);
+      await expect(
+        page.getByRole("heading", {
+          name: "Federal Reserve SOMA average coupon",
+        })
+      ).toBeVisible();
+      await expect(page.getByLabel("Business date")).toHaveValue(PINNED_AS_OF);
+
+      const tabs = page.getByRole("navigation", { name: "SOMA pages" });
+      await expect(
+        tabs.getByRole("link", { name: "Holdings" })
+      ).toHaveAttribute("href", "/free/soma");
+      await expect(
+        tabs.getByRole("link", { name: "Profit and loss" })
+      ).toHaveAttribute("href", "/free/soma-pnl");
+      const coupon = tabs.getByRole("link", { name: "Average coupon" });
+      await expect(coupon).toHaveAttribute("href", "/free/soma-coupon");
+      await expect(coupon).toHaveAttribute("aria-current", "page");
+
+      // The three lines, in the chart's order.
+      const { names, points } = await tracesOf(page);
+      expect(names).toEqual([
+        SOMA_COUPON_LINE_NAMES.govDebt,
+        SOMA_COUPON_LINE_NAMES.effr,
+        SOMA_COUPON_LINE_NAMES.fed,
+      ]);
+      const fed = points[SOMA_COUPON_LINE_NAMES.fed];
+      const effr = points[SOMA_COUPON_LINE_NAMES.effr];
+      const govDebt = points[SOMA_COUPON_LINE_NAMES.govDebt];
+      // The fixture average, hand-shaped: 2.65% in January 2019, the
+      // 1.93% low in March 2022, 3.33% at the pinned week.
+      expect(fed["2019-01-30"]).toBeCloseTo(2.65, 2);
+      expect(fed["2022-03-30"]).toBe(1.93);
+      expect(fed[PINNED_AS_OF]).toBeCloseTo(3.33, 2);
+      const entries = Object.entries(fed);
       const min = entries.reduce((a, b) => (b[1] < a[1] ? b : a));
-      expect(min[0]).toBe("2022-03-30");
-      expect(entries[entries.length - 1][1]).toBeCloseTo(2.83, 2);
-      const texts = (await plot.evaluate((el: any) =>
-        (el.layout?.annotations ?? []).map((a: any) => String(a.text))
-      )) as string[];
-      expect(texts).toContain("Lowest 1.43%<br>Mar 30, 2022");
+      expect(min).toEqual(["2022-03-30", 1.93]);
+      // The real March 2022 values on the other two lines.
+      expect(effr["2022-02-23"]).toBe(0.25);
+      expect(effr["2022-03-30"]).toBe(0.5);
+      expect(govDebt["2022-03-31"]).toBe(1.61);
+      // The Total row, not the Notes decoy, ending at November 2026.
+      const govEntries = Object.entries(govDebt);
+      expect(govEntries[govEntries.length - 1]).toEqual(["2026-11-30", 3.63]);
+      expect(3.63).not.toBe(Number(notesNov2026));
+
+      const section = page.getByRole("region", {
+        name: "What the Fed's Treasury debt pays",
+      });
+      const figures = section.locator(".headline .figure");
+      await expect(figures).toHaveText([
+        "3.33%",
+        "57",
+        "1.93%",
+        "$1.06 trillion",
+      ]);
+      await expect(section).toContainText("lowest month, March 2022");
+      await expect(section).toContainText(
+        "Bills ($150.0 billion) and floating-rate notes ($25.0 billion) " +
+          "are left out of the SOMA line: the SOMA report gives no coupon for them."
+      );
+      await expect(section).toContainText(SOMA_COUPON_SCOPE);
+      await expect(section).toContainText("Where each line comes from:");
+      for (const source of SOMA_COUPON_SOURCES) {
+        const link = section.getByRole("link", { name: source.line });
+        await expect(link).toHaveAttribute("href", source.href);
+        expect(source.href).toMatch(/^https:\/\//);
+        await expect(section).toContainText(`${source.line}: ${source.text}.`);
+      }
+
+      await expect(
+        page.getByRole("heading", {
+          name: "Pull the SOMA average coupon from the API",
+        })
+      ).toBeVisible();
     } finally {
-      await page.close();
+      await close();
     }
   });
 
-  for (const width of [1280, 375, 360]) {
-    test(`at ${width} px nothing scrolls sideways and no label or headline figure overlaps`, async ({
+  test("metric 2 (R8): the Average coupon tab and the /free dataset entry open the page", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const { page, close } = await signedOutPage(browser, 1280, 800);
+    try {
+      await page.goto("/free/soma");
+      await expect(
+        page.getByRole("navigation", { name: "SOMA pages" })
+      ).toBeVisible();
+      await page
+        .getByRole("navigation", { name: "SOMA pages" })
+        .getByRole("link", { name: "Average coupon" })
+        .click();
+      await page.waitForURL("**/free/soma-coupon", { timeout: 60_000 });
+      await expect(
+        page.getByRole("heading", {
+          name: "Federal Reserve SOMA average coupon",
+        })
+      ).toBeVisible();
+      await expect(
+        page
+          .getByRole("navigation", { name: "SOMA pages" })
+          .getByRole("link", { name: "Average coupon" })
+      ).toHaveAttribute("aria-current", "page");
+
+      await page.goto("/free");
+      // The picker opens only once the page has hydrated.
+      await page.waitForLoadState("networkidle", { timeout: 60_000 });
+      const picker = page.getByRole("button", { name: /Public dataset/ });
+      await picker.click();
+      await expect(picker).toHaveAttribute("aria-expanded", "true");
+      await page
+        .getByRole("link", { name: "Federal Reserve SOMA average coupon" })
+        .click();
+      await page.waitForURL("**/free/soma-coupon", { timeout: 60_000 });
+      await expect(
+        page.getByRole("heading", {
+          name: "Federal Reserve SOMA average coupon",
+        })
+      ).toBeVisible();
+    } finally {
+      await close();
+    }
+  });
+
+  test("metric 2 (R7): picking a date reloads the page with ?asOf= for that week, and it survives a reload", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const { page, close } = await openCoupon(
+      browser,
+      1280,
+      "/free/soma-coupon"
+    );
+    try {
+      const section = page.getByRole("region", {
+        name: "What the Fed's Treasury debt pays",
+      });
+      const picker = page.getByLabel("Business date");
+      const firstWeek = await picker.inputValue();
+      // The fourth headline figure: the face counted.
+      const faceOf = () =>
+        section.locator(".headline .figure").nth(3).textContent();
+      const firstFace = await faceOf();
+
+      // A fixed earlier week: the December 2026 trade settles between
+      // it and the latest week whenever the suite runs, so the face moves.
+      const week = "2026-11-11";
+      expect(week).not.toBe(firstWeek);
+      await picker.fill(week);
+      await expect(page).toHaveURL(new RegExp(`\\?asOf=${week}$`), {
+        timeout: 30_000,
+      });
+      await expect(picker).toHaveValue(week);
+      // The week's data, not the old week's: the SOMA line ends at the
+      // picked week and the headline face moves with it.
+      await expect
+        .poll(
+          async () => (await tracesOf(page)).points[SOMA_COUPON_LINE_NAMES.fed],
+          { timeout: 60_000 }
+        )
+        .toHaveProperty(week);
+      expect(await faceOf()).not.toBe(firstFace);
+
+      await page.reload();
+      await expect(page).toHaveURL(new RegExp(`\\?asOf=${week}$`));
+      await expect(page.getByLabel("Business date")).toHaveValue(week);
+      await expect(section.getByTestId("coupon-plot")).toBeVisible({
+        timeout: 60_000,
+      });
+      const fed = (await tracesOf(page)).points[SOMA_COUPON_LINE_NAMES.fed];
+      expect(Object.keys(fed)[Object.keys(fed).length - 1]).toBe(week);
+    } finally {
+      await close();
+    }
+  });
+
+  for (const width of [1280, 375]) {
+    test(`metric 4 (R12): at ${width} px the three SOMA pages have no sideways scroll and no overlapping tab labels`, async ({
+      browser,
+    }) => {
+      test.setTimeout(120_000);
+      for (const route of [
+        "/free/soma",
+        "/free/soma-pnl",
+        "/free/soma-coupon",
+      ]) {
+        const { page, close } = await signedOutPage(
+          browser,
+          width,
+          width < 480 ? 812 : 800
+        );
+        try {
+          await page.goto(route);
+          const tabs = page.getByRole("navigation", { name: "SOMA pages" });
+          await expect(tabs).toBeVisible({ timeout: 60_000 });
+          const scroll = await page.evaluate(() => ({
+            scrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+          }));
+          expect(
+            scroll.scrollWidth,
+            `${route}: no sideways scroll`
+          ).toBeLessThanOrEqual(scroll.innerWidth);
+
+          const boxes: { text: string; box: Box }[] = [];
+          for (const tab of await tabs.getByRole("link").all()) {
+            const box = await tab.boundingBox();
+            if (!box) throw new Error(`no box for a tab on ${route}`);
+            boxes.push({ text: (await tab.textContent()) ?? "tab", box });
+          }
+          expect(boxes.map((b) => b.text)).toEqual([
+            "Holdings",
+            "Profit and loss",
+            "Average coupon",
+          ]);
+          for (let i = 0; i < boxes.length; i++) {
+            for (let j = i + 1; j < boxes.length; j++) {
+              expect(
+                overlaps(boxes[i].box, boxes[j].box),
+                `${route}: ${boxes[i].text} overlaps ${boxes[j].text}`
+              ).toBe(false);
+            }
+          }
+        } finally {
+          await close();
+        }
+      }
+    });
+
+    test(`metric 4: at ${width} px nothing scrolls sideways and no label or headline figure overlaps`, async ({
       browser,
     }) => {
       test.setTimeout(90_000);
-      const page = await openNotes(browser, width);
+      const { page, close } = await openCoupon(browser, width);
       try {
         const scroll = await page.evaluate(() => ({
           scrollWidth: document.documentElement.scrollWidth,
@@ -282,9 +580,9 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
         );
 
         const section = page.getByRole("region", {
-          name: "What the Fed's notes pay",
+          name: "What the Fed's Treasury debt pays",
         });
-        const plot = section.getByTestId("notes-plot");
+        const plot = section.getByTestId("coupon-plot");
         // The labels by their visible text, from the drawn figure.
         const texts = (await plot.evaluate((el: any) =>
           (el.layout?.annotations ?? []).map((a: any) => String(a.text))
@@ -306,9 +604,9 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
           if (!box) throw new Error("no box for a key entry");
           boxes.push({ text: (await entry.textContent()) ?? "key", box });
         }
-        // Both headline figures.
+        // The four headline figures.
         const figures = section.locator(".headline .figure");
-        await expect(figures).toHaveCount(2);
+        await expect(figures).toHaveCount(4);
         for (const figure of await figures.all()) {
           const box = await figure.boundingBox();
           if (!box) throw new Error("no box for a headline figure");
@@ -323,27 +621,37 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
           }
         }
       } finally {
-        await page.close();
+        await close();
       }
     });
 
-    test(`at ${width} px the low-point label sits below the Fed's line, clear of every line, and the axis ends at the last point`, async ({
+    test(`metric 4 (R13): at ${width} px the low-point label sits clear of every line with the real March 2022 values, off the crossed first position`, async ({
       browser,
     }) => {
       test.setTimeout(90_000);
-      const page = await openNotes(browser, width);
+      const { page, close } = await openCoupon(browser, width);
       try {
+        const { points } = await tracesOf(page);
+        const fed = points[SOMA_COUPON_LINE_NAMES.fed];
+        const effr = points[SOMA_COUPON_LINE_NAMES.effr];
+        const govDebt = points[SOMA_COUPON_LINE_NAMES.govDebt];
+        // The real March 2022, as the placement's unit test has it.
+        expect(fed["2022-03-30"]).toBe(1.93);
+        expect(govDebt["2022-03-31"]).toBe(1.61);
+        expect(effr["2022-02-23"]).toBe(0.25);
+        expect(effr["2022-03-30"]).toBe(0.5);
+
         const section = page.getByRole("region", {
-          name: "What the Fed's notes pay",
+          name: "What the Fed's Treasury debt pays",
         });
-        const plot = section.getByTestId("notes-plot");
+        const plot = section.getByTestId("coupon-plot");
         // Plotly renders the label's <br> as two lines.
-        const label = plot.locator("text", { hasText: "Lowest 1.43%" });
+        const label = plot.locator("text", { hasText: "Lowest 1.93%" });
         await expect(label).toHaveCount(1);
         const box = await label.first().boundingBox();
         if (!box) throw new Error("no box for the low-point label");
         const sectionBox = await section.boundingBox();
-        if (!sectionBox) throw new Error("no box for the notes card");
+        if (!sectionBox) throw new Error("no box for the coupon card");
         // Inside the card.
         expect(box.x).toBeGreaterThanOrEqual(sectionBox.x - 1);
         expect(box.y).toBeGreaterThanOrEqual(sectionBox.y - 1);
@@ -354,9 +662,9 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
           sectionBox.y + sectionBox.height + 1
         );
         // Every trace as drawn segments in page pixels (the hv step
-        // through its corners), against the label's whole box; the
-        // label's top as a data value against the Fed's line; and the
-        // date axis range against the last point.
+        // through its corners), against the label's whole box and against
+        // the first position tried (above-right of the low point); and
+        // the date axis range against the last point.
         const verdict = (await plot.evaluate((el: any, lowBox: Box) => {
           const full = el._fullLayout;
           const rect = el.getBoundingClientRect();
@@ -364,14 +672,15 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
           const plotTop = rect.top + full._size.t;
           const X = (ms: number) => plotLeft + full.xaxis.c2p(ms);
           const Y = (v: number) => plotTop + full.yaxis.c2p(v);
-          const zone = {
-            x0: lowBox.x - 1,
-            x1: lowBox.x + lowBox.width + 1,
-            y0: lowBox.y - 1,
-            y1: lowBox.y + lowBox.height + 1,
-          };
-          const inside = (x: number, y: number) =>
-            x >= zone.x0 && x <= zone.x1 && y >= zone.y0 && y <= zone.y1;
+          const zoneOf = (zone: Box) => ({
+            x0: zone.x - 1,
+            x1: zone.x + zone.width + 1,
+            y0: zone.y - 1,
+            y1: zone.y + zone.height + 1,
+          });
+          const zone = zoneOf(lowBox);
+          const inside = (z: ReturnType<typeof zoneOf>, x: number, y: number) =>
+            x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1;
           const cross = (
             a: number[],
             b: number[],
@@ -382,22 +691,17 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
               (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
             return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
           };
-          const corners = [
-            [zone.x0, zone.y0],
-            [zone.x1, zone.y0],
-            [zone.x1, zone.y1],
-            [zone.x0, zone.y1],
-          ];
-          const struck: string[] = [];
-          const names: string[] = [];
-          let fedMin = Infinity;
-          for (const trace of el.data as any[]) {
-            names.push(trace.name);
+          const hits = (z: ReturnType<typeof zoneOf>, trace: any): boolean => {
+            const corners = [
+              [z.x0, z.y0],
+              [z.x1, z.y0],
+              [z.x1, z.y1],
+              [z.x0, z.y1],
+            ];
             const xs: string[] = trace.x;
             const ys: number[] = trace.y;
             const pts = xs.map((x, i) => [X(Date.parse(x)), Y(ys[i])]);
-            let hit = false;
-            for (let i = 0; i + 1 < pts.length && !hit; i++) {
+            for (let i = 0; i + 1 < pts.length; i++) {
               const segs =
                 trace.line?.shape === "hv"
                   ? [
@@ -406,25 +710,41 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
                     ]
                   : [[pts[i], pts[i + 1]]];
               for (const [a, b] of segs) {
-                if (inside(a[0], a[1]) || inside(b[0], b[1])) hit = true;
-                for (let k = 0; k < 4 && !hit; k++) {
+                if (inside(z, a[0], a[1]) || inside(z, b[0], b[1])) {
+                  return true;
+                }
+                for (let k = 0; k < 4; k++) {
                   if (cross(a, b, corners[k], corners[(k + 1) % 4])) {
-                    hit = true;
+                    return true;
                   }
                 }
               }
             }
-            if (hit) struck.push(trace.name);
-            if (trace.name === "The Fed's notes") {
-              const left = full.xaxis.p2c(zone.x0 - plotLeft);
-              const right = full.xaxis.p2c(zone.x1 - plotLeft);
-              ys.forEach((y, i) => {
-                const ms = Date.parse(xs[i]);
-                if (ms >= left && ms <= right) {
-                  fedMin = Math.min(fedMin, y);
-                }
-              });
-            }
+            return false;
+          };
+          const struck: string[] = [];
+          const names: string[] = [];
+          for (const trace of el.data as any[]) {
+            names.push(trace.name);
+            if (hits(zone, trace)) struck.push(trace.name);
+          }
+          // The first position the placement tries: above-right of the
+          // low point (ax 12, ay -14), the rendered label's size.
+          const fedTrace = (el.data as any[]).find(
+            (t) => t.name === "SOMA Treasury debt"
+          );
+          const low = (fedTrace.y as number[])
+            .map((y, i) => ({ y, x: (fedTrace.x as string[])[i] }))
+            .reduce((a, b) => (b.y < a.y ? b : a));
+          const first = zoneOf({
+            x: X(Date.parse(low.x)) + 12,
+            y: Y(low.y) - 14 - lowBox.height,
+            width: lowBox.width,
+            height: lowBox.height,
+          });
+          const firstStruck: string[] = [];
+          for (const trace of el.data as any[]) {
+            if (hits(first, trace)) firstStruck.push(trace.name);
           }
           const allMs = (el.data as any[]).flatMap((trace: any) =>
             (trace.x as string[]).map((x) => Date.parse(x))
@@ -438,11 +758,15 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
             const r = t.getBoundingClientRect();
             return { x: r.x, y: r.y, width: r.width, height: r.height };
           });
+          const placed = (el.layout?.annotations ?? []).find((a: any) =>
+            String(a.text).startsWith("Lowest")
+          );
           return {
             names,
             struck,
-            topValue: full.yaxis.p2c(lowBox.y - plotTop),
-            fedMin,
+            firstStruck,
+            placedAx: placed?.ax,
+            placedAy: placed?.ay,
             rangeEndMs: typeof end === "string" ? Date.parse(end) : end,
             firstMs: Math.min(...allMs),
             lastMs: Math.max(...allMs),
@@ -451,8 +775,9 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
         }, box)) as {
           names: string[];
           struck: string[];
-          topValue: number;
-          fedMin: number;
+          firstStruck: string[];
+          placedAx: number;
+          placedAy: number;
           rangeEndMs: number;
           firstMs: number;
           lastMs: number;
@@ -460,11 +785,10 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
         };
         expect(verdict.names).toHaveLength(3);
         expect(verdict.struck).toEqual([]);
-        expect(verdict.fedMin).toBeLessThan(Infinity);
-        expect(
-          verdict.topValue,
-          "low label top below the Fed's line"
-        ).toBeLessThan(verdict.fedMin);
+        // The placement's check mattered: the first position tried is
+        // crossed, and the label sits elsewhere.
+        expect(verdict.firstStruck.length).toBeGreaterThan(0);
+        expect([verdict.placedAx, verdict.placedAy]).not.toEqual([12, -14]);
         for (const tick of verdict.ticks) {
           expect(
             overlaps(box, tick),
@@ -476,7 +800,7 @@ test.describe("US-500 /free/soma What the Fed's notes pay, mock broker", () => {
           0.15 * (verdict.lastMs - verdict.firstMs)
         );
       } finally {
-        await page.close();
+        await close();
       }
     });
   }

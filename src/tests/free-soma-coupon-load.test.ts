@@ -136,9 +136,7 @@ describe("metric 3 (R10): the coupon load's searches", () => {
       FieldProto.SECURITY,
     ]);
     expect(request.getMeasuresList()).toEqual(SOMA_COUPON_MEASURES);
-    expect(request.getMeasuresList()).toEqual([
-      MeasureProto.DIRECTED_QUANTITY,
-    ]);
+    expect(request.getMeasuresList()).toEqual([MeasureProto.DIRECTED_QUANTITY]);
     expect(dateIn(request.getAsOf()!)).toBe(LATEST_WEEK);
     expect(calls).toHaveLength(2);
     expect(calls.join(" ")).toContain("/effr/");

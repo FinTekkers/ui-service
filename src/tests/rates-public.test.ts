@@ -15,10 +15,7 @@ import {
   resetRatesCaches,
   type FetchImpl,
 } from "$lib/server/rates-public";
-import {
-  somaCouponView,
-  type SomaCouponWeeks,
-} from "$lib/server/soma-coupon";
+import { somaCouponView, type SomaCouponWeeks } from "$lib/server/soma-coupon";
 import nyfed from "./fixtures/rates-nyfed-effr.json";
 import fiscal from "./fixtures/rates-fiscal-debt.json";
 
@@ -168,9 +165,7 @@ describe("loadGovDebtAvg", () => {
       const govDebt = await loadGovDebtAvg(fetchImpl);
       const view = somaCouponView(WEEKS, asOf, [], govDebt);
       expect(view?.govDebt.map((p) => p.date).at(-1)).toBe(last);
-      expect(
-        view?.govDebt.every((p) => p.date <= asOf)
-      ).toBe(true);
+      expect(view?.govDebt.every((p) => p.date <= asOf)).toBe(true);
     }
   );
 });

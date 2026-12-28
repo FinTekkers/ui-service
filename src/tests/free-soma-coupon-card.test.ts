@@ -21,10 +21,7 @@ import {
   type Section,
   type SomaCouponView,
 } from "$lib/free/soma";
-import {
-  somaCouponView,
-  type SomaCouponWeeks,
-} from "$lib/server/soma-coupon";
+import { somaCouponView, type SomaCouponWeeks } from "$lib/server/soma-coupon";
 import SomaCouponRate from "../components/free/soma/SomaCouponRate.svelte";
 
 const AS_OF = "2026-12-23";
@@ -190,13 +187,21 @@ describe("SomaCouponRate with a series missing", () => {
     );
     expect(text).toContain(SOMA_COUPON_SCOPE);
     expect(text).toContain(SOMA_COUPON_NOTE);
+    expect(text).toContain("Where each line comes from:");
+    const items = within(section).getByRole("list").querySelectorAll("li");
+    expect(items).toHaveLength(SOMA_COUPON_SOURCES.length);
     const links = within(section).getAllByRole("link");
     expect(links.map((a) => a.getAttribute("href"))).toEqual(
       SOMA_COUPON_SOURCES.map((s) => s.href)
     );
     expect(links.map((a) => a.textContent)).toEqual(
-      SOMA_COUPON_SOURCES.map((s) => s.name)
+      SOMA_COUPON_SOURCES.map((s) => s.line)
     );
+    for (const source of SOMA_COUPON_SOURCES) {
+      expect(text).toContain(`${source.line}: ${source.text}.`);
+    }
+    // No stray space before the entries' full stops.
+    expect(text).not.toContain(" .");
     expect(text).not.toContain("not shown");
     unmount();
   });
@@ -399,7 +404,7 @@ describe("somaCouponSpec labels", () => {
     missing: [],
   };
 
-  test("metric 4 (R13): with the real March 2022 values a corner clears all three lines, at 800 and 375 px", () => {
+  test("metric 4 (R13): with the real March 2022 values a corner clears all three lines, off the crossed first position, at 800 and 375 px", () => {
     for (const plotWidth of [800, 375]) {
       const placed = lowLabelPlacement(
         MARCH_2022,
@@ -408,6 +413,11 @@ describe("somaCouponSpec labels", () => {
         somaCouponSpec(MARCH_2022).layout.yaxis.range
       );
       expect(placed, `at ${plotWidth} px`).not.toBeNull();
+      // The check mattered: the first position tried (above-right) is
+      // crossed, so the label sits elsewhere.
+      expect([placed?.ax, placed?.ay], `at ${plotWidth} px`).not.toEqual([
+        12, -14,
+      ]);
       const texts = labelTexts(MARCH_2022, plotWidth);
       expect(texts).toContain("Lowest 1.93%<br>Mar 30, 2022");
     }

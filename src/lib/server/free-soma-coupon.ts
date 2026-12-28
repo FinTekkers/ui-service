@@ -198,8 +198,9 @@ export async function fetchSomaCouponWeeks(
 }
 
 /** The whole-history result, per process (see soma-cache.ts). */
-export const somaCouponCache =
-  createWeekCache<SomaCouponWeeks>("SOMA average coupon");
+export const somaCouponCache = createWeekCache<SomaCouponWeeks>(
+  "SOMA average coupon"
+);
 
 /** Empties the cache: for tests. */
 export function resetSomaCouponCache(): void {

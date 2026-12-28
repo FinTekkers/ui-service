@@ -168,7 +168,7 @@ export const SOMA_COUPON_E2E_TRADES: SomaCouponTrade[] = (() => {
     {
       tradeDate: "2026-01-15",
       productType: "TBILL",
-      cusip: "500B00001",
+      cusip: "500B00002",
       maturityDate: "2035-01-15",
       couponPct: null,
       directedQuantity: "150000000000",
