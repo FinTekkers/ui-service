@@ -1,7 +1,7 @@
 /**
- * US-500: the notes search's rows for vitest suites: TRADE_DATE ×
+ * US-500: the coupon search's rows for vitest suites: TRADE_DATE ×
  * PRODUCT_TYPE × SECURITY positions, as protos or read through
- * somaNotesRowOf. Vitest only: the Playwright mock SOMA broker assembles
+ * somaCouponRowOf. Vitest only: the Playwright mock SOMA broker assembles
  * the same pieces through createRequire.
  */
 import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
@@ -24,15 +24,15 @@ import {
   encodeDecimal,
   parseDecimalString,
 } from "@fintekkers/ledger-models/node/wrappers/models/utils/decimal";
-import { somaNotesRowOf } from "$lib/server/free-soma";
-import type { SomaNotesRow } from "$lib/server/soma-notes";
+import { somaCouponRowOf } from "$lib/server/free-soma-coupon";
+import type { SomaCouponRow } from "$lib/server/soma-coupon";
 import {
-  buildSomaNotesPositions,
-  type SomaNoteTrade,
-  type SomaNotesLedgerModels,
-} from "../fixtures/soma-notes-data";
+  buildSomaCouponPositions,
+  type SomaCouponTrade,
+  type SomaCouponLedgerModels,
+} from "../fixtures/soma-coupon-data";
 
-export const SOMA_NOTES_LM: SomaNotesLedgerModels = {
+export const SOMA_COUPON_LM: SomaCouponLedgerModels = {
   PositionProto: position_pkg.PositionProto,
   FieldMapEntry,
   MeasureMapEntry,
@@ -52,13 +52,13 @@ export const SOMA_NOTES_LM: SomaNotesLedgerModels = {
 };
 
 /** `trades` as the broker's Positions, in order. */
-export function somaNotesPositionsOf(trades: SomaNoteTrade[]): Position[] {
-  return buildSomaNotesPositions(trades, SOMA_NOTES_LM).map(
+export function somaCouponPositionsOf(trades: SomaCouponTrade[]): Position[] {
+  return buildSomaCouponPositions(trades, SOMA_COUPON_LM).map(
     (proto) => new Position(proto)
   );
 }
 
-/** `trades` as the search returns them, read through somaNotesRowOf. */
-export function somaNotesRowsOf(trades: SomaNoteTrade[]): SomaNotesRow[] {
-  return somaNotesPositionsOf(trades).map(somaNotesRowOf);
+/** `trades` as the search returns them, read through somaCouponRowOf. */
+export function somaCouponRowsOf(trades: SomaCouponTrade[]): SomaCouponRow[] {
+  return somaCouponPositionsOf(trades).map(somaCouponRowOf);
 }

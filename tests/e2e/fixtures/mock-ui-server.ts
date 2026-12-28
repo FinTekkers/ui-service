@@ -40,8 +40,8 @@ function freePort(): Promise<number> {
 
 export async function startMockUiServer(
   brokerAddress: string,
-  // US-500: /free/soma's public rate series point at a closed local port
-  // unless overridden here, so no mock spec reaches the outside sites.
+  // US-500: /free/soma-coupon's public rate series point at a closed local
+  // port unless overridden here, so no mock spec reaches the outside sites.
   extraEnv: Record<string, string> = {}
 ): Promise<MockUiServer> {
   if (!existsSync("build/index.js")) {

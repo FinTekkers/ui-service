@@ -440,62 +440,92 @@ export interface RatePoint {
   pct: number;
 }
 
-/** US-500: one month of the Fed's notes: the face-weighted average coupon
- * (`pct`, %), and the face held (`face`, exact dollars). */
-export interface SomaNotesPoint {
+/** US-500: one month of the Fed's coupon-paying Treasuries: the
+ * face-weighted average coupon (`pct`, %), and the face held (`face`,
+ * exact dollars). US-505 widened the line from notes only. */
+export interface SomaCouponPoint {
   /** ISO date: a month-end Wednesday, or the page's week. */
   date: string;
   pct: number;
   face: string;
 }
 
-export interface SomaNotesView {
-  /** The Fed's notes, one point per month from January 2019. */
-  fed: SomaNotesPoint[];
+export interface SomaCouponView {
+  /** The Fed's coupon-paying Treasuries, one point per month from
+   * January 2019. */
+  fed: SomaCouponPoint[];
   /** The NY Fed's target upper bound, at the Fed's dates it publishes. */
   effr: RatePoint[];
-  /** All Treasury notes, at the Fiscal Data series' own month-ends. */
-  fiscal: RatePoint[];
+  /** All US government debt, at the Fiscal Data series' own month-ends. */
+  govDebt: RatePoint[];
   /** The Fed's lowest point; a tie goes to the earliest date. */
   low: { date: string; pct: number };
   /** Months in a row the Fed's average has risen, back from the latest. */
   risingMonths: number;
   /** The face held at the page's week, exact dollars. */
   faceNow: string;
-  /** The month-end point with the most face, and its month in words. */
-  peak: { month: string; face: string };
-  /** True when the peak is the latest point: the face held now. */
-  peakIsNow: boolean;
+  /** The face left out of the SOMA line at the page's week, exact
+   * dollars, by type; null when a bill or floating-rate-note row could
+   * not be used, so the figure is never guessed. */
+  leftOut: { bills: string; frns: string } | null;
   /** One plain sentence per public series that could not be read. */
   missing: string[];
 }
 
-/** US-500: the three lines, as the chart and the key name them. */
-export const SOMA_NOTES_LINE_NAMES = {
-  fed: "The Fed's notes",
+/** US-505: the three lines, as the chart and the key name them. */
+export const SOMA_COUPON_LINE_NAMES = {
+  fed: "SOMA Treasury debt",
   effr: "Fed funds target, upper bound",
-  fiscal: "All Treasury notes",
+  govDebt: "All US government debt",
 } as const;
 
-/** US-500: where each line comes from. */
-export const SOMA_NOTES_SOURCES = [
+/** US-505: where each line comes from, one linked entry per line. */
+export const SOMA_COUPON_SOURCES = [
   {
-    name: "the FinTekkers ledger's SOMA positions",
-    href: "https://github.com/FinTekkers/ledger-models",
+    line: "SOMA Treasury debt",
+    href: "https://www.newyorkfed.org/markets/soma-holdings",
+    text: "the coupon on every Treasury note, bond and inflation-protected security in the New York Fed's SOMA holdings report, weighted by face value",
   },
   {
-    name: "the New York Fed's EFFR target range",
-    href: "https://www.newyorkfed.org/markets/reference-rates/effr",
-  },
-  {
-    name: "the Treasury's average interest rates",
+    line: "All US government debt",
     href: "https://fiscaldata.treasury.gov/datasets/average-interest-rates-treasury-securities/average-interest-rates-on-u-s-treasury-securities",
+    text: "the Treasury's own monthly average interest rate on all its interest-bearing debt, including bills and debt that is not traded, such as savings bonds",
+  },
+  {
+    line: "Fed funds target",
+    href: "https://www.newyorkfed.org/markets/reference-rates/effr",
+    text: "the upper end, from the New York Fed",
   },
 ] as const;
 
 /** US-500: what the Fed's rate is, under the chart. */
-export const SOMA_NOTES_NOTE =
+export const SOMA_COUPON_NOTE =
   "The Fed's rate is the coupon on face value, not the yield the Fed earns on what it paid.";
+
+/** US-505: what the SOMA line leaves out, under the chart. The amounts
+ * come from the week's left-out face; when that figure is blank the
+ * sentence still names the types, with no dollar figure. */
+export function somaCouponLeftOut(
+  leftOut: {
+    bills: string;
+    frns: string;
+  } | null
+): string {
+  const amounts =
+    leftOut === null
+      ? "Bills and floating-rate notes are left out of the SOMA line"
+      : `Bills (${somaBillionsExact(
+          leftOut.bills
+        )}) and floating-rate notes (${somaBillionsExact(
+          leftOut.frns
+        )}) are left out of the SOMA line`;
+  return `${amounts}: the SOMA report gives no coupon for them.`;
+}
+
+/** US-505: what else the lines do and don't count, under the chart. One
+ * literal: free-soma-page.test.ts strips this exact string. */
+export const SOMA_COUPON_SCOPE =
+  "Mortgage securities are not US government debt and are not counted. The Treasury's figure does include bills and floating-rate notes, so the two lines are not exactly like for like.";
 
 const FULL_MONTHS = [
   "January",
@@ -523,10 +553,19 @@ export function somaTrillions(face: string): string {
   return `$${(Number(face) / 1e12).toFixed(2)} trillion`;
 }
 
-/** The section message when What the Fed's notes pay could not be loaded. */
-export function somaNotesUnavailable(asOfLabel: string): string {
-  return `Unavailable for ${asOfLabel}: the Fed's notes rate could not be loaded.`;
+/** US-505: exact dollars of face in $ billions, e.g. "$605.9 billion". */
+export function somaBillionsExact(face: string): string {
+  return `$${(Number(face) / 1e9).toFixed(1)} billion`;
 }
+
+/** The section message when the SOMA average coupon could not be loaded. */
+export function somaCouponUnavailable(asOfLabel: string): string {
+  return `Unavailable for ${asOfLabel}: the SOMA average coupon could not be loaded.`;
+}
+
+/** US-505: what /free/soma-coupon computes from the sample's positions. */
+export const SOMA_COUPON_CODE_NOTE =
+  "The page averages the coupon on the Fed's notes, bonds and inflation-protected securities by face value, and reads the two public series. These samples stop at the raw positions.";
 
 export interface SomaPageData {
   /** The H.4.1 week shown (a Wednesday, ISO) and the same in words. */
@@ -544,12 +583,25 @@ export interface SomaPageData {
  * rest of the page: SvelteKit streams a promise nested in the data (a
  * top-level one it awaits), and this one never rejects. US-365: so does
  * Maturity mix over time, from its own search; optional only so pages
- * built without it still type-check. US-500: so does What the Fed's
- * notes pay, from its own search. */
+ * built without it still type-check. US-505 moved US-500's average-coupon
+ * card to its own page, with its own streamed data below. */
 export type SomaPageWithHistory = SomaPageData & {
   streamed: {
     history: Promise<Section<SomaHistoryView>>;
     mix?: Promise<Section<SomaMixView>>;
-    notes?: Promise<Section<SomaNotesView>>;
   };
 };
+
+/** US-505: /free/soma-coupon's load: the week shown, and the average
+ * coupon under `streamed`, so the page renders at once and fills in when
+ * the search ends. The promise never rejects. */
+export interface SomaCouponPageData {
+  /** The H.4.1 week shown (a Wednesday, ISO) and the same in words. */
+  asOf: string;
+  asOfLabel: string;
+  /** Today (UTC, ISO): the Business date picker's latest date. */
+  today: string;
+  streamed: {
+    coupon: Promise<Section<SomaCouponView>>;
+  };
+}

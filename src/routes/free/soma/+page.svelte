@@ -6,15 +6,14 @@
      search. US-317: Holdings over time is the ledger's weekly SOMA par,
      streamed after the rest of the page (data.streamed.history). US-365:
      Maturity mix over time, below it, is streamed from its own search
-     (data.streamed.mix). US-500: What the Fed's notes pay, below that, is
-     streamed from its own search (data.streamed.notes). US-444: the tabs
-     link to Profit and loss. -->
+     (data.streamed.mix). US-505 moved US-500's average-coupon card to its
+     own page (/free/soma-coupon). US-444: the tabs link to Profit and
+     loss. -->
 <script lang="ts">
   import FreeCodeCard from "../../../components/free/FreeCodeCard.svelte";
   import SomaHistory from "../../../components/free/soma/SomaHistory.svelte";
   import SomaMaturity from "../../../components/free/soma/SomaMaturity.svelte";
   import SomaMaturityMix from "../../../components/free/soma/SomaMaturityMix.svelte";
-  import SomaNotesRate from "../../../components/free/soma/SomaNotesRate.svelte";
   import SomaPositions from "../../../components/free/soma/SomaPositions.svelte";
   import SomaSnapshot from "../../../components/free/soma/SomaSnapshot.svelte";
   import SomaTabs from "../../../components/free/soma/SomaTabs.svelte";
@@ -127,15 +126,6 @@
   {/await}
 {/if}
 
-<!-- 5c. What the Fed's notes pay (US-500): streamed from its own search -->
-{#if data.streamed.notes}
-  {#await data.streamed.notes}
-    <SomaNotesRate notes={null} asOfLabel={data.asOfLabel} />
-  {:then notes}
-    <SomaNotesRate {notes} asOfLabel={data.asOfLabel} />
-  {/await}
-{/if}
-
 <!-- 6. Positions by CUSIP -->
 <SomaPositions positions={data.positions} asOfLabel={data.asOfLabel} />
 
@@ -145,7 +135,7 @@
     <p class="eyebrow">Use it in code</p>
     <h2 id="code-title">Pull SOMA data from the API</h2>
     <p>
-      This page makes five <code>Position.Search</code> calls. The samples make
+      This page makes four <code>Position.Search</code> calls. The samples make
       the same calls and return the positions. Put your key in
       <code>$FINTEKKERS_API_KEY</code>.
     </p>
@@ -155,13 +145,13 @@
   </div>
   <div class="code-cards">
     <FreeCodeCard
-      title="The five position searches"
+      title="The four position searches"
       lang="TypeScript"
       source={tsSample}
       note={SOMA_CODE_NOTE}
     />
     <FreeCodeCard
-      title="The five position searches"
+      title="The four position searches"
       lang="Python"
       source={pySample}
       note={SOMA_CODE_NOTE}

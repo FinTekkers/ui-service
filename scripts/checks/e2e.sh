@@ -155,10 +155,11 @@ REGRESSION_SPECS=(
   # sentence, period picker, four parts, notes, source links, and the links
   # to and from /free/soma and /free's dataset list.
   tests/e2e/free-soma-pnl.spec.ts
-  # US-500: /free/soma's What the Fed's notes pay on recorded data (mock
-  # SOMA broker plus a local rates stub): no sideways scroll, no label or
-  # headline overlap, and the low-point label below the lines, at 1280 px
-  # and 375 px.
+  # US-505: /free/soma-coupon on recorded data (mock SOMA broker plus
+  # a local rates stub): the page, tabs, picker and list entry, no
+  # sideways scroll, no label or headline overlap, and the low-point
+  # label clear of the lines, at 1280 px and 375 px.
+  # The file keeps US-500's name because the checks also run main's list on a branch.
   tests/e2e/free-soma-notes.spec.ts
   # US-300: a page served on localhost loads no GA tag and calls no
   # googletagmanager.com.
@@ -207,8 +208,9 @@ export CONTACT_GMAIL_APP_PASSWORD="${CONTACT_GMAIL_APP_PASSWORD:-}"
 # US-250: the homepage chart's server-held key. The run reuses the e2e user's
 # key; home-sections.spec.ts reads it too, for its price-service probe.
 export FT_HOMEPAGE_API_KEY="${FT_HOMEPAGE_API_KEY:-$FT_E2E_API_KEY}"
-# US-500: /free/soma's public rate series point at a closed local port, so
-# no check reaches the outside sites; the card names the missing sources.
+# US-505: /free/soma-coupon's public rate series point at a closed local
+# port, so no check reaches the outside sites; the card names the missing
+# sources.
 FREE_RATES_PORT="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
 export FREE_RATES_NYFED_URL="http://127.0.0.1:${FREE_RATES_PORT}/nyfed"
 export FREE_RATES_FISCAL_URL="http://127.0.0.1:${FREE_RATES_PORT}/fiscal"

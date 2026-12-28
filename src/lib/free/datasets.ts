@@ -7,6 +7,7 @@ export interface FreeDataset {
   id:
     | "soma"
     | "soma-pnl"
+    | "soma-coupon"
     | "tips"
     | `etf-${string}`
     | "tech-vs-sp500"
@@ -25,6 +26,12 @@ export const FREE_DATASETS: readonly FreeDataset[] = [
     id: "soma-pnl",
     label: "Federal Reserve SOMA profit and loss",
     href: "/free/soma-pnl",
+  },
+  // US-505: the same portfolio's average coupon, a third tab.
+  {
+    id: "soma-coupon",
+    label: "Federal Reserve SOMA average coupon",
+    href: "/free/soma-coupon",
   },
   {
     id: "tips",

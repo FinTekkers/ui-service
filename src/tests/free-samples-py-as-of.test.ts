@@ -247,8 +247,10 @@ function runSearches(sample: string, fn: string, tz: string) {
 }
 
 // The year-ago week is 364 days back; soma-pnl.py also asks for each 31 Dec.
+// US-505: soma.py is back to four searches; soma-coupon.py makes one.
 const SEARCHES = {
-  "soma.py": ["soma_positions", [WEEK, "2025-12-24", WEEK, WEEK, WEEK]],
+  "soma.py": ["soma_positions", [WEEK, "2025-12-24", WEEK, WEEK]],
+  "soma-coupon.py": ["soma_coupon_positions", [WEEK]],
   "soma-pnl.py": [
     "soma_pnl_positions",
     [...Array.from({ length: 16 }, (_, i) => `${2010 + i}-12-31`), WEEK],
@@ -261,6 +263,8 @@ describe.skipIf(!python)(
     test.each([
       ["soma.py", "UTC"],
       ["soma.py", "Asia/Tokyo"],
+      ["soma-coupon.py", "UTC"],
+      ["soma-coupon.py", "Asia/Tokyo"],
       ["soma-pnl.py", "UTC"],
       ["soma-pnl.py", "Asia/Tokyo"],
     ] as const)(
