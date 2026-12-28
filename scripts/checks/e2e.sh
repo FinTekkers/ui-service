@@ -159,7 +159,8 @@ REGRESSION_SPECS=(
   # a local rates stub): the page, tabs, picker and list entry, no
   # sideways scroll, no label or headline overlap, and the low-point
   # label clear of the lines, at 1280 px and 375 px.
-  tests/e2e/free-soma-coupon.spec.ts
+  # The file keeps US-500's name because the checks also run main's list on a branch.
+  tests/e2e/free-soma-notes.spec.ts
   # US-300: a page served on localhost loads no GA tag and calls no
   # googletagmanager.com.
   tests/e2e/no-analytics-on-localhost.spec.ts
