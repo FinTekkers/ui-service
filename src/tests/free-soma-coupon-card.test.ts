@@ -160,7 +160,8 @@ describe("SomaCouponRate with a series missing", () => {
     expect(container.textContent).not.toContain("Fed funds target not shown");
     // No government headline and no gap sentence without its month.
     expect(
-      within(container).getByRole("region", { name: REGION })
+      within(container)
+        .getByRole("region", { name: REGION })
         .querySelectorAll(".headline .figure")
     ).toHaveLength(3);
     expect(container.textContent).not.toContain("points below");
@@ -263,7 +264,10 @@ describe("SomaCouponRate with a series missing", () => {
 
     const failed = render(SomaCouponRate, {
       props: {
-        bookYield: { ok: false, message: somaBookYieldUnavailable(AS_OF_LABEL) },
+        bookYield: {
+          ok: false,
+          message: somaBookYieldUnavailable(AS_OF_LABEL),
+        },
         asOfLabel: AS_OF_LABEL,
       },
     });

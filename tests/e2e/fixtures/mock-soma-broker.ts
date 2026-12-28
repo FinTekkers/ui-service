@@ -5,7 +5,8 @@
  * and the history from the recorded week
  * src/tests/fixtures/soma-2026-11-04, the mix from soma-2026-11-18) and
  * the latest-trade probe. US-507: Transaction/Search answers
- * /free/soma-coupon's one search (soma-coupon-data.ts's fixture trades).
+ * /free/treasury-book-yield's two searches (soma-coupon-data.ts's fixture
+ * trades, filtered by each request's TRANSACTION_TYPE like the ledger).
  * Every other RPC is UNIMPLEMENTED. ledger-models and grpc-js are
  * CommonJS, so they load through createRequire (this package is
  * "type": "module").
@@ -33,9 +34,7 @@ const {
   TransactionProto,
   TransactionTypeProto,
 } = require(`${LM}/fintekkers/models/transaction/transaction_pb.js`);
-const {
-  PriceProto,
-} = require(`${LM}/fintekkers/models/price/price_pb.js`);
+const { PriceProto } = require(`${LM}/fintekkers/models/price/price_pb.js`);
 const {
   PositionProto,
 } = require(`${LM}/fintekkers/models/position/position_pb.js`);
@@ -179,8 +178,32 @@ export async function startMockSomaBroker(): Promise<MockSomaBroker> {
   server.addService(TransactionService, {
     search(call: any) {
       transactions++;
+      // Like the ledger, each search returns only its TRANSACTION_TYPE.
+      let wanted: number | null = null;
+      try {
+        const filters =
+          call.request.getSearchTransactionInput()?.getFiltersList() ?? [];
+        for (const f of filters) {
+          if (f.getField() === FieldProto.TRANSACTION_TYPE) {
+            wanted = f.getEnumValue();
+            break;
+          }
+        }
+      } catch {
+        // An unreadable filter returns every trade.
+      }
+      const matching =
+        wanted === null
+          ? trades
+          : trades.filter((t: any) => {
+              try {
+                return t.getTransactionType() === wanted;
+              } catch {
+                return false;
+              }
+            });
       call.write(
-        new QueryTransactionResponseProto().setTransactionResponseList(trades)
+        new QueryTransactionResponseProto().setTransactionResponseList(matching)
       );
       call.end();
     },

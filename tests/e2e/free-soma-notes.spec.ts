@@ -1,5 +1,5 @@
 /**
- * US-507 metrics 2, 3 and 4: /free/soma-coupon on recorded data (the
+ * US-507 metrics 2, 3 and 4: /free/treasury-book-yield on recorded data (the
  * mock SOMA broker's fixture trades through Transaction/Search plus a
  * local stub for the two public series, through the FREE_RATES_*
  * overrides), signed out. The file keeps US-500's name because the
@@ -152,9 +152,10 @@ function anchoredAt(anchors: [string, number][], ym: string): number {
  * Total Interest-bearing Debt row, a decoy Treasury Notes row ramping
  * 3.000% to 3.450%, and a yearly Non-marketable row. With `failFiscal`
  * or `failNyfed` that series answers 500. */
-async function startRatesStub(
-  { failFiscal = false, failNyfed = false } = {}
-): Promise<RatesStub> {
+async function startRatesStub({
+  failFiscal = false,
+  failNyfed = false,
+} = {}): Promise<RatesStub> {
   const now = new Date();
   const wednesdays: string[] = [];
   const monthEnds: string[] = [];
@@ -293,7 +294,7 @@ async function closedPort(): Promise<number> {
   return port;
 }
 
-test.describe("US-507 /free/soma-coupon, mock broker", () => {
+test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
   test.describe.configure({ mode: "serial" });
   let ui: MockUiServer | undefined;
   let broker: MockSomaBroker | undefined;
@@ -351,9 +352,14 @@ test.describe("US-507 /free/soma-coupon, mock broker", () => {
     server: MockUiServer,
     browser: Browser,
     width: number,
-    route = `/free/soma-coupon?asOf=${PINNED_AS_OF}`
+    route = `/free/treasury-book-yield?asOf=${PINNED_AS_OF}`
   ): Promise<{ page: Page; close: () => Promise<void> }> {
-    const held = await signedOutPage(server, browser, width, width < 480 ? 812 : 800);
+    const held = await signedOutPage(
+      server,
+      browser,
+      width,
+      width < 480 ? 812 : 800
+    );
     await held.page.goto(route);
     const section = held.page.getByRole("region", { name: REGION });
     await expect(section.getByTestId("coupon-plot")).toBeVisible({
@@ -455,7 +461,10 @@ test.describe("US-507 /free/soma-coupon, mock broker", () => {
         tabs.getByRole("link", { name: "Profit and loss" })
       ).toHaveAttribute("href", "/free/soma-pnl");
       const bookYield = tabs.getByRole("link", { name: "Book yield" });
-      await expect(bookYield).toHaveAttribute("href", "/free/soma-coupon");
+      await expect(bookYield).toHaveAttribute(
+        "href",
+        "/free/treasury-book-yield"
+      );
       await expect(bookYield).toHaveAttribute("aria-current", "page");
 
       // The page searched transactions for its line.
@@ -591,7 +600,7 @@ test.describe("US-507 /free/soma-coupon, mock broker", () => {
         .getByRole("navigation", { name: "SOMA pages" })
         .getByRole("link", { name: "Book yield" })
         .click();
-      await page.waitForURL("**/free/soma-coupon", { timeout: 60_000 });
+      await page.waitForURL("**/free/treasury-book-yield", { timeout: 60_000 });
       await expect(
         page.getByRole("heading", {
           name: "Federal Reserve SOMA book yield",
@@ -612,7 +621,7 @@ test.describe("US-507 /free/soma-coupon, mock broker", () => {
       await page
         .getByRole("link", { name: "Federal Reserve SOMA book yield" })
         .click();
-      await page.waitForURL("**/free/soma-coupon", { timeout: 60_000 });
+      await page.waitForURL("**/free/treasury-book-yield", { timeout: 60_000 });
       await expect(
         page.getByRole("heading", {
           name: "Federal Reserve SOMA book yield",
@@ -631,7 +640,7 @@ test.describe("US-507 /free/soma-coupon, mock broker", () => {
       ui!,
       browser,
       1280,
-      "/free/soma-coupon"
+      "/free/treasury-book-yield"
     );
     try {
       const section = page.getByRole("region", { name: REGION });
@@ -656,7 +665,9 @@ test.describe("US-507 /free/soma-coupon, mock broker", () => {
       await expect
         .poll(
           async () =>
-            (await tracesOf(page)).points[SOMA_BOOK_YIELD_LINE_NAMES.fed],
+            (
+              await tracesOf(page)
+            ).points[SOMA_BOOK_YIELD_LINE_NAMES.fed],
           { timeout: 60_000 }
         )
         .toHaveProperty(week);
@@ -684,7 +695,7 @@ test.describe("US-507 /free/soma-coupon, mock broker", () => {
       const held = await signedOutPage(stack.ui, browser, 1280, 800);
       try {
         const response = await held.page.goto(
-          `/free/soma-coupon?asOf=${PINNED_AS_OF}`
+          `/free/treasury-book-yield?asOf=${PINNED_AS_OF}`
         );
         expect(response?.status()).toBe(200);
         await expect(
@@ -707,12 +718,10 @@ test.describe("US-507 /free/soma-coupon, mock broker", () => {
         await expect(section).toContainText("Where each line comes from:");
         await expect(section.getByTestId("coupon-plot")).toHaveCount(0);
         // Only the card shows the error.
-        await expect(
-          held.page.getByText("could not be loaded")
-        ).toHaveCount(1);
+        await expect(held.page.getByText("could not be loaded")).toHaveCount(1);
         // The data endpoint is 200 too.
         const data = await held.page.request.get(
-          `${stack.ui.baseURL}/free/soma-coupon/__data.json?asOf=${PINNED_AS_OF}`
+          `${stack.ui.baseURL}/free/treasury-book-yield/__data.json?asOf=${PINNED_AS_OF}`
         );
         expect(data.status()).toBe(200);
       } finally {
@@ -720,6 +729,25 @@ test.describe("US-507 /free/soma-coupon, mock broker", () => {
       }
     } finally {
       await stack.close();
+    }
+  });
+
+  test("metric 3: /free/soma-coupon keeps ?asOf= in a 301 to the new address", async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    const { page, close } = await signedOutPage(ui!, browser, 1280, 800);
+    try {
+      const res = await page.request.get(
+        `${ui!.baseURL}/free/soma-coupon?asOf=2026-12-23`,
+        { maxRedirects: 0 }
+      );
+      expect(res.status()).toBe(301);
+      expect(res.headers()["location"]).toBe(
+        "/free/treasury-book-yield?asOf=2026-12-23"
+      );
+    } finally {
+      await close();
     }
   });
 
@@ -801,7 +829,7 @@ test.describe("US-507 /free/soma-coupon, mock broker", () => {
       for (const route of [
         "/free/soma",
         "/free/soma-pnl",
-        "/free/soma-coupon",
+        "/free/treasury-book-yield",
       ]) {
         const { page, close } = await signedOutPage(
           ui!,
@@ -1109,7 +1137,7 @@ test.describe("US-507 /free/soma-coupon, mock broker", () => {
       const held = await signedOutPage(stack.ui, browser, 375, 812);
       try {
         const response = await held.page.goto(
-          `/free/soma-coupon?asOf=${PINNED_AS_OF}`
+          `/free/treasury-book-yield?asOf=${PINNED_AS_OF}`
         );
         expect(response?.status()).toBe(200);
         const section = held.page.getByRole("region", { name: REGION });
@@ -1132,4 +1160,3 @@ test.describe("US-507 /free/soma-coupon, mock broker", () => {
     }
   });
 });
-

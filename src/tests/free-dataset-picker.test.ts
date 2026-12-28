@@ -47,7 +47,7 @@ describe("DatasetPicker", () => {
     ).toEqual([
       [SOMA, "/free/soma"],
       [SOMA_PNL, "/free/soma-pnl"],
-      [SOMA_BOOK_YIELD, "/free/soma-coupon"],
+      [SOMA_BOOK_YIELD, "/free/treasury-book-yield"],
       [TIPS, "/free/tips"],
       [SPY, "/free/etf/spy"],
       [TQQQ, "/free/etf/tqqq"],

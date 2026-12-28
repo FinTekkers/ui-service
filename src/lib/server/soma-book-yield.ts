@@ -1,5 +1,5 @@
 /**
- * US-507: /free/soma-coupon's SOMA book yield, from the ledger's SOMA
+ * US-507: /free/treasury-book-yield's SOMA book yield, from the ledger's SOMA
  * trades by TRADE_DATE (one Transaction search; the search and its cache
  * live in free-soma-coupon.ts and soma-cache.ts, and the two public
  * series in rates-public.ts). It replaces US-505's average coupon, which
@@ -15,10 +15,10 @@
  * left out of the line.
  *
  * Lots are taken per security CUSIP in trade-date order. A sale shrinks
- * every held lot of that CUSIP by the same share; a maturation, or a
- * maturity date on or before the week, drops the CUSIP. Each purchase's
- * yield is worked out once, then trades and Wednesdays are walked
- * together in date order: about 33k trades are never rescanned per week.
+ * every held lot of that CUSIP by the same share; a maturity date on or
+ * before the week drops the CUSIP. Each purchase's yield is worked out
+ * once, then trades and Wednesdays are walked together in date order:
+ * about 25k trades are never rescanned per week.
  * At each H.4.1 Wednesday from 2019-01-02 the face-weighted average over
  * the priced face is read off, with the share of face covered. The page
  * gets one point per month: each month's last Wednesday before the
@@ -57,11 +57,13 @@ export const SOMA_LEFT_OUT_PRODUCT_TYPES = new Map<string, "tips" | "frns">([
 ]);
 
 /** The transaction types the sweep understands, as the loader names them.
- * Anything else blanks the weeks from its date: SOMA holds more types
- * than these three, and none is skipped silently. */
+ * The loader searches BUY and SELL only; MATURATION and
+ * MATURATION_OFFSET rows are skipped when they appear (the maturity
+ * date on the security drops matured holdings). Anything else blanks
+ * the weeks from its date, never skipped silently. */
 const SOMA_TRADE_BUY = "BUY";
 const SOMA_TRADE_SELL = "SELL";
-const SOMA_TRADE_MATURATION = "MATURATION";
+const SOMA_SKIPPED_TYPES = new Set(["MATURATION", "MATURATION_OFFSET"]);
 
 /** A stored price of exactly 100 has no known price (about 1.2% of
  * today's face): left out of the average, never counted at a yield. */
@@ -73,7 +75,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export interface SomaTradeRow {
   /** ISO date. */
   tradeDate: string | null;
-  /** The transaction type's name: BUY, SELL or MATURATION. */
+  /** The transaction type's name: BUY or SELL. */
   transactionType: string | null;
   /** The product type's name; null when the row's security could not be
    * read, so the row cannot be put in scope. */
@@ -145,14 +147,32 @@ function daysBetweenISO(a: string, b: string): number {
 }
 
 /**
+ * A bill's day-count basis: 366 when a 29 February falls within the 12
+ * months after `settle` (exclusive of the trade date, inclusive of the
+ * date a year on), else 365. The Treasury's rule runs from the issue
+ * date, but settlement here is the trade date (the brief fixes that), so
+ * this rule runs from the trade date instead.
+ */
+function billBasis(settle: string): number {
+  const end = addMonthsISO(settle, 12);
+  const fromYear = Number(settle.slice(0, 4));
+  const toYear = Number(end.slice(0, 4));
+  for (let year = fromYear; year <= toYear; year++) {
+    if (!isLeapYear(year)) continue;
+    const feb29 = `${year}-02-29`;
+    if (feb29 > settle && feb29 <= end) return 366;
+  }
+  return 365;
+}
+
+/**
  * A bill's bond-equivalent (investment) yield, %, at a price per 100 (not
  * a discount rate), settling on `settle` and maturing on `maturity`. Up
- * to 182 days the simple formula holds; beyond it the Treasury
- * quadratic, with a = d/B - 1/2, b = d/B and c = (P - 100)/P. B is 366
- * when the year after settlement holds 29 February, else 365: the
- * Treasury's rule runs from the issue date, but settlement here is the
- * trade date (the brief fixes that), so this rule runs from the trade
- * date instead. Throws when the yield cannot be worked out.
+ * to 182 days the simple formula holds: (100 - P)/P x B/d. Beyond it
+ * the Treasury quadratic a*i^2 + b*i + c = 0, with a = d/(2B) - 0.25,
+ * b = d/B and c = (P - 100)/P; when a is 0 (a 183-day bill with B =
+ * 366), i = -c/b. B is billBasis(settle). Throws when the yield cannot
+ * be worked out.
  */
 export function billInvestmentYield(
   price: Decimal,
@@ -167,18 +187,21 @@ export function billInvestmentYield(
   if (!(clean > 0)) {
     throw new Error(`bill with no positive price: ${price.toString()}`);
   }
-  const basis = isLeapYear(Number(settle.slice(0, 4)) + 1) ? 366 : 365;
+  const basis = billBasis(settle);
   if (days <= 182) {
-    return (((100 - clean) / clean) * (basis / days)) * 100;
+    return ((100 - clean) / clean) * (basis / days) * 100;
   }
-  const a = days / basis - 0.5;
+  const a = days / (2 * basis) - 0.25;
   const b = days / basis;
   const c = (clean - 100) / clean;
+  if (a === 0) {
+    return (-c / b) * 100;
+  }
   const discriminant = b * b - 4 * a * c;
-  if (!(discriminant >= 0) || a === 0) {
+  if (!(discriminant >= 0)) {
     throw new Error(`bill yield has no solution at ${price.toString()}`);
   }
-  return (((-b + Math.sqrt(discriminant)) / (2 * a)) * 100);
+  return ((-b + Math.sqrt(discriminant)) / (2 * a)) * 100;
 }
 
 /**
@@ -201,18 +224,27 @@ export function streetYield(
   const clean = cleanPrice.toNumber();
   const coupon = couponPct.toNumber();
   if (!(clean > 0)) {
-    throw new Error(`note or bond with no positive price: ${cleanPrice.toString()}`);
+    throw new Error(
+      `note or bond with no positive price: ${cleanPrice.toString()}`
+    );
   }
   if (!Number.isFinite(coupon) || coupon < 0) {
-    throw new Error(`note or bond with no usable coupon: ${couponPct.toString()}`);
+    throw new Error(
+      `note or bond with no usable coupon: ${couponPct.toString()}`
+    );
   }
+  // Each coupon date is counted from the maturity, not from the
+  // previous date, so month ends are kept (31 Aug, 28 Feb, 31 Aug).
   const dates: string[] = [];
-  let cursor = maturity;
-  while (cursor > settle) {
-    dates.push(cursor);
-    cursor = addMonthsISO(cursor, -6);
+  let previous = maturity;
+  for (let k = 0; k < 240; k++) {
+    const date = addMonthsISO(maturity, -6 * k);
+    if (date <= settle) {
+      previous = date;
+      break;
+    }
+    dates.push(date);
   }
-  const previous = cursor;
   const next = dates[dates.length - 1];
   const periods = dates.length;
   const periodDays = daysBetweenISO(previous, next);
@@ -220,7 +252,7 @@ export function streetYield(
   const halfCoupon = coupon / 2;
   const dirty = clean + halfCoupon * (1 - remaining);
   if (periods === 1) {
-    return (2 * ((100 + halfCoupon) / dirty - 1)) / remaining * 100;
+    return ((2 * ((100 + halfCoupon) / dirty - 1)) / remaining) * 100;
   }
   const presentValue = (yieldDecimal: number): number => {
     const discount = 1 / (1 + yieldDecimal / 2);
@@ -290,19 +322,16 @@ type InScopeEvent =
       face: Decimal;
       yieldPct: number | null;
     }
-  | { kind: "SELL"; tradeDate: string; cusip: string; face: Decimal }
-  | { kind: "MATURATION"; tradeDate: string; cusip: string };
+  | { kind: "SELL"; tradeDate: string; cusip: string; face: Decimal };
 
-type LeftOutEvent =
-  | {
-      kind: "FLOW";
-      tradeDate: string;
-      cusip: string;
-      maturity: string;
-      leftOut: "tips" | "frns";
-      face: Decimal;
-    }
-  | { kind: "DROP"; tradeDate: string; cusip: string };
+type LeftOutEvent = {
+  kind: "FLOW";
+  tradeDate: string;
+  cusip: string;
+  maturity: string;
+  leftOut: "tips" | "frns";
+  face: Decimal;
+};
 
 interface Lot {
   face: Decimal;
@@ -314,16 +343,17 @@ interface Lot {
  * Wednesday from SOMA_BOOK_YIELD_FIRST_WEEK to `upTo`, and the TIPS' and
  * floating-rate notes' face left out. Each purchase's yield is worked
  * out once, in trade-date order; a sale scales every held lot of its
- * CUSIP by the same share; a maturation or a maturity on or before the
- * week drops the CUSIP. Zero-quantity rows are skipped, whatever they
- * lack. An in-scope row with no trade date, quantity, CUSIP or maturity,
- * with an unknown transaction type, or a purchase whose yield cannot be
- * worked out (no price, no note/bond coupon, or no solution) is never
- * filled in: the weeks from its trade date on are left out. A TIPS or
- * floating-rate row with no trade date, quantity, CUSIP or maturity, or
- * an unknown type, blanks only the left-out figure from its trade date
- * on. A row with no product type cannot be put in scope at all, so it
- * blanks the weeks. Null when no week holds priced face.
+ * CUSIP by the same share; a maturity on or before the week drops the
+ * CUSIP. Zero-quantity rows are skipped, whatever they lack, as are
+ * MATURATION and MATURATION_OFFSET rows. An in-scope row with no trade
+ * date, quantity, CUSIP or maturity, with an unknown transaction type,
+ * or a purchase whose yield cannot be worked out (no price, no
+ * note/bond coupon, or no solution) is never filled in: the weeks from
+ * its trade date on are left out. A TIPS or floating-rate row with no
+ * trade date, quantity, CUSIP or maturity, or an unknown type, blanks
+ * only the left-out figure from its trade date on. A row with no
+ * product type cannot be put in scope at all, so it blanks the weeks.
+ * Null when no week holds priced face.
  */
 export function somaBookYieldWeeks(
   rows: SomaTradeRow[],
@@ -361,6 +391,12 @@ export function somaBookYieldWeeks(
     } catch {
       face = null;
     }
+    if (
+      row.transactionType !== null &&
+      SOMA_SKIPPED_TYPES.has(row.transactionType)
+    ) {
+      continue;
+    }
     if (row.productType === null) {
       markBad(row);
       continue;
@@ -373,30 +409,20 @@ export function somaBookYieldWeeks(
         !row.maturityDate ||
         face === null ||
         (row.transactionType !== SOMA_TRADE_BUY &&
-          row.transactionType !== SOMA_TRADE_SELL &&
-          row.transactionType !== SOMA_TRADE_MATURATION)
+          row.transactionType !== SOMA_TRADE_SELL)
       ) {
         markLeftOutBad(row);
         continue;
       }
       if (row.tradeDate > upTo) continue;
-      if (row.transactionType === SOMA_TRADE_MATURATION) {
-        usableLeftOut.push({
-          kind: "DROP",
-          tradeDate: row.tradeDate,
-          cusip: row.cusip,
-        });
-      } else {
-        usableLeftOut.push({
-          kind: "FLOW",
-          tradeDate: row.tradeDate,
-          cusip: row.cusip,
-          maturity: row.maturityDate,
-          leftOut: leftOutKind,
-          face:
-            row.transactionType === SOMA_TRADE_SELL ? face.negated() : face,
-        });
-      }
+      usableLeftOut.push({
+        kind: "FLOW",
+        tradeDate: row.tradeDate,
+        cusip: row.cusip,
+        maturity: row.maturityDate,
+        leftOut: leftOutKind,
+        face: row.transactionType === SOMA_TRADE_SELL ? face.negated() : face,
+      });
       continue;
     }
     if (!SOMA_BOOK_YIELD_PRODUCT_TYPES.has(row.productType)) {
@@ -409,21 +435,12 @@ export function somaBookYieldWeeks(
       !row.maturityDate ||
       face === null ||
       (row.transactionType !== SOMA_TRADE_BUY &&
-        row.transactionType !== SOMA_TRADE_SELL &&
-        row.transactionType !== SOMA_TRADE_MATURATION)
+        row.transactionType !== SOMA_TRADE_SELL)
     ) {
       markBad(row);
       continue;
     }
     if (row.tradeDate > upTo) continue;
-    if (row.transactionType === SOMA_TRADE_MATURATION) {
-      usable.push({
-        kind: "MATURATION",
-        tradeDate: row.tradeDate,
-        cusip: row.cusip,
-      });
-      continue;
-    }
     if (row.transactionType === SOMA_TRADE_SELL) {
       usable.push({
         kind: "SELL",
@@ -452,8 +469,12 @@ export function somaBookYieldWeeks(
       Object.fromEntries(dropped)
     );
   }
-  usable.sort((a, b) => (a.tradeDate < b.tradeDate ? -1 : 1));
-  usableLeftOut.sort((a, b) => (a.tradeDate < b.tradeDate ? -1 : 1));
+  usable.sort((a, b) =>
+    a.tradeDate < b.tradeDate ? -1 : a.tradeDate > b.tradeDate ? 1 : 0
+  );
+  usableLeftOut.sort((a, b) =>
+    a.tradeDate < b.tradeDate ? -1 : a.tradeDate > b.tradeDate ? 1 : 0
+  );
 
   const held = new Map<string, { lots: Lot[]; maturity: string }>();
   const heldOut = new Map<
@@ -476,13 +497,14 @@ export function somaBookYieldWeeks(
       if (event.kind === "BUY") {
         const entry = held.get(event.cusip);
         // One CUSIP is one security: its maturity never changes.
-        if (entry) entry.lots.push({ face: event.face, yieldPct: event.yieldPct });
+        if (entry)
+          entry.lots.push({ face: event.face, yieldPct: event.yieldPct });
         else
           held.set(event.cusip, {
             lots: [{ face: event.face, yieldPct: event.yieldPct }],
             maturity: event.maturity,
           });
-      } else if (event.kind === "SELL") {
+      } else {
         const entry = held.get(event.cusip);
         const heldFace = entry
           ? entry.lots.reduce((sum, lot) => sum.plus(lot.face), new Decimal(0))
@@ -498,8 +520,6 @@ export function somaBookYieldWeeks(
           new Decimal(1).minus(event.face.dividedBy(heldFace))
         );
         for (const lot of entry!.lots) lot.face = lot.face.times(keep);
-      } else {
-        held.delete(event.cusip);
       }
     }
     for (
@@ -509,10 +529,6 @@ export function somaBookYieldWeeks(
       nextOut++
     ) {
       const event = usableLeftOut[nextOut];
-      if (event.kind === "DROP") {
-        heldOut.delete(event.cusip);
-        continue;
-      }
       const entry = heldOut.get(event.cusip);
       if (entry) entry.face = entry.face.plus(event.face);
       else

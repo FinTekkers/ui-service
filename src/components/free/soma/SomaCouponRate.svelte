@@ -1,5 +1,5 @@
 <!-- US-507: the SOMA book yield, the one chart card on
-     /free/soma-coupon (US-505's average coupon, swapped for the yield at
+     /free/treasury-book-yield (US-505's average coupon, swapped for the yield at
      the price paid). The face-weighted book yield on the Fed's Treasury
      bills, notes and bonds since January 2019, against the funds
      target's upper bound and Treasury marketable debt. The server load
@@ -35,8 +35,7 @@
 
   $: view = bookYield && bookYield.ok ? bookYield.data : null;
   $: spec = view ? somaBookYieldSpec(view, plotWidth) : null;
-  $: narrow =
-    plotWidth !== undefined && plotWidth < SOMA_BOOK_YIELD_NARROW_PX;
+  $: narrow = plotWidth !== undefined && plotWidth < SOMA_BOOK_YIELD_NARROW_PX;
   $: latest = view ? view.fed[view.fed.length - 1] : null;
   $: keyEntries = view
     ? [

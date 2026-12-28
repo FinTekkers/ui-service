@@ -72,7 +72,7 @@ for (const { name, size } of VIEWPORTS) {
     // US-505: the third tab, to the average-coupon page.
     await expect(
       tabs.getByRole("link", { name: "Average coupon" })
-    ).toHaveAttribute("href", "/free/soma-coupon");
+    ).toHaveAttribute("href", "/free/treasury-book-yield");
 
     // The picker: "2011 to 2025" first when any period loaded.
     const picker = page.getByRole("combobox", { name: "Period" });
@@ -177,7 +177,7 @@ test("Holdings ↔ Profit and loss: the tabs link both ways", async ({
   // US-505: the third tab sits beside Holdings.
   await expect(
     tabs.getByRole("link", { name: "Average coupon" })
-  ).toHaveAttribute("href", "/free/soma-coupon");
+  ).toHaveAttribute("href", "/free/treasury-book-yield");
   await tabs.getByRole("link", { name: "Profit and loss" }).click();
   await page.waitForURL(`**${ROUTE}`, { timeout: LOAD_MS });
   await expect(page.getByRole("heading", { name: TITLE })).toBeVisible();

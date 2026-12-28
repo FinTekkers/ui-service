@@ -1,13 +1,13 @@
 /**
- * US-507: /free/soma-coupon's server load
- * (src/routes/free/soma-coupon/+page.server.ts, via
+ * US-507: /free/treasury-book-yield's server load
+ * (src/routes/free/treasury-book-yield/+page.server.ts, via
  * src/lib/server/free-soma-coupon.ts).
  *
- * - Guardrail 2: the trades load makes the page's one Transaction search
- *   (somaTransactionRequest) and never the Position search; two page
- *   loads in one SOMA week make one searchTransactions call, and a new
- *   week makes a second.
- * - Guardrail 1 (read only): the fetch takes only a Transaction search
+ * - Guardrail 2: the trades load makes the page's two Transaction
+ *   searches (somaTransactionRequests, BUY and SELL) and never the
+ *   Position search; two page loads in one SOMA week make two
+ *   streamTransactions calls, and a new week makes two more.
+ * - Guardrail 1 (read only): the fetch takes only Transaction searches
  *   and a security lookup, and calls nothing else; the price it reads is
  *   the trade's own raw price, never a quote.
  * - Metric 3 (loader level): when the search fails, the route still
@@ -16,7 +16,7 @@
  *   tests/e2e/free-soma-notes.spec.ts.
  * - No key: the card is unavailable and no call is made.
  *
- * The Transaction search, the security lookup and the public reads are
+ * The Transaction searches, the security lookup and the public reads are
  * stubbed; nothing here reaches the broker or the outside sites.
  */
 import { render, screen, within } from "@testing-library/svelte";
@@ -25,7 +25,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   searchPositions: vi.fn(),
-  searchTransactions: vi.fn(),
+  streamTransactions: vi.fn(),
   fetchSomaLatestTrade: vi.fn(),
   goto: vi.fn(),
 }));
@@ -33,7 +33,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("$lib/positions", () => ({ searchPositions: mocks.searchPositions }));
 vi.mock("$lib/server/income", async (importOriginal) => ({
   ...((await importOriginal()) as object),
-  searchTransactions: mocks.searchTransactions,
+  streamTransactions: mocks.streamTransactions,
 }));
 vi.mock("$lib/server/free-soma", async (importOriginal) => ({
   ...((await importOriginal()) as object),
@@ -43,8 +43,10 @@ vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
 
 import type { SecurityProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/security_pb";
 import type { TransactionProto } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb";
+import type { QueryTransactionRequestProto } from "@fintekkers/ledger-models/node/fintekkers/requests/transaction/query_transaction_request_pb";
 import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
 import { PositionFilterOperator } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_util_pb.js";
+import { TransactionTypeProto } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_type_pb.js";
 
 const { FieldProto } = field_pkg;
 import { somaBookYieldUnavailable } from "$lib/free/soma";
@@ -57,13 +59,15 @@ import {
   type SomaBookYieldDeps,
 } from "$lib/server/free-soma-coupon";
 import {
+  SOMA_BOOK_YIELD_EXCLUDED_TYPE,
   SOMA_PORTFOLIO_NAME,
   SOMA_TRANSACTIONS_LIMIT,
   somaTransactionRequest,
+  somaTransactionRequests,
 } from "$lib/server/requests/soma";
 import { resetRatesCaches, type FetchImpl } from "$lib/server/rates-public";
-import { load as loadCoupon } from "../routes/free/soma-coupon/+page.server";
-import CouponPage from "../routes/free/soma-coupon/+page.svelte";
+import { load as loadCoupon } from "../routes/free/treasury-book-yield/+page.server";
+import CouponPage from "../routes/free/treasury-book-yield/+page.svelte";
 import nyfedRates from "./fixtures/rates-nyfed-effr.json";
 import fiscalRates from "./fixtures/rates-fiscal-debt.json";
 import type { SomaTradeTransaction } from "./fixtures/soma-coupon-data";
@@ -121,11 +125,40 @@ function stubRates() {
   return { calls, fetchImpl };
 }
 
+/** The mocked searches stream `trades`, filtered by each request's
+ * TRANSACTION_TYPE, mapping each trade as it arrives like production. */
+function mockStreamWith(trades: SomaTradeTransaction[]) {
+  const protos = somaTradeTransactionsOf(trades);
+  mocks.streamTransactions.mockImplementation(
+    (
+      request: QueryTransactionRequestProto,
+      _key: string,
+      onTx: (tx: TransactionProto) => void
+    ) => {
+      const filters =
+        request.getSearchTransactionInput()?.getFiltersList() ?? [];
+      const typeFilter = filters.find(
+        (f) => f.getField() === FieldProto.TRANSACTION_TYPE
+      );
+      const wanted = typeFilter
+        ? Object.entries(TransactionTypeProto).find(
+            ([, v]) => v === typeFilter.getEnumValue()
+          )?.[0] ?? null
+        : null;
+      const matching = wanted
+        ? protos.filter((_, i) => trades[i].transactionType === wanted)
+        : protos;
+      for (const tx of matching) onTx(tx);
+      return { done: Promise.resolve(), cancel: vi.fn() };
+    }
+  );
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   mocks.searchPositions.mockReset();
-  mocks.searchTransactions.mockReset();
+  mocks.streamTransactions.mockReset();
   mocks.fetchSomaLatestTrade.mockReset();
   mocks.fetchSomaLatestTrade.mockResolvedValue(null);
   mocks.goto.mockReset();
@@ -143,11 +176,9 @@ afterEach(() => {
   delete process.env.FT_HOMEPAGE_API_KEY;
 });
 
-describe("guardrail 2: the book-yield load's one search", () => {
-  test("a cold load makes the one Transaction search and reads the two public series; a second load in the week makes no new search", async () => {
-    mocks.searchTransactions.mockResolvedValue(
-      somaTradeTransactionsOf(CONTROL_TRADES)
-    );
+describe("guardrail 2: the book-yield load's two searches", () => {
+  test("a cold load makes the BUY and SELL searches and reads the two public series; a second load in the week makes no new search", async () => {
+    mockStreamWith(CONTROL_TRADES);
     const { calls, fetchImpl } = stubRates();
 
     const cold = loadSomaCouponPage(SENTINEL, null, NOW, fetchImpl);
@@ -155,20 +186,23 @@ describe("guardrail 2: the book-yield load's one search", () => {
     const bookYield = await cold.streamed.bookYield;
     if (!bookYield.ok) throw new Error(bookYield.message);
     expect(bookYield.data.fed.length).toBeGreaterThan(0);
-    expect(mocks.searchTransactions).toHaveBeenCalledTimes(1);
-    const [request, key] = mocks.searchTransactions.mock.calls[0] as [
-      ReturnType<typeof somaTransactionRequest>,
-      string,
-    ];
-    expect(key).toBe(SENTINEL);
-    const expected = somaTransactionRequest(LATEST_WEEK);
-    expect(request.getSearchTransactionInput()!.toObject()).toEqual(
-      expected.getSearchTransactionInput()!.toObject()
-    );
-    expect(request.getAsOf()!.toObject()).toEqual(
-      expected.getAsOf()!.toObject()
-    );
-    expect(request.getLimit()).toBe(SOMA_TRANSACTIONS_LIMIT);
+    expect(mocks.streamTransactions).toHaveBeenCalledTimes(2);
+    const expected = somaTransactionRequests(LATEST_WEEK);
+    for (let i = 0; i < 2; i++) {
+      const [request, key] = mocks.streamTransactions.mock.calls[i] as [
+        QueryTransactionRequestProto,
+        string,
+        (tx: TransactionProto) => void
+      ];
+      expect(key).toBe(SENTINEL);
+      expect(request.getSearchTransactionInput()!.toObject()).toEqual(
+        expected[i].getSearchTransactionInput()!.toObject()
+      );
+      expect(request.getAsOf()!.toObject()).toEqual(
+        expected[i].getAsOf()!.toObject()
+      );
+      expect(request.getLimit()).toBe(SOMA_TRANSACTIONS_LIMIT);
+    }
     expect(calls).toHaveLength(2);
     expect(calls.join(" ")).toContain("/effr/");
     expect(calls.join(" ")).toContain("avg_interest_rates");
@@ -179,19 +213,17 @@ describe("guardrail 2: the book-yield load's one search", () => {
     const warm = loadSomaCouponPage(SENTINEL, null, NOW, fetchImpl);
     const held = await warm.streamed.bookYield;
     expect(held.ok).toBe(true);
-    expect(mocks.searchTransactions).toHaveBeenCalledTimes(1);
+    expect(mocks.streamTransactions).toHaveBeenCalledTimes(2);
     expect(mocks.fetchSomaLatestTrade).not.toHaveBeenCalled();
     expect(calls).toHaveLength(2);
   });
 
-  test("in a new week the probe's newer trade date makes a second search", async () => {
-    mocks.searchTransactions.mockResolvedValue(
-      somaTradeTransactionsOf(CONTROL_TRADES)
-    );
+  test("in a new week the probe's newer trade date makes two more searches", async () => {
+    mockStreamWith(CONTROL_TRADES);
     const { fetchImpl } = stubRates();
     const cold = loadSomaCouponPage(SENTINEL, null, NOW, fetchImpl);
     expect((await cold.streamed.bookYield).ok).toBe(true);
-    expect(mocks.searchTransactions).toHaveBeenCalledTimes(1);
+    expect(mocks.streamTransactions).toHaveBeenCalledTimes(2);
 
     // A week later the probe finds a newer SOMA trade date.
     mocks.fetchSomaLatestTrade.mockResolvedValue("2026-11-11");
@@ -200,7 +232,7 @@ describe("guardrail 2: the book-yield load's one search", () => {
     const warm = loadSomaCouponPage(SENTINEL, null, nextWeek, fetchImpl);
     expect((await warm.streamed.bookYield).ok).toBe(true);
     expect(mocks.fetchSomaLatestTrade).toHaveBeenCalledTimes(1);
-    expect(mocks.searchTransactions).toHaveBeenCalledTimes(2);
+    expect(mocks.streamTransactions).toHaveBeenCalledTimes(4);
     expect(mocks.searchPositions).not.toHaveBeenCalled();
   });
 
@@ -209,7 +241,7 @@ describe("guardrail 2: the book-yield load's one search", () => {
       throw new Error("must not be called");
     }) as unknown as FetchImpl;
     const data = loadSomaCouponPage(undefined, null, NOW, fetchImpl);
-    expect(mocks.searchTransactions).not.toHaveBeenCalled();
+    expect(mocks.streamTransactions).not.toHaveBeenCalled();
     expect(mocks.searchPositions).not.toHaveBeenCalled();
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(await data.streamed.bookYield).toEqual({
@@ -219,53 +251,73 @@ describe("guardrail 2: the book-yield load's one search", () => {
   });
 
   test("the route reads FT_HOMEPAGE_API_KEY when called and snaps ?asOf= to its week", async () => {
-    mocks.searchTransactions.mockResolvedValue(
-      somaTradeTransactionsOf(CONTROL_TRADES)
-    );
+    mockStreamWith(CONTROL_TRADES);
     // The route uses the global fetch for the public series: stub it so
     // the test reaches nothing outside.
     vi.stubGlobal("fetch", stubRates().fetchImpl);
     process.env.FT_HOMEPAGE_API_KEY = ` ${SENTINEL} `;
     const data = await loadCoupon({
-      url: new URL("http://localhost/free/soma-coupon?asOf=2026-10-16"),
+      url: new URL("http://localhost/free/treasury-book-yield?asOf=2026-10-16"),
     });
     // A Friday: the page shows its week's Wednesday.
     expect(data.asOf).toBe("2026-10-14");
-    expect(mocks.searchTransactions.mock.calls[0][1]).toBe(SENTINEL);
+    expect(mocks.streamTransactions.mock.calls[0][1]).toBe(SENTINEL);
+    expect(mocks.streamTransactions.mock.calls[1][1]).toBe(SENTINEL);
   });
 });
 
 describe("guardrail 1: the fetch is read-only", () => {
   function deps(
-    transactions: TransactionProto[],
+    trades: SomaTradeTransaction[],
     securities: SecurityProto[] = []
-  ): { deps: SomaBookYieldDeps; getByIds: ReturnType<typeof vi.fn> } {
-    const search = vi.fn(async () => transactions);
+  ): {
+    deps: SomaBookYieldDeps;
+    getByIds: ReturnType<typeof vi.fn>;
+    stream: ReturnType<typeof vi.fn>;
+  } {
+    const protos = somaTradeTransactionsOf(trades);
+    const stream = vi.fn(
+      (
+        request: QueryTransactionRequestProto,
+        _key: string,
+        onTx: (tx: TransactionProto) => void
+      ) => {
+        const filters =
+          request.getSearchTransactionInput()?.getFiltersList() ?? [];
+        const typeFilter = filters.find(
+          (f) => f.getField() === FieldProto.TRANSACTION_TYPE
+        );
+        const wanted = typeFilter
+          ? Object.entries(TransactionTypeProto).find(
+              ([, v]) => v === typeFilter.getEnumValue()
+            )?.[0] ?? null
+          : null;
+        const matching = wanted
+          ? protos.filter((_, i) => trades[i].transactionType === wanted)
+          : protos;
+        for (const tx of matching) onTx(tx);
+        return { done: Promise.resolve(), cancel: vi.fn() };
+      }
+    );
     const getByIds = vi.fn(async () => securities);
     return {
-      deps: { searchTransactions: search, getSecuritiesByIds: getByIds },
+      deps: { streamTransactions: stream, getSecuritiesByIds: getByIds },
       getByIds,
+      stream,
     };
   }
 
-  test("with full securities only the Transaction search runs: no lookup, no position search, no write", async () => {
-    const { deps: only, getByIds } = deps(
-      somaTradeTransactionsOf(CONTROL_TRADES)
-    );
+  test("with full securities only the Transaction searches run: no lookup, no position search, no write", async () => {
+    const { deps: only, getByIds, stream } = deps(CONTROL_TRADES);
     expect(Object.keys(only).sort()).toEqual([
       "getSecuritiesByIds",
-      "searchTransactions",
+      "streamTransactions",
     ]);
-    const computed = await fetchSomaBookYieldWeeks(
-      SENTINEL,
-      LATEST_WEEK,
-      only
-    );
+    const computed = await fetchSomaBookYieldWeeks(SENTINEL, LATEST_WEEK, only);
     expect(computed?.value.weeks.length).toBeGreaterThan(0);
-    expect(only.searchTransactions).toHaveBeenCalledTimes(1);
-    expect(
-      (only.searchTransactions as ReturnType<typeof vi.fn>).mock.calls[0][1]
-    ).toBe(SENTINEL);
+    expect(stream).toHaveBeenCalledTimes(2);
+    expect(stream.mock.calls[0][1]).toBe(SENTINEL);
+    expect(stream.mock.calls[1][1]).toBe(SENTINEL);
     expect(getByIds).not.toHaveBeenCalled();
     expect(mocks.searchPositions).not.toHaveBeenCalled();
   });
@@ -288,14 +340,10 @@ describe("guardrail 1: the fetch is read-only", () => {
       securityLink: uuidA,
     };
     const { deps: only, getByIds } = deps(
-      somaTradeTransactionsOf([a, b, again]),
+      [a, b, again],
       [somaTradeSecurityOf(a, uuidA), somaTradeSecurityOf(b, uuidB)]
     );
-    const computed = await fetchSomaBookYieldWeeks(
-      SENTINEL,
-      LATEST_WEEK,
-      only
-    );
+    const computed = await fetchSomaBookYieldWeeks(SENTINEL, LATEST_WEEK, only);
     expect(computed?.value.badFrom).toBeNull();
     expect(getByIds).toHaveBeenCalledTimes(1);
     expect(getByIds.mock.calls[0][0].sort()).toEqual([uuidA, uuidB].sort());
@@ -309,14 +357,12 @@ describe("guardrail 1: the fetch is read-only", () => {
       (_, i) => `51000000-0000-4000-8000-${String(i).padStart(12, "0")}`
     );
     const { deps: only, getByIds } = deps(
-      somaTradeTransactionsOf(
-        ids.map((securityLink, i) => ({
-          ...CONTROL_TRADES[0],
-          tradeDate: `2019-01-${String((i % 28) + 1).padStart(2, "0")}`,
-          cusip: `500L${String(i).padStart(5, "0")}`,
-          securityLink,
-        }))
-      ),
+      ids.map((securityLink, i) => ({
+        ...CONTROL_TRADES[0],
+        tradeDate: `2019-01-${String((i % 28) + 1).padStart(2, "0")}`,
+        cusip: `500L${String(i).padStart(5, "0")}`,
+        securityLink,
+      })),
       []
     );
     await fetchSomaBookYieldWeeks(SENTINEL, LATEST_WEEK, only);
@@ -331,11 +377,9 @@ describe("guardrail 1: the fetch is read-only", () => {
 
   test("a failed lookup makes the card unavailable, never a throw", async () => {
     const uuidA = "51000000-0000-4000-8000-000000000003";
-    const { deps: only } = deps(
-      somaTradeTransactionsOf([
-        { ...CONTROL_TRADES[0], securityLink: uuidA },
-      ])
-    );
+    const { deps: only } = deps([
+      { ...CONTROL_TRADES[0], securityLink: uuidA },
+    ]);
     only.getSecuritiesByIds = vi.fn(async () => {
       throw new Error("14 UNAVAILABLE");
     });
@@ -360,15 +404,15 @@ describe("somaTradeRowOf", () => {
     });
   });
 
-  test("a negative MATURATION quantity reads as its absolute face", () => {
+  test("a negative quantity reads as its absolute face", () => {
     const [row] = somaTradeRowsOf([
       {
         ...CONTROL_TRADES[0],
-        transactionType: "MATURATION",
+        transactionType: "SELL",
         quantity: "-100",
       },
     ]);
-    expect(row.transactionType).toBe("MATURATION");
+    expect(row.transactionType).toBe("SELL");
     expect(row.quantity).toBe("100");
   });
 
@@ -414,9 +458,12 @@ describe("somaTradeRowOf", () => {
   });
 });
 
-describe("metric 3 (loader level): the Transaction search fails", () => {
+describe("metric 3 (loader level): the Transaction searches fail", () => {
   test("the page still opens: the title, tabs and picker show, and the card shows its error", async () => {
-    mocks.searchTransactions.mockRejectedValue(new Error("14 UNAVAILABLE"));
+    mocks.streamTransactions.mockImplementation(() => ({
+      done: Promise.reject(new Error("14 UNAVAILABLE")),
+      cancel: vi.fn(),
+    }));
     const { fetchImpl } = stubRates();
     const data = loadSomaCouponPage(SENTINEL, null, NOW, fetchImpl);
     expect(await data.streamed.bookYield).toEqual({
@@ -440,29 +487,49 @@ describe("metric 3 (loader level): the Transaction search fails", () => {
     const card = screen.getByRole("region", {
       name: "The Fed's book yield and the Treasury's marketable rate",
     });
-    expect(card.textContent).toContain(
-      somaBookYieldUnavailable("Nov 4, 2026")
-    );
+    expect(card.textContent).toContain(somaBookYieldUnavailable("Nov 4, 2026"));
     expect(container.querySelector("[data-testid=coupon-plot]")).toBeNull();
   });
 });
 
-describe("the request", () => {
-  test("somaTransactionRequest filters SOMA trades on or before the week", () => {
-    const request = somaTransactionRequest(LATEST_WEEK);
-    expect(request.getLimit()).toBe(SOMA_TRANSACTIONS_LIMIT);
-    const input = request.getSearchTransactionInput()!;
-    expect(input).toBeTruthy();
-    const filters = input.getFiltersList();
-    expect(filters.map((f) => f.getField())).toEqual([
-      FieldProto.PORTFOLIO_NAME,
-      FieldProto.TRADE_DATE,
-    ]);
-    expect(filters.map((f) => f.getOperator())).toEqual([
-      PositionFilterOperator.EQUALS,
-      PositionFilterOperator.LESS_THAN_OR_EQUALS,
-    ]);
-    expect(request.getAsOf()).toBeTruthy();
-    expect(SOMA_PORTFOLIO_NAME).toBe("Federal Reserve SOMA Holdings");
+describe("the requests", () => {
+  test.each(["BUY", "SELL"] as const)(
+    "somaTransactionRequest filters SOMA %s trades on or before the week, other than mortgage securities",
+    (type) => {
+      const request = somaTransactionRequest(LATEST_WEEK, type);
+      expect(request.getLimit()).toBe(SOMA_TRANSACTIONS_LIMIT);
+      const input = request.getSearchTransactionInput()!;
+      expect(input).toBeTruthy();
+      const filters = input.getFiltersList();
+      expect(filters.map((f) => f.getField())).toEqual([
+        FieldProto.PORTFOLIO_NAME,
+        FieldProto.TRADE_DATE,
+        FieldProto.TRANSACTION_TYPE,
+        FieldProto.PRODUCT_TYPE,
+      ]);
+      expect(filters.map((f) => f.getOperator())).toEqual([
+        PositionFilterOperator.EQUALS,
+        PositionFilterOperator.LESS_THAN_OR_EQUALS,
+        PositionFilterOperator.EQUALS,
+        PositionFilterOperator.NOT_EQUALS,
+      ]);
+      expect(filters[2].getEnumValue()).toBe(TransactionTypeProto[type]);
+      expect(filters[3].getStringValue()).toBe(SOMA_BOOK_YIELD_EXCLUDED_TYPE);
+      expect(SOMA_BOOK_YIELD_EXCLUDED_TYPE).toBe("MORTGAGE_BACKED");
+      expect(request.getAsOf()).toBeTruthy();
+      expect(SOMA_PORTFOLIO_NAME).toBe("Federal Reserve SOMA Holdings");
+    }
+  );
+
+  test("somaTransactionRequests returns the BUY and SELL searches in order", () => {
+    const [buy, sell] = somaTransactionRequests(LATEST_WEEK);
+    const typeOf = (request: QueryTransactionRequestProto) =>
+      request
+        .getSearchTransactionInput()!
+        .getFiltersList()
+        .find((f) => f.getField() === FieldProto.TRANSACTION_TYPE)!
+        .getEnumValue();
+    expect(typeOf(buy)).toBe(TransactionTypeProto.BUY);
+    expect(typeOf(sell)).toBe(TransactionTypeProto.SELL);
   });
 });

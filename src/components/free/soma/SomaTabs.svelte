@@ -1,13 +1,14 @@
 <!-- US-444: the links between the SOMA pages, Holdings (/free/soma),
-     Profit and loss (/free/soma-pnl) and Book yield (/free/soma-coupon,
-     US-507), from the approved design. `current` marks the page shown. -->
+     Profit and loss (/free/soma-pnl) and Book yield
+     (/free/treasury-book-yield, US-507), from the approved design.
+     `current` marks the page shown. -->
 <script lang="ts">
   export let current: "holdings" | "pnl" | "coupon";
 
   const TABS = [
     { id: "holdings", label: "Holdings", href: "/free/soma" },
     { id: "pnl", label: "Profit and loss", href: "/free/soma-pnl" },
-    { id: "coupon", label: "Book yield", href: "/free/soma-coupon" },
+    { id: "coupon", label: "Book yield", href: "/free/treasury-book-yield" },
   ] as const;
 </script>
 

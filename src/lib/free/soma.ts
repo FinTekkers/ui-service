@@ -478,8 +478,6 @@ export interface SomaBookYieldView {
   missing: string[];
 }
 
-
-
 /** US-507: the three lines, as the chart and the key name them. */
 export const SOMA_BOOK_YIELD_LINE_NAMES = {
   fed: "Fed's book yield",
@@ -599,7 +597,7 @@ export function somaBookYieldUnavailable(asOfLabel: string): string {
   return `Unavailable for ${asOfLabel}: the Fed's book yield could not be loaded.`;
 }
 
-/** US-507: what /free/soma-coupon computes from the sample's trades. */
+/** US-507: what /free/treasury-book-yield computes from the sample's trades. */
 export const SOMA_BOOK_YIELD_CODE_NOTE =
   "The page turns each purchase's price, coupon and maturity into a book yield at the price paid, and reads the two public series. These samples stop at the raw trades.";
 
@@ -628,7 +626,7 @@ export type SomaPageWithHistory = SomaPageData & {
   };
 };
 
-/** US-507: /free/soma-coupon's load: the week shown, and the book yield
+/** US-507: /free/treasury-book-yield's load: the week shown, and the book yield
  * under `streamed`, so the page renders at once and fills in when the
  * search ends. The promise never rejects. */
 export interface SomaCouponPageData {

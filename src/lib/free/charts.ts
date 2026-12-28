@@ -1574,7 +1574,7 @@ export function lowLabelPlacement(
 }
 
 /**
- * US-500 /free/soma-coupon's book yield (US-505 moved the card from
+ * US-500 /free/treasury-book-yield's book yield (US-505 moved the card from
  * /free/soma and widened its lines; US-507 swapped the coupon line for
  * the book yield): the Fed's book yield (thick), the funds target's
  * upper bound (stepped) and Treasury marketable debt (light dotted),
@@ -1590,7 +1590,8 @@ export function somaBookYieldSpec(
   view: SomaBookYieldView,
   plotWidth?: number
 ): PlotSpec {
-  const narrow = plotWidth !== undefined && plotWidth < SOMA_BOOK_YIELD_NARROW_PX;
+  const narrow =
+    plotWidth !== undefined && plotWidth < SOMA_BOOK_YIELD_NARROW_PX;
   const lines = [
     {
       key: "marketable" as const,

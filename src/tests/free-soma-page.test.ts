@@ -75,7 +75,7 @@ function renderPage(data: SomaPageWithHistory = pageData()) {
 }
 
 function withoutAllowed(text: string): string {
-  // US-507: /free/soma-coupon's left-out sentence is required page copy
+  // US-507: /free/treasury-book-yield's left-out sentence is required page copy
   // (metric 2 asserts it), like the holdings scope note. Both of its
   // wordings share this ending.
   return text

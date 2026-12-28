@@ -1,7 +1,7 @@
 import { loadSomaCouponPage } from "$lib/server/free-soma-coupon";
 import type { SomaCouponPageData } from "$lib/free/soma";
 
-// US-507: the SOMA book yield for /free/soma-coupon, for the H.4.1 week
+// US-507: the SOMA book yield for /free/treasury-book-yield, for the H.4.1 week
 // of ?asOf= (the Business date picker). A server-held key, read at call
 // time (never $env/static/private, which bakes it into the build), as
 // /free/soma does, so logged-out visitors see it. No `locals`: it never

@@ -1,9 +1,9 @@
-<!-- /free/soma-coupon (US-507): the Fed's SOMA book yield: the yield at
-     the price paid for its bills, notes and bonds, against Treasury
-     marketable debt and the funds target. (US-505's average coupon,
-     swapped for the book yield.) The chart card waits for the server
-     load's streamed search (data.streamed.bookYield); the code samples
-     need no search. -->
+<!-- /free/treasury-book-yield (US-507): the Fed's SOMA book yield: the
+     yield at the price paid for its bills, notes and bonds, against
+     Treasury marketable debt and the funds target. (US-505's average
+     coupon, swapped for the book yield.) The chart card waits for the
+     server load's streamed searches (data.streamed.bookYield); the code
+     samples need no search. -->
 <script lang="ts">
   import FreeCodeCard from "../../../components/free/FreeCodeCard.svelte";
   import SomaCouponRate from "../../../components/free/soma/SomaCouponRate.svelte";
@@ -41,8 +41,8 @@
     <p class="eyebrow">Use it in code</p>
     <h2 id="code-title">Pull the SOMA book yield from the API</h2>
     <p>
-      This page makes one <code>Transaction.Search</code> call. The samples make
-      the same call and return the trades. Put your key in
+      This page makes two <code>Transaction.Search</code> calls. The samples
+      make the same calls and return the trades. Put your key in
       <code>$FINTEKKERS_API_KEY</code>.
     </p>
     <a href="https://github.com/FinTekkers/ledger-models"
@@ -51,13 +51,13 @@
   </div>
   <div class="code-cards">
     <FreeCodeCard
-      title="The transaction search"
+      title="The transaction searches"
       lang="TypeScript"
       source={tsSample}
       note={SOMA_BOOK_YIELD_CODE_NOTE}
     />
     <FreeCodeCard
-      title="The transaction search"
+      title="The transaction searches"
       lang="Python"
       source={pySample}
       note={SOMA_BOOK_YIELD_CODE_NOTE}

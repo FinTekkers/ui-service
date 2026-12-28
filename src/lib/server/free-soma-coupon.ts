@@ -1,19 +1,22 @@
 /**
- * US-507: /free/soma-coupon's data: the SOMA book yield from the
+ * US-507: /free/treasury-book-yield's data: the SOMA book yield from the
  * FinTekkers ledger, for one H.4.1 week. US-505's position search is
- * replaced by one Transaction search (US-507 never uses the Position
+ * replaced by two Transaction searches (US-507 never uses the Position
  * cost-basis search: it runs past 100 s).
  *
- * ("coupon" in the names below is the route name, /free/soma-coupon, not
- * the measure: the page shows the Fed's book yield since US-507.)
+ * ("coupon" in the names below is the old route name, /free/soma-coupon,
+ * not the measure: the page shows the Fed's book yield since US-507.)
  *
  * The caller passes the server-held homepage key (FT_HOMEPAGE_API_KEY),
  * never a visitor's. Lives under src/lib/server/ so SvelteKit refuses any
- * client import of it. One Transaction search for every week at once,
- * through the broker: SOMA's trades by TRADE_DATE (soma-book-yield.ts
- * does the maths; the price is on each trade, and the coupon, maturity
- * and CUSIP come from its security, resolved through the broker when the
- * reply carries only security links). Its two public series
+ * client import of it. Two Transaction searches for every week at once,
+ * through the broker: SOMA's BUY and SELL trades by TRADE_DATE, other
+ * than mortgage securities (soma-book-yield.ts does the maths; the price
+ * is on each trade, and the coupon, maturity and CUSIP come from its
+ * security, resolved through the broker when the reply carries only
+ * security links). Each trade is mapped to a small plain record as it
+ * streams in; the reply objects are never kept (an unfiltered search
+ * holds 92,025 rows and crashes the site). Its two public series
  * (rates-public.ts) feed only this card.
  *
  * The whole-history result is cached in this process, keyed by the latest
@@ -21,7 +24,7 @@
  * search. The page renders without waiting for it: it is streamed, capped
  * at SOMA_COUPON_TIMEOUT_MS, and a failure makes the card alone
  * unavailable. Nothing here throws, and nothing falls back to a mock.
- * Read only: this module makes searches and one GetByIds lookup, and no
+ * Read only: this module makes searches and GetByIds lookups, and no
  * other ledger call.
  */
 import type { LocalDateProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_date_pb";
@@ -40,8 +43,8 @@ import { stampOwn } from "@fintekkers/ledger-models/node/wrappers/util/object-ty
 import Decimal from "decimal.js";
 import { getServiceConnection } from "$lib/grpc-auth";
 import { fromDecimalProto } from "$lib/decimal";
-import { searchTransactions, type SearchTransactions } from "./income";
-import { somaTransactionRequest } from "$lib/server/requests/soma";
+import { streamTransactions, type StreamTransactions } from "./income";
+import { somaTransactionRequests } from "$lib/server/requests/soma";
 import { fetchSomaLatestTrade } from "./free-soma";
 import { createWeekCache, type Computed } from "./soma-cache";
 import {
@@ -64,9 +67,10 @@ import {
   type SomaCouponPageData,
 } from "$lib/free/soma";
 
-/** How long the page's book yield waits for its search and any security
- * lookup; the caches' probe waits as long. */
-export const SOMA_COUPON_TIMEOUT_MS = 10_000;
+/** How long the page's book yield waits for its searches and any
+ * security lookup; the card is streamed, so a slow week still renders the
+ * page. A timed-out search is cancelled. */
+export const SOMA_COUPON_TIMEOUT_MS = 30_000;
 
 /** Securities resolved per Security/GetByIds call: one call may refuse
  * thousands of UUIDs at once. */
@@ -90,29 +94,55 @@ function uuidOf(proto: UUIDProto | undefined): string | null {
   return raw?.length ? UUID.fromU8Array(raw).toString() : null;
 }
 
-/**
- * One SOMA trade as a SomaTradeRow. The trade date, type, quantity and
- * price are read off the transaction: the price is the trade's own raw
- * price per 100, never a bid, ask or midpoint, and the quantity is the
- * absolute face (the host stores MATURATION quantities as negative). The
- * product type, coupon, maturity and CUSIP come from the trade's
- * security, or from `securities` when the trade carries only a link. An
- * unreadable or unresolvable security leaves its fields null, so the row
- * then blanks the weeks from its date.
- */
-export function somaTradeRowOf(
-  tx: TransactionProto,
-  securities: Map<string, SecurityProto>
-): SomaTradeRow {
-  const out: SomaTradeRow = {
-    tradeDate: null,
-    transactionType: null,
+/** A security's book-yield fields, as small plain strings. */
+type SomaSecurityFields = Pick<
+  SomaTradeRow,
+  "productType" | "couponPct" | "maturityDate" | "cusip"
+>;
+
+function securityFieldsOf(security: SecurityProto): SomaSecurityFields {
+  const out: SomaSecurityFields = {
     productType: null,
-    cusip: null,
-    maturityDate: null,
     couponPct: null,
-    price: null,
-    quantity: null,
+    maturityDate: null,
+    cusip: null,
+  };
+  try {
+    out.productType = enumNameOf(security.getProductType(), ProductTypeProto);
+    const bond = security.getBondDetails?.();
+    out.couponPct = fromDecimalProto(bond?.getCouponRate?.()) || null;
+    const maturity = bond?.getMaturityDate?.();
+    out.maturityDate = maturity?.getYear() ? isoDate(maturity) : null;
+    out.cusip =
+      security
+        .getIdentifiersList?.()
+        ?.find(
+          (id: IdentifierProto) =>
+            id.getIdentifierType() === IdentifierTypeProto.CUSIP
+        )
+        ?.getIdentifierValue() || null;
+  } catch {
+    // An unreadable security leaves its fields null; the row then marks
+    // badFrom.
+    out.productType = null;
+    out.couponPct = null;
+    out.maturityDate = null;
+    out.cusip = null;
+  }
+  return out;
+}
+
+/** A trade's own fields, as small plain strings: the price is the trade's
+ * own raw price per 100, never a bid, ask or midpoint, and the quantity
+ * is the absolute face. */
+function tradeFieldsOf(
+  tx: TransactionProto
+): Omit<SomaTradeRow, keyof SomaSecurityFields> {
+  const out = {
+    tradeDate: null as string | null,
+    transactionType: null as string | null,
+    price: null as string | null,
+    quantity: null as string | null,
   };
   try {
     const tradeDate = tx.getTradeDate();
@@ -142,6 +172,28 @@ export function somaTradeRowOf(
   } catch {
     // An unreadable price stays null.
   }
+  return out;
+}
+
+/**
+ * One SOMA trade as a SomaTradeRow. The trade date, type, quantity and
+ * price are read off the transaction; the product type, coupon, maturity
+ * and CUSIP come from the trade's security, or from `securities` when
+ * the trade carries only a link. An unreadable or unresolvable security
+ * leaves its fields null, so the row then blanks the weeks from its
+ * date.
+ */
+export function somaTradeRowOf(
+  tx: TransactionProto,
+  securities: Map<string, SecurityProto>
+): SomaTradeRow {
+  const out: SomaTradeRow = {
+    ...tradeFieldsOf(tx),
+    productType: null,
+    cusip: null,
+    maturityDate: null,
+    couponPct: null,
+  };
   try {
     let security = tx.getSecurity();
     if (security?.getIsLink()) {
@@ -149,28 +201,37 @@ export function somaTradeRowOf(
       security = (uuid && securities.get(uuid)) || undefined;
     }
     if (!security || security.getIsLink()) return out;
-    out.productType = enumNameOf(security.getProductType(), ProductTypeProto);
-    const bond = security.getBondDetails?.();
-    out.couponPct = fromDecimalProto(bond?.getCouponRate?.()) || null;
-    const maturity = bond?.getMaturityDate?.();
-    out.maturityDate = maturity?.getYear() ? isoDate(maturity) : null;
-    out.cusip =
-      security
-        .getIdentifiersList?.()
-        ?.find(
-          (id: IdentifierProto) =>
-            id.getIdentifierType() === IdentifierTypeProto.CUSIP
-        )
-        ?.getIdentifierValue() || null;
+    return { ...out, ...securityFieldsOf(security) };
   } catch {
-    // An unreadable security leaves its type, coupon, maturity and CUSIP
-    // unknown; the row then marks badFrom.
-    out.productType = null;
-    out.couponPct = null;
-    out.maturityDate = null;
-    out.cusip = null;
+    return out;
   }
-  return out;
+}
+
+/** One streamed trade, mapped at once to a small plain record: the
+ * reply object is never kept. `linkUuid` is the security link to resolve
+ * later, or null when the row already carries its security fields. */
+type SomaPartialRow = SomaTradeRow & { linkUuid: string | null };
+
+function partialRowOf(tx: TransactionProto): SomaPartialRow {
+  const out: SomaPartialRow = {
+    ...tradeFieldsOf(tx),
+    productType: null,
+    cusip: null,
+    maturityDate: null,
+    couponPct: null,
+    linkUuid: null,
+  };
+  try {
+    const security = tx.getSecurity();
+    if (security?.getIsLink()) {
+      out.linkUuid = uuidOf(security.getUuid());
+      return out;
+    }
+    if (!security) return out;
+    return { ...out, ...securityFieldsOf(security) };
+  } catch {
+    return out;
+  }
 }
 
 /** One batched Security/GetByIds through the broker: the full securities
@@ -198,7 +259,7 @@ export async function getSecuritiesByIds(
 }
 
 export type SomaBookYieldDeps = {
-  searchTransactions: SearchTransactions;
+  streamTransactions: StreamTransactions;
   getSecuritiesByIds: (
     uuids: string[],
     apiKey: string
@@ -206,28 +267,9 @@ export type SomaBookYieldDeps = {
 };
 
 const DEFAULT_DEPS: SomaBookYieldDeps = {
-  searchTransactions,
+  streamTransactions,
   getSecuritiesByIds,
 };
-
-/** A search raced against SOMA_COUPON_TIMEOUT_MS. Neither search takes a
- * deadline, so a timed-out call is not cancelled: it runs on to its end,
- * and its late result or error is ignored here. */
-async function withTimeout<T>(search: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  search.catch(() => undefined);
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`no answer in ${SOMA_COUPON_TIMEOUT_MS} ms`)),
-      SOMA_COUPON_TIMEOUT_MS
-    );
-  });
-  try {
-    return await Promise.race([search, timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /** The latest of the rows' trade dates, or null when none has one. */
 function latestDate(rows: { tradeDate: string | null }[]): string | null {
@@ -241,12 +283,14 @@ function latestDate(rows: { tradeDate: string | null }[]): string | null {
 }
 
 /**
- * The book yield's one search for every trade up to `upTo`, as every
+ * The book yield's two searches for every trade up to `upTo`, as every
  * week's book yield: what the cache holds, with the latest trade date it
- * read. Securities the reply carries only as links are resolved in
- * batched GetByIds calls through the broker. Null, logged, when the
- * search or a lookup fails, times out or gives no week. Only the
- * computed weeks are kept; the rows are not.
+ * read. Each trade is mapped to a small plain record as it streams in;
+ * the reply objects are never kept. Securities the replies carry only as
+ * links are resolved in batched GetByIds calls through the broker, each
+ * mapped to its small fields at once. Both searches are cancelled on
+ * timeout. Null, logged, when a search or a lookup fails, times out or
+ * gives no week. Only the computed weeks are kept; the rows are not.
  */
 export async function fetchSomaBookYieldWeeks(
   apiKey: string,
@@ -254,50 +298,57 @@ export async function fetchSomaBookYieldWeeks(
   deps: SomaBookYieldDeps = DEFAULT_DEPS
 ): Promise<Computed<SomaBookYieldWeeks> | null> {
   const started = Date.now();
+  const partials: SomaPartialRow[] = [];
+  const linkUuids = new Set<string>();
+  const onTx = (tx: TransactionProto) => {
+    const row = partialRowOf(tx);
+    if (row.linkUuid) linkUuids.add(row.linkUuid);
+    partials.push(row);
+  };
+  let streams: { done: Promise<void>; cancel: () => void }[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const { transactions, securities } = await withTimeout(
-      (async () => {
-        const found = await deps.searchTransactions(
-          somaTransactionRequest(upTo),
-          apiKey
-        );
-        const uuids = new Set<string>();
-        for (const tx of found) {
-          try {
-            const security = tx.getSecurity();
-            if (security?.getIsLink()) {
-              const uuid = uuidOf(security.getUuid());
-              if (uuid) uuids.add(uuid);
-            }
-          } catch {
-            // An unreadable security link leaves its row's security
-            // fields null; the row then marks badFrom.
-          }
-        }
-        const resolved = new Map<string, SecurityProto>();
-        const ids = [...uuids];
-        for (let at = 0; at < ids.length; at += SOMA_GETBYIDS_CHUNK) {
-          const chunk = ids.slice(at, at + SOMA_GETBYIDS_CHUNK);
-          const protos = await deps.getSecuritiesByIds(chunk, apiKey);
-          for (const proto of protos) {
-            try {
-              const uuid = uuidOf(proto.getUuid());
-              if (uuid) resolved.set(uuid, proto);
-            } catch {
-              // An unreadable security is left out of the map; its rows
-              // then mark badFrom.
-            }
-          }
-        }
-        return { transactions: found, securities: resolved };
-      })()
+    const requests = somaTransactionRequests(upTo);
+    streams = requests.map((request) =>
+      deps.streamTransactions(request, apiKey, onTx)
     );
-    const rows = transactions.map((tx) => somaTradeRowOf(tx, securities));
+    const searches = Promise.all(streams.map((s) => s.done));
+    searches.catch(() => undefined);
+    await new Promise<void>((resolve, reject) => {
+      timer = setTimeout(() => {
+        for (const s of streams) s.cancel();
+        reject(new Error(`no answer in ${SOMA_COUPON_TIMEOUT_MS} ms`));
+      }, SOMA_COUPON_TIMEOUT_MS);
+      searches.then(() => resolve(), reject);
+    });
+    const resolved = new Map<string, SomaSecurityFields>();
+    const ids = [...linkUuids];
+    for (let at = 0; at < ids.length; at += SOMA_GETBYIDS_CHUNK) {
+      const chunk = ids.slice(at, at + SOMA_GETBYIDS_CHUNK);
+      const protos = await deps.getSecuritiesByIds(chunk, apiKey);
+      for (const proto of protos) {
+        try {
+          const uuid = uuidOf(proto.getUuid());
+          if (uuid) resolved.set(uuid, securityFieldsOf(proto));
+        } catch {
+          // An unreadable security is left out of the map; its rows
+          // then mark badFrom.
+        }
+      }
+    }
+    const rows: SomaTradeRow[] = partials.map((partial) => {
+      const { linkUuid, ...row } = partial;
+      if (linkUuid) {
+        const fields = resolved.get(linkUuid);
+        if (fields) return { ...row, ...fields };
+      }
+      return row;
+    });
     const latestWeek = latestDate(rows);
     const bookYield = somaBookYieldWeeks(rows, upTo);
     console.log(
-      `SOMA book yield for ${upTo}: ${transactions.length} trades, ` +
-        `${securities.size} securities resolved, ` +
+      `SOMA book yield for ${upTo}: ${rows.length} trades, ` +
+        `${resolved.size} securities resolved, ` +
         `${bookYield?.weeks.length ?? 0} weeks, in ${Date.now() - started} ms`
     );
     return latestWeek && bookYield ? { latestWeek, value: bookYield } : null;
@@ -310,13 +361,14 @@ export async function fetchSomaBookYieldWeeks(
       (error as Error)?.message
     );
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 /** The whole-history result, per process (see soma-cache.ts). */
-export const somaBookYieldCache = createWeekCache<SomaBookYieldWeeks>(
-  "SOMA book yield"
-);
+export const somaBookYieldCache =
+  createWeekCache<SomaBookYieldWeeks>("SOMA book yield");
 
 /** Empties the cache: for tests. */
 export function resetSomaBookYieldCache(): void {
@@ -329,13 +381,15 @@ export function resetSomaBookYieldCache(): void {
  * and the book yield under `streamed`, started at once but not awaited,
  * so a slow or failed search never holds up the page. It reads through
  * the cache for the latest week, then cuts to the page's week. No key:
- * unavailable, and no call is made. Never rejects.
+ * unavailable, and no call is made. Never rejects. `deps` is for tests;
+ * production uses the broker.
  */
 export function loadSomaCouponPage(
   apiKey: string | undefined,
   requestedAsOf: string | null,
   now: Date,
-  fetchImpl: FetchImpl = fetch
+  fetchImpl: FetchImpl = fetch,
+  deps: SomaBookYieldDeps = DEFAULT_DEPS
 ): SomaCouponPageData {
   const today = now.toISOString().slice(0, 10);
   const asOf = somaWeek(requestedAsOf, today);
@@ -352,7 +406,7 @@ export function loadSomaCouponPage(
   const upTo = somaWeek(null, today);
   const weeks = somaBookYieldCache.get(
     upTo,
-    (week) => fetchSomaBookYieldWeeks(apiKey, week),
+    (week) => fetchSomaBookYieldWeeks(apiKey, week, deps),
     () => fetchSomaLatestTrade(apiKey, upTo)
   );
   // The two public series feed only this card, started together: they are

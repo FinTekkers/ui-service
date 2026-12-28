@@ -1,5 +1,5 @@
 /**
- * US-500: /free/soma-coupon's two public rate series, read server-side
+ * US-500: /free/treasury-book-yield's two public rate series, read server-side
  * only, for the SOMA book yield (US-505 renamed the card's page and
  * widened its lines; US-507 swapped the coupon line for the book yield):
  * the New York Fed's EFFR target upper bound (`targetRateTo`) and the
@@ -63,7 +63,7 @@ export function fiscalDebtUrl(): string {
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function byDate(a: RatePoint, b: RatePoint): number {
-  return a.date < b.date ? -1 : 1;
+  return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
 }
 
 /**

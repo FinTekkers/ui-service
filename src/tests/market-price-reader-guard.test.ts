@@ -17,6 +17,10 @@ const RAW_READ = /\.\s*get(Price|Bid|Ask)\s*(\?\.)?\s*\(/;
 /** Files that read `getPrice()` on purpose, and why they are not market prices. */
 const ALLOWED: Record<string, string> = {
   "src/lib/transactions.ts": "a trade's own price, not a market price",
+  "src/lib/server/free-soma-coupon.ts":
+    "they read a trade's own price, not a market price",
+  "src/lib/free/samples/soma-coupon.ts":
+    "they read a trade's own price, not a market price",
   "src/lib/fixings.ts":
     "published reference-rate fixings (RATE prices), never quoted as bid/ask",
   "src/routes/(authenticated)/data/cpi_index/+page.server.ts":

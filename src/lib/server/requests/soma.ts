@@ -3,7 +3,7 @@
  * loader (src/lib/server/free-soma.ts) builds every search from here, and
  * the page's code samples (src/lib/free/samples/soma.ts and soma.py) are
  * tested against the same values, so sample and page can't drift. US-507:
- * /free/soma-coupon's one Transaction.Search lives here too, for the same
+ * /free/treasury-book-yield's one Transaction.Search lives here too, for the same
  * reason.
  *
  * Server and tests only: it imports the ledger-models gRPC wrappers, so it
@@ -14,6 +14,7 @@ import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position
 import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
 import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
 import { PositionFilterOperator } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_util_pb.js";
+import { TransactionTypeProto } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_type_pb.js";
 import { QueryTransactionRequestProto } from "@fintekkers/ledger-models/node/fintekkers/requests/transaction/query_transaction_request_pb.js";
 import { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter";
 import { QueryPositionRequest } from "@fintekkers/ledger-models/node/wrappers/requests/position/QueryPositionRequest";
@@ -65,9 +66,18 @@ export const SOMA_MIX_FIELDS = [
 ];
 export const SOMA_MIX_MEASURES = [MeasureProto.DIRECTED_QUANTITY];
 
-/** US-507: Transaction.Search's row limit for the SOMA book yield: well
- * above today's about 33,671 trades. */
+/** US-507: each Transaction.Search's row limit for the SOMA book
+ * yield: well above today's 23,503 BUY and 1,180 SELL trades. */
 export const SOMA_TRANSACTIONS_LIMIT = 100_000;
+
+/** US-507: the product type each book-yield search leaves out, by its
+ * ProductTypeProto name: the ledger takes a PRODUCT_TYPE filter as a
+ * string value only. */
+export const SOMA_BOOK_YIELD_EXCLUDED_TYPE = "MORTGAGE_BACKED";
+
+/** US-507: the two Transaction.Search types the book yield runs. */
+export const SOMA_BOOK_YIELD_TX_TYPES = ["BUY", "SELL"] as const;
+export type SomaBookYieldTxType = (typeof SOMA_BOOK_YIELD_TX_TYPES)[number];
 
 /** US-365: the caches' check for a newer week: SOMA's trade dates up to
  * the latest week. (The ledger ignores a TRADE_DATE MORE_THAN_OR_EQUALS
@@ -83,8 +93,8 @@ export interface SomaSearch {
 }
 
 /** The page's four data searches; the samples make the same four.
- * US-507: /free/soma-coupon's search is a Transaction search, above, not
- * a fifth position search. */
+ * US-507: /free/treasury-book-yield's searches are Transaction searches,
+ * above, not a fifth position search. */
 export type SomaSearchName = "holdings" | "priorWeek" | "history" | "mix";
 
 /** The ISO date `days` days before `iso`. */
@@ -121,13 +131,16 @@ export function somaSearches(
 }
 
 /**
- * US-507: /free/soma-coupon's one search: every SOMA trade up to the
- * latest week `upTo`, for the book yield's maths. A Transaction search,
- * never the Position cost-basis search: that one runs past 100 s, while
- * this one returns about 33,671 trades in about 3 s.
+ * US-507: /free/treasury-book-yield's searches: SOMA's BUY or SELL trades
+ * up to the latest week `upTo`, other than mortgage securities, for the
+ * book yield's maths. Two Transaction searches, never the Position
+ * cost-basis search: that one runs past 100 s, while these return
+ * 23,503 and 1,180 rows in about 4 s. An unfiltered search returns
+ * 92,025 rows and crashes the site holding them.
  */
 export function somaTransactionRequest(
-  upTo: string
+  upTo: string,
+  transactionType: SomaBookYieldTxType
 ): QueryTransactionRequestProto {
   const [y, m, d] = upTo.split("-").map(Number);
   const request = new QueryTransactionRequestProto();
@@ -141,9 +154,29 @@ export function somaTransactionRequest(
     PositionFilterOperator.LESS_THAN_OR_EQUALS,
     new Date(y, m - 1, d)
   );
+  filter.addEqualsFilter(
+    FieldProto.TRANSACTION_TYPE,
+    TransactionTypeProto[transactionType]
+  );
+  filter.addFilter(
+    FieldProto.PRODUCT_TYPE,
+    PositionFilterOperator.NOT_EQUALS,
+    undefined,
+    SOMA_BOOK_YIELD_EXCLUDED_TYPE
+  );
   request.setSearchTransactionInput(filter.toProto());
   request.setLimit(SOMA_TRANSACTIONS_LIMIT);
   return request;
+}
+
+/** US-507: the book yield's two searches for the latest week `upTo`: BUY
+ * and SELL, in that order. */
+export function somaTransactionRequests(
+  upTo: string
+): QueryTransactionRequestProto[] {
+  return SOMA_BOOK_YIELD_TX_TYPES.map((type) =>
+    somaTransactionRequest(upTo, type)
+  );
 }
 
 /** The caches' probe for the latest trade date up to `upTo`: page data

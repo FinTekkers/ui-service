@@ -1,15 +1,18 @@
 /**
- * US-507: /free/soma-coupon's code samples, shown verbatim on the page,
- * make the loader's one Transaction search.
+ * US-507: /free/treasury-book-yield's code samples, shown verbatim on the
+ * page, make the loader's two Transaction searches.
  *
  * - TypeScript (samples/soma-coupon.ts): run with the ledger-models
  *   TransactionService mocked and a fixed clock, it sends exactly the
- *   as-of, filter and limit of src/lib/server/requests/soma.ts's
- *   somaTransactionRequest, with the key from $FINTEKKERS_API_KEY, and
- *   compiles against the installed ledger-models.
+ *   as-of, filters and limit of src/lib/server/requests/soma.ts's
+ *   somaTransactionRequests, with the key from $FINTEKKERS_API_KEY, and
+ *   compiles against the installed ledger-models. It also shows the
+ *   bill investment yield.
  * - Python (samples/soma-coupon.py): names the request module's values
- *   (the portfolio, the trade-date filter, the horizon, the end of the
- *   day in New York, the limit), reads $FINTEKKERS_API_KEY and parses.
+ *   (the portfolio, the trade-date, transaction-type and product-type
+ *   filters, the horizon, the end of the day in New York, the limit),
+ *   shows the bill investment yield, reads $FINTEKKERS_API_KEY and
+ *   parses.
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -42,9 +45,10 @@ vi.mock(
 import type { LocalTimestampProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_timestamp_pb";
 import type { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter";
 import {
+  SOMA_BOOK_YIELD_EXCLUDED_TYPE,
   SOMA_PORTFOLIO_NAME,
   SOMA_TRANSACTIONS_LIMIT,
-  somaTransactionRequest,
+  somaTransactionRequests,
 } from "$lib/server/requests/soma";
 import { BUSINESS_ZONE } from "$lib/asOf";
 import { somaWeek } from "$lib/free/soma";
@@ -73,7 +77,7 @@ afterEach(() => {
 
 describe("TypeScript sample (samples/soma-coupon.ts)", () => {
   test(
-    "sends the loader's one search with $FINTEKKERS_API_KEY and returns its trades",
+    "sends the loader's two searches with $FINTEKKERS_API_KEY and returns its trades",
     async () => {
       // A Thursday: the latest week is the day before.
       restoreClock = fixClock(new Date("2026-11-05T15:00:00Z"));
@@ -84,23 +88,40 @@ describe("TypeScript sample (samples/soma-coupon.ts)", () => {
       const sample = await import("$lib/free/samples/soma-coupon");
 
       expect(mocks.constructed).toEqual([SAMPLE_KEY]);
-      expect(mocks.search).toHaveBeenCalledTimes(1);
-      const [asOf, filter, maxResults] = mocks.search.mock.calls[0] as [
-        LocalTimestampProto,
-        PositionFilter,
-        number,
-      ];
-      const expected = somaTransactionRequest(week);
-      expect(asOf.toObject()).toEqual(expected.getAsOf()!.toObject());
-      expect(filter.toProto().toObject()).toEqual(
-        expected.getSearchTransactionInput()!.toObject()
-      );
-      expect(maxResults).toBe(SOMA_TRANSACTIONS_LIMIT);
-      expect(maxResults).toBe(expected.getLimit());
+      expect(mocks.search).toHaveBeenCalledTimes(2);
+      const expected = somaTransactionRequests(week);
+      for (let i = 0; i < 2; i++) {
+        const [asOf, filter, maxResults] = mocks.search.mock.calls[i] as [
+          LocalTimestampProto,
+          PositionFilter,
+          number
+        ];
+        expect(asOf.toObject()).toEqual(expected[i].getAsOf()!.toObject());
+        expect(filter.toProto().toObject()).toEqual(
+          expected[i].getSearchTransactionInput()!.toObject()
+        );
+        expect(maxResults).toBe(SOMA_TRANSACTIONS_LIMIT);
+        expect(maxResults).toBe(expected[i].getLimit());
+      }
       expect(Object.keys(sample.transactions)).toEqual(["bookYield"]);
     },
     RUN_TIMEOUT_MS
   );
+
+  test("shows the filtered searches and the bill investment yield", () => {
+    const source = readFileSync(TS_SAMPLE, "utf8");
+    const missing = [
+      "FieldProto.TRANSACTION_TYPE",
+      "TransactionTypeProto",
+      "FieldProto.PRODUCT_TYPE",
+      "PositionFilterOperator.NOT_EQUALS",
+      SOMA_BOOK_YIELD_EXCLUDED_TYPE,
+      "billInvestmentYield",
+      "days / (2 * basis) - 0.25",
+      "days <= 182",
+    ].filter((value) => !source.includes(value));
+    expect(missing).toEqual([]);
+  });
 
   test(
     "with $FINTEKKERS_API_KEY unset, stops before any search",
@@ -163,9 +184,18 @@ describe("Python sample (samples/soma-coupon.py)", () => {
       "TransactionService",
       "search_with_security_and_portfolio",
       "PositionFilterOperator.LESS_THAN_OR_EQUALS",
+      "PositionFilterOperator.NOT_EQUALS",
       "FieldProto.PORTFOLIO_NAME",
       "FieldProto.TRADE_DATE",
+      "FieldProto.TRANSACTION_TYPE",
+      "FieldProto.PRODUCT_TYPE",
+      "TransactionTypeProto.BUY",
+      "TransactionTypeProto.SELL",
+      SOMA_BOOK_YIELD_EXCLUDED_TYPE,
       `limit=${SOMA_TRANSACTIONS_LIMIT}`,
+      "bill_investment_yield",
+      "days / (2 * basis) - 0.25",
+      "days <= 182",
     ].filter((value) => !source.includes(value));
     expect(missing).toEqual([]);
   });

@@ -37,7 +37,7 @@
  * (soma-cache.ts), so a page view normally makes neither search.
  *
  * US-505 moved US-500's fifth search, the average coupon's, to its own
- * page (/free/soma-coupon, free-soma-coupon.ts).
+ * page (/free/treasury-book-yield, free-soma-coupon.ts).
  */
 import Decimal from "decimal.js";
 import type { FieldMapEntry } from "@fintekkers/ledger-models/node/fintekkers/models/position/position_util_pb";

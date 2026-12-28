@@ -31,7 +31,7 @@ export const FREE_DATASETS: readonly FreeDataset[] = [
   {
     id: "soma-coupon",
     label: "Federal Reserve SOMA book yield",
-    href: "/free/soma-coupon",
+    href: "/free/treasury-book-yield",
   },
   {
     id: "tips",

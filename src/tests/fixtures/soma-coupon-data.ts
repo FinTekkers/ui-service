@@ -190,7 +190,7 @@ export const SOMA_BOOK_YIELD_E2E_TRADES: SomaTradeTransaction[] = (() => {
       tradeDate: "2026-10-15",
       transactionType: "BUY",
       productType: "TBILL",
-      cusip: "500B00001",
+      cusip: "500B00002",
       maturityDate: "2027-01-14",
       couponPct: null,
       price: "99.00",
