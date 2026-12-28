@@ -312,7 +312,7 @@ test.describe("US-505 /free/soma-coupon, mock broker", () => {
   }> {
     const plot = page
       .getByRole("region", { name: "What the Fed's Treasury debt pays" })
-      .getByTestId("coupon-plot");
+      .locator(".js-plotly-plot");
     return plot.evaluate((el: any) => {
       const points: Record<string, Record<string, number>> = {};
       for (const trace of el.data as any[]) {
