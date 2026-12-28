@@ -13,7 +13,6 @@ import { describe, expect, test } from "vitest";
 import Decimal from "decimal.js";
 import {
   SOMA_BUCKET_LABELS,
-  SOMA_COUPON_SCOPE,
   SOMA_SCOPE_NOTE,
   SOMA_TOTAL_LABEL,
   somaUnavailable,
@@ -76,14 +75,15 @@ function renderPage(data: SomaPageWithHistory = pageData()) {
 }
 
 function withoutAllowed(text: string): string {
-  // US-505: /free/soma-coupon's scope sentence is required page copy
-  // (metric 2 asserts it), like the holdings scope note.
+  // US-507: /free/soma-coupon's left-out sentence is required page copy
+  // (metric 2 asserts it), like the holdings scope note. Both of its
+  // wordings share this ending.
   return text
     .split(SOMA_TOTAL_LABEL)
     .join("")
     .split(SOMA_SCOPE_NOTE)
     .join("")
-    .split(SOMA_COUPON_SCOPE)
+    .split("mortgage securities are left out of both lines.")
     .join("");
 }
 

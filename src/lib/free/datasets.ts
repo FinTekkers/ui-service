@@ -27,10 +27,10 @@ export const FREE_DATASETS: readonly FreeDataset[] = [
     label: "Federal Reserve SOMA profit and loss",
     href: "/free/soma-pnl",
   },
-  // US-505: the same portfolio's average coupon, a third tab.
+  // US-507: the same portfolio's book yield, a third tab.
   {
     id: "soma-coupon",
-    label: "Federal Reserve SOMA average coupon",
+    label: "Federal Reserve SOMA book yield",
     href: "/free/soma-coupon",
   },
   {

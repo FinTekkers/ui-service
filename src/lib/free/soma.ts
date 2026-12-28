@@ -440,56 +440,64 @@ export interface RatePoint {
   pct: number;
 }
 
-/** US-500: one month of the Fed's coupon-paying Treasuries: the
- * face-weighted average coupon (`pct`, %), and the face held (`face`,
- * exact dollars). US-505 widened the line from notes only. */
-export interface SomaCouponPoint {
+/** US-507: one month of the Fed's book yield: the face-weighted average
+ * yield at the price paid (`pct`, %), the face held (`face`, exact
+ * dollars), and the priced share of that face (`coveredPct`, %). */
+export interface SomaBookYieldPoint {
   /** ISO date: a month-end Wednesday, or the page's week. */
   date: string;
   pct: number;
   face: string;
+  coveredPct: number;
 }
 
-export interface SomaCouponView {
-  /** The Fed's coupon-paying Treasuries, one point per month from
-   * January 2019. */
-  fed: SomaCouponPoint[];
+export interface SomaBookYieldView {
+  /** The Fed's book yield on its bills, notes and bonds, one point per
+   * month from January 2019. */
+  fed: SomaBookYieldPoint[];
   /** The NY Fed's target upper bound, at the Fed's dates it publishes. */
   effr: RatePoint[];
-  /** All US government debt, at the Fiscal Data series' own month-ends. */
-  govDebt: RatePoint[];
+  /** Treasury marketable debt, at the Fiscal Data series' own month-ends. */
+  marketable: RatePoint[];
+  /** The latest marketable month on or before the page's week; null when
+   * the series could not be read. */
+  marketableNow: RatePoint | null;
   /** The Fed's lowest point; a tie goes to the earliest date. */
   low: { date: string; pct: number };
-  /** Months in a row the Fed's average has risen, back from the latest. */
+  /** Months in a row the Fed's book yield has risen, back from the latest. */
   risingMonths: number;
   /** The face held at the page's week, exact dollars. */
   faceNow: string;
+  /** The priced share of the face held at the page's week, %. */
+  coveredPctNow: number;
   /** The face left out of the SOMA line at the page's week, exact
-   * dollars, by type; null when a bill or floating-rate-note row could
+   * dollars, by type; null when a TIPS or floating-rate-note row could
    * not be used, so the figure is never guessed. */
-  leftOut: { bills: string; frns: string } | null;
+  leftOut: { tips: string; frns: string } | null;
   /** One plain sentence per public series that could not be read. */
   missing: string[];
 }
 
-/** US-505: the three lines, as the chart and the key name them. */
-export const SOMA_COUPON_LINE_NAMES = {
-  fed: "SOMA Treasury debt",
+
+
+/** US-507: the three lines, as the chart and the key name them. */
+export const SOMA_BOOK_YIELD_LINE_NAMES = {
+  fed: "Fed's book yield",
   effr: "Fed funds target, upper bound",
-  govDebt: "All US government debt",
+  marketable: "Treasury marketable debt",
 } as const;
 
-/** US-505: where each line comes from, one linked entry per line. */
-export const SOMA_COUPON_SOURCES = [
+/** US-507: where each line comes from, one linked entry per line. */
+export const SOMA_BOOK_YIELD_SOURCES = [
   {
-    line: "SOMA Treasury debt",
+    line: "Fed's book yield",
     href: "https://www.newyorkfed.org/markets/soma-holdings",
-    text: "the coupon on every Treasury note, bond and inflation-protected security in the New York Fed's SOMA holdings report, weighted by face value",
+    text: "the yield at the price paid, on the trade date, for each SOMA bill, note and bond, weighted by face still held",
   },
   {
-    line: "All US government debt",
+    line: "Treasury marketable debt",
     href: "https://fiscaldata.treasury.gov/datasets/average-interest-rates-treasury-securities/average-interest-rates-on-u-s-treasury-securities",
-    text: "the Treasury's own monthly average interest rate on all its interest-bearing debt, including bills and debt that is not traded, such as savings bonds",
+    text: "the Treasury's Total Marketable average rate: bills, notes and bonds",
   },
   {
     line: "Fed funds target",
@@ -498,34 +506,62 @@ export const SOMA_COUPON_SOURCES = [
   },
 ] as const;
 
-/** US-500: what the Fed's rate is, under the chart. */
-export const SOMA_COUPON_NOTE =
-  "The Fed's rate is the coupon on face value, not the yield the Fed earns on what it paid.";
-
-/** US-505: what the SOMA line leaves out, under the chart. The amounts
+/** US-507: what the SOMA line leaves out, under the chart. The amounts
  * come from the week's left-out face; when that figure is blank the
- * sentence still names the types, with no dollar figure. */
-export function somaCouponLeftOut(
+ * sentence still names the types, with no dollar figure. Both wordings
+ * share their ending: free-soma-page.test.ts strips that exact string. */
+export function somaBookYieldLeftOut(
   leftOut: {
-    bills: string;
+    tips: string;
     frns: string;
   } | null
 ): string {
-  const amounts =
-    leftOut === null
-      ? "Bills and floating-rate notes are left out of the SOMA line"
-      : `Bills (${somaBillionsExact(
-          leftOut.bills
-        )}) and floating-rate notes (${somaBillionsExact(
-          leftOut.frns
-        )}) are left out of the SOMA line`;
-  return `${amounts}: the SOMA report gives no coupon for them.`;
+  if (leftOut === null) {
+    return "TIPS, floating-rate notes and mortgage securities are left out of both lines.";
+  }
+  return (
+    `TIPS (${somaBillionsExact(leftOut.tips)}), floating-rate notes ` +
+    `(${somaBillionsExact(
+      leftOut.frns
+    )}) and mortgage securities are left out of both lines.`
+  );
 }
 
-/** US-505: what else the lines do and don't count, under the chart. One
- * literal: free-soma-page.test.ts strips this exact string. */
-export const SOMA_COUPON_SCOPE =
-  "Mortgage securities are not US government debt and are not counted. The Treasury's figure does include bills and floating-rate notes, so the two lines are not exactly like for like.";
+/** US-507: the share of face the book yield covers, under the chart. */
+export function somaBookYieldCovered(coveredPct: number): string {
+  return (
+    `Book yields cover ${coveredPct.toFixed(1)}% of the face counted: ` +
+    "purchases stored at a price of 100 have no known price and are left out."
+  );
+}
+
+/**
+ * US-507: the gap between the two headline rates, from the two headline
+ * figures and the Treasury month. Both figures are rounded to 2 dp
+ * first, so the sentence always matches the headlines: it reads
+ * correctly whichever line is higher, and when the rounded figures are
+ * equal but the raw ones are not.
+ */
+export function bookYieldGapText(
+  fedPct: number,
+  govPct: number,
+  govMonth: string
+): string {
+  const fed = Math.round(fedPct * 100) / 100;
+  const gov = Math.round(govPct * 100) / 100;
+  if (fed === gov) {
+    return (
+      `The Fed's book yield of ${fed.toFixed(2)}% is the same as the ` +
+      `Treasury's ${gov.toFixed(2)}% for ${govMonth}.`
+    );
+  }
+  const gap = Math.abs(fed - gov).toFixed(2);
+  const side = fed < gov ? "below" : "above";
+  return (
+    `The Fed's book yield of ${fed.toFixed(2)}% is ${gap} points ${side} ` +
+    `the Treasury's ${gov.toFixed(2)}% for ${govMonth}.`
+  );
+}
 
 const FULL_MONTHS = [
   "January",
@@ -558,14 +594,14 @@ export function somaBillionsExact(face: string): string {
   return `$${(Number(face) / 1e9).toFixed(1)} billion`;
 }
 
-/** The section message when the SOMA average coupon could not be loaded. */
-export function somaCouponUnavailable(asOfLabel: string): string {
-  return `Unavailable for ${asOfLabel}: the SOMA average coupon could not be loaded.`;
+/** The section message when the SOMA book yield could not be loaded. */
+export function somaBookYieldUnavailable(asOfLabel: string): string {
+  return `Unavailable for ${asOfLabel}: the Fed's book yield could not be loaded.`;
 }
 
-/** US-505: what /free/soma-coupon computes from the sample's positions. */
-export const SOMA_COUPON_CODE_NOTE =
-  "The page averages the coupon on the Fed's notes, bonds and inflation-protected securities by face value, and reads the two public series. These samples stop at the raw positions.";
+/** US-507: what /free/soma-coupon computes from the sample's trades. */
+export const SOMA_BOOK_YIELD_CODE_NOTE =
+  "The page turns each purchase's price, coupon and maturity into a book yield at the price paid, and reads the two public series. These samples stop at the raw trades.";
 
 export interface SomaPageData {
   /** The H.4.1 week shown (a Wednesday, ISO) and the same in words. */
@@ -592,9 +628,9 @@ export type SomaPageWithHistory = SomaPageData & {
   };
 };
 
-/** US-505: /free/soma-coupon's load: the week shown, and the average
- * coupon under `streamed`, so the page renders at once and fills in when
- * the search ends. The promise never rejects. */
+/** US-507: /free/soma-coupon's load: the week shown, and the book yield
+ * under `streamed`, so the page renders at once and fills in when the
+ * search ends. The promise never rejects. */
 export interface SomaCouponPageData {
   /** The H.4.1 week shown (a Wednesday, ISO) and the same in words. */
   asOf: string;
@@ -602,6 +638,6 @@ export interface SomaCouponPageData {
   /** Today (UTC, ISO): the Business date picker's latest date. */
   today: string;
   streamed: {
-    coupon: Promise<Section<SomaCouponView>>;
+    bookYield: Promise<Section<SomaBookYieldView>>;
   };
 }

@@ -1,46 +1,61 @@
 /**
- * US-505: the SOMA average coupon's maths (src/lib/server/soma-coupon.ts),
- * renamed in place and widened from US-500's notes-only card. From fixed
- * trades, built as proto Positions and read through somaCouponRowOf, the
- * average is weighted by face, counts TREASURY_NOTE, TREASURY_BOND and
- * TIPS, sums bills and floating-rate notes as face left out, ages both
- * out at maturity, and leaves out a security maturing on or before the
- * week. The months-in-a-row count, the low and the face now match
- * hand-worked values. Guardrail: a point with no source data is never
- * drawn or carried forward, and a security with no coupon is never
- * counted at 0%.
+ * US-507: the SOMA book yield's maths (src/lib/server/soma-book-yield.ts).
+ * From fixed trade rows the yields match hand-worked cases to within
+ * 0.001 points: a note bought above par, a bond bought below par, a
+ * 91-day bill, a bill over 182 days, a security bought twice then partly
+ * sold, a matured security, and a purchase stored at 100 (left out, and
+ * the covered share falls by its face). Each case names its source in a
+ * comment: the hand working, verified by substituting the yield back
+ * into the price equation. Guardrails: a point with no source data is
+ * never drawn or carried forward, a purchase at 100 is never counted at
+ * a yield, and an unknown transaction type blanks the weeks from its
+ * date instead of being skipped silently.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { somaCouponSpec } from "$lib/free/charts";
-import { SOMA_COUPON_LINE_NAMES } from "$lib/free/soma";
+import Decimal from "decimal.js";
+import { somaBookYieldSpec } from "$lib/free/charts";
+import { SOMA_BOOK_YIELD_LINE_NAMES } from "$lib/free/soma";
 import {
-  somaCouponView,
-  somaCouponWeeks,
-  type SomaCouponWeeks,
-} from "$lib/server/soma-coupon";
-import type { SomaCouponTrade } from "./fixtures/soma-coupon-data";
-import { somaCouponRowsOf } from "./helpers/somaCoupon";
+  billInvestmentYield,
+  purchaseYield,
+  somaBookYieldView,
+  somaBookYieldWeeks,
+  streetYield,
+  type SomaBookYieldWeeks,
+  type SomaTradeRow,
+} from "$lib/server/soma-book-yield";
 
 const trade = (
   tradeDate: string | null,
   cusip: string | null,
   maturityDate: string | null,
   couponPct: string | null,
-  directedQuantity: string | null,
-  productType = "TREASURY_NOTE"
-): SomaCouponTrade => ({
+  price: string | null,
+  quantity: string | null,
+  productType: string | null = "TREASURY_NOTE",
+  transactionType: string | null = "BUY"
+): SomaTradeRow => ({
   tradeDate,
+  transactionType,
   productType,
   cusip,
   maturityDate,
   couponPct,
-  directedQuantity,
+  price,
+  quantity,
 });
 
-function weeksOf(trades: SomaCouponTrade[], upTo: string): SomaCouponWeeks {
-  const weeks = somaCouponWeeks(somaCouponRowsOf(trades), upTo);
+function weeksOf(trades: SomaTradeRow[], upTo: string): SomaBookYieldWeeks {
+  const weeks = somaBookYieldWeeks(trades, upTo);
   if (!weeks) throw new Error("expected weeks");
   return weeks;
+}
+
+/** The week of `week` in `weeks`, throwing when missing. */
+function weekOf(weeks: SomaBookYieldWeeks, week: string) {
+  const found = weeks.weeks.find((w) => w.week === week);
+  if (!found) throw new Error(`expected week ${week}`);
+  return found;
 }
 
 beforeEach(() => {
@@ -51,212 +66,527 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("somaCouponWeeks", () => {
-  test("metric 1 (R1): the average is the hand-worked face-weighted value of the note, bond and TIPS; the bill and FRN faces are left out exactly; the mortgage bond and cash are in neither", () => {
-    const weeks = weeksOf(
-      [
-        trade("2019-01-02", "A", "2030-01-15", "1.00", "100"),
-        trade("2019-01-02", "B", "2030-01-15", "3.00", "300", "TREASURY_BOND"),
-        trade("2019-01-02", "C", "2030-01-15", "2.00", "200", "TIPS"),
-        trade("2019-01-02", "D", "2019-06-01", null, "5000", "TBILL"),
-        trade("2019-01-02", "E", "2021-06-01", null, "700", "TREASURY_FRN"),
-        trade(
-          "2019-01-02",
-          "F",
-          "2050-01-15",
-          "9.00",
-          "10000",
-          "MORTGAGE_BACKED"
-        ),
-        trade("2019-01-02", null, null, null, "-10000", "CURRENCY"),
-        // Zero par: skipped, whatever it lacks.
-        trade("2019-01-02", "Z", null, null, "0"),
-      ],
-      "2019-03-06"
+describe("streetYield", () => {
+  test("metric 1: a note bought above par, with accrued interest, yields 1.7225%", () => {
+    // Hand working: a 10-year 2% note settling 15 Mar 2019 at 102.50,
+    // maturing 15 Jan 2029. Coupons fall on 15 Jan and 15 Jul, so the
+    // current period runs 15 Jan to 15 Jul 2019 (181 days) with 59 days
+    // accrued. Accrued = 1.00 x 59/181 = 0.32597, dirty = 102.82597.
+    // Bisection over the 20 remaining payments gives 1.72252%; putting
+    // it back prices the note at 102.82597 to 3e-8.
+    const pct = streetYield(
+      new Decimal("102.50"),
+      new Decimal("2"),
+      "2019-03-15",
+      "2029-01-15"
     );
-    expect(weeks.badFrom).toBeNull();
-    expect(weeks.leftOutBadFrom).toBeNull();
-    // (100×1 + 300×3 + 200×2) ÷ 600 = 2.3333…
-    expect(weeks.weeks[0].week).toBe("2019-01-02");
-    expect(weeks.weeks[0].face).toBe("600");
-    expect(weeks.weeks[0].avgCouponPct).toBeCloseTo(2.333333, 5);
-    expect(weeks.weeks[0].leftOut).toEqual({ bills: "5000", frns: "700" });
-    const jan = weeks.weeks.find((w) => w.week === "2019-01-30");
-    expect(jan?.face).toBe("600");
-    expect(jan?.avgCouponPct).toBeCloseTo(2.333333, 5);
-    expect(jan?.leftOut).toEqual({ bills: "5000", frns: "700" });
+    expect(Math.abs(pct - 1.7225)).toBeLessThan(0.001);
+    expect(pct).toBeLessThan(2);
   });
 
-  test("metric 1 (R2): a bill maturing on the week is out there and in before, an FRN maturing the next day is in, and a note maturing on the week is out", () => {
-    const weeks = weeksOf(
-      [
-        trade("2019-01-02", "A", "2030-01-15", "2.00", "100"),
-        // Matures on the January point: out there, in before.
-        trade("2019-01-02", "D", "2019-01-30", "9.00", "1000"),
-        trade("2019-01-02", "B", "2019-01-30", null, "5000", "TBILL"),
-        // Matures the day after: in at the January point.
-        trade("2019-01-02", "C", "2019-01-31", null, "700", "TREASURY_FRN"),
-        // Zero par: skipped, whatever it lacks.
-        trade("2019-01-02", "Z", null, null, "0", "TBILL"),
-      ],
-      "2019-03-06"
+  test("metric 1: a one-year note at 99 checks against its closed-form quadratic, 6.0456%", () => {
+    // Hand working: a 1-year 5% note settling on a coupon date at 99, so
+    // accrued is 0 and 2.5v + 102.5v^2 = 99 with v = 1/(1+y/2).
+    // v = (sqrt(40596.25) - 2.5)/205 = 0.97065908, so
+    // y = 2 x (1/v - 1) = 6.04557%.
+    const pct = streetYield(
+      new Decimal("99"),
+      new Decimal("5"),
+      "2024-01-15",
+      "2025-01-15"
     );
-    expect(weeks.badFrom).toBeNull();
-    expect(weeks.leftOutBadFrom).toBeNull();
-    // (100×2 + 1000×9) ÷ 1100 = 8.3636…
-    expect(weeks.weeks[0].week).toBe("2019-01-02");
-    expect(weeks.weeks[0].face).toBe("1100");
-    expect(weeks.weeks[0].avgCouponPct).toBeCloseTo(8.363636, 5);
-    expect(weeks.weeks[0].leftOut).toEqual({ bills: "5000", frns: "700" });
-    // D and the bill are out from their maturity week.
-    const jan = weeks.weeks.find((w) => w.week === "2019-01-30");
-    expect(jan).toEqual({
-      week: "2019-01-30",
-      avgCouponPct: 2,
-      face: "100",
-      leftOut: { bills: "0", frns: "700" },
-    });
-    // The FRN drops out the week after it matures.
-    const feb = weeks.weeks.find((w) => w.week === "2019-02-06");
-    expect(feb).toEqual({
-      week: "2019-02-06",
-      avgCouponPct: 2,
-      face: "100",
-      leftOut: { bills: "0", frns: "0" },
-    });
+    expect(Math.abs(pct - 6.0456)).toBeLessThan(0.001);
+    expect(pct).toBeGreaterThan(5);
+  });
+
+  test("metric 1: a bond bought below par yields 3.2626%", () => {
+    // Hand working: a 30-year 3% bond settling on a coupon date at
+    // 95.00, so accrued is 0 and the first of 60 payments is a full
+    // period away. Bisection gives 3.26258%; putting it back prices the
+    // bond at 95.00 to 6e-8.
+    const pct = streetYield(
+      new Decimal("95.00"),
+      new Decimal("3"),
+      "2020-02-15",
+      "2050-02-15"
+    );
+    expect(Math.abs(pct - 3.2626)).toBeLessThan(0.001);
+    expect(pct).toBeGreaterThan(3);
+  });
+
+  test("in its final period a note uses simple interest: exactly 4.00%", () => {
+    // Hand working: a 2% note settling 15 Oct 2028 at 99.50, maturing 15
+    // Jan 2029. The last period runs 15 Jul 2028 to 15 Jan 2029 (184
+    // days) with 92 days left, so f = 1/2, accrued = 0.50 and dirty =
+    // 100.00. y = 2 x (101/100 - 1)/(1/2) = 4.00% exactly.
+    expect(
+      streetYield(
+        new Decimal("99.50"),
+        new Decimal("2"),
+        "2028-10-15",
+        "2029-01-15"
+      )
+    ).toBeCloseTo(4, 10);
+  });
+
+  test("near par the yield is near the coupon", () => {
+    // A 10-year 2% note at 99.9999 on a coupon date: the yield can only
+    // sit just above 2%.
+    const pct = streetYield(
+      new Decimal("99.9999"),
+      new Decimal("2"),
+      "2024-01-15",
+      "2034-01-15"
+    );
+    expect(pct).toBeGreaterThan(2);
+    expect(pct).toBeLessThan(2.001);
+  });
+});
+
+describe("billInvestmentYield", () => {
+  test("metric 1: a 91-day bill at 99.00 yields 4.0515%", () => {
+    // Hand working: (100 - 99)/99 x 365/91 x 100 = 4.05150%. B is 365:
+    // 2027, the year after settlement, is not a leap year.
+    const pct = billInvestmentYield(
+      new Decimal("99.00"),
+      "2026-10-15",
+      "2027-01-14"
+    );
+    expect(Math.abs(pct - 4.0515)).toBeLessThan(0.001);
+  });
+
+  test("metric 1: at exactly 182 days the simple formula holds, 3.0541%", () => {
+    // Hand working: (100 - 98.50)/98.50 x 365/182 x 100 = 3.05405%.
+    const pct = billInvestmentYield(
+      new Decimal("98.50"),
+      "2026-01-15",
+      "2026-07-16"
+    );
+    expect(Math.abs(pct - 3.0541)).toBeLessThan(0.001);
+  });
+
+  test("metric 1: at 183 days the Treasury quadratic holds, 3.0371%", () => {
+    // Hand working: d = 183, B = 365, so a = 183/365 - 1/2, b = 183/365
+    // and c = (98.50 - 100)/98.50. (-b + sqrt(b^2 - 4ac))/2a = 3.03711%,
+    // and putting it back gives a x i^2 + b x i + c = 0 to 3e-15.
+    const pct = billInvestmentYield(
+      new Decimal("98.50"),
+      "2026-01-15",
+      "2026-07-17"
+    );
+    expect(Math.abs(pct - 3.0371)).toBeLessThan(0.001);
+  });
+
+  test("metric 1: a bill over 182 days with B = 366 yields 4.6698%", () => {
+    // Hand working: 361 days at 95.50, settling in 2023, so B is 366
+    // (2024 holds 29 February). The quadratic gives 4.66978%, and
+    // putting it back zeroes the equation to 1e-16.
+    const pct = billInvestmentYield(
+      new Decimal("95.50"),
+      "2023-01-15",
+      "2024-01-11"
+    );
+    expect(Math.abs(pct - 4.6698)).toBeLessThan(0.001);
+  });
+
+  test("B is 366 when the year after settlement holds 29 February: 4.0626%", () => {
+    // Hand working: (100 - 99)/99 x 366/91 x 100 = 4.06260%.
+    const pct = billInvestmentYield(
+      new Decimal("99.00"),
+      "2023-06-15",
+      "2023-09-14"
+    );
+    expect(Math.abs(pct - 4.0626)).toBeLessThan(0.001);
+  });
+});
+
+describe("purchaseYield", () => {
+  test("metric 1: a purchase stored at exactly 100 has no yield", () => {
+    expect(
+      purchaseYield(
+        trade("2020-01-15", "N", "2030-01-15", "2.00", "100", "100")
+      )
+    ).toBeNull();
+    expect(
+      purchaseYield(
+        trade(
+          "2026-10-15",
+          "B",
+          "2027-01-14",
+          null,
+          "100.00",
+          "100",
+          "TBILL"
+        )
+      )
+    ).toBeNull();
   });
 
   test.each([
-    ["no coupon", trade("2019-06-04", "X", "2030-01-15", null, "50")],
-    ["no maturity", trade("2019-06-04", "X", null, "2.00", "50")],
-    ["no quantity", trade("2019-06-04", "X", "2030-01-15", "2.00", null)],
-    ["no CUSIP", trade("2019-06-04", null, "2030-01-15", "2.00", "50")],
-  ])(
-    "guardrail: a note row with %s leaves out the weeks from its trade date on, never counted at 0%%",
-    (_, bad) => {
-      const weeks = weeksOf(
-        [trade("2019-01-02", "A", "2030-01-15", "2.00", "100"), bad],
-        "2019-07-03"
-      );
-      expect(weeks.badFrom).toBe("2019-06-04");
-      expect(weeks.weeks[weeks.weeks.length - 1].week).toBe("2019-05-29");
-    }
-  );
+    ["a purchase without a price", trade("2020-01-15", "N", "2030-01-15", "2.00", null, "100")],
+    ["a note purchase without a coupon", trade("2020-01-15", "N", "2030-01-15", null, "99", "100")],
+    ["a purchase settling on its maturity", trade("2030-01-15", "N", "2030-01-15", "2.00", "99", "100")],
+    ["a purchase with no positive price", trade("2020-01-15", "N", "2030-01-15", "2.00", "0", "100")],
+  ])("guardrail: %s throws, so the weeks blank from its date", (_, row) => {
+    expect(() => purchaseYield(row)).toThrow();
+  });
 
-  test("guardrail: a note row with no trade date leaves out every week", () => {
+  test("a bill needs no coupon", () => {
     expect(
-      somaCouponWeeks(
-        somaCouponRowsOf([
-          trade("2019-01-02", "A", "2030-01-15", "2.00", "100"),
-          trade(null, "X", "2030-01-15", "2.00", "50"),
-        ]),
+      purchaseYield(
+        trade("2026-10-15", "B", "2027-01-14", null, "99.00", "100", "TBILL")
+      )
+    ).toBeCloseTo(4.0515, 3);
+  });
+});
+
+describe("somaBookYieldWeeks", () => {
+  test("metric 1 (R1): a note bought above par averages alone at its hand-worked 1.7225%, fully covered", () => {
+    const weeks = weeksOf(
+      [trade("2019-03-15", "N", "2029-01-15", "2.00", "102.50", "100")],
+      "2019-04-03"
+    );
+    expect(weeks.badFrom).toBeNull();
+    expect(weeks.leftOutBadFrom).toBeNull();
+    const mar = weekOf(weeks, "2019-03-27");
+    expect(mar.face).toBe("100");
+    expect(mar.coveredPct).toBe(100);
+    // The streetYield hand working above: 2% note at 102.50.
+    expect(Math.abs((mar.avgYieldPct as number) - 1.7225)).toBeLessThan(0.001);
+  });
+
+  test("metric 1: a security bought twice then partly sold keeps the mean yield on half the face", () => {
+    // One bill CUSIP, maturing 15 Jan 2020: 100 bought 15 Oct 2019 at
+    // 99.00 and 100 bought 15 Nov 2019 at 99.25. Hand yields: 92 days at
+    // (1/99) x (366/92) = 4.01845% (2020 is a leap year, so B is 366),
+    // and 61 days at (0.75/99.25) x (366/61) = 4.53401%. The 15 Dec sale
+    // of 100 shrinks both lots to 50, so the mean, 4.27623%, holds on
+    // half the face.
+    const trades = [
+      trade("2019-10-15", "B", "2020-01-15", null, "99.00", "100", "TBILL"),
+      trade("2019-11-15", "B", "2020-01-15", null, "99.25", "100", "TBILL"),
+      trade("2019-12-15", "B", "2020-01-15", null, null, "100", "TBILL", "SELL"),
+    ];
+    const weeks = weeksOf(trades, "2020-01-15");
+    expect(weeks.badFrom).toBeNull();
+    const mean = (4.0184 + 4.534) / 2;
+    const before = weekOf(weeks, "2019-11-20");
+    expect(before.face).toBe("200");
+    expect(before.coveredPct).toBe(100);
+    expect(Math.abs((before.avgYieldPct as number) - mean)).toBeLessThan(0.001);
+    const after = weekOf(weeks, "2019-12-18");
+    expect(after.face).toBe("100");
+    expect(after.coveredPct).toBe(100);
+    expect(Math.abs((after.avgYieldPct as number) - mean)).toBeLessThan(0.001);
+  });
+
+  test("metric 1: a matured security drops out on its week and is in before", () => {
+    const weeks = weeksOf(
+      [
+        trade("2019-01-02", "A", "2030-01-15", "2.00", "99.00", "100"),
+        trade("2019-01-02", "D", "2019-01-30", "2.00", "99.00", "100"),
+      ],
+      "2019-03-06"
+    );
+    expect(weeks.badFrom).toBeNull();
+    expect(weekOf(weeks, "2019-01-23").face).toBe("200");
+    const jan = weekOf(weeks, "2019-01-30");
+    expect(jan.face).toBe("100");
+    expect(jan.coveredPct).toBe(100);
+  });
+
+  test("a MATURATION with a negative quantity drops its CUSIP and leaves the rest", () => {
+    // The host stores MATURATION quantities as negative; the loader and
+    // the maths both take the absolute value.
+    const weeks = weeksOf(
+      [
+        trade("2019-01-02", "A", "2030-01-15", "2.00", "99.00", "100"),
+        trade("2019-01-02", "D", "2030-01-15", "2.00", "99.00", "100"),
+        trade("2019-02-05", "D", "2030-01-15", "2.00", null, "-100", "TREASURY_NOTE", "MATURATION"),
+      ],
+      "2019-03-06"
+    );
+    expect(weeks.badFrom).toBeNull();
+    expect(weekOf(weeks, "2019-01-30").face).toBe("200");
+    const feb = weekOf(weeks, "2019-02-06");
+    expect(feb.face).toBe("100");
+    expect(feb.coveredPct).toBe(100);
+  });
+
+  test("metric 1: a purchase stored at 100 is left out, and the covered share falls by its face", () => {
+    const weeks = weeksOf(
+      [
+        trade("2019-03-15", "N", "2029-01-15", "2.00", "102.50", "100"),
+        trade("2019-03-15", "U", "2029-01-15", "2.00", "100", "300"),
+      ],
+      "2019-04-03"
+    );
+    expect(weeks.badFrom).toBeNull();
+    const mar = weekOf(weeks, "2019-03-27");
+    expect(mar.face).toBe("400");
+    expect(mar.coveredPct).toBe(25);
+    // The average is the priced lot's hand-worked 1.7225% alone.
+    expect(Math.abs((mar.avgYieldPct as number) - 1.7225)).toBeLessThan(0.001);
+  });
+
+  test("a partial sale over a lot stored at 100 shrinks every lot pro rata; the 100-lot stays uncovered", () => {
+    // 100 priced at 102.50 and 100 at 100, then 100 sold: each lot falls
+    // to 50, so the covered share is 50% and the average is still the
+    // priced lot's 1.7225%.
+    const weeks = weeksOf(
+      [
+        trade("2019-03-15", "N", "2029-01-15", "2.00", "102.50", "100"),
+        trade("2019-03-15", "U", "2029-01-15", "2.00", "100", "100"),
+        trade("2019-03-20", "N", "2029-01-15", "2.00", null, "50", "TREASURY_NOTE", "SELL"),
+        trade("2019-03-20", "U", "2029-01-15", "2.00", null, "50", "TREASURY_NOTE", "SELL"),
+      ],
+      "2019-04-03"
+    );
+    expect(weeks.badFrom).toBeNull();
+    const mar = weekOf(weeks, "2019-03-27");
+    expect(mar.face).toBe("100");
+    expect(mar.coveredPct).toBe(50);
+    expect(Math.abs((mar.avgYieldPct as number) - 1.7225)).toBeLessThan(0.001);
+  });
+
+  test("a week with no in-scope face has a null covered share, not 0 or NaN", () => {
+    const weeks = weeksOf(
+      [trade("2019-03-05", "N", "2029-01-15", "2.00", "99.00", "100")],
+      "2019-04-03"
+    );
+    expect(weeks.badFrom).toBeNull();
+    expect(weekOf(weeks, "2019-01-02")).toEqual({
+      week: "2019-01-02",
+      avgYieldPct: null,
+      face: "0",
+      coveredPct: null,
+      leftOut: { tips: "0", frns: "0" },
+    });
+    const mar = weekOf(weeks, "2019-03-27");
+    expect(mar.face).toBe("100");
+    expect(mar.coveredPct).toBe(100);
+  });
+
+  test("an unknown transaction type blanks the weeks from its date, never skipped silently", () => {
+    const weeks = weeksOf(
+      [
+        trade("2019-01-02", "A", "2030-01-15", "2.00", "99.00", "100"),
+        trade("2019-06-04", "X", "2030-01-15", "2.00", "99.00", "50", "TREASURY_NOTE", "DEPOSIT"),
+      ],
+      "2019-07-03"
+    );
+    expect(weeks.badFrom).toBe("2019-06-04");
+    expect(weeks.weeks[weeks.weeks.length - 1].week).toBe("2019-05-29");
+  });
+
+  test("guardrail: a row with no trade date leaves out every week", () => {
+    expect(
+      somaBookYieldWeeks(
+        [
+          trade("2019-01-02", "A", "2030-01-15", "2.00", "99.00", "100"),
+          trade(null, "X", "2030-01-15", "2.00", "99.00", "50"),
+        ],
         "2019-07-03"
       )
     ).toBeNull();
   });
 
   test.each([
-    [
-      "a bill with no maturity",
-      trade("2019-06-04", "X", null, null, "5000", "TBILL"),
-    ],
-    [
-      "an FRN with no CUSIP",
-      trade("2019-06-04", null, "2021-06-01", null, "700", "TREASURY_FRN"),
-    ],
+    ["no product type", trade("2019-06-04", "X", "2030-01-15", "2.00", "99.00", "50", null)],
+    ["no CUSIP", trade("2019-06-04", null, "2030-01-15", "2.00", "99.00", "50")],
+    ["no maturity", trade("2019-06-04", "X", null, "2.00", "99.00", "50")],
+    ["no quantity", trade("2019-06-04", "X", "2030-01-15", "2.00", "99.00", null)],
+    ["no price on a purchase", trade("2019-06-04", "X", "2030-01-15", "2.00", null, "50")],
+    ["no coupon on a note purchase", trade("2019-06-04", "X", "2030-01-15", null, "99.00", "50")],
+  ])("guardrail: a row with %s leaves out the weeks from its trade date on", (_, bad) => {
+    const weeks = weeksOf(
+      [trade("2019-01-02", "A", "2030-01-15", "2.00", "99.00", "100"), bad],
+      "2019-07-03"
+    );
+    expect(weeks.badFrom).toBe(bad.tradeDate ?? "");
+  });
+
+  test("guardrail: a sale needs no price and a bill purchase needs no coupon", () => {
+    const weeks = weeksOf(
+      [
+        trade("2019-10-15", "B", "2020-01-15", null, "99.00", "200", "TBILL"),
+        trade("2019-12-15", "B", "2020-01-15", null, null, "100", "TBILL", "SELL"),
+      ],
+      "2020-01-15"
+    );
+    expect(weeks.badFrom).toBeNull();
+    expect(weekOf(weeks, "2019-12-18").face).toBe("100");
+  });
+
+  test("guardrail: zero-quantity rows are skipped, whatever they lack", () => {
+    const weeks = weeksOf(
+      [
+        trade("2019-01-02", "A", "2030-01-15", "2.00", "99.00", "100"),
+        trade(null, null, null, null, null, "0"),
+        trade("2019-06-04", null, null, null, null, "0", "TIPS"),
+      ],
+      "2019-07-03"
+    );
+    expect(weeks.badFrom).toBeNull();
+    expect(weeks.leftOutBadFrom).toBeNull();
+    expect(weeks.weeks[weeks.weeks.length - 1].week).toBe("2019-07-03");
+  });
+
+  test("TIPS and floating-rate notes are summed as face left out; mortgage bonds and cash are dropped outright", () => {
+    const weeks = weeksOf(
+      [
+        trade("2019-01-02", "A", "2030-01-15", "2.00", "99.00", "100"),
+        trade("2019-01-02", "T", "2030-01-15", "2.00", "99.00", "5000", "TIPS"),
+        trade("2019-01-02", "F", "2021-06-01", null, null, "700", "TREASURY_FRN"),
+        trade("2019-01-02", "M", "2050-01-15", "3.00", "99.00", "10000", "MORTGAGE_BACKED"),
+        trade("2019-01-02", null, null, null, null, "-10000", "CURRENCY"),
+      ],
+      "2019-03-06"
+    );
+    expect(weeks.badFrom).toBeNull();
+    expect(weeks.leftOutBadFrom).toBeNull();
+    const jan = weekOf(weeks, "2019-01-30");
+    expect(jan.face).toBe("100");
+    expect(jan.leftOut).toEqual({ tips: "5000", frns: "700" });
+  });
+
+  test("a TIPS maturing on the week is out there and in before; an FRN maturing the next day is in", () => {
+    const weeks = weeksOf(
+      [
+        trade("2019-01-02", "A", "2030-01-15", "2.00", "99.00", "100"),
+        trade("2019-01-02", "T", "2019-01-30", "2.00", "99.00", "5000", "TIPS"),
+        trade("2019-01-02", "F", "2019-01-31", null, null, "700", "TREASURY_FRN"),
+      ],
+      "2019-03-06"
+    );
+    expect(weeks.leftOutBadFrom).toBeNull();
+    expect(weekOf(weeks, "2019-01-23").leftOut).toEqual({
+      tips: "5000",
+      frns: "700",
+    });
+    expect(weekOf(weeks, "2019-01-30").leftOut).toEqual({
+      tips: "0",
+      frns: "700",
+    });
+    expect(weekOf(weeks, "2019-02-06").leftOut).toEqual({
+      tips: "0",
+      frns: "0",
+    });
+  });
+
+  test.each([
+    ["a TIPS with no maturity", trade("2019-06-04", "X", null, null, null, "5000", "TIPS")],
+    ["an FRN with no CUSIP", trade("2019-06-04", null, "2021-06-01", null, null, "700", "TREASURY_FRN")],
+    ["a TIPS of an unknown type", trade("2019-06-04", "X", "2030-01-15", null, null, "5000", "TIPS", "SPLIT")],
   ])(
     "guardrail: %s blanks only the left-out figure from its trade date on; the SOMA line is unaffected",
     (_, bad) => {
       const weeks = weeksOf(
         [
-          trade("2019-01-02", "A", "2030-01-15", "2.00", "100"),
-          trade("2019-01-02", "B", "2019-08-01", null, "5000", "TBILL"),
+          trade("2019-01-02", "A", "2030-01-15", "2.00", "99.00", "100"),
+          trade("2019-01-02", "T", "2030-01-15", "2.00", "99.00", "5000", "TIPS"),
           bad,
         ],
         "2019-07-03"
       );
       expect(weeks.badFrom).toBeNull();
       expect(weeks.leftOutBadFrom).toBe("2019-06-04");
-      // The SOMA weeks run on past the bad bill.
       expect(weeks.weeks[weeks.weeks.length - 1].week).toBe("2019-07-03");
-      const before = somaCouponView(weeks, "2019-05-01", [], []);
+      const before = somaBookYieldView(weeks, "2019-05-01", [], []);
       expect(before?.fed.length).toBeGreaterThan(0);
-      expect(before?.leftOut).toEqual({ bills: "5000", frns: "0" });
-      const after = somaCouponView(weeks, "2019-06-05", [], []);
+      expect(before?.leftOut).toEqual({ tips: "5000", frns: "0" });
+      const after = somaBookYieldView(weeks, "2019-06-05", [], []);
       expect(after?.fed.length).toBeGreaterThan(0);
       expect(after?.leftOut).toBeNull();
     }
   );
-});
 
-describe("somaCouponView", () => {
-  // N1..N4 bought January to April 2019: a note, a bond, a TIPS and a
-  // note; each point hand-worked below.
-  const BUYS = [
-    trade("2019-01-02", "N1", "2030-01-15", "1.00", "100"),
-    trade("2019-02-05", "N2", "2030-01-15", "3.00", "100", "TREASURY_BOND"),
-    trade("2019-03-05", "N3", "2030-01-15", "2.00", "100", "TIPS"),
-    trade("2019-04-02", "N4", "2030-01-15", "4.00", "300"),
-  ];
-  const SELLS = [
-    trade("2019-05-08", "N3", "2030-01-15", "2.00", "-100", "TIPS"),
-    trade("2019-05-08", "N4", "2030-01-15", "4.00", "-300"),
-  ];
-
-  test("metric 1: rise, rise, flat, rise gives 1; the face now matches", () => {
-    const view = somaCouponView(
-      weeksOf(BUYS, "2019-04-03"),
-      "2019-04-03",
-      [],
-      []
+  test("a sale with nothing held is ignored, never spread over other securities", () => {
+    const weeks = weeksOf(
+      [
+        trade("2019-01-02", "A", "2030-01-15", "2.00", "99.00", "100"),
+        trade(
+          "2019-02-05",
+          "Z",
+          "2030-01-15",
+          "2.00",
+          null,
+          "50",
+          "TREASURY_NOTE",
+          "SELL"
+        ),
+      ],
+      "2019-03-06"
     );
-    expect(view?.fed).toEqual([
-      // 100×1 ÷ 100.
-      { date: "2019-01-30", pct: 1, face: "100" },
-      // (100×1 + 100×3) ÷ 200.
-      { date: "2019-02-27", pct: 2, face: "200" },
-      // (100×1 + 100×3 + 100×2) ÷ 300: flat.
-      { date: "2019-03-27", pct: 2, face: "300" },
-      // (600 + 300×4) ÷ 600.
-      { date: "2019-04-03", pct: 3, face: "600" },
-    ]);
-    expect(view?.risingMonths).toBe(1);
-    expect(view?.low).toEqual({ date: "2019-01-30", pct: 1 });
-    expect(view?.faceNow).toBe("600");
-    expect(view?.missing).toEqual([]);
+    expect(weeks.badFrom).toBeNull();
+    const feb = weekOf(weeks, "2019-02-27");
+    expect(feb.face).toBe("100");
+    expect(feb.coveredPct).toBe(100);
   });
 
-  test("metric 1: after sales the average falls back and now is below it", () => {
-    const view = somaCouponView(
-      weeksOf([...BUYS, ...SELLS], "2019-06-05"),
-      "2019-06-05",
-      [],
-      []
+  test("null when no week holds priced face", () => {
+    expect(
+      somaBookYieldWeeks(
+        [trade("2019-01-02", "U", "2030-01-15", "2.00", "100", "100")],
+        "2019-03-06"
+      )
+    ).toBeNull();
+    expect(somaBookYieldWeeks([], "2019-03-06")).toBeNull();
+  });
+});
+
+describe("somaBookYieldView", () => {
+  test("metric 1: one note's points, low, rises, face, covered share and marketable month", () => {
+    const weeks = weeksOf(
+      [trade("2019-03-15", "N", "2029-01-15", "2.00", "102.50", "100")],
+      "2019-04-03"
     );
+    const view = somaBookYieldView(
+      weeks,
+      "2019-04-03",
+      [
+        { date: "2019-03-27", pct: 2.5 },
+        { date: "2019-04-03", pct: 2.5 },
+      ],
+      [
+        { date: "2019-02-28", pct: 2.4 },
+        { date: "2019-03-31", pct: 2.45 },
+      ]
+    );
+    // January and February have no priced face: left out, never carried.
     expect(view?.fed).toEqual([
-      { date: "2019-01-30", pct: 1, face: "100" },
-      { date: "2019-02-27", pct: 2, face: "200" },
-      { date: "2019-03-27", pct: 2, face: "300" },
-      { date: "2019-04-24", pct: 3, face: "600" },
-      // N3 and N4 sold May 8: (100×1 + 100×3) ÷ 200.
-      { date: "2019-05-29", pct: 2, face: "200" },
-      { date: "2019-06-05", pct: 2, face: "200" },
+      { date: "2019-03-27", pct: 1.72, face: "100", coveredPct: 100 },
+      { date: "2019-04-03", pct: 1.72, face: "100", coveredPct: 100 },
     ]);
+    expect(view?.low).toEqual({ date: "2019-03-27", pct: 1.72 });
     expect(view?.risingMonths).toBe(0);
-    expect(view?.low).toEqual({ date: "2019-01-30", pct: 1 });
-    expect(view?.faceNow).toBe("200");
+    expect(view?.faceNow).toBe("100");
+    expect(view?.coveredPctNow).toBe(100);
+    expect(view?.marketable).toEqual([
+      { date: "2019-02-28", pct: 2.4 },
+      { date: "2019-03-31", pct: 2.45 },
+    ]);
+    expect(view?.marketableNow).toEqual({
+      date: "2019-03-31",
+      pct: 2.45,
+    });
+    expect(view?.effr).toEqual([
+      { date: "2019-03-27", pct: 2.5 },
+      { date: "2019-04-03", pct: 2.5 },
+    ]);
+    expect(view?.missing).toEqual([]);
   });
 
   test("guardrail: a bad row after the page's week leaves its view intact; on or before it there is no view", () => {
     const weeks = weeksOf(
       [
-        trade("2019-01-02", "A", "2030-01-15", "2.00", "100"),
-        trade("2019-06-04", "X", "2030-01-15", null, "50"),
+        trade("2019-01-02", "A", "2030-01-15", "2.00", "99.00", "100"),
+        trade("2019-06-04", "X", "2030-01-15", null, "99.00", "50"),
       ],
       "2019-07-03"
     );
     expect(
-      somaCouponView(weeks, "2019-05-01", [], [])?.fed.map((p) => p.date)
+      somaBookYieldView(weeks, "2019-05-01", [], [])?.fed.map((p) => p.date)
     ).toEqual([
       "2019-01-30",
       "2019-02-27",
@@ -264,97 +594,104 @@ describe("somaCouponView", () => {
       "2019-04-24",
       "2019-05-01",
     ]);
-    expect(somaCouponView(weeks, "2019-06-05", [], [])).toBeNull();
+    expect(somaBookYieldView(weeks, "2019-06-05", [], [])).toBeNull();
   });
 
   test("a tie for the lowest point goes to the earliest date", () => {
-    const weeks: SomaCouponWeeks = {
+    const weeks: SomaBookYieldWeeks = {
       badFrom: null,
       leftOutBadFrom: null,
       weeks: [
         {
           week: "2019-01-30",
-          avgCouponPct: 2,
+          avgYieldPct: 2,
           face: "100",
-          leftOut: { bills: "0", frns: "0" },
+          coveredPct: 100,
+          leftOut: { tips: "0", frns: "0" },
         },
         {
           week: "2019-02-27",
-          avgCouponPct: 1.5,
+          avgYieldPct: 1.5,
           face: "100",
-          leftOut: { bills: "0", frns: "0" },
+          coveredPct: 100,
+          leftOut: { tips: "0", frns: "0" },
         },
         {
           week: "2019-03-27",
-          avgCouponPct: 1.5,
+          avgYieldPct: 1.5,
           face: "100",
-          leftOut: { bills: "0", frns: "0" },
+          coveredPct: 100,
+          leftOut: { tips: "0", frns: "0" },
         },
       ],
     };
-    expect(somaCouponView(weeks, "2019-04-03", [], [])?.low).toEqual({
+    expect(somaBookYieldView(weeks, "2019-04-03", [], [])?.low).toEqual({
       date: "2019-02-27",
       pct: 1.5,
     });
   });
 
   test("metric 1: 1.4300 then 1.4285 marks the second month", () => {
-    const weeks: SomaCouponWeeks = {
+    const weeks: SomaBookYieldWeeks = {
       badFrom: null,
       leftOutBadFrom: null,
       weeks: [
         {
           week: "2019-01-30",
-          avgCouponPct: 1.43,
+          avgYieldPct: 1.43,
           face: "100",
-          leftOut: { bills: "0", frns: "0" },
+          coveredPct: 100,
+          leftOut: { tips: "0", frns: "0" },
         },
         {
           week: "2019-02-27",
-          avgCouponPct: 1.4285,
+          avgYieldPct: 1.4285,
           face: "100",
-          leftOut: { bills: "0", frns: "0" },
+          coveredPct: 100,
+          leftOut: { tips: "0", frns: "0" },
         },
       ],
     };
-    const view = somaCouponView(weeks, "2019-02-27", [], []);
+    const view = somaBookYieldView(weeks, "2019-02-27", [], []);
     expect(view?.fed).toEqual([
-      { date: "2019-01-30", pct: 1.43, face: "100" },
-      { date: "2019-02-27", pct: 1.43, face: "100" },
+      { date: "2019-01-30", pct: 1.43, face: "100", coveredPct: 100 },
+      { date: "2019-02-27", pct: 1.43, face: "100", coveredPct: 100 },
     ]);
     expect(view?.low).toEqual({ date: "2019-02-27", pct: 1.43 });
     expect(view?.risingMonths).toBe(0);
   });
 
   test("metric 1: 2.7417 then 2.7440 counts as a rise", () => {
-    const weeks: SomaCouponWeeks = {
+    const weeks: SomaBookYieldWeeks = {
       badFrom: null,
       leftOutBadFrom: null,
       weeks: [
         {
           week: "2019-01-30",
-          avgCouponPct: 2.7417,
+          avgYieldPct: 2.7417,
           face: "100",
-          leftOut: { bills: "0", frns: "0" },
+          coveredPct: 100,
+          leftOut: { tips: "0", frns: "0" },
         },
         {
           week: "2019-02-27",
-          avgCouponPct: 2.744,
+          avgYieldPct: 2.744,
           face: "100",
-          leftOut: { bills: "0", frns: "0" },
+          coveredPct: 100,
+          leftOut: { tips: "0", frns: "0" },
         },
       ],
     };
-    const view = somaCouponView(weeks, "2019-02-27", [], []);
+    const view = somaBookYieldView(weeks, "2019-02-27", [], []);
     expect(view?.fed.map((p) => p.pct)).toEqual([2.74, 2.74]);
     expect(view?.low).toEqual({ date: "2019-01-30", pct: 2.74 });
     expect(view?.risingMonths).toBe(1);
   });
 
   test("guardrail: a holiday Wednesday gives no EFFR point, and the lines never bridge a gap", () => {
-    const view = somaCouponView(
+    const view = somaBookYieldView(
       weeksOf(
-        [trade("2019-01-02", "A", "2030-01-15", "2.00", "100")],
+        [trade("2019-01-02", "A", "2030-01-15", "2.00", "99.00", "100")],
         "2025-01-08"
       ),
       "2025-01-08",
@@ -369,20 +706,20 @@ describe("somaCouponView", () => {
     expect(view?.fed.map((p) => p.date)).toContain("2024-12-25");
     expect(view?.effr.map((p) => p.date)).toEqual(["2025-01-08"]);
     if (!view) throw new Error("expected a view");
-    const spec = somaCouponSpec(view);
+    const spec = somaBookYieldSpec(view);
     for (const trace of spec.data) {
       expect(trace.connectgaps).toBe(false);
     }
     const effr = spec.data.find(
-      (t) => t.name === SOMA_COUPON_LINE_NAMES.effr
+      (t) => t.name === SOMA_BOOK_YIELD_LINE_NAMES.effr
     ) as { x: string[] };
     expect(effr.x).not.toContain("2024-12-25");
   });
 
-  test("guardrail: the government-debt line ends at its last record_date, and its end label shows that value and date", () => {
-    const view = somaCouponView(
+  test("guardrail: the marketable line ends at its last record_date, and its end label shows that value and date", () => {
+    const view = somaBookYieldView(
       weeksOf(
-        [trade("2019-01-02", "A", "2030-01-15", "2.00", "100")],
+        [trade("2019-01-02", "A", "2030-01-15", "2.00", "99.00", "100")],
         "2026-12-23"
       ),
       "2026-12-23",
@@ -394,12 +731,16 @@ describe("somaCouponView", () => {
         { date: "2026-12-31", pct: 3.65 },
       ]
     );
-    expect(view?.govDebt).toEqual([
+    expect(view?.marketable).toEqual([
       { date: "2026-10-31", pct: 3.61 },
       { date: "2026-11-30", pct: 3.63 },
     ]);
+    expect(view?.marketableNow).toEqual({
+      date: "2026-11-30",
+      pct: 3.63,
+    });
     if (!view) throw new Error("expected a view");
-    const spec = somaCouponSpec(view);
+    const spec = somaBookYieldSpec(view);
     const label = (
       spec.layout.annotations as {
         xref?: string;
@@ -407,12 +748,27 @@ describe("somaCouponView", () => {
         xshift?: number;
         text: string;
       }[]
-    ).find((a) => a.text.endsWith(SOMA_COUPON_LINE_NAMES.govDebt));
+    ).find((a) => a.text.endsWith(SOMA_BOOK_YIELD_LINE_NAMES.marketable));
     // In the right margin, off the date axis: the axis ends at the last
     // point.
     expect(label?.xref).toBe("paper");
     expect(label?.x).toBe(1);
     expect(label?.xshift).toBe(6);
     expect(label?.text).toContain("3.63%");
+  });
+
+  test("a missing series names its source and leaves marketableNow null", () => {
+    const weeks = weeksOf(
+      [trade("2019-01-02", "A", "2030-01-15", "2.00", "99.00", "100")],
+      "2019-04-03"
+    );
+    const view = somaBookYieldView(weeks, "2019-04-03", null, null);
+    expect(view?.effr).toEqual([]);
+    expect(view?.marketable).toEqual([]);
+    expect(view?.marketableNow).toBeNull();
+    expect(view?.missing).toEqual([
+      "Fed funds target not shown: the New York Fed's rates API could not be read.",
+      "Treasury marketable debt not shown: the Treasury's Fiscal Data series could not be read.",
+    ]);
   });
 });

@@ -3,20 +3,21 @@
  * they never reach the live broker (8085) or ledger. Position/Search
  * answers by grouping: /free/soma's four data searches (the week's two
  * and the history from the recorded week
- * src/tests/fixtures/soma-2026-11-04, the mix from soma-2026-11-18),
- * /free/soma-coupon's one search (soma-coupon-data.ts's fixture trades),
- * and the latest-trade probe. Every other RPC is UNIMPLEMENTED.
- * ledger-models and grpc-js are CommonJS, so they load through
- * createRequire (this package is "type": "module").
+ * src/tests/fixtures/soma-2026-11-04, the mix from soma-2026-11-18) and
+ * the latest-trade probe. US-507: Transaction/Search answers
+ * /free/soma-coupon's one search (soma-coupon-data.ts's fixture trades).
+ * Every other RPC is UNIMPLEMENTED. ledger-models and grpc-js are
+ * CommonJS, so they load through createRequire (this package is
+ * "type": "module").
  */
 import { createRequire } from "module";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import path from "node:path";
 import {
-  SOMA_COUPON_E2E_TRADES,
-  buildSomaCouponPositions,
-  type SomaCouponLedgerModels,
+  SOMA_BOOK_YIELD_E2E_TRADES,
+  buildSomaTradeTransactions,
+  type SomaTradeLedgerModels,
 } from "../../../src/tests/fixtures/soma-coupon-data";
 
 const require = createRequire(import.meta.url);
@@ -25,6 +26,16 @@ const grpc = require("@grpc/grpc-js");
 const {
   PositionService,
 } = require(`${LM}/fintekkers/services/position-service/position_service_grpc_pb.js`);
+const {
+  TransactionService,
+} = require(`${LM}/fintekkers/services/transaction-service/transaction_service_grpc_pb.js`);
+const {
+  TransactionProto,
+  TransactionTypeProto,
+} = require(`${LM}/fintekkers/models/transaction/transaction_pb.js`);
+const {
+  PriceProto,
+} = require(`${LM}/fintekkers/models/price/price_pb.js`);
 const {
   PositionProto,
 } = require(`${LM}/fintekkers/models/position/position_pb.js`);
@@ -59,13 +70,14 @@ const {
 const {
   QueryPositionResponseProto,
 } = require(`${LM}/fintekkers/requests/position/query_position_response_pb.js`);
+const {
+  QueryTransactionResponseProto,
+} = require(`${LM}/fintekkers/requests/transaction/query_transaction_response_pb.js`);
 
-const COUPON_MODELS: SomaCouponLedgerModels = {
-  PositionProto,
-  FieldMapEntry,
-  MeasureMapEntry,
-  FieldProto,
-  MeasureProto,
+const TRADE_MODELS: SomaTradeLedgerModels = {
+  TransactionProto,
+  TransactionTypeProto,
+  PriceProto,
   ProductTypeProto,
   IdentifierProto,
   IdentifierTypeProto,
@@ -73,8 +85,6 @@ const COUPON_MODELS: SomaCouponLedgerModels = {
   BondDetailsProto: security_pb.BondDetailsProto,
   LocalDateProto,
   UUID,
-  Any,
-  pack,
   encodeDecimal,
   parseDecimalString,
 };
@@ -100,6 +110,8 @@ export interface MockSomaBroker {
   address: string;
   /** The Position/Search groupings served, in order. */
   positionCalls: () => number[][];
+  /** The Transaction/Search calls served. */
+  transactionCalls: () => number;
   close: () => Promise<void>;
 }
 
@@ -108,11 +120,12 @@ export async function startMockSomaBroker(): Promise<MockSomaBroker> {
   const prior = decodeRecording("soma-2026-11-04.positions.json", "prior");
   const history = decodeRecording("soma-2026-11-04.history.json", "history");
   const mix = decodeRecording("soma-2026-11-18.mix.json", "mix");
-  const coupon = buildSomaCouponPositions(
-    SOMA_COUPON_E2E_TRADES,
-    COUPON_MODELS
+  const trades = buildSomaTradeTransactions(
+    SOMA_BOOK_YIELD_E2E_TRADES,
+    TRADE_MODELS
   );
   const calls: number[][] = [];
+  let transactions = 0;
 
   const byFields: { fields: number[]; positions: any[] }[] = [
     {
@@ -143,14 +156,6 @@ export async function startMockSomaBroker(): Promise<MockSomaBroker> {
       ],
       positions: mix,
     },
-    {
-      fields: [
-        FieldProto.TRADE_DATE,
-        FieldProto.PRODUCT_TYPE,
-        FieldProto.SECURITY,
-      ],
-      positions: coupon,
-    },
     // The latest-trade probe: any rows with a trade date do.
     { fields: [FieldProto.TRADE_DATE], positions: history },
   ];
@@ -171,6 +176,15 @@ export async function startMockSomaBroker(): Promise<MockSomaBroker> {
       call.end();
     },
   });
+  server.addService(TransactionService, {
+    search(call: any) {
+      transactions++;
+      call.write(
+        new QueryTransactionResponseProto().setTransactionResponseList(trades)
+      );
+      call.end();
+    },
+  });
 
   const port: number = await new Promise((resolve, reject) =>
     server.bindAsync(
@@ -182,6 +196,7 @@ export async function startMockSomaBroker(): Promise<MockSomaBroker> {
   return {
     address: `127.0.0.1:${port}`,
     positionCalls: () => calls.map((fields) => [...fields]),
+    transactionCalls: () => transactions,
     close: () =>
       new Promise((resolve, reject) =>
         server.tryShutdown((err: Error | null) =>

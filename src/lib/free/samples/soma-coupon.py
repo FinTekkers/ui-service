@@ -3,45 +3,53 @@ from datetime import datetime, timedelta
 
 import pytz
 from fintekkers.models.position.field_pb2 import FieldProto
-from fintekkers.models.position.measure_pb2 import MeasureProto
-from fintekkers.models.position.position_pb2 import PositionViewProto
+from fintekkers.models.position.position_util_pb2 import PositionFilterOperator
+from fintekkers.models.util.object_type_pb2 import ObjectTypeProto
+from fintekkers.requests.transaction.query_transaction_request_pb2 import QueryTransactionRequestProto
+from fintekkers.wrappers.models.position_filter import PositionFilter
+from fintekkers.wrappers.models.util.decimal import decode_decimal
 from fintekkers.wrappers.models.util.local_timestamp import end_of_day
-from fintekkers.wrappers.requests.portfolio import QueryPortfolioRequest
-from fintekkers.wrappers.services.portfolio import PortfolioService
-from fintekkers.wrappers.services.position import PositionService
+from fintekkers.wrappers.models.util.serialization import ProtoSerializationUtil
+from fintekkers.wrappers.requests.transaction import QueryTransactionRequest
+from fintekkers.wrappers.services.transaction import TransactionService
+from fintekkers.wrappers.util.object_types import stamp
 
 # Your free API key (Pro register/login): the wrappers send it on every call.
 if not os.environ.get("FINTEKKERS_API_KEY"):
     raise SystemExit("Set FINTEKKERS_API_KEY to your API key")
 
 
-def soma_coupon_positions():
+def soma_book_yield_trades():
     # The latest H.4.1 week: the last Wednesday on or before today, UTC.
     today = datetime.now(pytz.utc).date()
     week = today - timedelta(days=(today.weekday() - 2) % 7)
 
-    # PositionService searches by portfolio, so look SOMA's up by name.
-    request = QueryPortfolioRequest.create_query_request(
-        {FieldProto.PORTFOLIO_NAME: "Federal Reserve SOMA Holdings"}
-    )
-    portfolio = next(PortfolioService().search(request))
-    service = PositionService()
+    # SOMA's trades on or before the week, valued at the end of that day in New York.
+    horizon = end_of_day(week, "America/New_York").astimezone(pytz.timezone("America/New_York"))
+    filt = (PositionFilter()
+            .add_filter(FieldProto.PORTFOLIO_NAME, PositionFilterOperator.EQUALS,
+                        "Federal Reserve SOMA Holdings")
+            .add_filter(FieldProto.TRADE_DATE, PositionFilterOperator.LESS_THAN_OR_EQUALS, week))
+    proto = stamp(QueryTransactionRequestProto(
+        search_transaction_input=filt.to_proto(),
+        as_of=ProtoSerializationUtil.serialize(horizon),
+        limit=100000,
+    ), ObjectTypeProto.OBJECT_TYPE_QUERY_TRANSACTION_REQUEST)
+    trades = TransactionService().search_with_security_and_portfolio(QueryTransactionRequest(proto))
 
-    def search(as_of, fields, measures):
-        # SOMA's trades on or before as_of, valued at the end of that day in New York.
-        horizon = end_of_day(as_of, "America/New_York").astimezone(pytz.timezone("America/New_York"))
-        return list(service.search(portfolio, PositionViewProto.DEFAULT_VIEW, horizon,
-                                   FieldProto.TRADE_DATE, fields, measures))
-
-    return {
-        # Every trade up to the week, by type and security (the coupon is
-        # on each security).
-        "coupon": search(week,
-                         [FieldProto.TRADE_DATE, FieldProto.PRODUCT_TYPE, FieldProto.SECURITY],
-                         [MeasureProto.DIRECTED_QUANTITY]),
-    }
+    # Each purchase's price, coupon and maturity: the page turns them into book yields.
+    for trade in trades:
+        t = trade.proto
+        day = t.trade_date
+        bond = t.security.bond_details
+        mat = bond.maturity_date
+        print(f"{day.year}-{day.month:02d}-{day.day:02d}",
+              decode_decimal(t.price.price) if t.HasField("price") else None,
+              decode_decimal(bond.coupon_rate) if bond.HasField("coupon_rate") else None,
+              f"{mat.year}-{mat.month:02d}-{mat.day:02d}" if mat.year else None)
+    return {"book_yield": trades}
 
 
 if __name__ == "__main__":
-    for name, rows in soma_coupon_positions().items():
+    for name, rows in soma_book_yield_trades().items():
         print(name, len(rows))

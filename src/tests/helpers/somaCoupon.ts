@@ -1,43 +1,41 @@
 /**
- * US-500: the coupon search's rows for vitest suites: TRADE_DATE ×
- * PRODUCT_TYPE × SECURITY positions, as protos or read through
- * somaCouponRowOf. Vitest only: the Playwright mock SOMA broker assembles
- * the same pieces through createRequire.
+ * US-507: the Transaction search's rows for vitest suites: trade
+ * transactions, as protos or read through somaTradeRowOf. Vitest only:
+ * the Playwright mock SOMA broker assembles the same pieces through
+ * createRequire.
  */
-import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
-import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
-import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
-import {
-  FieldMapEntry,
-  MeasureMapEntry,
-} from "@fintekkers/ledger-models/node/fintekkers/models/position/position_util_pb.js";
+import transaction_type_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_type_pb.js";
+import transaction_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb.js";
+import price_pkg from "@fintekkers/ledger-models/node/fintekkers/models/price/price_pb.js";
 import security_pkg from "@fintekkers/ledger-models/node/fintekkers/models/security/security_pb.js";
 import identifier_pkg from "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_pb.js";
 import local_date_pkg from "@fintekkers/ledger-models/node/fintekkers/models/util/local_date_pb.js";
 import { ProductTypeProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/product_type_pb.js";
 import { IdentifierTypeProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/identifier/identifier_type_pb";
-import { Position } from "@fintekkers/ledger-models/node/wrappers/models/position/position";
+import type { TransactionProto } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb";
+import type { SecurityProto } from "@fintekkers/ledger-models/node/fintekkers/models/security/security_pb";
 import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid";
-import { Any } from "google-protobuf/google/protobuf/any_pb";
-import { pack } from "@fintekkers/ledger-models/node/wrappers/models/utils/serialization.util";
 import {
   encodeDecimal,
   parseDecimalString,
 } from "@fintekkers/ledger-models/node/wrappers/models/utils/decimal";
-import { somaCouponRowOf } from "$lib/server/free-soma-coupon";
-import type { SomaCouponRow } from "$lib/server/soma-coupon";
+import { somaTradeRowOf } from "$lib/server/free-soma-coupon";
+import type { SomaTradeRow } from "$lib/server/soma-book-yield";
 import {
-  buildSomaCouponPositions,
-  type SomaCouponTrade,
-  type SomaCouponLedgerModels,
+  buildSomaTradeSecurity,
+  buildSomaTradeTransactions,
+  type SomaTradeLedgerModels,
+  type SomaTradeTransaction,
 } from "../fixtures/soma-coupon-data";
 
-export const SOMA_COUPON_LM: SomaCouponLedgerModels = {
-  PositionProto: position_pkg.PositionProto,
-  FieldMapEntry,
-  MeasureMapEntry,
-  FieldProto: field_pkg.FieldProto,
-  MeasureProto: measure_pkg.MeasureProto,
+export const SOMA_TRADE_LM: SomaTradeLedgerModels = {
+  TransactionProto: transaction_pkg.TransactionProto,
+  TransactionTypeProto:
+    transaction_type_pkg.TransactionTypeProto as unknown as Record<
+      string,
+      number
+    >,
+  PriceProto: price_pkg.PriceProto,
   ProductTypeProto: ProductTypeProto as unknown as Record<string, number>,
   IdentifierProto: identifier_pkg.IdentifierProto,
   IdentifierTypeProto: IdentifierTypeProto as unknown as Record<string, number>,
@@ -45,20 +43,31 @@ export const SOMA_COUPON_LM: SomaCouponLedgerModels = {
   BondDetailsProto: security_pkg.BondDetailsProto,
   LocalDateProto: local_date_pkg.LocalDateProto,
   UUID,
-  Any,
-  pack,
   encodeDecimal,
   parseDecimalString,
 };
 
-/** `trades` as the broker's Positions, in order. */
-export function somaCouponPositionsOf(trades: SomaCouponTrade[]): Position[] {
-  return buildSomaCouponPositions(trades, SOMA_COUPON_LM).map(
-    (proto) => new Position(proto)
+/** `trades` as the broker's TransactionProtos, in order. */
+export function somaTradeTransactionsOf(
+  trades: SomaTradeTransaction[]
+): TransactionProto[] {
+  return buildSomaTradeTransactions(trades, SOMA_TRADE_LM);
+}
+
+/** `trades` as the search returns them, read through somaTradeRowOf. */
+export function somaTradeRowsOf(
+  trades: SomaTradeTransaction[],
+  securities: Map<string, SecurityProto> = new Map()
+): SomaTradeRow[] {
+  return somaTradeTransactionsOf(trades).map((tx) =>
+    somaTradeRowOf(tx, securities)
   );
 }
 
-/** `trades` as the search returns them, read through somaCouponRowOf. */
-export function somaCouponRowsOf(trades: SomaCouponTrade[]): SomaCouponRow[] {
-  return somaCouponPositionsOf(trades).map(somaCouponRowOf);
+/** The full security for `trade` with hyphenated `uuid`. */
+export function somaTradeSecurityOf(
+  trade: SomaTradeTransaction,
+  uuid: string
+): SecurityProto {
+  return buildSomaTradeSecurity(trade, SOMA_TRADE_LM, uuid);
 }
