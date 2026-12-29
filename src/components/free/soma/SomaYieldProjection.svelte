@@ -39,11 +39,24 @@
     return years === null ? "more than 30 years" : `${years.toFixed(1)} years`;
   }
 
+  /** A yield in %, e.g. "4.01%". */
+  function pct(value: number): string {
+    return `${value.toFixed(2)}%`;
+  }
+
   function lineFigures(
     line: ProjectionLineView,
     terminalWho: string,
     timeWho: string
   ) {
+    const start = line.points[0].pct;
+    const end = line.terminalPct;
+    const within =
+      Math.abs(end - start) > 0.25
+        ? `for ${timeWho} to reach ${pct(
+            end > start ? end - 0.25 : end + 0.25
+          )}, within 0.25 points of the end`
+        : `for ${timeWho} to get within 0.25 points`;
     return [
       {
         figure: `${line.terminalPct.toFixed(2)}%`,
@@ -51,11 +64,13 @@
       },
       {
         figure: yearsText(line.halfwayYears),
-        label: `for ${timeWho} to get halfway there`,
+        label: `for ${timeWho} to reach ${pct(
+          (start + end) / 2
+        )}, halfway from ${pct(start)} today`,
       },
       {
         figure: yearsText(line.within025Years),
-        label: `for ${timeWho} to get within 0.25 points`,
+        label: within,
       },
     ];
   }
@@ -126,11 +141,16 @@
       {/each}
     </ul>
     <PlotlyChart {spec} {label} testid="projection-plot" />
-    <ul class="assumptions">
-      {#each SOMA_PROJECTION_ASSUMPTIONS as assumption}
-        <li>{assumption}</li>
-      {/each}
-    </ul>
+    <div class="assumptions-block">
+      <h3 id="projection-assumptions-title" class="assumptions-title">
+        Assumptions
+      </h3>
+      <ul class="assumptions" aria-labelledby="projection-assumptions-title">
+        {#each SOMA_PROJECTION_ASSUMPTIONS as assumption}
+          <li>{assumption}</li>
+        {/each}
+      </ul>
+    </div>
     <p class="caption">
       Fed holdings for the week of {weekLabel(view.dates.fedWeek)}; Treasury
       debt for {weekLabel(view.dates.mspd)}; par yields for {weekLabel(
@@ -257,14 +277,26 @@
     height: 0;
     border-top: 2px dotted var(--key-color);
   }
+  .assumptions-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .assumptions-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
   .assumptions {
     margin: 0;
     padding-left: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+    list-style: disc;
     font-size: 14px;
     line-height: 1.5;
     color: var(--muted);
+  }
+  .assumptions li + li {
+    margin-top: 4px;
   }
 </style>

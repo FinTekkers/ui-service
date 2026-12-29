@@ -923,9 +923,35 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
   /** US-509: a headline figure by its visible label. */
   function figureByLabel(
     section: ReturnType<Page["getByRole"]>,
-    label: string
+    label: string | RegExp
   ) {
     return section.locator(".headline", { hasText: label }).locator(".figure");
+  }
+
+  /** US-511: a milestone label naming its yield, as the card shows it. */
+  function halfwayLabel(timeWho: string, line: YieldLine): string {
+    const start = line.points[0].pct;
+    return (
+      `for ${timeWho} to reach ` +
+      `${((start + line.terminalPct) / 2).toFixed(2)}%, ` +
+      `halfway from ${start.toFixed(2)}% today`
+    );
+  }
+
+  /** US-511: the within-0.25 label for a line, as the card shows it. */
+  function withinLabel(timeWho: string, line: YieldLine): string {
+    const start = line.points[0].pct;
+    if (Math.abs(line.terminalPct - start) <= 0.25) {
+      return `for ${timeWho} to get within 0.25 points`;
+    }
+    const target =
+      line.terminalPct > start
+        ? line.terminalPct - 0.25
+        : line.terminalPct + 0.25;
+    return (
+      `for ${timeWho} to reach ${target.toFixed(2)}%, ` +
+      `within 0.25 points of the end`
+    );
   }
 
   /** US-509: a drawn plot's traces by testid: names, points and dashes. */
@@ -1771,10 +1797,10 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
         )
       ).toHaveText(`${expectedFed.terminalPct.toFixed(2)}%`);
       await expect(
-        figureByLabel(section, "for the Fed to get halfway there")
+        figureByLabel(section, halfwayLabel("the Fed", expectedFed))
       ).toHaveText(yearsText(expectedFed.halfwayYears));
       await expect(
-        figureByLabel(section, "for the Fed to get within 0.25 points")
+        figureByLabel(section, withinLabel("the Fed", expectedFed))
       ).toHaveText(yearsText(expectedFed.within025Years));
       await expect(
         figureByLabel(
@@ -1789,13 +1815,16 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
         )
       ).toHaveText(`${expectedTreasury.terminalPct.toFixed(2)}%`);
       await expect(
-        figureByLabel(section, "for Treasury debt to get halfway there")
+        figureByLabel(section, halfwayLabel("Treasury debt", expectedTreasury))
       ).toHaveText(yearsText(expectedTreasury.halfwayYears));
       await expect(
-        figureByLabel(section, "for Treasury debt to get within 0.25 points")
+        figureByLabel(section, withinLabel("Treasury debt", expectedTreasury))
       ).toHaveText(yearsText(expectedTreasury.within025Years));
+      // US-511 (R1): one list named by its own heading, holding its texts.
+      const assumptions = section.getByRole("list", { name: "Assumptions" });
+      await expect(assumptions).toHaveCount(1);
       for (const assumption of SOMA_PROJECTION_ASSUMPTIONS) {
-        await expect(section).toContainText(assumption);
+        await expect(assumptions).toContainText(assumption);
       }
       await expect(section).toContainText(`week of ${weekLabel(fedWeek)}`);
       await expect(section).toContainText("Nov 30, 2026");
@@ -1892,8 +1921,11 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
         "Expected inflation is 2.17% a year (FRED T10YIE, Dec 28, 2026); " +
           "it is taken off because interest is in ordinary dollars."
       );
+      // US-511 (R1): one list named by its own heading, holding its texts.
+      const assumptions = section.getByRole("list", { name: "Assumptions" });
+      await expect(assumptions).toHaveCount(1);
       for (const assumption of SOMA_INTEREST_ASSUMPTIONS) {
-        await expect(section).toContainText(assumption);
+        await expect(assumptions).toContainText(assumption);
       }
       // The design's chart headings and keys.
       for (const text of [
@@ -1928,13 +1960,13 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
     browser,
   }) => {
     test.setTimeout(180_000);
-    const labels = [
+    const labels: (string | RegExp)[] = [
       "terminal book yield, the Fed's bills",
-      "for the Fed to get halfway",
-      "for the Fed to get within 0.25",
+      /for the Fed to reach [\d.]+%, halfway from/,
+      /for the Fed to reach [\d.]+%, within 0\.25 points of the end/,
       "terminal book yield, all Treasury",
-      "for Treasury debt to get halfway",
-      "for Treasury debt to get within 0.25",
+      /for Treasury debt to reach [\d.]+%, halfway from/,
+      /for Treasury debt to reach [\d.]+%, within 0\.25 points of the end/,
     ];
     const interestLabels = [
       "a year's interest now",
@@ -2244,6 +2276,44 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
         expect(scroll.scrollWidth, "no sideways scroll").toBeLessThanOrEqual(
           scroll.innerWidth
         );
+
+        // US-511 (R3): each card's assumptions list is bulleted, headed
+        // directly above by its own h3, with no sideways scroll (above).
+        for (const name of [SOMA_PROJECTION_REGION, SOMA_INTEREST_REGION]) {
+          const section = page.getByRole("region", { name });
+          const list = section.getByRole("list", { name: "Assumptions" });
+          await expect(list, `${name} has one Assumptions list`).toHaveCount(1);
+          const first = list.locator("li").first();
+          await expect(first, `${name} bullets show`).toHaveCSS(
+            "list-style-type",
+            "disc"
+          );
+          await expect(first, `${name} items are list items`).toHaveCSS(
+            "display",
+            "list-item"
+          );
+          const placement = (await list.evaluate((el) => {
+            const prev = el.previousElementSibling;
+            const top = el.getBoundingClientRect().top;
+            const bottom = prev?.getBoundingClientRect().bottom;
+            return {
+              prevTag: prev?.tagName ?? null,
+              prevText: (prev?.textContent ?? "").trim(),
+              gap: bottom === undefined ? null : top - bottom,
+            };
+          })) as {
+            prevTag: string | null;
+            prevText: string;
+            gap: number | null;
+          };
+          expect(placement.prevTag, `${name} heading above the list`).toBe(
+            "H3"
+          );
+          expect(placement.prevText).toBe("Assumptions");
+          expect(placement.gap, `${name} heading gap`).not.toBeNull();
+          expect(placement.gap as number).toBeGreaterThanOrEqual(0);
+          expect(placement.gap as number).toBeLessThan(16);
+        }
 
         const boxes: { text: string; box: Box }[] = [];
         for (const name of [SOMA_PROJECTION_REGION, SOMA_INTEREST_REGION]) {
