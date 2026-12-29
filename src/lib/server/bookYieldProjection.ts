@@ -260,6 +260,9 @@ interface Lot {
   face: number;
   yieldPct: number;
   maturity: string;
+  /** `maturity` as UTC ms, turned into a number once: the monthly loop
+   * compares numbers, not date strings. */
+  maturityMs: number;
   length: string;
 }
 
@@ -282,6 +285,7 @@ export function projectYield(
     face: h.face,
     yieldPct: h.yieldPct,
     maturity: h.maturityDate,
+    maturityMs: Date.parse(h.maturityDate),
     length: originalLength(h.issueDate, h.maturityDate),
   }));
   for (const lot of lots) {
@@ -316,20 +320,24 @@ export function projectYield(
   points.push({ date: start, pct: average() });
   for (let t = 1; t <= months; t++) {
     const stepDate = addMonthsISO(start, t);
+    const stepMs = Date.parse(stepDate);
     for (const lot of lots) {
-      if (lot.maturity <= stepDate) {
+      if (lot.maturityMs <= stepMs) {
         lot.yieldPct = curve[lot.length] as number;
         lot.maturity = rolledMaturity(stepDate, lot.length);
+        lot.maturityMs = Date.parse(lot.maturity);
       }
     }
     if (monthlyGrowth !== 0) {
       const total = lots.reduce((sum, lot) => sum + lot.face, 0);
       const added = total * monthlyGrowth;
       for (const length of lengths) {
+        const maturity = rolledMaturity(stepDate, length);
         lots.push({
           face: added * (share.get(length) as number),
           yieldPct: curve[length] as number,
-          maturity: rolledMaturity(stepDate, length),
+          maturity,
+          maturityMs: Date.parse(maturity),
           length,
         });
       }

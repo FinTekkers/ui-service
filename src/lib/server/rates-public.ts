@@ -8,7 +8,8 @@
  * yield curve, and FRED's T10YIE and GDPC1. All are keyless and free.
  * Each is held in this process:
  *
- * - A request waits at most RATES_TIMEOUT_MS for the body.
+ * - A request waits at most RATES_TIMEOUT_MS for the body (the five
+ *   projection sources wait RATES_PROJECTION_TIMEOUT_MS).
  * - A good copy is served with no fetch for RATES_CACHE_MS (24 h).
  * - After that, each request fetches again; when that fails, the last
  *   good copy is served until it is RATES_STALE_MS old, then nothing.
@@ -26,6 +27,9 @@ export const FISCAL_BASE = "https://api.fiscaldata.treasury.gov";
 export const TREASURY_BASE = "https://home.treasury.gov";
 export const FRED_BASE = "https://fred.stlouisfed.org";
 export const RATES_TIMEOUT_MS = 5000;
+/** What the five projection sources wait for a body: the debt list is
+ * slow on a cold server while the SOMA search runs. */
+export const RATES_PROJECTION_TIMEOUT_MS = 20_000;
 export const RATES_CACHE_MS = 24 * 60 * 60_000;
 export const RATES_STALE_MS = 72 * 60 * 60_000;
 export const RATES_MAX_BYTES = 2_000_000;
@@ -49,8 +53,21 @@ export function nyfedEffrUrl(today: string): string {
  * string. */
 export const FISCAL_MARKETABLE_DESC = "Total Marketable";
 
-/** The Fiscal Data average-interest-rates series on Total Marketable debt. */
-export function fiscalDebtUrl(): string {
+/** `today` (ISO) minus `years` years (ISO): 29 Feb lands on 28 Feb. */
+function yearsAgo(today: string, years: number): string {
+  const year = Number(today.slice(0, 4)) - years;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  return !leap && today.slice(5) === "02-29"
+    ? `${year}-02-28`
+    : `${year}${today.slice(4)}`;
+}
+
+/** The Fiscal Data average-interest-rates series on Total Marketable
+ * debt, the last 21 years: the interest card's 20-year history reads
+ * it, and the first chart keeps its own cut at 2019 (soma-book-yield.ts
+ * filters there), so it is unchanged. About one row a month, under
+ * `page[size]=1000`. */
+export function fiscalDebtUrl(today: string): string {
   const base = (
     process.env.FREE_RATES_FISCAL_URL?.trim() || FISCAL_BASE
   ).replace(/\/+$/, "");
@@ -58,7 +75,7 @@ export function fiscalDebtUrl(): string {
     `${base}/services/api/fiscal_service/v2/accounting/od/avg_interest_rates` +
     `?filter=security_desc:eq:${encodeURIComponent(
       FISCAL_MARKETABLE_DESC
-    )},record_date:gte:2019-01-01` +
+    )},record_date:gte:${yearsAgo(today, 21)}` +
     `&fields=record_date,security_type_desc,security_desc,avg_interest_rate_amt` +
     `&sort=record_date&page[size]=1000`
   );
@@ -90,12 +107,7 @@ export function mspdMarketableUrl(today: string): string {
 /** US-509: MSPD table_1 (Bills, Notes and Bonds face, monthly), the last
  * 21 years so the 20-year history is covered. */
 export function mspdFaceUrl(today: string): string {
-  const year = Number(today.slice(0, 4)) - 21;
-  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  const since =
-    !leap && today.slice(5) === "02-29"
-      ? `${year}-02-28`
-      : `${year}${today.slice(4)}`;
+  const since = yearsAgo(today, 21);
   return (
     `${fiscalBase()}/services/api/fiscal_service/v1/debt/mspd/mspd_table_1` +
     `?filter=security_type_desc:eq:Marketable,security_class_desc:in:(Bills,Notes,Bonds),record_date:gte:${since}` +
@@ -433,7 +445,8 @@ interface PublicSeriesCache<T> {
  * One cached public read, JSON (the default) or CSV: a good copy is
  * served for RATES_CACHE_MS, a failed refetch serves the last good copy
  * to RATES_STALE_MS, and concurrent callers share one in-flight fetch.
- * Never rejects. Each URL in `urls` is tried in order; the next one is
+ * Never rejects. A fetch waits `timeoutMs` (RATES_TIMEOUT_MS unless the
+ * series says otherwise). Each URL in `urls` is tried in order; the next one is
  * tried only on an HTTP 404 or an empty body, so the par curve falls
  * back to the year before in early January. A timeout, a 5xx or a body
  * that is too large fails the whole load, and the stale rule applies.
@@ -442,19 +455,26 @@ function publicSeriesCache<T>(options: {
   name: string;
   urls: () => string[];
   format?: "json" | "csv";
+  timeoutMs?: number;
   parse: (body: unknown) => T | null;
 }): PublicSeriesCache<T> {
-  const { name, urls, parse, format = "json" } = options;
+  const {
+    name,
+    urls,
+    parse,
+    format = "json",
+    timeoutMs = RATES_TIMEOUT_MS,
+  } = options;
   let held: { value: T; at: number } | null = null;
   let inflight: Promise<T | null> | null = null;
 
   async function fetchBody(fetchImpl: FetchImpl): Promise<T> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), RATES_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const abort = new Promise<never>((_, reject) =>
         controller.signal.addEventListener("abort", () =>
-          reject(new Error(`timed out after ${RATES_TIMEOUT_MS} ms`))
+          reject(new Error(`timed out after ${timeoutMs} ms`))
         )
       );
       const read = async () => {
@@ -525,7 +545,7 @@ const effrCache = publicSeriesCache<RatePoint[]>({
 
 const fiscalCache = publicSeriesCache<RatePoint[]>({
   name: "Fiscal Data Total Marketable",
-  urls: () => [fiscalDebtUrl()],
+  urls: () => [fiscalDebtUrl(new Date().toISOString().slice(0, 10))],
   parse: parseFiscal,
 });
 
@@ -550,6 +570,7 @@ export function loadMarketableAvg(
 const mspdMarketableCache = publicSeriesCache<MspdMarketable>({
   name: "Fiscal Data MSPD table_3",
   urls: () => [mspdMarketableUrl(new Date().toISOString().slice(0, 10))],
+  timeoutMs: RATES_PROJECTION_TIMEOUT_MS,
   parse: parseMspdMarketable,
 });
 
@@ -563,6 +584,7 @@ export function loadMspdMarketable(
 const mspdFaceCache = publicSeriesCache<MonthValue[]>({
   name: "Fiscal Data MSPD table_1",
   urls: () => [mspdFaceUrl(new Date().toISOString().slice(0, 10))],
+  timeoutMs: RATES_PROJECTION_TIMEOUT_MS,
   parse: parseMspdFace,
 });
 
@@ -577,6 +599,7 @@ const parCurveCache = publicSeriesCache<ParCurve>({
   name: "Treasury par yield curve",
   urls: () => parCurveUrls(new Date()),
   format: "csv",
+  timeoutMs: RATES_PROJECTION_TIMEOUT_MS,
   parse: (body) => parseParCurve(body as string[][]),
 });
 
@@ -592,6 +615,7 @@ const t10yieCache = publicSeriesCache<RatePoint[]>({
   name: "FRED T10YIE",
   urls: () => [fredUrl("T10YIE")],
   format: "csv",
+  timeoutMs: RATES_PROJECTION_TIMEOUT_MS,
   parse: (body) => parseFred(body as string[][]),
 });
 
@@ -607,6 +631,7 @@ const gdpc1Cache = publicSeriesCache<RatePoint[]>({
   name: "FRED GDPC1",
   urls: () => [fredUrl("GDPC1")],
   format: "csv",
+  timeoutMs: RATES_PROJECTION_TIMEOUT_MS,
   parse: (body) => parseFred(body as string[][]),
 });
 

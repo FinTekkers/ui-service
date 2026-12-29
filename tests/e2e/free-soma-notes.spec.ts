@@ -25,6 +25,7 @@ import type { AddressInfo } from "node:net";
 import {
   SOMA_BOOK_YIELD_LINE_NAMES,
   SOMA_BOOK_YIELD_SOURCES,
+  SOMA_INTEREST_ASSUMPTIONS,
   SOMA_INTEREST_REGION,
   SOMA_PROJECTION_ASSUMPTIONS,
   SOMA_PROJECTION_REGION,
@@ -34,7 +35,15 @@ import {
   weekLabel,
 } from "../../src/lib/free/soma";
 import {
+  SOMA_GDP_KEY,
+  SOMA_GDP_SUB,
+  SOMA_GDP_TITLE,
   SOMA_INTEREST_LINE_NAMES,
+  SOMA_INTEREST_MAIN_KEY,
+  SOMA_INTEREST_MAIN_SUB,
+  SOMA_INTEREST_MAIN_TITLE,
+  SOMA_PROJECTION_GROUP_NAMES,
+  SOMA_PROJECTION_KEY,
   SOMA_PROJECTION_LINE_NAMES,
 } from "../../src/lib/free/charts";
 import {
@@ -90,6 +99,8 @@ interface RatesStub {
   totalNov2026: string;
   /** US-509: hits per stub path, for the no-outside-calls check. */
   hits: Record<string, number>;
+  /** US-509: the last URL read per stub path, for the request checks. */
+  urls: Record<string, string>;
   /** US-509: serve every held-back path's pending replies. */
   releaseAll: () => void;
   close: () => Promise<void>;
@@ -385,10 +396,10 @@ function anchoredAt(anchors: [string, number][], ym: string): number {
  * 3.000% to 3.450%, and a yearly Non-marketable row. With `failFiscal`
  * or `failNyfed` that series answers 500. US-509: the Fiscal month-ends
  * run back to November 2006, and the stub also serves the two MSPD
- * tables, the par curve (for /2026/ only: every other year answers 404,
- * so runs in 2027 take the year-before fallback) and the two FRED
- * series. `drop` holds stub paths answering 500; `hold` holds stub
- * paths whose replies wait for `releaseAll`. */
+ * tables, the par curve (for /2026/ and last year: every other year
+ * answers 404, so runs in 2027 and 2028 take the year-before fallback)
+ * and the two FRED series. `drop` holds stub paths answering 500;
+ * `hold` holds stub paths whose replies wait for `releaseAll`. */
 async function startRatesStub({
   failFiscal = false,
   failNyfed = false,
@@ -497,12 +508,14 @@ async function startRatesStub({
   });
   const gdpc1Csv = stubGdpc1Csv();
   const hits: Record<string, number> = {};
+  const urls: Record<string, string> = {};
   const held = new Set(hold);
   let waiting: (() => void)[] = [];
   const server: Server = createServer((req, res) => {
     const url = req.url ?? "";
     const path = stubPathOf(url);
     hits[path] = (hits[path] ?? 0) + 1;
+    urls[path] = url;
     const serve = () => {
       if (drop.includes(path)) {
         res.statusCode = 500;
@@ -515,8 +528,17 @@ async function startRatesStub({
           res.end("mock fiscal failure");
           return;
         }
+        // Honour the date filter, like Fiscal Data: rows before
+        // record_date:gte are not served, so a 2019 window could never
+        // fill the 20-year history. The MSPD tables keep their fixed
+        // 2026 rows unfiltered: a run-date filter would wipe them in
+        // later years.
+        const gte = /record_date:gte:(\d{4}-\d{2}-\d{2})/.exec(url)?.[1];
+        const rows = gte
+          ? fiscal.data.filter((r) => r.record_date >= gte)
+          : fiscal.data;
         res.setHeader("content-type", "application/json");
-        res.end(JSON.stringify(fiscal));
+        res.end(JSON.stringify({ data: rows }));
         return;
       }
       if (path === "effr") {
@@ -553,7 +575,11 @@ async function startRatesStub({
         return;
       }
       if (path === "daily-treasury-rates.csv") {
-        if (!url.includes("/2026/")) {
+        // 2026 and last year: runs in 2027 fall back to 2026, runs in
+        // 2028 to last year. The content's dates stay 2026, which is
+        // what the tests assert.
+        const lastYear = `/${now.getUTCFullYear() - 1}/`;
+        if (!url.includes("/2026/") && !url.includes(lastYear)) {
           res.statusCode = 404;
           res.end("no curve for that year");
           return;
@@ -588,6 +614,7 @@ async function startRatesStub({
     notesNov2026,
     totalNov2026,
     hits,
+    urls,
     releaseAll: () => {
       held.clear();
       const pending = waiting;
@@ -642,6 +669,7 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
   let notesNov2026 = "";
   let totalNov2026 = "";
   let stubHits: Record<string, number> = {};
+  let stubUrls: Record<string, string> = {};
 
   test.beforeAll(async () => {
     // Set timeout for this hook: the UI server takes a while to boot.
@@ -651,6 +679,7 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
     notesNov2026 = stub.notesNov2026;
     totalNov2026 = stub.totalNov2026;
     stubHits = stub.hits;
+    stubUrls = stub.urls;
     broker = await startMockSomaBroker();
     closeBroker = broker.close;
     process.env.FT_HOMEPAGE_API_KEY = "e2e-fixture-key";
@@ -807,7 +836,9 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
 
   /** US-509: the stub Fed holdings at `fedWeek`, from the fixture trades
    * the mock broker serves: priced lots still held, like the server's
-   * latestHoldings (the fixture has one lot per CUSIP and no sales). */
+   * latestHoldings (the fixture has one lot per CUSIP and no sales),
+   * sorted by CUSIP as the server sorts them, so the sums add in the
+   * same order. */
   function expectedFedHoldings(fedWeek: string) {
     const scoped = new Set(["TBILL", "TREASURY_NOTE", "TREASURY_BOND"]);
     const out: {
@@ -842,6 +873,7 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
         maturityDate: t.maturityDate,
       });
     }
+    out.sort((a, b) => (a.cusip < b.cusip ? -1 : a.cusip > b.cusip ? 1 : 0));
     return out;
   }
 
@@ -1240,7 +1272,7 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
           name: SOMA_PROJECTION_REGION,
         });
         await expect(projection).toContainText(
-          "Unavailable: where book yields settle could not be loaded."
+          "Unavailable: where both yields end up could not be loaded."
         );
         await expect(held.page.getByText("could not be loaded")).toHaveCount(2);
         const interest = held.page.getByRole("region", {
@@ -1768,6 +1800,21 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
       await expect(section).toContainText(`week of ${weekLabel(fedWeek)}`);
       await expect(section).toContainText("Nov 30, 2026");
       await expect(section).toContainText("Dec 28, 2026");
+      // The design's figure groups and chart key.
+      await expect(
+        section.getByRole("heading", {
+          name: SOMA_PROJECTION_GROUP_NAMES.fed,
+        })
+      ).toBeVisible();
+      await expect(
+        section.getByRole("heading", {
+          name: SOMA_PROJECTION_GROUP_NAMES.treasury,
+        })
+      ).toBeVisible();
+      const key = section.getByTestId("projection-key");
+      for (const entry of SOMA_PROJECTION_KEY) {
+        await expect(key).toContainText(entry.name);
+      }
 
       // Guardrail 3 (R11): every new source was read from the stub.
       for (const path of [
@@ -1844,6 +1891,31 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
       await expect(section).toContainText(
         "Expected inflation is 2.17% a year (FRED T10YIE, Dec 28, 2026); " +
           "it is taken off because interest is in ordinary dollars."
+      );
+      for (const assumption of SOMA_INTEREST_ASSUMPTIONS) {
+        await expect(section).toContainText(assumption);
+      }
+      // The design's chart headings and keys.
+      for (const text of [
+        SOMA_INTEREST_MAIN_TITLE,
+        SOMA_INTEREST_MAIN_SUB,
+        SOMA_GDP_TITLE,
+        SOMA_GDP_SUB,
+      ]) {
+        await expect(section).toContainText(text);
+      }
+      const mainKey = section.getByTestId("interest-key");
+      for (const entry of SOMA_INTEREST_MAIN_KEY) {
+        await expect(mainKey).toContainText(entry.name);
+      }
+      const gdpKey = section.getByTestId("gdp-key");
+      for (const entry of SOMA_GDP_KEY) {
+        await expect(gdpKey).toContainText(entry.name);
+      }
+      // The average-rate request reaches back 21 years, and the stub
+      // honours its date filter, so the 240 points above prove it.
+      expect(stubUrls["avg_interest_rates"]).toContain(
+        `record_date:gte:${new Date().getUTCFullYear() - 21}-`
       );
       await expect(section).toContainText("November 2026");
       await expect(section).toContainText("Q3 2026");
@@ -1995,7 +2067,7 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
           name: SOMA_INTEREST_REGION,
         });
         await expect(projection).toContainText(
-          "Loading where book yields settle…"
+          "Loading where both yields end up…"
         );
         await expect(interest).toContainText("Loading the interest cost…");
         stack.stub.releaseAll();
@@ -2035,7 +2107,7 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
           name: SOMA_INTEREST_REGION,
         });
         await expect(projection).toContainText(
-          "Unavailable: where book yields settle could not be loaded.",
+          "Unavailable: where both yields end up could not be loaded.",
           { timeout: 60_000 }
         );
         await expect(interest).toContainText(

@@ -709,11 +709,13 @@ export interface InterestCostView {
   missing: string[];
 }
 
-/** US-509: the yield card's region name. */
-export const SOMA_PROJECTION_REGION = "Where book yields settle";
+/** US-509: the yield card's region name, as the approved canvas titles it. */
+export const SOMA_PROJECTION_REGION =
+  "Where both yields end up if rates stay as they are";
 
-/** US-509: the interest card's region name. */
-export const SOMA_INTEREST_REGION = "Interest cost";
+/** US-509: the interest card's region name, as the approved canvas titles it. */
+export const SOMA_INTEREST_REGION =
+  "Interest cost on all Treasury bills, notes and bonds";
 
 /** US-509: what the yield card assumes, in plain words. */
 export const SOMA_PROJECTION_ASSUMPTIONS = [
@@ -721,6 +723,17 @@ export const SOMA_PROJECTION_ASSUMPTIONS = [
   "The term mix is kept the same: maturing face is bought again at the same original length.",
   "Both the Fed's holdings and all Treasury debt grow 3% a year.",
   "This is arithmetic, not a forecast.",
+  "TIPS, floating-rate notes, mortgage securities and Fed purchases with no known price are left out, as in the chart above.",
+  "This card always starts from the latest data, whichever Business date is picked.",
+] as const;
+
+/** US-509: what the interest card assumes, in plain words. */
+export const SOMA_INTEREST_ASSUMPTIONS = [
+  "Par yields stay as they are today.",
+  "The term mix is kept the same.",
+  "Debt grows 3% a year, compounded.",
+  "This is arithmetic, not a forecast.",
+  "This card always starts from the latest data, whichever Business date is picked.",
 ] as const;
 
 /** US-509: the interest card's notes, in plain words. */
@@ -737,7 +750,7 @@ export const TREASURY_INTEREST_NOTES = {
 
 /** US-509: the section message when the yield projection could not be loaded. */
 export function somaProjectionUnavailable(): string {
-  return "Unavailable: where book yields settle could not be loaded.";
+  return "Unavailable: where both yields end up could not be loaded.";
 }
 
 /** US-509: the section message when the interest card could not be loaded. */

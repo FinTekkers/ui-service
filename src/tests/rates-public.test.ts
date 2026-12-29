@@ -8,7 +8,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   RATES_CACHE_MS,
+  RATES_PROJECTION_TIMEOUT_MS,
   RATES_STALE_MS,
+  RATES_TIMEOUT_MS,
   fiscalDebtUrl,
   fredUrl,
   loadFedFundsTarget,
@@ -58,7 +60,7 @@ const BODIES = {
 };
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   vi.setSystemTime(NOW);
   resetRatesCaches();
   vi.spyOn(console, "log").mockImplementation(() => undefined);
@@ -129,8 +131,9 @@ describe("loadMarketableAvg", () => {
       { date: "2026-11-30", pct: 3.63 },
     ]);
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toBe(fiscalDebtUrl());
+    expect(calls[0]).toBe(fiscalDebtUrl("2026-12-24"));
     expect(calls[0]).toContain("security_desc:eq:Total%20Marketable");
+    expect(calls[0]).toContain("record_date:gte:2005-12-24");
   });
 
   test("a failed read is null and never cached: the next load fetches again", async () => {
@@ -172,6 +175,24 @@ describe("loadMarketableAvg", () => {
       },
     ],
   };
+
+  test("the first chart still starts at 2019 when the series reaches further back", () => {
+    const view = somaBookYieldView(
+      WEEKS,
+      "2026-12-23",
+      [],
+      [
+        { date: "2006-11-30", pct: 4.9 },
+        { date: "2018-12-31", pct: 2.6 },
+        { date: "2019-01-31", pct: 2.572 },
+        { date: "2026-11-30", pct: 3.63 },
+      ]
+    );
+    expect(view?.marketable.map((p) => p.date)).toEqual([
+      "2019-01-31",
+      "2026-11-30",
+    ]);
+  });
 
   test.each([
     ["2026-11-18", "2026-10-31"],
@@ -466,6 +487,57 @@ describe("splitCsv", () => {
       ["a", "b,c", 'd"e'],
       ["1", "2", "3"],
     ]);
+  });
+});
+
+describe("the projection timeout", () => {
+  const hanging = () =>
+    vi.fn(async () => new Promise(() => undefined)) as unknown as FetchImpl;
+
+  test.each([
+    [
+      "loadMspdMarketable",
+      () => loadMspdMarketable,
+      "Fiscal Data MSPD table_3",
+    ],
+    ["loadMspdFace", () => loadMspdFace, "Fiscal Data MSPD table_1"],
+    ["loadParCurve", () => loadParCurve, "Treasury par yield curve"],
+    ["loadT10yie", () => loadT10yie, "FRED T10YIE"],
+    ["loadGdpc1", () => loadGdpc1, "FRED GDPC1"],
+  ])("%s waits 20 s, still pending at 5 s", async (_, get, name) => {
+    const pending = get()(hanging());
+    let settled = false;
+    void pending.then(
+      () => (settled = true),
+      () => (settled = true)
+    );
+    await vi.advanceTimersByTimeAsync(RATES_TIMEOUT_MS);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(
+      RATES_PROJECTION_TIMEOUT_MS - RATES_TIMEOUT_MS + 1
+    );
+    await expect(pending).resolves.toBeNull();
+    expect(console.log).toHaveBeenCalledWith(
+      `${name} not loaded:`,
+      "timed out after 20000 ms"
+    );
+  });
+
+  test.each([
+    ["loadFedFundsTarget", () => loadFedFundsTarget, "NY Fed EFFR target"],
+    [
+      "loadMarketableAvg",
+      () => loadMarketableAvg,
+      "Fiscal Data Total Marketable",
+    ],
+  ])("%s still times out after 5 s", async (_, get, name) => {
+    const pending = get()(hanging());
+    await vi.advanceTimersByTimeAsync(RATES_TIMEOUT_MS + 1);
+    await expect(pending).resolves.toBeNull();
+    expect(console.log).toHaveBeenCalledWith(
+      `${name} not loaded:`,
+      "timed out after 5000 ms"
+    );
   });
 });
 

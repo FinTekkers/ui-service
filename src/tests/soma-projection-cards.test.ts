@@ -12,10 +12,19 @@ import {
   gdpNeededSpec,
   somaProjectionSpec,
   treasuryInterestSpec,
+  SOMA_GDP_KEY,
+  SOMA_GDP_SUB,
+  SOMA_GDP_TITLE,
   SOMA_INTEREST_LINE_NAMES,
+  SOMA_INTEREST_MAIN_KEY,
+  SOMA_INTEREST_MAIN_SUB,
+  SOMA_INTEREST_MAIN_TITLE,
+  SOMA_PROJECTION_GROUP_NAMES,
+  SOMA_PROJECTION_KEY,
   SOMA_PROJECTION_LINE_NAMES,
 } from "$lib/free/charts";
 import {
+  SOMA_INTEREST_ASSUMPTIONS,
   SOMA_INTEREST_REGION,
   SOMA_PROJECTION_ASSUMPTIONS,
   SOMA_PROJECTION_REGION,
@@ -125,6 +134,44 @@ describe("somaProjectionSpec", () => {
     expect(spec.data[1].y).toEqual([4.95, 4.95]);
     expect(spec.data[3].y).toEqual([5.09, 5.09]);
   });
+
+  test("each terminal level hovers under its own name, not its line's", () => {
+    const spec = somaProjectionSpec(projectionOf());
+    const hover = new Map(spec.data.map((t) => [t.name, t.hovertemplate]));
+    expect(hover.get(SOMA_PROJECTION_LINE_NAMES.treasuryLevel)).toBe(
+      `${SOMA_PROJECTION_LINE_NAMES.treasuryLevel}: %{y:.2f}%<extra></extra>`
+    );
+    expect(hover.get(SOMA_PROJECTION_LINE_NAMES.fedLevel)).toBe(
+      `${SOMA_PROJECTION_LINE_NAMES.fedLevel}: %{y:.2f}%<extra></extra>`
+    );
+    expect(hover.get(SOMA_PROJECTION_LINE_NAMES.treasury)).toBe(
+      `${SOMA_PROJECTION_LINE_NAMES.treasury}: %{y:.2f}%<extra></extra>`
+    );
+    expect(hover.get(SOMA_PROJECTION_LINE_NAMES.fed)).toBe(
+      `${SOMA_PROJECTION_LINE_NAMES.fed}: %{y:.2f}%<extra></extra>`
+    );
+  });
+
+  test("the new date charts have no range buttons", () => {
+    expect(
+      (
+        somaProjectionSpec(projectionOf()).layout.xaxis as {
+          rangeselector?: unknown;
+        }
+      ).rangeselector
+    ).toBeUndefined();
+    expect(
+      (
+        treasuryInterestSpec(interestOf()).layout.xaxis as {
+          rangeselector?: unknown;
+        }
+      ).rangeselector
+    ).toBeUndefined();
+    expect(
+      (gdpNeededSpec(interestOf()).layout.xaxis as { rangeselector?: unknown })
+        .rangeselector
+    ).toBeUndefined();
+  });
 });
 
 describe("treasuryInterestSpec and gdpNeededSpec", () => {
@@ -194,6 +241,27 @@ describe("SomaYieldProjection", () => {
     }
   });
 
+  test("the figures sit under Fed and Treasury debt groups, with the chart's key", () => {
+    const { container, unmount } = render(SomaYieldProjection, {
+      props: { projection: { ok: true, data: projectionOf() } },
+    });
+    try {
+      const groups = [...container.querySelectorAll(".fig-group h3")].map(
+        (el) => el.textContent
+      );
+      expect(groups).toEqual([
+        SOMA_PROJECTION_GROUP_NAMES.fed,
+        SOMA_PROJECTION_GROUP_NAMES.treasury,
+      ]);
+      const key = [
+        ...screen.getByTestId("projection-key").querySelectorAll("li"),
+      ].map((el) => (el.textContent ?? "").trim());
+      expect(key).toEqual(SOMA_PROJECTION_KEY.map((entry) => entry.name));
+    } finally {
+      unmount();
+    }
+  });
+
   test("a time past the horizon shows 'more than 30 years'", () => {
     const { container, unmount } = render(SomaYieldProjection, {
       props: {
@@ -224,7 +292,7 @@ describe("SomaYieldProjection", () => {
     });
     try {
       expect(loading.container.textContent).toContain(
-        "Loading where book yields settle…"
+        "Loading where both yields end up…"
       );
     } finally {
       loading.unmount();
@@ -270,6 +338,23 @@ describe("SomaInterestCost", () => {
       expect(container.textContent).toContain(TREASURY_INTEREST_NOTES.budget);
       expect(container.textContent).toContain(TREASURY_INTEREST_NOTES.rate);
       expect(container.textContent).toContain(TREASURY_INTEREST_NOTES.leftOut);
+      for (const assumption of SOMA_INTEREST_ASSUMPTIONS) {
+        expect(container.textContent).toContain(assumption);
+      }
+      expect(container.textContent).toContain(SOMA_INTEREST_MAIN_TITLE);
+      expect(container.textContent).toContain(SOMA_INTEREST_MAIN_SUB);
+      expect(container.textContent).toContain(SOMA_GDP_TITLE);
+      expect(container.textContent).toContain(SOMA_GDP_SUB);
+      const mainKey = [
+        ...screen.getByTestId("interest-key").querySelectorAll("li"),
+      ].map((el) => (el.textContent ?? "").trim());
+      expect(mainKey).toEqual(
+        SOMA_INTEREST_MAIN_KEY.map((entry) => entry.name)
+      );
+      const gdpKey = [
+        ...screen.getByTestId("gdp-key").querySelectorAll("li"),
+      ].map((el) => (el.textContent ?? "").trim());
+      expect(gdpKey).toEqual(SOMA_GDP_KEY.map((entry) => entry.name));
       expect(container.textContent?.replace(/\s+/g, " ")).toContain(
         "Expected inflation is 2.17% a year (FRED T10YIE, Dec 28, 2026)"
       );
@@ -304,6 +389,25 @@ describe("SomaInterestCost", () => {
       expect(figures).toEqual(["$1.07 trillion", "$1.86 trillion", "2.3%"]);
       expect(container.textContent).toContain(TREASURY_INTEREST_NO_INFLATION);
       expect(container.textContent).not.toContain("Expected inflation is");
+    } finally {
+      unmount();
+    }
+  });
+
+  test("without real GDP the small chart's key leaves out the level too", () => {
+    const { unmount } = render(SomaInterestCost, {
+      props: {
+        interest: {
+          ok: true,
+          data: interestOf({ gdp: null, missing: [TREASURY_INTEREST_NO_GDP] }),
+        },
+      },
+    });
+    try {
+      const gdpKey = [
+        ...screen.getByTestId("gdp-key").querySelectorAll("li"),
+      ].map((el) => (el.textContent ?? "").trim());
+      expect(gdpKey).toEqual([SOMA_GDP_KEY[0].name]);
     } finally {
       unmount();
     }

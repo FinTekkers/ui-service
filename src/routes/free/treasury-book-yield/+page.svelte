@@ -4,7 +4,7 @@
      coupon, swapped for the book yield.) The chart card waits for the
      server load's streamed searches (data.streamed.bookYield); the code
      samples need no search. US-509: two more streamed cards under it:
-     where book yields settle, then the interest cost. -->
+     where both yields end up, then the interest cost. -->
 <script lang="ts">
   import FreeCodeCard from "../../../components/free/FreeCodeCard.svelte";
   import SomaCouponRate from "../../../components/free/soma/SomaCouponRate.svelte";

@@ -5,8 +5,18 @@
      date is picked: `interest` is null while it loads. -->
 <script lang="ts">
   import PlotlyChart from "../PlotlyChart.svelte";
-  import { gdpNeededSpec, treasuryInterestSpec } from "$lib/free/charts";
   import {
+    SOMA_GDP_KEY,
+    SOMA_GDP_SUB,
+    SOMA_GDP_TITLE,
+    SOMA_INTEREST_MAIN_KEY,
+    SOMA_INTEREST_MAIN_SUB,
+    SOMA_INTEREST_MAIN_TITLE,
+    gdpNeededSpec,
+    treasuryInterestSpec,
+  } from "$lib/free/charts";
+  import {
+    SOMA_INTEREST_ASSUMPTIONS,
     SOMA_INTEREST_REGION,
     TREASURY_INTEREST_NOTES,
     monthLabel,
@@ -20,6 +30,7 @@
   $: view = interest && interest.ok ? interest.data : null;
   $: spec = view ? treasuryInterestSpec(view) : null;
   $: gdpSpec = view && view.needed ? gdpNeededSpec(view) : null;
+  $: gdpKey = view?.gdp ? SOMA_GDP_KEY : SOMA_GDP_KEY.slice(0, 1);
   $: label =
     view != null
       ? `A year's interest on Treasury bills, notes and bonds, last 20 years and next 30: ` +
@@ -88,10 +99,43 @@
         </div>
       {/if}
     </div>
-    <PlotlyChart {spec} {label} testid="interest-plot" />
+    <div class="chart-block">
+      <h3 class="chart-title">{SOMA_INTEREST_MAIN_TITLE}</h3>
+      <p class="chart-sub">{SOMA_INTEREST_MAIN_SUB}</p>
+      <ul class="legend" data-testid="interest-key">
+        {#each SOMA_INTEREST_MAIN_KEY as entry}
+          <li>
+            <span
+              class="key-line {entry.dash}"
+              style="--key-color: {entry.color}"
+            />{entry.name}
+          </li>
+        {/each}
+      </ul>
+      <PlotlyChart {spec} {label} testid="interest-plot" />
+    </div>
     {#if view.needed && gdpSpec}
-      <PlotlyChart spec={gdpSpec} label={gdpLabel} testid="gdp-plot" />
+      <div class="chart-block">
+        <h3 class="chart-title">{SOMA_GDP_TITLE}</h3>
+        <p class="chart-sub">{SOMA_GDP_SUB}</p>
+        <ul class="legend" data-testid="gdp-key">
+          {#each gdpKey as entry}
+            <li>
+              <span
+                class="key-line {entry.dash}"
+                style="--key-color: {entry.color}"
+              />{entry.name}
+            </li>
+          {/each}
+        </ul>
+        <PlotlyChart spec={gdpSpec} label={gdpLabel} testid="gdp-plot" />
+      </div>
     {/if}
+    <ul class="assumptions">
+      {#each SOMA_INTEREST_ASSUMPTIONS as assumption}
+        <li>{assumption}</li>
+      {/each}
+    </ul>
     {#each view.missing as line}
       <p class="missing">{line}</p>
     {/each}
@@ -169,6 +213,64 @@
     margin: 0;
     font-size: 14px;
     line-height: 1.6;
+    color: var(--muted);
+  }
+  .chart-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .chart-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .chart-sub {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .legend {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    font-size: 14px;
+  }
+  .legend li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .key-line {
+    width: 18px;
+    flex: none;
+  }
+  .key-line.solid {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--key-color);
+  }
+  .key-line.dash {
+    height: 0;
+    border-top: 2px dashed var(--key-color);
+  }
+  .key-line.dot {
+    height: 0;
+    border-top: 2px dotted var(--key-color);
+  }
+  .assumptions {
+    margin: 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 14px;
+    line-height: 1.5;
     color: var(--muted);
   }
 </style>

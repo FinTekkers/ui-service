@@ -1728,6 +1728,37 @@ export const SOMA_PROJECTION_LINE_NAMES = {
   treasuryLevel: "Treasury's terminal yield",
 } as const;
 
+/** US-509: one HTML key entry under a new card's chart: the approved
+ * canvas's names, in the traces' colours and dash styles. */
+export interface ChartKeyEntry {
+  name: string;
+  color: string;
+  dash: "solid" | "dash" | "dot";
+}
+
+/** US-509: the yield card's figure-group headings, as the canvas has them. */
+export const SOMA_PROJECTION_GROUP_NAMES = {
+  fed: "Fed book yield",
+  treasury: "All Treasury marketable debt",
+} as const;
+
+/** US-509: the yield chart's key: both lines, then the one dotted
+ * terminal level both share (in muted, as the canvas draws it: the two
+ * levels have their lines' colours on the chart). */
+export const SOMA_PROJECTION_KEY: ChartKeyEntry[] = [
+  {
+    name: SOMA_PROJECTION_GROUP_NAMES.fed,
+    color: SOMA_PROJECTION_FED_COLOR,
+    dash: "solid",
+  },
+  {
+    name: SOMA_PROJECTION_GROUP_NAMES.treasury,
+    color: SOMA_PROJECTION_TREASURY_COLOR,
+    dash: "solid",
+  },
+  { name: "Terminal level", color: MUTED, dash: "dot" },
+];
+
 /** US-509: the interest card's trace names and colours. */
 export const SOMA_INTEREST_LINE_NAMES = {
   history: "A year's interest",
@@ -1739,6 +1770,37 @@ export const SOMA_INTEREST_HISTORY_COLOR = "#0d1b2a";
 export const SOMA_INTEREST_PROJECTED_COLOR = "#0d1b2a";
 export const SOMA_INTEREST_NEEDED_COLOR = "#2f5bb7";
 export const SOMA_INTEREST_GDP_COLOR = "#2f5bb7";
+
+/** US-509: the interest card's main chart heading, as the canvas has it. */
+export const SOMA_INTEREST_MAIN_TITLE = "A year's interest, in dollars";
+export const SOMA_INTEREST_MAIN_SUB =
+  "Face outstanding times average yield, one point a month.";
+
+/** US-509: the main chart's key: the solid past, then the dashed future. */
+export const SOMA_INTEREST_MAIN_KEY: ChartKeyEntry[] = [
+  { name: "Last 20 years", color: SOMA_INTEREST_HISTORY_COLOR, dash: "solid" },
+  {
+    name: "Next 30 years if rates stay as they are",
+    color: SOMA_INTEREST_PROJECTED_COLOR,
+    dash: "dash",
+  },
+];
+
+/** US-509: the small chart's heading, as the canvas has it. */
+export const SOMA_GDP_TITLE = "GDP growth needed to keep interest's share";
+export const SOMA_GDP_SUB =
+  "Average real growth a year from today to each year, for interest to be no bigger a share of GDP than today.";
+
+/** US-509: the small chart's key: the needed line, then the dotted
+ * level (left out with the level when real GDP could not be read). */
+export const SOMA_GDP_KEY: ChartKeyEntry[] = [
+  { name: "Needed", color: SOMA_INTEREST_NEEDED_COLOR, dash: "solid" },
+  {
+    name: "Last four quarters",
+    color: SOMA_INTEREST_GDP_COLOR,
+    dash: "dot",
+  },
+];
 
 /**
  * US-509: the yield card: the Fed's and the Treasury's book yields over
@@ -1802,25 +1864,30 @@ export function somaProjectionSpec(view: BookYieldProjectionView): PlotSpec {
     });
     const first = entry.line.points[0].date;
     const last = entry.line.points[entry.line.points.length - 1].date;
+    const levelName =
+      entry.key === "fed"
+        ? SOMA_PROJECTION_LINE_NAMES.fedLevel
+        : SOMA_PROJECTION_LINE_NAMES.treasuryLevel;
     data.push({
       type: "scatter",
       mode: "lines",
-      name:
-        entry.key === "fed"
-          ? SOMA_PROJECTION_LINE_NAMES.fedLevel
-          : SOMA_PROJECTION_LINE_NAMES.treasuryLevel,
+      name: levelName,
       x: [first, last],
       y: [entry.line.terminalPct, entry.line.terminalPct],
       connectgaps: false,
       line: { color: entry.color, width: 1.5, dash: "dot" },
-      hovertemplate: `${name}: %{y:.2f}%<extra></extra>`,
+      hovertemplate: `${levelName}: %{y:.2f}%<extra></extra>`,
     });
   }
+  // No range buttons: 1Y and 5Y back from 2056 is not a useful zoom.
+  const layout = layoutFor("", DAY_FORMAT, {
+    yaxis: yAxis("", ranges.yaxis, { ticksuffix: "%" }),
+  });
+  const xaxis = { ...layout.xaxis };
+  delete xaxis.rangeselector;
   return {
     data,
-    layout: layoutFor("", DAY_FORMAT, {
-      yaxis: yAxis("", ranges.yaxis, { ticksuffix: "%" }),
-    }),
+    layout: { ...layout, xaxis, margin: { ...layout.margin, t: 16 } },
     config: CONFIG,
     fit,
   };
@@ -1852,6 +1919,15 @@ export function treasuryInterestSpec(view: InterestCostView): PlotSpec {
     },
   ];
   const ranges = withRanges(fit);
+  // No range buttons: 1Y and 5Y back from 2056 is not a useful zoom.
+  const layout = layoutFor("", MONTH_FORMAT, {
+    yaxis: yAxis("", ranges.yaxis, {
+      tickprefix: "$",
+      ticksuffix: "T",
+    }),
+  });
+  const xaxis = { ...layout.xaxis };
+  delete xaxis.rangeselector;
   return {
     data: [
       {
@@ -1879,12 +1955,7 @@ export function treasuryInterestSpec(view: InterestCostView): PlotSpec {
         hovertemplate: `${SOMA_INTEREST_LINE_NAMES.projected}: $%{y:,.2f}T<extra></extra>`,
       },
     ],
-    layout: layoutFor("", MONTH_FORMAT, {
-      yaxis: yAxis("", ranges.yaxis, {
-        tickprefix: "$",
-        ticksuffix: "T",
-      }),
-    }),
+    layout: { ...layout, xaxis, margin: { ...layout.margin, t: 16 } },
     config: CONFIG,
     fit,
   };

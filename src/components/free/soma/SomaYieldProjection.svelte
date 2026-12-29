@@ -1,11 +1,17 @@
-<!-- US-509: where book yields settle: the Fed's and the Treasury's book
+<!-- US-509: where both yields end up: the Fed's and the Treasury's book
      yields over the next 30 years, one point a month, when maturing face
      is bought again at the same original length at today's par yields.
      The server load streams it from the latest data, whatever Business
      date is picked: `projection` is null while it loads. -->
 <script lang="ts">
   import PlotlyChart from "../PlotlyChart.svelte";
-  import { somaProjectionSpec } from "$lib/free/charts";
+  import {
+    SOMA_PROJECTION_FED_COLOR,
+    SOMA_PROJECTION_GROUP_NAMES,
+    SOMA_PROJECTION_KEY,
+    SOMA_PROJECTION_TREASURY_COLOR,
+    somaProjectionSpec,
+  } from "$lib/free/charts";
   import {
     SOMA_PROJECTION_ASSUMPTIONS,
     SOMA_PROJECTION_REGION,
@@ -71,18 +77,54 @@
 <section aria-labelledby="projection-title" class="projection">
   <h2 id="projection-title" class="panel-title">{SOMA_PROJECTION_REGION}</h2>
   {#if !projection}
-    <p class="status">Loading where book yields settle…</p>
+    <p class="status">Loading where both yields end up…</p>
   {:else if !projection.ok}
     <p class="status">{projection.message}</p>
   {:else if view && spec}
-    <div class="headline-grid">
-      {#each [...fedFigures, ...treasuryFigures] as entry}
-        <div class="headline">
-          <span class="figure">{entry.figure}</span>
-          <p>{entry.label}</p>
+    <div class="figure-groups">
+      <div class="fig-group">
+        <h3>
+          <span
+            class="swatch"
+            style="background: {SOMA_PROJECTION_FED_COLOR}"
+          />{SOMA_PROJECTION_GROUP_NAMES.fed}
+        </h3>
+        <div class="headline-grid">
+          {#each fedFigures as entry}
+            <div class="headline">
+              <span class="figure">{entry.figure}</span>
+              <p>{entry.label}</p>
+            </div>
+          {/each}
         </div>
-      {/each}
+      </div>
+      <div class="fig-group">
+        <h3>
+          <span
+            class="swatch"
+            style="background: {SOMA_PROJECTION_TREASURY_COLOR}"
+          />{SOMA_PROJECTION_GROUP_NAMES.treasury}
+        </h3>
+        <div class="headline-grid">
+          {#each treasuryFigures as entry}
+            <div class="headline">
+              <span class="figure">{entry.figure}</span>
+              <p>{entry.label}</p>
+            </div>
+          {/each}
+        </div>
+      </div>
     </div>
+    <ul class="legend" data-testid="projection-key">
+      {#each SOMA_PROJECTION_KEY as entry}
+        <li>
+          <span
+            class="key-line {entry.dash}"
+            style="--key-color: {entry.color}"
+          />{entry.name}
+        </li>
+      {/each}
+    </ul>
     <PlotlyChart {spec} {label} testid="projection-plot" />
     <ul class="assumptions">
       {#each SOMA_PROJECTION_ASSUMPTIONS as assumption}
@@ -151,6 +193,69 @@
     font-size: 14px;
     line-height: 1.6;
     color: var(--muted);
+  }
+  .figure-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+  }
+  .fig-group {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  .fig-group h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .fig-group .headline {
+    border: 0;
+    padding: 0;
+  }
+  .swatch {
+    width: 18px;
+    height: 3px;
+    border-radius: 2px;
+    flex: none;
+  }
+  .legend {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    font-size: 14px;
+  }
+  .legend li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .key-line {
+    width: 18px;
+    flex: none;
+  }
+  .key-line.solid {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--key-color);
+  }
+  .key-line.dash {
+    height: 0;
+    border-top: 2px dashed var(--key-color);
+  }
+  .key-line.dot {
+    height: 0;
+    border-top: 2px dotted var(--key-color);
   }
   .assumptions {
     margin: 0;
