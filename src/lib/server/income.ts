@@ -72,6 +72,53 @@ export const searchTransactions: SearchTransactions = (request, apiKey) => {
   });
 };
 
+/**
+ * One Transaction/Search, streamed: `onTx` runs for each trade as its
+ * reply arrives, so the caller maps it at once and the reply objects are
+ * never kept. `done` resolves when the stream ends and rejects when it
+ * errors; `cancel` stops it.
+ */
+export type StreamTransactions = (
+  request: QueryTransactionRequestProto,
+  apiKey: string,
+  onTx: (tx: TransactionProto) => void
+) => { done: Promise<void>; cancel: () => void };
+
+/** Transaction.Search through the broker with `apiKey`, streamed. */
+export const streamTransactions: StreamTransactions = (
+  request,
+  apiKey,
+  onTx
+) => {
+  const conn = getServiceConnection(apiKey);
+  const client = new TransactionClient(conn.url, conn.credentials, {
+    interceptors: conn.interceptors,
+    ...conn.clientOptions,
+  });
+  const stream = client.search(request);
+  let cancelled = false;
+  const done = new Promise<void>((resolve, reject) => {
+    stream.on("data", (response: QueryTransactionResponseProto) => {
+      if (cancelled) return;
+      for (const tx of response.getTransactionResponseList()) {
+        onTx(tx);
+      }
+    });
+    stream.on("end", () => resolve());
+    stream.on("error", (err: Error) => reject(err));
+  });
+  done.catch(() => undefined);
+  const cancel = () => {
+    cancelled = true;
+    try {
+      stream.cancel();
+    } catch {
+      // Already ended: nothing to stop.
+    }
+  };
+  return { done, cancel };
+};
+
 export type IncomeDeps = {
   searchPositions: typeof searchPositions;
   searchTransactions: SearchTransactions;

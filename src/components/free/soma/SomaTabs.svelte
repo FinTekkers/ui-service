@@ -1,6 +1,6 @@
 <!-- US-444: the links between the SOMA pages, Holdings (/free/soma),
-     Profit and loss (/free/soma-pnl) and Average coupon
-     (/free/soma-coupon, US-505), from the approved design.
+     Profit and loss (/free/soma-pnl) and Book yield
+     (/free/treasury-book-yield, US-507), from the approved design.
      `current` marks the page shown. -->
 <script lang="ts">
   export let current: "holdings" | "pnl" | "coupon";
@@ -8,7 +8,7 @@
   const TABS = [
     { id: "holdings", label: "Holdings", href: "/free/soma" },
     { id: "pnl", label: "Profit and loss", href: "/free/soma-pnl" },
-    { id: "coupon", label: "Average coupon", href: "/free/soma-coupon" },
+    { id: "coupon", label: "Book yield", href: "/free/treasury-book-yield" },
   ] as const;
 </script>
 

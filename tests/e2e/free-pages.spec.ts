@@ -209,11 +209,11 @@ test("/free shows the same 8 SOMA sections as /free/soma, in order", async ({
   );
 });
 
-// US-505: the average-coupon card moved to /free/soma-coupon. Both routes
+// US-505: the average-coupon card moved to /free/treasury-book-yield. Both routes
 // show the third tab and no card: the last section's heading proves the
 // page rendered before the absence is asserted.
 for (const route of ["/free/soma", "/free"]) {
-  test(`${route} has the Average coupon tab and no average-coupon card`, async ({
+  test(`${route} has the Book yield tab and no book-yield card`, async ({
     page,
   }) => {
     await page.goto(route);
@@ -223,10 +223,12 @@ for (const route of ["/free/soma", "/free"]) {
     ).toBeVisible();
     const tabs = page.getByRole("navigation", { name: "SOMA pages" });
     await expect(
-      tabs.getByRole("link", { name: "Average coupon" })
-    ).toHaveAttribute("href", "/free/soma-coupon");
+      tabs.getByRole("link", { name: "Book yield" })
+    ).toHaveAttribute("href", "/free/treasury-book-yield");
     await expect(
-      page.getByRole("region", { name: "What the Fed's Treasury debt pays" })
+      page.getByRole("region", {
+        name: "The Fed's book yield and the Treasury's marketable rate",
+      })
     ).toHaveCount(0);
     await expect(
       page.getByRole("region", { name: "What the Fed's notes pay" })

@@ -1,58 +1,61 @@
-<!-- US-505: the SOMA average coupon, the one chart card on
-     /free/soma-coupon (moved from /free/soma's What the Fed's notes pay,
-     US-500). The face-weighted average coupon on the Fed's Treasury
-     notes, bonds and inflation-protected securities since January 2019,
-     against the funds target's upper bound and all US government debt.
-     The server load streams it from its own search: `coupon` is null
-     while it loads. On a narrow plot the lines' end labels keep the
-     value only, and the key under the chart names them. -->
+<!-- US-507: the SOMA book yield, the one chart card on
+     /free/treasury-book-yield (US-505's average coupon, swapped for the yield at
+     the price paid). The face-weighted book yield on the Fed's Treasury
+     bills, notes and bonds since January 2019, against the funds
+     target's upper bound and Treasury marketable debt. The server load
+     streams it from its own search: `bookYield` is null while it loads.
+     On a narrow plot the lines' end labels keep the value only, and the
+     key under the chart names them. -->
 <script lang="ts">
   import PlotlyChart from "../PlotlyChart.svelte";
   import {
-    SOMA_COUPON_EFFR_COLOR,
-    SOMA_COUPON_FED_COLOR,
-    SOMA_COUPON_GOVDEBT_COLOR,
-    SOMA_COUPON_NARROW_PX,
-    somaCouponSpec,
+    SOMA_BOOK_YIELD_EFFR_COLOR,
+    SOMA_BOOK_YIELD_FED_COLOR,
+    SOMA_BOOK_YIELD_MARKETABLE_COLOR,
+    SOMA_BOOK_YIELD_NARROW_PX,
+    somaBookYieldSpec,
   } from "$lib/free/charts";
   import {
-    SOMA_COUPON_LINE_NAMES,
-    SOMA_COUPON_NOTE,
-    SOMA_COUPON_SCOPE,
-    SOMA_COUPON_SOURCES,
+    SOMA_BOOK_YIELD_LINE_NAMES,
+    SOMA_BOOK_YIELD_SOURCES,
+    bookYieldGapText,
     monthLabel,
-    somaCouponLeftOut,
+    somaBookYieldCovered,
+    somaBookYieldLeftOut,
     somaTrillions,
     weekLabel,
     type Section,
-    type SomaCouponView,
+    type SomaBookYieldView,
   } from "$lib/free/soma";
 
-  export let coupon: Section<SomaCouponView> | null;
+  export let bookYield: Section<SomaBookYieldView> | null;
   export let asOfLabel: string;
 
   let plotWidth: number | undefined = undefined;
 
-  $: view = coupon && coupon.ok ? coupon.data : null;
-  $: spec = view ? somaCouponSpec(view, plotWidth) : null;
-  $: narrow = plotWidth !== undefined && plotWidth < SOMA_COUPON_NARROW_PX;
+  $: view = bookYield && bookYield.ok ? bookYield.data : null;
+  $: spec = view ? somaBookYieldSpec(view, plotWidth) : null;
+  $: narrow = plotWidth !== undefined && plotWidth < SOMA_BOOK_YIELD_NARROW_PX;
   $: latest = view ? view.fed[view.fed.length - 1] : null;
   $: keyEntries = view
     ? [
-        { name: SOMA_COUPON_LINE_NAMES.fed, color: SOMA_COUPON_FED_COLOR },
+        {
+          name: SOMA_BOOK_YIELD_LINE_NAMES.fed,
+          color: SOMA_BOOK_YIELD_FED_COLOR,
+        },
         ...(view.effr.length
           ? [
               {
-                name: SOMA_COUPON_LINE_NAMES.effr,
-                color: SOMA_COUPON_EFFR_COLOR,
+                name: SOMA_BOOK_YIELD_LINE_NAMES.effr,
+                color: SOMA_BOOK_YIELD_EFFR_COLOR,
               },
             ]
           : []),
-        ...(view.govDebt.length
+        ...(view.marketable.length
           ? [
               {
-                name: SOMA_COUPON_LINE_NAMES.govDebt,
-                color: SOMA_COUPON_GOVDEBT_COLOR,
+                name: SOMA_BOOK_YIELD_LINE_NAMES.marketable,
+                color: SOMA_BOOK_YIELD_MARKETABLE_COLOR,
               },
             ]
           : []),
@@ -60,48 +63,65 @@
     : [];
   $: label =
     view && latest
-      ? `What the Fed's Treasury debt pays, January 2019 to ${asOfLabel}: ` +
-        `SOMA Treasury debt from ${view.fed[0].pct.toFixed(2)}% to ` +
+      ? `The Fed's book yield and the Treasury's marketable rate, January 2019 to ${asOfLabel}: ` +
+        `Fed's book yield from ${view.fed[0].pct.toFixed(2)}% to ` +
         `${latest.pct.toFixed(2)}%, lowest ${view.low.pct.toFixed(2)}% on ` +
         `${weekLabel(view.low.date)}` +
         (view.effr.length
-          ? `; ${SOMA_COUPON_LINE_NAMES.effr} ends ` +
+          ? `; ${SOMA_BOOK_YIELD_LINE_NAMES.effr} ends ` +
             `${view.effr[view.effr.length - 1].pct.toFixed(2)}%`
           : "") +
-        (view.govDebt.length
-          ? `; ${SOMA_COUPON_LINE_NAMES.govDebt} ends ` +
-            `${view.govDebt[view.govDebt.length - 1].pct.toFixed(2)}%`
+        (view.marketableNow
+          ? `; ${SOMA_BOOK_YIELD_LINE_NAMES.marketable} ends ` +
+            `${view.marketableNow.pct.toFixed(2)}%`
           : "")
       : "";
 </script>
 
 <section aria-labelledby="coupon-title" class="coupon">
   <h2 id="coupon-title" class="panel-title">
-    What the Fed's Treasury debt pays
+    The Fed's book yield and the Treasury's marketable rate
   </h2>
-  {#if !coupon}
-    <p class="status">Loading the SOMA average coupon for {asOfLabel}…</p>
-  {:else if !coupon.ok}
-    <p class="status">{coupon.message}</p>
+  {#if !bookYield}
+    <p class="status">Loading the SOMA book yield for {asOfLabel}…</p>
+  {:else if !bookYield.ok}
+    <p class="status">{bookYield.message}</p>
   {:else if view && spec && latest}
     <div class="headline-grid">
       <div class="headline">
         <span class="figure">{latest.pct.toFixed(2)}%</span>
-        <p>average coupon on SOMA Treasury debt</p>
+        <p>average book yield on SOMA bills, notes and bonds</p>
       </div>
-      <div class="headline">
-        <span class="figure">{view.risingMonths}</span>
-        <p>months in a row the average has risen</p>
-      </div>
+      {#if view.marketableNow}
+        <div class="headline">
+          <span class="figure">{view.marketableNow.pct.toFixed(2)}%</span>
+          <p>
+            Treasury marketable debt, {monthLabel(view.marketableNow.date)}
+          </p>
+        </div>
+      {/if}
       <div class="headline">
         <span class="figure">{view.low.pct.toFixed(2)}%</span>
         <p>lowest month, {monthLabel(view.low.date)}</p>
       </div>
       <div class="headline">
         <span class="figure">{somaTrillions(view.faceNow)}</span>
-        <p>of SOMA Treasury debt counted</p>
+        <p>
+          of SOMA bills, notes and bonds counted, {view.coveredPctNow.toFixed(
+            1
+          )}% of face covered
+        </p>
       </div>
     </div>
+    {#if view.marketableNow}
+      <p class="gap">
+        {bookYieldGapText(
+          latest.pct,
+          view.marketableNow.pct,
+          monthLabel(view.marketableNow.date)
+        )}
+      </p>
+    {/if}
     <PlotlyChart
       {spec}
       {label}
@@ -121,16 +141,15 @@
     {#each view.missing as line}
       <p class="missing">{line}</p>
     {/each}
-    <p class="caption">{somaCouponLeftOut(view.leftOut)}</p>
-    <p class="caption">{SOMA_COUPON_SCOPE}</p>
-    <p class="caption">{SOMA_COUPON_NOTE}</p>
-    <p class="caption sources-title">Where each line comes from:</p>
-    <ul class="sources">
-      {#each SOMA_COUPON_SOURCES as source}
-        <li><a href={source.href}>{source.line}</a>: {source.text}.</li>
-      {/each}
-    </ul>
+    <p class="caption">{somaBookYieldCovered(view.coveredPctNow)}</p>
+    <p class="caption">{somaBookYieldLeftOut(view.leftOut)}</p>
   {/if}
+  <p class="caption sources-title">Where each line comes from:</p>
+  <ul class="sources">
+    {#each SOMA_BOOK_YIELD_SOURCES as source}
+      <li><a href={source.href}>{source.line}</a>: {source.text}.</li>
+    {/each}
+  </ul>
 </section>
 
 <style>
@@ -151,6 +170,7 @@
   }
   .status,
   .caption,
+  .gap,
   .missing {
     margin: 0;
     font-size: 14px;

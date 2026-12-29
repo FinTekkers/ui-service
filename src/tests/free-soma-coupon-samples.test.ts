@@ -1,15 +1,16 @@
 /**
- * US-505: /free/soma-coupon's code samples, shown verbatim on the page,
- * make the loader's one search.
+ * US-507: /free/treasury-book-yield's code samples, shown verbatim on the
+ * page, make the loader's two Transaction searches.
  *
  * - TypeScript (samples/soma-coupon.ts): run with the ledger-models
- *   PositionService mocked and a fixed clock, it sends exactly the
- *   request of src/lib/server/requests/soma.ts's somaCouponSearch, with
- *   the key from $FINTEKKERS_API_KEY, and compiles against the installed
- *   ledger-models.
+ *   TransactionService mocked and a fixed clock, it sends exactly the
+ *   as-of, filters and limit of src/lib/server/requests/soma.ts's
+ *   somaTransactionRequests, with the key from $FINTEKKERS_API_KEY, and
+ *   compiles against the installed ledger-models.
  * - Python (samples/soma-coupon.py): names the request module's values
- *   (the portfolio, view, fields, measure, the horizon, the end of the
- *   day in New York), reads $FINTEKKERS_API_KEY and parses.
+ *   (the portfolio, the trade-date, transaction-type and product-type
+ *   filters, the horizon, the end of the day in New York, the limit),
+ *   reads $FINTEKKERS_API_KEY and parses.
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -28,53 +29,41 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock(
-  "@fintekkers/ledger-models/node/wrappers/services/position-service/PositionService",
+  "@fintekkers/ledger-models/node/wrappers/services/transaction-service/TransactionService",
   () => ({
-    PositionService: class {
+    TransactionService: class {
       constructor(apiKey?: string) {
         mocks.constructed.push(apiKey);
       }
-      search = mocks.search;
+      searchWithSecurityAndPortfolio = mocks.search;
     },
   })
 );
 
-import field_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/field_pb.js";
-import measure_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/measure_pb.js";
-import position_pkg from "@fintekkers/ledger-models/node/fintekkers/models/position/position_pb.js";
-import { SOMA_PORTFOLIO_NAME, SOMA_VIEW } from "$lib/server/requests/soma";
-import { BUSINESS_ZONE } from "$lib/asOf";
+import type { LocalTimestampProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/local_timestamp_pb";
+import type { PositionFilter } from "@fintekkers/ledger-models/node/wrappers/models/position/positionfilter";
 import {
-  SOMA_COUPON_FIELDS,
-  SOMA_COUPON_MEASURES,
-  somaCouponSearch,
-  somaRequestOf,
+  SOMA_BOOK_YIELD_EXCLUDED_TYPE,
+  SOMA_PORTFOLIO_NAME,
+  SOMA_TRANSACTIONS_LIMIT,
+  somaTransactionRequests,
 } from "$lib/server/requests/soma";
+import { BUSINESS_ZONE } from "$lib/asOf";
 import { somaWeek } from "$lib/free/soma";
-import {
-  captureRequests,
-  fixClock,
-  plainRequest,
-} from "./helpers/captureRequests";
-
-const { FieldProto } = field_pkg;
-const { MeasureProto } = measure_pkg;
-const { PositionViewProto } = position_pkg;
+import { fixClock } from "./helpers/captureRequests";
 
 const ROOT = path.resolve(__dirname, "../..");
 const TS_SAMPLE = path.join(ROOT, "src/lib/free/samples/soma-coupon.ts");
 const PY_SAMPLE = path.join(ROOT, "src/lib/free/samples/soma-coupon.py");
-const SAMPLE_KEY = "sentinel-sample-key-505";
+const SAMPLE_KEY = "sentinel-sample-key-507";
 const RUN_TIMEOUT_MS = 30_000;
-
-const nameOf = (enumObject: object, value: number) =>
-  Object.entries(enumObject).find(([, v]) => v === value)![0];
 
 let restoreClock = () => undefined as void;
 const saved = process.env.FINTEKKERS_API_KEY;
 
 beforeEach(() => {
   mocks.search.mockReset();
+  mocks.search.mockResolvedValue([]);
   mocks.constructed.length = 0;
 });
 
@@ -86,26 +75,51 @@ afterEach(() => {
 
 describe("TypeScript sample (samples/soma-coupon.ts)", () => {
   test(
-    "sends the loader's one search with $FINTEKKERS_API_KEY and returns its positions",
+    "sends the loader's two searches with $FINTEKKERS_API_KEY and returns its trades",
     async () => {
       // A Thursday: the latest week is the day before.
       restoreClock = fixClock(new Date("2026-11-05T15:00:00Z"));
       const week = somaWeek(null, "2026-11-05");
       process.env.FINTEKKERS_API_KEY = SAMPLE_KEY;
-      const calls = captureRequests(mocks.search, () => []);
 
       vi.resetModules();
       const sample = await import("$lib/free/samples/soma-coupon");
 
       expect(mocks.constructed).toEqual([SAMPLE_KEY]);
-      expect(mocks.search).toHaveBeenCalledTimes(1);
-      expect(calls.map((c) => c.request)).toEqual([
-        plainRequest(somaRequestOf(somaCouponSearch(week))),
-      ]);
-      expect(Object.keys(sample.positions)).toEqual(["coupon"]);
+      expect(mocks.search).toHaveBeenCalledTimes(2);
+      const expected = somaTransactionRequests(week);
+      for (let i = 0; i < 2; i++) {
+        const [asOf, filter, maxResults] = mocks.search.mock.calls[i] as [
+          LocalTimestampProto,
+          PositionFilter,
+          number
+        ];
+        expect(asOf.toObject()).toEqual(expected[i].getAsOf()!.toObject());
+        expect(filter.toProto().toObject()).toEqual(
+          expected[i].getSearchTransactionInput()!.toObject()
+        );
+        expect(maxResults).toBe(SOMA_TRANSACTIONS_LIMIT);
+        expect(maxResults).toBe(expected[i].getLimit());
+      }
+      expect(Object.keys(sample.transactions)).toEqual(["bookYield"]);
     },
     RUN_TIMEOUT_MS
   );
+
+  test("shows the filtered searches and prints each trade's type and face", () => {
+    const source = readFileSync(TS_SAMPLE, "utf8");
+    const missing = [
+      "FieldProto.TRANSACTION_TYPE",
+      "TransactionTypeProto",
+      "FieldProto.PRODUCT_TYPE",
+      "PositionFilterOperator.NOT_EQUALS",
+      SOMA_BOOK_YIELD_EXCLUDED_TYPE,
+      "getTransactionType",
+      "getQuantity",
+    ].filter((value) => !source.includes(value));
+    expect(missing).toEqual([]);
+    expect(source).not.toContain("billInvestmentYield");
+  });
 
   test(
     "with $FINTEKKERS_API_KEY unset, stops before any search",
@@ -124,7 +138,7 @@ describe("TypeScript sample (samples/soma-coupon.ts)", () => {
     // Under node_modules/ so the copy resolves the same packages.
     const cache = path.join(ROOT, "node_modules/.cache");
     mkdirSync(cache, { recursive: true });
-    const dir = mkdtempSync(path.join(cache, "us505-soma-coupon-"));
+    const dir = mkdtempSync(path.join(cache, "us507-soma-coupon-"));
     try {
       writeFileSync(
         path.join(dir, "soma-coupon.ts"),
@@ -162,16 +176,31 @@ describe("Python sample (samples/soma-coupon.py)", () => {
   test("names the request module's values and reads $FINTEKKERS_API_KEY", () => {
     const missing = [
       SOMA_PORTFOLIO_NAME,
-      `end_of_day(as_of, "${BUSINESS_ZONE}")`,
+      `end_of_day(week, "${BUSINESS_ZONE}")`,
       '"FINTEKKERS_API_KEY"',
-      `PositionViewProto.${nameOf(PositionViewProto, SOMA_VIEW)}`,
-      ...SOMA_COUPON_FIELDS.map((f) => `FieldProto.${nameOf(FieldProto, f)}`),
-      ...SOMA_COUPON_MEASURES.map(
-        (m) => `MeasureProto.${nameOf(MeasureProto, m)}`
-      ),
+      "QueryTransactionRequestProto",
+      "TransactionService",
+      "search_with_security_and_portfolio",
+      "PositionFilterOperator.LESS_THAN_OR_EQUALS",
+      "PositionFilterOperator.NOT_EQUALS",
+      "FieldProto.PORTFOLIO_NAME",
+      "FieldProto.TRADE_DATE",
+      "FieldProto.TRANSACTION_TYPE",
+      "FieldProto.PRODUCT_TYPE",
+      "TransactionTypeProto.BUY",
+      "TransactionTypeProto.SELL",
+      SOMA_BOOK_YIELD_EXCLUDED_TYPE,
+      `limit=${SOMA_TRANSACTIONS_LIMIT}`,
+      // PositionFilter refuses TRANSACTION_TYPE, so the sample appends it
+      // to the proto directly.
+      "FieldMapEntry",
+      "proto.filters.append",
+      "transaction_type",
+      "t.quantity",
     ].filter((value) => !source.includes(value));
     expect(missing).toEqual([]);
-    expect(FieldProto.PRODUCT_TYPE).toBeGreaterThan(0);
+    expect(source).not.toContain("bill_investment_yield");
+    expect(source).not.toContain("import math");
   });
 
   const python = spawnSync("python3", ["--version"]).status === 0;

@@ -1,9 +1,9 @@
-<!-- /free/soma-coupon (US-505): the Fed's SOMA average coupon, moved
-     from /free/soma's What the Fed's notes pay card (US-500) to its own
-     free page and widened to every Treasury the report gives a coupon
-     for, against all US government debt and the funds target. The chart
-     card waits for the server load's streamed search
-     (data.streamed.coupon); the code samples need no search. -->
+<!-- /free/treasury-book-yield (US-507): the Fed's SOMA book yield: the
+     yield at the price paid for its bills, notes and bonds, against
+     Treasury marketable debt and the funds target. (US-505's average
+     coupon, swapped for the book yield.) The chart card waits for the
+     server load's streamed searches (data.streamed.bookYield); the code
+     samples need no search. -->
 <script lang="ts">
   import FreeCodeCard from "../../../components/free/FreeCodeCard.svelte";
   import SomaCouponRate from "../../../components/free/soma/SomaCouponRate.svelte";
@@ -11,7 +11,7 @@
   import SomaWeekPicker from "../../../components/free/soma/SomaWeekPicker.svelte";
   import pySample from "$lib/free/samples/soma-coupon.py?raw";
   import tsSample from "$lib/free/samples/soma-coupon.ts?raw";
-  import { SOMA_COUPON_CODE_NOTE } from "$lib/free/soma";
+  import { SOMA_BOOK_YIELD_CODE_NOTE } from "$lib/free/soma";
   import type { PageData } from "./$types";
 
   export let data: PageData;
@@ -19,30 +19,30 @@
 
 <svelte:head>
   <title
-    >Federal Reserve SOMA average coupon · Free data explorer · Fintekkers</title
+    >Federal Reserve SOMA book yield · Free data explorer · Fintekkers</title
   >
 </svelte:head>
 
 <header class="page-header">
-  <h2 class="page-title">Federal Reserve SOMA average coupon</h2>
+  <h2 class="page-title">Federal Reserve SOMA book yield</h2>
   <SomaTabs current="coupon" />
 </header>
 
 <SomaWeekPicker asOf={data.asOf} today={data.today} />
 
-{#await data.streamed.coupon}
-  <SomaCouponRate coupon={null} asOfLabel={data.asOfLabel} />
-{:then coupon}
-  <SomaCouponRate {coupon} asOfLabel={data.asOfLabel} />
+{#await data.streamed.bookYield}
+  <SomaCouponRate bookYield={null} asOfLabel={data.asOfLabel} />
+{:then bookYield}
+  <SomaCouponRate {bookYield} asOfLabel={data.asOfLabel} />
 {/await}
 
 <section aria-labelledby="code-title" class="code-section">
   <div class="code-intro">
     <p class="eyebrow">Use it in code</p>
-    <h2 id="code-title">Pull the SOMA average coupon from the API</h2>
+    <h2 id="code-title">Pull the SOMA book yield from the API</h2>
     <p>
-      This page makes one <code>Position.Search</code> call. The samples make
-      the same call and return the positions. Put your key in
+      This page makes two <code>Transaction.Search</code> calls. The samples
+      make the same calls and return the trades. Put your key in
       <code>$FINTEKKERS_API_KEY</code>.
     </p>
     <a href="https://github.com/FinTekkers/ledger-models"
@@ -51,16 +51,16 @@
   </div>
   <div class="code-cards">
     <FreeCodeCard
-      title="The position search"
+      title="The transaction searches"
       lang="TypeScript"
       source={tsSample}
-      note={SOMA_COUPON_CODE_NOTE}
+      note={SOMA_BOOK_YIELD_CODE_NOTE}
     />
     <FreeCodeCard
-      title="The position search"
+      title="The transaction searches"
       lang="Python"
       source={pySample}
-      note={SOMA_COUPON_CODE_NOTE}
+      note={SOMA_BOOK_YIELD_CODE_NOTE}
     />
   </div>
 </section>

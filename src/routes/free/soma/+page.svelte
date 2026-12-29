@@ -7,7 +7,7 @@
      streamed after the rest of the page (data.streamed.history). US-365:
      Maturity mix over time, below it, is streamed from its own search
      (data.streamed.mix). US-505 moved US-500's average-coupon card to its
-     own page (/free/soma-coupon). US-444: the tabs link to Profit and
+     own page (/free/treasury-book-yield). US-444: the tabs link to Profit and
      loss. -->
 <script lang="ts">
   import FreeCodeCard from "../../../components/free/FreeCodeCard.svelte";

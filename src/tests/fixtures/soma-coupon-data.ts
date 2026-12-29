@@ -1,28 +1,32 @@
 /**
- * US-500: the average coupon's fixture trades: plain data plus a builder
- * that packs them as the coupon search returns them (TRADE_DATE ×
- * PRODUCT_TYPE × SECURITY, DIRECTED_QUANTITY). US-505 renamed the card
- * and widened its line from notes only. The builder takes its
- * ledger-models pieces as `lm`, so the vitest suites and the Playwright
- * mock SOMA broker (which loads ledger-models through createRequire)
- * share it. No $lib imports: Playwright can't resolve the alias.
+ * US-507: the book yield's fixture trades: plain data plus a builder that
+ * packs them as the Transaction search returns them. (US-505's position
+ * builder is replaced: the page now searches transactions.) The builder
+ * takes its ledger-models pieces as `lm`, so the vitest suites and the
+ * Playwright mock SOMA broker (which loads ledger-models through
+ * createRequire) share it. No $lib imports: Playwright can't resolve the
+ * alias.
  */
-export interface SomaCouponTrade {
+export interface SomaTradeTransaction {
   tradeDate: string | null;
+  transactionType: string;
   productType: string;
   cusip: string | null;
   maturityDate: string | null;
   couponPct: string | null;
-  directedQuantity: string | null;
+  /** The price paid per 100; null when the trade carries none. */
+  price: string | null;
+  quantity: string | null;
+  /** When set, the security is a link with this hyphenated UUID instead
+   * of a full security. */
+  securityLink?: string;
 }
 
-/** The ledger-models pieces buildSomaCouponPositions needs (any copy). */
-export interface SomaCouponLedgerModels {
-  PositionProto: any;
-  FieldMapEntry: any;
-  MeasureMapEntry: any;
-  FieldProto: Record<string, number>;
-  MeasureProto: Record<string, number>;
+/** The ledger-models pieces buildSomaTradeTransactions needs (any copy). */
+export interface SomaTradeLedgerModels {
+  TransactionProto: any;
+  TransactionTypeProto: Record<string, number>;
+  PriceProto: any;
   ProductTypeProto: Record<string, number>;
   IdentifierProto: any;
   IdentifierTypeProto: Record<string, number>;
@@ -30,8 +34,6 @@ export interface SomaCouponLedgerModels {
   BondDetailsProto: any;
   LocalDateProto: any;
   UUID: any;
-  Any: any;
-  pack: (value: unknown) => any;
   encodeDecimal: (v: any) => any;
   parseDecimalString: (s: string) => any;
 }
@@ -43,10 +45,43 @@ function enumValue(e: Record<string, number>, name: string): number {
   return e[name];
 }
 
-/** `trades` as the broker's PositionProtos, in order. */
-export function buildSomaCouponPositions(
-  trades: SomaCouponTrade[],
-  lm: SomaCouponLedgerModels
+/** The full security for `trade` with hyphenated `uuid`. */
+export function buildSomaTradeSecurity(
+  trade: SomaTradeTransaction,
+  lm: SomaTradeLedgerModels,
+  uuid: string
+): any {
+  const decimal = (s: string) => lm.encodeDecimal(lm.parseDecimalString(s));
+  const security = new lm.SecurityProto()
+    .setUuid(new lm.UUID(lm.UUID.fromString(uuid)).toUUIDProto())
+    .setProductType(enumValue(lm.ProductTypeProto, trade.productType))
+    .setIdentifiersList(
+      trade.cusip
+        ? [
+            new lm.IdentifierProto()
+              .setIdentifierType(lm.IdentifierTypeProto.CUSIP)
+              .setIdentifierValue(trade.cusip),
+          ]
+        : []
+    );
+  if (trade.maturityDate || trade.couponPct) {
+    const bond = new lm.BondDetailsProto();
+    if (trade.maturityDate) {
+      const [y, m, d] = trade.maturityDate.split("-").map(Number);
+      bond.setMaturityDate(
+        new lm.LocalDateProto().setYear(y).setMonth(m).setDay(d)
+      );
+    }
+    if (trade.couponPct) bond.setCouponRate(decimal(trade.couponPct));
+    security.setBondDetails(bond);
+  }
+  return security;
+}
+
+/** `trades` as the broker's TransactionProtos, in order. */
+export function buildSomaTradeTransactions(
+  trades: SomaTradeTransaction[],
+  lm: SomaTradeLedgerModels
 ): any[] {
   const decimal = (s: string) => lm.encodeDecimal(lm.parseDecimalString(s));
   const date = (iso: string) => {
@@ -54,60 +89,28 @@ export function buildSomaCouponPositions(
     return new lm.LocalDateProto().setYear(y).setMonth(m).setDay(d);
   };
   return trades.map((t, i) => {
-    const fields: any[] = [
-      new lm.FieldMapEntry()
-        .setField(lm.FieldProto.PRODUCT_TYPE)
-        .setEnumValue(enumValue(lm.ProductTypeProto, t.productType)),
-    ];
-    if (t.tradeDate) {
-      const [y, m, d] = t.tradeDate.split("-").map(Number);
-      fields.push(
-        new lm.FieldMapEntry()
-          .setField(lm.FieldProto.TRADE_DATE)
-          .setFieldValuePacked(lm.pack(new Date(y, m - 1, d)))
-      );
-    }
-    const security = new lm.SecurityProto()
-      .setUuid(
-        new lm.UUID(
-          lm.UUID.fromString(
-            `50000000-0000-4000-8000-${String(i).padStart(12, "0")}`
+    const proto = new lm.TransactionProto().setTransactionType(
+      enumValue(lm.TransactionTypeProto, t.transactionType)
+    );
+    if (t.tradeDate) proto.setTradeDate(date(t.tradeDate));
+    if (t.quantity) proto.setQuantity(decimal(t.quantity));
+    if (t.price) proto.setPrice(new lm.PriceProto().setPrice(decimal(t.price)));
+    if (t.securityLink) {
+      proto.setSecurity(
+        new lm.SecurityProto()
+          .setIsLink(true)
+          .setUuid(
+            new lm.UUID(lm.UUID.fromString(t.securityLink)).toUUIDProto()
           )
-        ).toUUIDProto()
-      )
-      .setProductType(enumValue(lm.ProductTypeProto, t.productType))
-      .setIdentifiersList(
-        t.cusip
-          ? [
-              new lm.IdentifierProto()
-                .setIdentifierType(lm.IdentifierTypeProto.CUSIP)
-                .setIdentifierValue(t.cusip),
-            ]
-          : []
       );
-    if (t.maturityDate || t.couponPct) {
-      const bond = new lm.BondDetailsProto();
-      if (t.maturityDate) bond.setMaturityDate(date(t.maturityDate));
-      if (t.couponPct) bond.setCouponRate(decimal(t.couponPct));
-      security.setBondDetails(bond);
-    }
-    const packed = new lm.Any();
-    packed.pack(
-      security.serializeBinary(),
-      "fintekkers.models.security.SecurityProto"
-    );
-    fields.push(
-      new lm.FieldMapEntry()
-        .setField(lm.FieldProto.SECURITY)
-        .setFieldValuePacked(packed)
-    );
-    const proto = new lm.PositionProto().setFieldsList(fields);
-    if (t.directedQuantity) {
-      proto.setMeasuresList([
-        new lm.MeasureMapEntry()
-          .setMeasure(lm.MeasureProto.DIRECTED_QUANTITY)
-          .setMeasureDecimalValue(decimal(t.directedQuantity)),
-      ]);
+    } else {
+      proto.setSecurity(
+        buildSomaTradeSecurity(
+          t,
+          lm,
+          `50000000-0000-4000-8000-${String(i).padStart(12, "0")}`
+        )
+      );
     }
     return proto;
   });
@@ -116,22 +119,48 @@ export function buildSomaCouponPositions(
 /**
  * Deterministic fixture trades, December 2018 to December 2026: one note
  * bought in 2018 and one security on the 15th of every month after (a
- * bond in November 2019 and a TIPS in September 2020, notes otherwise),
- * plus a bill and a floating-rate note outside the coupon scope but
- * counted as face left out, and a mortgage bond and a cash leg dropped
- * outright. The coupons shape the average like the real one: 2.65% in
- * January 2019, falling every month to its low of 1.93% in March 2022,
- * then rising every month to 3.33% in December 2026.
+ * bond in November 2019, notes otherwise), each priced so its book yield
+ * is the coupon the US-505 fixture averaged: 2.80% on the 2018 note,
+ * 1.15% in January 2019, 1.75% then 1.69% down to the low, 4.73% in
+ * April 2022 and 4.53% after, all at a 2.00% coupon. The prices below
+ * are the street present values at those yields, to 8 decimal places;
+ * each round-trips through streetYield to within 1e-6. The line keeps
+ * the US-505 shape: 2.65% in January 2019, falling every month to its
+ * low of 1.93% in March 2022, then rising every month to 3.34% in
+ * December 2026 (the October 2026 bill lifts the end by a point).
+ *
+ * Also: a 91-day bill at 99.00 in scope, a note stored at 100 (out of
+ * the average, so the covered share is 95.5% at the pinned week), a TIPS
+ * and a floating-rate note counted as face left out, and a mortgage bond
+ * and a cash leg dropped outright.
  */
-export const SOMA_COUPON_E2E_TRADES: SomaCouponTrade[] = (() => {
-  const trades: SomaCouponTrade[] = [
+export const SOMA_BOOK_YIELD_E2E_TRADES: SomaTradeTransaction[] = (() => {
+  // Street prices per 100 at a 2.00% coupon for each target yield.
+  const PRICE: Record<string, string> = {
+    "2.80-anchor": "87.81719602",
+    "1.15": "108.00775574",
+    "1.75": "102.28433931",
+    "1.69": "102.84120060",
+    "4.73": "78.44690093",
+    "4.53": "79.83479521",
+  };
+  const targetOf = (n: number): string => {
+    if (n === 0) return "1.15";
+    if (n <= 20) return "1.75";
+    if (n <= 38) return "1.69";
+    if (n === 39) return "4.73";
+    return "4.53";
+  };
+  const trades: SomaTradeTransaction[] = [
     {
       tradeDate: "2018-12-19",
+      transactionType: "BUY",
       productType: "TREASURY_NOTE",
       cusip: "500N00000",
       maturityDate: "2038-12-15",
-      couponPct: "2.80",
-      directedQuantity: "100000000000",
+      couponPct: "2.00",
+      price: PRICE["2.80-anchor"],
+      quantity: "100000000000",
     },
   ];
   let n = 0;
@@ -139,64 +168,87 @@ export const SOMA_COUPON_E2E_TRADES: SomaCouponTrade[] = (() => {
     for (let m = 1; m <= 12; m++) {
       const mm = String(m).padStart(2, "0");
       // n = 0 is January 2019, n = 38 March 2022, n = 39 April 2022.
-      // Every coupon up to the low sits below the running average, and
+      // Every yield up to the low sits below the running average, and
       // every one after sits above it, so the low is exactly March 2022.
-      let coupon: string;
-      if (n === 0) coupon = "1.15";
-      else if (n <= 20) coupon = "1.75";
-      else if (n <= 38) coupon = "1.69";
-      else if (n === 39) coupon = "4.73";
-      else coupon = "4.53";
-      // Two months buy the other coupon-paying types, at the same face
-      // and coupon a note would have: the average counts all three.
-      const productType =
-        n === 10 ? "TREASURY_BOND" : n === 20 ? "TIPS" : "TREASURY_NOTE";
+      const target = targetOf(n);
       trades.push({
         tradeDate: `${y}-${mm}-15`,
-        productType,
+        transactionType: "BUY",
+        productType: n === 10 ? "TREASURY_BOND" : "TREASURY_NOTE",
         cusip: `500N${String(n + 1).padStart(5, "0")}`,
         maturityDate: `${y + 10}-${mm}-15`,
-        couponPct: coupon,
-        directedQuantity: "10000000000",
+        couponPct: "2.00",
+        price: PRICE[target],
+        quantity: "10000000000",
       });
       n++;
     }
   }
   trades.push(
+    // In scope: a 91-day bill at 99.00, held at the pinned week.
+    {
+      tradeDate: "2026-10-15",
+      transactionType: "BUY",
+      productType: "TBILL",
+      cusip: "500B00002",
+      maturityDate: "2027-01-14",
+      couponPct: null,
+      price: "99.00",
+      quantity: "10000000000",
+    },
+    // No known price: out of the average, in the face held.
+    {
+      tradeDate: "2026-06-15",
+      transactionType: "BUY",
+      productType: "TREASURY_NOTE",
+      cusip: "500U00001",
+      maturityDate: "2036-06-15",
+      couponPct: "2.00",
+      price: "100",
+      quantity: "50000000000",
+    },
     // Left out of the SOMA line, with face shown: far-future maturities
     // keep them held whenever the suite runs.
     {
       tradeDate: "2026-01-15",
-      productType: "TBILL",
-      cusip: "500B00002",
+      transactionType: "BUY",
+      productType: "TIPS",
+      cusip: "500T00001",
       maturityDate: "2035-01-15",
       couponPct: null,
-      directedQuantity: "150000000000",
+      price: null,
+      quantity: "150000000000",
     },
     {
       tradeDate: "2026-03-15",
+      transactionType: "BUY",
       productType: "TREASURY_FRN",
       cusip: "500F00001",
       maturityDate: "2031-03-15",
       couponPct: null,
-      directedQuantity: "25000000000",
+      price: null,
+      quantity: "25000000000",
     },
     // Dropped outright: a mortgage bond and a cash leg.
     {
       tradeDate: "2020-06-15",
+      transactionType: "BUY",
       productType: "MORTGAGE_BACKED",
       cusip: "500M00001",
       maturityDate: "2050-06-15",
       couponPct: "3.00",
-      directedQuantity: "200000000000",
+      price: "99.00",
+      quantity: "200000000000",
     },
     {
       tradeDate: "2020-06-15",
+      transactionType: "BUY",
       productType: "CURRENCY",
       cusip: null,
       maturityDate: null,
       couponPct: null,
-      directedQuantity: "-200000000000",
+      price: null,
+      quantity: "-200000000000",
     }
   );
   return trades;
