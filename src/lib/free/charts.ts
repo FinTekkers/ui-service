@@ -2128,3 +2128,171 @@ export function gdpNeededSpec(view: InterestCostView): PlotSpec {
     fit: [],
   };
 }
+
+/** US-515: the new-money chart's key from the view's paths: the 3% line,
+ * then each published path with a new-money line, in the view's order.
+ * The same names, colours and dashes as the GDP chart's key. */
+export function newMoneyKey(view: InterestCostView): ChartKeyEntry[] {
+  const entries: ChartKeyEntry[] = [];
+  for (const path of view.paths ?? []) {
+    if (!path.newMoney) continue;
+    if (path.key === "3pct") {
+      entries.push(SOMA_GDP_KEY[0]);
+    } else {
+      entries.push({
+        name: debtPathLabel(path),
+        ...SOMA_DEBT_PATH_STYLES[path.key],
+      });
+    }
+  }
+  return entries;
+}
+
+/** US-515: a right-axis % tick, 3 significant figures: "4.24%", "0%". */
+function newMoneyPctText(pct: number): string {
+  return `${parseFloat(pct.toPrecision(3))}%`;
+}
+
+/**
+ * US-515: the new-money chart's two axes, the only place the right
+ * range is derived: the left ticks are nice numbers in $ trillions
+ * from 0, and each right tick is its left value over M2 in %, so both
+ * axes describe the same lines exactly. Null on the right when M2
+ * could not be read. A maximum of 0 still gives a valid range. Both
+ * sides spell out their ticktext: Plotly skips tickprefix/ticksuffix
+ * on array ticks without one, so "$6T" would draw as "6".
+ */
+export function newMoneyAxes(
+  maxDollars: number,
+  m2Dollars: number | null
+): {
+  left: { range: [number, number]; tickvals: number[]; ticktext: string[] };
+  right: {
+    range: [number, number];
+    tickvals: number[];
+    ticktext: string[];
+  } | null;
+} {
+  const maxT =
+    maxDollars > 0 && Number.isFinite(maxDollars) ? maxDollars / 1e12 : 1;
+  const raw = maxT / 4;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step =
+    [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw;
+  const top = Math.round(Math.ceil(maxT / step) * step * 1e12) / 1e12;
+  const tickvals: number[] = [];
+  for (let v = 0; v <= top + step / 2; v += step) {
+    tickvals.push(Math.round(v * 1e12) / 1e12);
+  }
+  const left = {
+    range: [0, top] as [number, number],
+    tickvals,
+    ticktext: tickvals.map((t) => `$${t}T`),
+  };
+  if (m2Dollars === null || !(m2Dollars > 0)) return { left, right: null };
+  const asPct = (t: number) => ((t * 1e12) / m2Dollars) * 100;
+  return {
+    left,
+    right: {
+      range: [0, asPct(top)],
+      tickvals: tickvals.map(asPct),
+      ticktext: tickvals.map((t) => newMoneyPctText(asPct(t))),
+    },
+  };
+}
+
+/**
+ * US-515: the interest card's new-money chart: the new money needed a
+ * year per debt path, one trace per path on the same monthly dates as
+ * the projected interest lines, in $ trillions on the left and % of
+ * today's M2 on the right. Without M2 there is no right axis and the
+ * hover shows dollars only. The ranges are fixed, so a zoom never
+ * moves the axes apart.
+ */
+export function newMoneySpec(view: InterestCostView): PlotSpec {
+  const T = 1e12;
+  const lines = (view.paths ?? []).filter(
+    (
+      p
+    ): p is DebtPathView & {
+      newMoney: NonNullable<DebtPathView["newMoney"]>;
+    } => p.newMoney !== null && p.newMoney !== undefined
+  );
+  const maxDollars = Math.max(
+    0,
+    ...lines.flatMap((p) => p.newMoney.map((point) => point.dollars))
+  );
+  const axes = newMoneyAxes(maxDollars, view.m2?.dollars ?? null);
+  const withM2 = axes.right !== null;
+  const data: Record<string, unknown>[] = lines.map((path) => {
+    const name =
+      path.key === "3pct" ? SOMA_GDP_KEY[0].name : debtPathLabel(path);
+    const style =
+      path.key === "3pct"
+        ? {
+            color: SOMA_INTEREST_NEEDED_COLOR,
+            dash: undefined as undefined | string,
+          }
+        : SOMA_DEBT_PATH_STYLES[path.key as DebtPathKey];
+    return {
+      type: "scatter",
+      mode: "lines",
+      name,
+      x: path.newMoney.map((p) => p.month),
+      y: path.newMoney.map((p) => p.dollars / T),
+      ...(withM2 ? { customdata: path.newMoney.map((p) => p.m2Pct) } : {}),
+      connectgaps: false,
+      line: {
+        color: style.color,
+        width: 2,
+        ...(style.dash ? { dash: style.dash } : {}),
+      },
+      // The short name keeps the unified hover box narrow; the month
+      // is the box's heading already, so it is not repeated here.
+      hovertemplate: withM2
+        ? `${path.name}: $%{y:,.2f}T, %{customdata:.1f}% of M2<extra></extra>`
+        : `${path.name}: $%{y:,.2f}T<extra></extra>`,
+    };
+  });
+  if (withM2 && lines.length > 0) {
+    // An invisible trace on y2 so Plotly draws the right axis.
+    const months = lines[0].newMoney.map((p) => p.month);
+    data.push({
+      type: "scatter",
+      mode: "lines",
+      name: "",
+      x: [months[0], months[months.length - 1]],
+      y: [0, 0],
+      yaxis: "y2",
+      hoverinfo: "skip",
+      showlegend: false,
+      line: { color: "rgba(0,0,0,0)", width: 0 },
+    });
+  }
+  // No range buttons: 1Y and 5Y back from 2056 is not a useful zoom.
+  const layout = layoutFor("", MONTH_FORMAT, {
+    yaxis: yAxis("$ trillions a year", axes.left.range, {
+      tickvals: axes.left.tickvals,
+      ticktext: axes.left.ticktext,
+    }),
+    ...(axes.right
+      ? {
+          yaxis2: yAxis("% of today's M2", axes.right.range, {
+            overlaying: "y",
+            side: "right",
+            showgrid: false,
+            tickvals: axes.right.tickvals,
+            ticktext: axes.right.ticktext,
+          }),
+        }
+      : {}),
+  });
+  const xaxis = { ...layout.xaxis };
+  delete xaxis.rangeselector;
+  return {
+    data,
+    layout: { ...layout, xaxis, margin: { ...layout.margin, t: 16 } },
+    config: CONFIG,
+    fit: [],
+  };
+}

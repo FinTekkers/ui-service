@@ -13,6 +13,9 @@ import {
   gdpKey,
   gdpNeededSpec,
   interestMainKey,
+  newMoneyAxes,
+  newMoneyKey,
+  newMoneySpec,
   somaProjectionSpec,
   treasuryInterestSpec,
   SOMA_DEBT_PATH_STYLES,
@@ -29,18 +32,24 @@ import {
   SOMA_PROJECTION_LINE_NAMES,
 } from "$lib/free/charts";
 import {
+  NEW_MONEY_TABLE_MONTHS,
   SOMA_INTEREST_ASSUMPTIONS,
   SOMA_INTEREST_REGION,
+  SOMA_NEW_MONEY_SUB,
+  SOMA_NEW_MONEY_TITLE,
   SOMA_PROJECTION_ASSUMPTIONS,
   SOMA_PROJECTION_REGION,
   TREASURY_INTEREST_NOTES,
   TREASURY_INTEREST_NO_GDP,
   TREASURY_INTEREST_NO_INFLATION,
+  TREASURY_INTEREST_NO_M2,
+  newMoneyAssumptions,
   somaProjectionUnavailable,
   treasuryInterestUnavailable,
   type BookYieldProjectionView,
   type DebtPathView,
   type InterestCostView,
+  type NewMoneyPointView,
   type ProjectionLineView,
 } from "$lib/free/soma";
 import { DEBT_PATHS } from "$lib/server/debtPaths";
@@ -104,6 +113,14 @@ function pathOf(
       url: "https://docs.house.gov/meetings/BU/BU00/20260716/119471/HMKP-119-BU00-20260716-SD002.pdf",
     },
   };
+  const money: NewMoneyPointView[] = [
+    { month: "2026-11", dollars: 0, m2Pct: 0 },
+    { month: "2027-09", dollars: 0.1e12, m2Pct: 0.4 },
+    { month: "2031-09", dollars: 0.2e12, m2Pct: 0.8 },
+    { month: "2036-09", dollars: 0.3e12, m2Pct: 1.2 },
+    { month: "2046-09", dollars: 0.4e12, m2Pct: 1.6 },
+    { month: "2056-09", dollars: 0.5e12, m2Pct: 2.0 },
+  ];
   return {
     key,
     ...names[key],
@@ -115,9 +132,40 @@ function pathOf(
       { years: 1, pct: 10.7 },
       { years: 9, pct: 3.4 },
     ],
-    at: { month: "2036-09", debtGrowthPct: 5.8, dollars: 2e12, neededPct: 4.5 },
+    at: {
+      month: "2036-09",
+      debtGrowthPct: 5.8,
+      dollars: 2e12,
+      neededPct: 4.5,
+      m2Pct: 8.5,
+    },
+    newMoney: money,
+    newMoneyAt: money.slice(1),
     ...over,
   };
+}
+
+/** The four paths with no new money, as the server leaves them when GDP
+ * or inflation could not be read. */
+function noMoneyPaths(): DebtPathView[] {
+  return (["3pct", "cbo", "pwbm", "house"] as const).map((key) =>
+    pathOf(key, { newMoney: null, newMoneyAt: null })
+  );
+}
+
+/** The four paths with new-money dollars but no share of M2, as the
+ * server leaves them when M2SL could not be read. */
+function noM2Paths(): DebtPathView[] {
+  return (["3pct", "cbo", "pwbm", "house"] as const).map((key) => {
+    const path = pathOf(key);
+    return {
+      ...path,
+      newMoney: path.newMoney?.map((p) => ({ ...p, m2Pct: null })) ?? null,
+      newMoneyAt:
+        path.newMoneyAt?.map((p) => (p ? { ...p, m2Pct: null } : null)) ?? null,
+      at: path.at ? { ...path.at, m2Pct: null } : null,
+    };
+  });
 }
 
 function interestOf(over: Partial<InterestCostView> = {}): InterestCostView {
@@ -140,6 +188,7 @@ function interestOf(over: Partial<InterestCostView> = {}): InterestCostView {
     ],
     inflation: { date: "2026-12-28", pct: 2.17 },
     gdp: { date: "2026-07-01", pct: 2.3 },
+    m2: { dollars: 23623.4e9, growth12mPct: 6.2 },
     dates: {
       face: "2026-11",
       avgRate: "2026-11-30",
@@ -147,6 +196,7 @@ function interestOf(over: Partial<InterestCostView> = {}): InterestCostView {
       mspd: "2026-11-30",
       inflation: "2026-12-28",
       gdp: "2026-07-01",
+      m2: "2026-11-01",
     },
     missing: [],
     paths: [pathOf("3pct"), pathOf("cbo"), pathOf("pwbm"), pathOf("house")],
@@ -635,7 +685,10 @@ describe("SomaInterestCost", () => {
       expect(heading.id).toBe("interest-assumptions-title");
       expect(
         [...list.querySelectorAll("li")].map((el) => el.textContent)
-      ).toEqual([...SOMA_INTEREST_ASSUMPTIONS]);
+      ).toEqual([
+        ...SOMA_INTEREST_ASSUMPTIONS,
+        ...newMoneyAssumptions(2.3, 2.17),
+      ]);
     } finally {
       unmount();
     }
@@ -684,6 +737,7 @@ describe("SomaInterestCost", () => {
             needed: null,
             inflation: null,
             missing: [TREASURY_INTEREST_NO_INFLATION],
+            paths: noMoneyPaths(),
           }),
         },
       },
@@ -691,6 +745,14 @@ describe("SomaInterestCost", () => {
     try {
       expect(screen.getByTestId("interest-plot")).toBeTruthy();
       expect(container.querySelector("[data-testid=gdp-plot]")).toBeNull();
+      // US-515: the new-money chart and table go with the growth chart.
+      expect(
+        container.querySelector("[data-testid=new-money-plot]")
+      ).toBeNull();
+      expect(
+        container.querySelector("[data-testid=new-money-table]")
+      ).toBeNull();
+      expect(container.textContent).not.toContain(SOMA_NEW_MONEY_TITLE);
       const figures = [...container.querySelectorAll(".headline .figure")].map(
         (el) => el.textContent
       );
@@ -707,7 +769,11 @@ describe("SomaInterestCost", () => {
       props: {
         interest: {
           ok: true,
-          data: interestOf({ gdp: null, missing: [TREASURY_INTEREST_NO_GDP] }),
+          data: interestOf({
+            gdp: null,
+            missing: [TREASURY_INTEREST_NO_GDP],
+            paths: noMoneyPaths(),
+          }),
         },
       },
     });
@@ -820,13 +886,29 @@ describe("SomaInterestCost", () => {
       props: {
         interest: {
           ok: true,
-          data: interestOf({ gdp: null, missing: [TREASURY_INTEREST_NO_GDP] }),
+          data: interestOf({
+            gdp: null,
+            missing: [TREASURY_INTEREST_NO_GDP],
+            paths: noMoneyPaths(),
+          }),
         },
       },
     });
     try {
       expect(screen.getByTestId("interest-plot")).toBeTruthy();
       expect(screen.getByTestId("gdp-plot")).toBeTruthy();
+      // US-515: the new-money chart and table are left out too, and the
+      // assumptions list is the base list alone.
+      expect(
+        container.querySelector("[data-testid=new-money-plot]")
+      ).toBeNull();
+      expect(
+        container.querySelector("[data-testid=new-money-table]")
+      ).toBeNull();
+      const list = screen.getByRole("list", { name: "Assumptions" });
+      expect(
+        [...list.querySelectorAll("li")].map((el) => el.textContent)
+      ).toEqual([...SOMA_INTEREST_ASSUMPTIONS]);
       const figures = [...container.querySelectorAll(".headline .figure")].map(
         (el) => el.textContent
       );
@@ -868,6 +950,349 @@ describe("SomaInterestCost", () => {
       ).toHaveLength(0);
     } finally {
       failed.unmount();
+    }
+  });
+});
+
+describe("US-515 new money needed a year", () => {
+  test("newMoneySpec draws one line per path on the projected months, in $ trillions", () => {
+    const view = interestOf();
+    const spec = newMoneySpec(view);
+    expect(spec.data.map((t) => t.name)).toEqual([
+      "Debt up 3% a year",
+      "CBO, Feb 2026",
+      "Penn Wharton, Dec 2026",
+      "House plan, Jul 2026",
+      "",
+    ]);
+    for (const trace of spec.data.slice(0, 4)) {
+      expect(trace.x).toEqual([
+        "2026-11",
+        "2027-09",
+        "2031-09",
+        "2036-09",
+        "2046-09",
+        "2056-09",
+      ]);
+      expect(trace.y).toEqual([0, 0.1, 0.2, 0.3, 0.4, 0.5]);
+    }
+    // The fifth trace is the invisible y2 trace: skipped by the hover.
+    expect(spec.data[4].yaxis).toBe("y2");
+    expect(spec.data[4].hoverinfo).toBe("skip");
+    expect(
+      (spec.layout.xaxis as { rangeselector?: unknown }).rangeselector
+    ).toBeUndefined();
+  });
+
+  test("every right-axis tick equals its left-axis value over M2 in %, exactly", () => {
+    const view = interestOf();
+    const spec = newMoneySpec(view);
+    const yaxis = spec.layout.yaxis as {
+      title: { text: string };
+      range: [number, number];
+      tickvals: number[];
+      ticktext: string[];
+    };
+    const yaxis2 = spec.layout.yaxis2 as {
+      title: { text: string };
+      overlaying: string;
+      side: string;
+      range: [number, number];
+      tickvals: number[];
+      ticktext: string[];
+    };
+    expect(yaxis.title.text).toBe("$ trillions a year");
+    expect(yaxis2.title.text).toBe("% of today's M2");
+    expect(yaxis2.overlaying).toBe("y");
+    expect(yaxis2.side).toBe("right");
+    const m2 = view.m2?.dollars as number;
+    expect(yaxis2.tickvals).toHaveLength(yaxis.tickvals.length);
+    yaxis.tickvals.forEach((t, i) => {
+      expect(yaxis2.tickvals[i]).toBe(((t * 1e12) / m2) * 100);
+    });
+    expect(yaxis2.range[0]).toBe(0);
+    expect(yaxis2.range[1]).toBe(((yaxis.range[1] * 1e12) / m2) * 100);
+    expect(yaxis2.ticktext).toHaveLength(yaxis.tickvals.length);
+    // Both sides spell out their labels: the left in $ trillions.
+    expect(yaxis.ticktext).toHaveLength(yaxis.tickvals.length);
+    expect(yaxis.ticktext[0]).toBe("$0T");
+    expect(yaxis.ticktext[1]).toBe(`$${yaxis.tickvals[1]}T`);
+  });
+
+  test("the key lists the same names in the same order as the GDP key's paths, 3% first", () => {
+    const view = interestOf();
+    expect(newMoneyKey(view).map((e) => e.name)).toEqual([
+      "Debt up 3% a year",
+      "CBO, Feb 2026",
+      "Penn Wharton, Dec 2026",
+      "House plan, Jul 2026",
+    ]);
+    expect(newMoneyKey(view).map((e) => e.name)).toEqual(
+      gdpKey(view)
+        .map((e) => e.name)
+        .filter((name) => name !== "Last four quarters")
+    );
+    // A path without new money keeps neither a trace nor a key entry.
+    const short = interestOf({
+      paths: [
+        pathOf("3pct"),
+        pathOf("cbo", { newMoney: null, newMoneyAt: null }),
+      ],
+    });
+    expect(newMoneySpec(short).data.map((t) => t.name)).toEqual([
+      "Debt up 3% a year",
+      "",
+    ]);
+    expect(newMoneyKey(short).map((e) => e.name)).toEqual([
+      "Debt up 3% a year",
+    ]);
+  });
+
+  test("no two traces share a colour-and-dash pair, and each trace name equals its key entry", () => {
+    const view = interestOf();
+    const spec = newMoneySpec(view);
+    const key = newMoneyKey(view);
+    const traces = spec.data.filter((t) => t.name !== "");
+    expect(traces).toHaveLength(4);
+    const pairs = traces.map((t) => {
+      const line = t.line as { color: string; dash?: string };
+      return `${line.color} ${line.dash ?? "solid"}`;
+    });
+    expect(new Set(pairs).size).toBe(pairs.length);
+    for (const trace of traces) {
+      const line = trace.line as { color: string; dash?: string };
+      const entry = key.find((e) => e.name === trace.name);
+      expect(entry, `${trace.name} has a key entry`).toBeTruthy();
+      expect(entry?.color).toBe(line.color);
+      expect(entry?.dash).toBe(line.dash ?? "solid");
+    }
+    // The 3% line matches the GDP chart's, and the paths their own styles.
+    expect(traces[0].line).toMatchObject({
+      color: SOMA_INTEREST_NEEDED_COLOR,
+    });
+    expect((traces[0].line as { dash?: string }).dash).toBeUndefined();
+    for (const [trace, pathKey] of [
+      [traces[1], "cbo"],
+      [traces[2], "pwbm"],
+      [traces[3], "house"],
+    ] as const) {
+      expect(trace.line).toMatchObject(SOMA_DEBT_PATH_STYLES[pathKey]);
+    }
+  });
+
+  test("the hover gives dollars and % of M2; without M2 it gives dollars only", () => {
+    const spec = newMoneySpec(interestOf());
+    // The short path name keeps the box narrow; the month is the
+    // box's heading already, so the template never repeats it.
+    expect(spec.data.slice(0, 4).map((t) => t.hovertemplate)).toEqual([
+      "3% a year: $%{y:,.2f}T, %{customdata:.1f}% of M2<extra></extra>",
+      "CBO: $%{y:,.2f}T, %{customdata:.1f}% of M2<extra></extra>",
+      "Penn Wharton: $%{y:,.2f}T, %{customdata:.1f}% of M2<extra></extra>",
+      "House plan: $%{y:,.2f}T, %{customdata:.1f}% of M2<extra></extra>",
+    ]);
+    for (const trace of spec.data.slice(0, 4)) {
+      expect(String(trace.hovertemplate)).not.toContain("%{x}");
+    }
+    expect(spec.data[0].customdata).toEqual([0, 0.4, 0.8, 1.2, 1.6, 2.0]);
+    const noM2 = interestOf({
+      m2: null,
+      dates: {
+        face: "2026-11",
+        avgRate: "2026-11-30",
+        curve: "2026-12-28",
+        mspd: "2026-11-30",
+        inflation: "2026-12-28",
+        gdp: "2026-07-01",
+        m2: null,
+      },
+      paths: noM2Paths(),
+    });
+    const bare = newMoneySpec(noM2);
+    expect(bare.layout.yaxis2).toBeUndefined();
+    expect((bare.layout.yaxis as { title: { text: string } }).title.text).toBe(
+      "$ trillions a year"
+    );
+    expect(bare.data.map((t) => t.name)).toEqual([
+      "Debt up 3% a year",
+      "CBO, Feb 2026",
+      "Penn Wharton, Dec 2026",
+      "House plan, Jul 2026",
+    ]);
+    expect(bare.data.map((t) => t.hovertemplate)).toEqual([
+      "3% a year: $%{y:,.2f}T<extra></extra>",
+      "CBO: $%{y:,.2f}T<extra></extra>",
+      "Penn Wharton: $%{y:,.2f}T<extra></extra>",
+      "House plan: $%{y:,.2f}T<extra></extra>",
+    ]);
+    for (const trace of bare.data) {
+      expect(trace.customdata).toBeUndefined();
+    }
+  });
+
+  test("newMoneyAxes with a maximum of 0 still gives a valid range, with no NaN", () => {
+    const axes = newMoneyAxes(0, 23623.4e9);
+    expect(axes.left.range[1]).toBeGreaterThan(axes.left.range[0]);
+    for (const v of [
+      ...axes.left.range,
+      ...axes.left.tickvals,
+      ...(axes.right?.range ?? []),
+      ...(axes.right?.tickvals ?? []),
+    ]) {
+      expect(Number.isNaN(v)).toBe(false);
+    }
+    expect(newMoneyAxes(1e12, null).right).toBeNull();
+  });
+
+  test("the new table shows dollars with % of M2 under them at the five Septembers, and a dash past the House end", () => {
+    const house = pathOf("house");
+    const view = interestOf({
+      paths: [
+        pathOf("3pct"),
+        pathOf("cbo"),
+        pathOf("pwbm"),
+        pathOf("house", {
+          newMoney: (house.newMoney ?? []).slice(0, 4),
+          newMoneyAt: [...(house.newMoneyAt ?? []).slice(0, 3), null, null],
+        }),
+      ],
+    });
+    const { container, unmount } = render(SomaInterestCost, {
+      props: { interest: { ok: true, data: view } },
+    });
+    try {
+      expect(container.textContent).toContain(SOMA_NEW_MONEY_TITLE);
+      expect(container.textContent).toContain(SOMA_NEW_MONEY_SUB);
+      expect(screen.getByTestId("new-money-plot")).toBeTruthy();
+      const key = [
+        ...screen.getByTestId("new-money-key").querySelectorAll("li"),
+      ].map((el) => (el.textContent ?? "").trim());
+      expect(key).toEqual([
+        "Debt up 3% a year",
+        "CBO, Feb 2026",
+        "Penn Wharton, Dec 2026",
+        "House plan, Jul 2026",
+      ]);
+      const table = screen.getByTestId("new-money-table");
+      const headers = [...table.querySelectorAll("thead th")].map((el) =>
+        (el.textContent ?? "").trim()
+      );
+      expect(headers).toEqual([
+        "Source",
+        "Sep 2027",
+        "Sep 2031",
+        "Sep 2036",
+        "Sep 2046",
+        "Sep 2056",
+      ]);
+      expect(NEW_MONEY_TABLE_MONTHS).toEqual([
+        "2027-09",
+        "2031-09",
+        "2036-09",
+        "2046-09",
+        "2056-09",
+      ]);
+      const rows = table.querySelectorAll("tbody tr");
+      expect(rows).toHaveLength(4);
+      expect(rows[0].textContent).toContain("3% a year");
+      // One cell's dollars with its % of M2 underneath.
+      const firstCells = rows[0].querySelectorAll("td");
+      expect(firstCells).toHaveLength(5);
+      expect(firstCells[0].textContent?.replace(/\s+/g, " ")).toContain(
+        "$0.10 trillion"
+      );
+      expect(firstCells[0].textContent?.replace(/\s+/g, " ")).toContain(
+        "0.4% of M2"
+      );
+      // Past the House plan's end the cells are dashes.
+      const houseCells = rows[3].querySelectorAll("td");
+      expect(houseCells[2].textContent?.replace(/\s+/g, " ")).toContain(
+        "$0.30 trillion"
+      );
+      expect(houseCells[3].textContent?.trim()).toBe("–");
+      expect(houseCells[4].textContent?.trim()).toBe("–");
+      // The September 2036 "A year's interest" cell carries its % of M2.
+      const paths = screen.getByTestId("debt-paths-table");
+      const interest = paths
+        .querySelectorAll("tbody tr")[1]
+        .querySelectorAll("td")[1];
+      expect(interest.textContent?.replace(/\s+/g, " ")).toContain(
+        "$2.00 trillion"
+      );
+      expect(interest.textContent?.replace(/\s+/g, " ")).toContain(
+        "8.5% of M2"
+      );
+      // The M2 caption, with its month and 12-month growth.
+      expect(container.textContent).toContain(
+        "M2 was $23.62 trillion in November 2026, up 6.2% over the last 12 months."
+      );
+      // The four new assumption lines, with the card's own figures.
+      expect(newMoneyAssumptions(2.3, 2.17)).toEqual([
+        "The economy grows at the last four quarters' real rate, 2.3%, plus expected inflation, 2.17%.",
+        "Each year's gap is met with new money in that year. The debt paths are not lowered for it.",
+        "The inflation and higher rates that new money could cause are not included.",
+        "Today the government borrows to cover interest, so this is a what-if.",
+      ]);
+    } finally {
+      unmount();
+    }
+  });
+
+  test("without M2 the dollars still show, no % does, and the card says M2 is missing", () => {
+    const { container, unmount } = render(SomaInterestCost, {
+      props: {
+        interest: {
+          ok: true,
+          data: interestOf({
+            m2: null,
+            dates: {
+              face: "2026-11",
+              avgRate: "2026-11-30",
+              curve: "2026-12-28",
+              mspd: "2026-11-30",
+              inflation: "2026-12-28",
+              gdp: "2026-07-01",
+              m2: null,
+            },
+            missing: [TREASURY_INTEREST_NO_M2],
+            paths: noM2Paths(),
+          }),
+        },
+      },
+    });
+    try {
+      expect(screen.getByTestId("new-money-plot")).toBeTruthy();
+      const table = screen.getByTestId("new-money-table");
+      expect(table.textContent?.replace(/\s+/g, " ")).toContain(
+        "$0.10 trillion"
+      );
+      expect(table.textContent).not.toContain("% of M2");
+      const paths = screen.getByTestId("debt-paths-table");
+      expect(paths.textContent).not.toContain("% of M2");
+      expect(container.textContent).toContain(TREASURY_INTEREST_NO_M2);
+      expect(container.textContent).not.toContain("M2 was $");
+    } finally {
+      unmount();
+    }
+  });
+
+  test("without the month 12 months back the caption drops its growth part", () => {
+    const { container, unmount } = render(SomaInterestCost, {
+      props: {
+        interest: {
+          ok: true,
+          data: interestOf({
+            m2: { dollars: 23623.4e9, growth12mPct: null },
+          }),
+        },
+      },
+    });
+    try {
+      expect(container.textContent).toContain(
+        "M2 was $23.62 trillion in November 2026."
+      );
+      expect(container.textContent).not.toContain("over the last 12 months");
+    } finally {
+      unmount();
     }
   });
 });

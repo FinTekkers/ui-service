@@ -5,10 +5,11 @@
  * projection cards' sources): the New York Fed's EFFR target upper
  * bound (`targetRateTo`), the Treasury Fiscal Data average on Total
  * Marketable debt, the two MSPD debt tables, the Treasury's daily par
- * yield curve, and FRED's T10YIE and GDPC1. All are keyless and free.
+ * yield curve, and FRED's T10YIE, GDPC1 and M2SL. All are keyless and
+ * free.
  * Each is held in this process:
  *
- * - A request waits at most RATES_TIMEOUT_MS for the body (the five
+ * - A request waits at most RATES_TIMEOUT_MS for the body (the six
  *   projection sources wait RATES_PROJECTION_TIMEOUT_MS).
  * - A good copy is served with no fetch for RATES_CACHE_MS (24 h).
  * - After that, each request fetches again; when that fails, the last
@@ -27,7 +28,7 @@ export const FISCAL_BASE = "https://api.fiscaldata.treasury.gov";
 export const TREASURY_BASE = "https://home.treasury.gov";
 export const FRED_BASE = "https://fred.stlouisfed.org";
 export const RATES_TIMEOUT_MS = 5000;
-/** What the five projection sources wait for a body: the debt list is
+/** What the six projection sources wait for a body: the debt list is
  * slow on a cold server while the SOMA search runs. */
 export const RATES_PROJECTION_TIMEOUT_MS = 20_000;
 export const RATES_CACHE_MS = 24 * 60 * 60_000;
@@ -147,7 +148,7 @@ function fredBase(): string {
   );
 }
 
-/** US-509: a FRED series as CSV (T10YIE or GDPC1). */
+/** US-509: a FRED series as CSV (T10YIE, GDPC1 or M2SL). */
 export function fredUrl(series: string): string {
   return `${fredBase()}/graph/fredgraph.csv?id=${series}`;
 }
@@ -642,6 +643,22 @@ export function loadGdpc1(
   return gdpc1Cache.load(fetchImpl);
 }
 
+const m2slCache = publicSeriesCache<RatePoint[]>({
+  name: "FRED M2SL",
+  urls: () => [fredUrl("M2SL")],
+  format: "csv",
+  timeoutMs: RATES_PROJECTION_TIMEOUT_MS,
+  parse: (body) => parseFred(body as string[][]),
+});
+
+/** US-515: the M2 money supply's dated monthly values, in $ billions, or
+ * null. Never rejects. */
+export function loadM2sl(
+  fetchImpl: FetchImpl = fetch
+): Promise<RatePoint[] | null> {
+  return m2slCache.load(fetchImpl);
+}
+
 /** Empties every cache: for tests. */
 export function resetRatesCaches(): void {
   effrCache.reset();
@@ -651,4 +668,5 @@ export function resetRatesCaches(): void {
   parCurveCache.reset();
   t10yieCache.reset();
   gdpc1Cache.reset();
+  m2slCache.reset();
 }

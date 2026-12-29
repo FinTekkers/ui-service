@@ -50,6 +50,7 @@ import { createWeekCache, type Computed } from "./soma-cache";
 import {
   loadFedFundsTarget,
   loadGdpc1,
+  loadM2sl,
   loadMarketableAvg,
   loadMspdFace,
   loadMspdMarketable,
@@ -68,7 +69,9 @@ import {
   gdpGrowthNeeded,
   interestHistory,
   interestProjection,
+  m2Snapshot,
   mspdSecurities,
+  newMoneyNeeded,
   projectYield,
   type CurveYields,
   type InterestPoint,
@@ -77,18 +80,21 @@ import {
 } from "./bookYieldProjection";
 import { DEBT_PATHS, DEBT_TABLE_MONTH, monthlyGrowthPath } from "./debtPaths";
 import {
+  NEW_MONEY_TABLE_MONTHS,
   somaBookYieldUnavailable,
   somaProjectionUnavailable,
   somaWeek,
   treasuryInterestUnavailable,
   TREASURY_INTEREST_NO_GDP,
   TREASURY_INTEREST_NO_INFLATION,
+  TREASURY_INTEREST_NO_M2,
   weekLabel,
   type BookYieldProjectionView,
   type DebtPathKey,
   type DebtPathView,
   type InterestCostView,
   type InterestPointView,
+  type NewMoneyPointView,
   type Section,
   type SomaBookYieldView,
   type SomaCouponPageData,
@@ -437,6 +443,7 @@ export function loadSomaCouponPage(
   const parCurve = loadParCurve(fetchImpl);
   const t10yie = loadT10yie(fetchImpl);
   const gdpc1 = loadGdpc1(fetchImpl);
+  const m2sl = loadM2sl(fetchImpl);
   // The Treasury line on its own promise: both new cards consume it, so
   // a Fed failure blanks only the yield card, never the interest card.
   const treasuryLine: Promise<{
@@ -467,13 +474,14 @@ export function loadSomaCouponPage(
     marketable,
     t10yie,
     gdpc1,
+    m2sl,
   ])
-    .then(([treasury, face, marketableSeries, inflation, gdp]) => {
+    .then(([treasury, face, marketableSeries, inflation, gdp, m2]) => {
       const view =
         treasury &&
         face &&
         marketableSeries &&
-        interestCostView(treasury, face, marketableSeries, inflation, gdp);
+        interestCostView(treasury, face, marketableSeries, inflation, gdp, m2);
       return view ? { ok: true as const, data: view } : interestUnavailable;
     })
     .catch(() => interestUnavailable);
@@ -547,7 +555,7 @@ export function growthTo(
   faceNow: number,
   month: string,
   inflationPct: number | null
-): DebtPathView["at"] {
+): Omit<NonNullable<DebtPathView["at"]>, "m2Pct"> | null {
   const t = projection.findIndex((p) => p.month === month);
   if (t <= 0) return null;
   const face = projection[t].face;
@@ -583,7 +591,9 @@ const DEBT_PATH_SHORT_NAMES: Record<DebtPathKey, string> = {
  * series leaves out only what needed it, with a sentence; anything
  * else missing gives null. US-513: `paths` carries the 3% row first,
  * then each published path the debt table covers; a path whose growth
- * or line is missing is left out, never filled in.
+ * or line is missing is left out, never filled in. US-515: `m2Series`
+ * feeds only the new-money shares of M2; a missing M2 leaves the
+ * dollars standing, with a sentence.
  */
 export function interestCostView(
   treasury: {
@@ -596,7 +606,8 @@ export function interestCostView(
   face: { month: string; face: number }[],
   marketableSeries: { date: string; pct: number }[],
   inflationSeries: { date: string; pct: number }[] | null,
-  gdpSeries: { date: string; pct: number }[] | null
+  gdpSeries: { date: string; pct: number }[] | null,
+  m2Series: { date: string; pct: number }[] | null = null
 ): InterestCostView | null {
   const history = interestHistory(face, marketableSeries).filter(
     (p) => p.month <= treasury.recordDate.slice(0, 7)
@@ -620,11 +631,47 @@ export function interestCostView(
   if (inflation === null) missing.push(TREASURY_INTEREST_NO_INFLATION);
   const gdp = gdpSeries === null ? null : gdpFourQuarterGrowth(gdpSeries);
   if (gdp === null) missing.push(TREASURY_INTEREST_NO_GDP);
+  const m2read = m2Series === null ? null : m2Snapshot(m2Series);
+  const m2 =
+    m2read === null
+      ? null
+      : { dollars: m2read.dollars, growth12mPct: m2read.growth12mPct };
+  if (m2read === null) missing.push(TREASURY_INTEREST_NO_M2);
   const toView = (p: InterestPoint): InterestPointView => ({
     month: p.month,
     dollars: p.dollars,
   });
   const inflationPct = inflation?.pct ?? null;
+  const newMoneyOf = (
+    pathProjection: InterestPoint[]
+  ): NewMoneyPointView[] | null => {
+    if (inflation === null || gdp === null) return null;
+    return newMoneyNeeded(pathProjection, gdp.pct, inflation.pct).map((p) => ({
+      ...p,
+      m2Pct: m2 === null ? null : (p.dollars / m2.dollars) * 100,
+    }));
+  };
+  const newMoneyAtOf = (
+    newMoney: NewMoneyPointView[] | null
+  ): (NewMoneyPointView | null)[] | null => {
+    if (newMoney === null) return null;
+    const byMonth = new Map(newMoney.map((p) => [p.month, p]));
+    return NEW_MONEY_TABLE_MONTHS.map((month) => byMonth.get(month) ?? null);
+  };
+  const atOf = (pathProjection: InterestPoint[]): DebtPathView["at"] => {
+    const row = growthTo(
+      pathProjection,
+      faceNow,
+      DEBT_TABLE_MONTH,
+      inflationPct
+    );
+    if (row === null) return null;
+    return {
+      ...row,
+      m2Pct: m2 === null ? null : (row.dollars / m2.dollars) * 100,
+    };
+  };
+  const newMoney3 = newMoneyOf(projection);
   const paths: DebtPathView[] = [
     {
       key: "3pct",
@@ -633,7 +680,9 @@ export function interestCostView(
       url: null,
       projection: projection.map(toView),
       needed,
-      at: growthTo(projection, faceNow, DEBT_TABLE_MONTH, inflationPct),
+      at: atOf(projection),
+      newMoney: newMoney3,
+      newMoneyAt: newMoneyAtOf(newMoney3),
     },
   ];
   for (const path of DEBT_PATHS) {
@@ -648,6 +697,7 @@ export function interestCostView(
       );
       if (!pathLine) continue;
       const pathProjection = interestProjection(now, pathLine, faceNow, growth);
+      const newMoney = newMoneyOf(pathProjection);
       paths.push({
         key: path.key,
         name: DEBT_PATH_SHORT_NAMES[path.key],
@@ -658,7 +708,9 @@ export function interestCostView(
           inflation === null
             ? null
             : gdpGrowthNeeded(pathProjection, inflation.pct),
-        at: growthTo(pathProjection, faceNow, DEBT_TABLE_MONTH, inflationPct),
+        at: atOf(pathProjection),
+        newMoney,
+        newMoneyAt: newMoneyAtOf(newMoney),
       });
     } catch {
       // One failing path leaves the card and the other paths standing.
@@ -673,6 +725,7 @@ export function interestCostView(
     needed,
     inflation,
     gdp,
+    m2,
     dates: {
       face: now.month,
       avgRate: rateDate,
@@ -680,6 +733,7 @@ export function interestCostView(
       mspd: treasury.recordDate,
       inflation: inflation?.date ?? null,
       gdp: gdp?.date ?? null,
+      m2: m2read?.date ?? null,
     },
     missing,
     paths,

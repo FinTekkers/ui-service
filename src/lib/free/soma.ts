@@ -681,6 +681,15 @@ export interface InterestPointView {
   dollars: number;
 }
 
+/** US-515: one month's new money needed a year, in dollars, and as a %
+ * of today's M2 (null when M2 could not be read). */
+export interface NewMoneyPointView {
+  /** "YYYY-MM". */
+  month: string;
+  dollars: number;
+  m2Pct: number | null;
+}
+
 /** US-513: a published debt path's key, as debtPaths.ts tables it.
  * Defined here, next to DebtPathView, so client code never imports
  * $lib/server. */
@@ -707,7 +716,18 @@ export interface DebtPathView {
     debtGrowthPct: number;
     dollars: number;
     neededPct: number | null;
+    /** US-515: that interest as a % of today's M2; null when M2 could
+     * not be read. */
+    m2Pct: number | null;
   } | null;
+  /** US-515: the new money needed a year per projected month, stopping
+   * where the path stops; null when GDP or inflation could not be
+   * read. */
+  newMoney: NewMoneyPointView[] | null;
+  /** US-515: the new-money table's cells, one per
+   * NEW_MONEY_TABLE_MONTHS entry; null past the path's end. Null with
+   * `newMoney`. */
+  newMoneyAt: (NewMoneyPointView | null)[] | null;
 }
 
 /** US-509: the interest card: a year's interest on all Treasury bills,
@@ -730,8 +750,11 @@ export interface InterestCostView {
   /** Real GDP growth over the last four quarters; null when GDPC1 could
    * not be read. */
   gdp: { date: string; pct: number } | null;
+  /** US-515: today's M2 money supply, always its latest reading; null
+   * when M2SL could not be read. */
+  m2: { dollars: number; growth12mPct: number | null } | null;
   /** The data's dates: the face and average-rate months ("YYYY-MM") and
-   * the curve, inflation and GDP dates (ISO, null when not read). */
+   * the curve, inflation, GDP and M2 dates (ISO, null when not read). */
   dates: {
     face: string;
     avgRate: string;
@@ -739,6 +762,7 @@ export interface InterestCostView {
     mspd: string;
     inflation: string | null;
     gdp: string | null;
+    m2: string | null;
   };
   /** One plain sentence per FRED series that could not be read. */
   missing: string[];
@@ -806,3 +830,41 @@ export const TREASURY_INTEREST_NO_INFLATION =
  * only the level and its figure are left out. */
 export const TREASURY_INTEREST_NO_GDP =
   "The last four quarters' real GDP growth is not shown: the series could not be read.";
+
+/** US-515: the interest card's sentence when M2 could not be read: the
+ * new-money dollars still show, but no share of M2 does. */
+export const TREASURY_INTEREST_NO_M2 =
+  "New money as a share of M2 is not shown: the M2 money supply could not be read.";
+
+/** US-515: the new-money table's months, oldest first. */
+export const NEW_MONEY_TABLE_MONTHS = [
+  "2027-09",
+  "2031-09",
+  "2036-09",
+  "2046-09",
+  "2056-09",
+] as const;
+
+/** US-515: the new-money chart's heading and subheading. */
+export const SOMA_NEW_MONEY_TITLE = "New money needed a year";
+export const SOMA_NEW_MONEY_SUB =
+  "The part of a year's interest that growth does not cover, if it were paid with newly created money.";
+
+/**
+ * US-515: what the new-money chart assumes, in plain words, with the
+ * card's own growth figures: real GDP to 1 decimal place, like its
+ * headline, and expected inflation to 2, like its caption.
+ */
+export function newMoneyAssumptions(
+  gdpPct: number,
+  inflationPct: number
+): string[] {
+  return [
+    `The economy grows at the last four quarters' real rate, ${gdpPct.toFixed(
+      1
+    )}%, plus expected inflation, ${inflationPct.toFixed(2)}%.`,
+    "Each year's gap is met with new money in that year. The debt paths are not lowered for it.",
+    "The inflation and higher rates that new money could cause are not included.",
+    "Today the government borrows to cover interest, so this is a what-if.",
+  ];
+}

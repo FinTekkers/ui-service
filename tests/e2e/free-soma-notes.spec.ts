@@ -23,15 +23,20 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import {
+  NEW_MONEY_TABLE_MONTHS,
   SOMA_BOOK_YIELD_LINE_NAMES,
   SOMA_BOOK_YIELD_SOURCES,
   SOMA_INTEREST_ASSUMPTIONS,
   SOMA_INTEREST_REGION,
+  SOMA_NEW_MONEY_SUB,
+  SOMA_NEW_MONEY_TITLE,
   SOMA_PROJECTION_ASSUMPTIONS,
   SOMA_PROJECTION_REGION,
   TREASURY_INTEREST_NOTES,
   TREASURY_INTEREST_NO_GDP,
   TREASURY_INTEREST_NO_INFLATION,
+  TREASURY_INTEREST_NO_M2,
+  newMoneyAssumptions,
   weekLabel,
 } from "../../src/lib/free/soma";
 import {
@@ -52,6 +57,7 @@ import {
   interestHistory,
   interestProjection,
   mspdSecurities,
+  newMoneyNeeded,
   projectYield,
   type YieldLine,
 } from "../../src/lib/server/bookYieldProjection";
@@ -116,9 +122,9 @@ function stubPathOf(url: string): string {
   if (url.includes("daily-treasury-rates.csv"))
     return "daily-treasury-rates.csv";
   if (url.includes("fredgraph.csv")) {
-    return url.includes("id=GDPC1")
-      ? "fredgraph.csv?id=GDPC1"
-      : "fredgraph.csv?id=T10YIE";
+    if (url.includes("id=GDPC1")) return "fredgraph.csv?id=GDPC1";
+    if (url.includes("id=M2SL")) return "fredgraph.csv?id=M2SL";
+    return "fredgraph.csv?id=T10YIE";
   }
   return "unknown";
 }
@@ -371,6 +377,17 @@ function stubGdpc1Csv(): string {
   ].join("\n");
 }
 
+/** US-515: the stub M2 CSV: $23,623.4bn in November 2026, up from
+ * $22,253.2bn a year before. */
+const STUB_M2SL_CSV = [
+  "observation_date,M2SL",
+  "2025-11-01,22253.2",
+  "2026-11-01,23623.4",
+].join("\n");
+
+/** US-515: the stub M2 in dollars, as the % assertions divide by it. */
+const STUB_M2_DOLLARS = 23623.4e9;
+
 /** The stub's value for month `ym`: linear between `anchors`, flat past
  * the last one. */
 function anchoredAt(anchors: [string, number][], ym: string): number {
@@ -597,6 +614,11 @@ async function startRatesStub({
       if (path === "fredgraph.csv?id=GDPC1") {
         res.setHeader("content-type", "text/csv");
         res.end(gdpc1Csv);
+        return;
+      }
+      if (path === "fredgraph.csv?id=M2SL") {
+        res.setHeader("content-type", "text/csv");
+        res.end(STUB_M2SL_CSV);
         return;
       }
       res.statusCode = 404;
@@ -1016,12 +1038,20 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
     );
   }
 
-  /** US-509: the page with both new cards' charts drawn, at `width` px. */
+  /** US-509: the page with both new cards' charts drawn, at `width` px.
+   * US-515: `plots` narrows the wait for the drop tests, whose missing
+   * source leaves a chart out. */
   async function openNewCards(
     server: MockUiServer,
     browser: Browser,
     width: number,
-    route = `/free/treasury-book-yield?asOf=${PINNED_AS_OF}`
+    route = `/free/treasury-book-yield?asOf=${PINNED_AS_OF}`,
+    plots: string[] = [
+      "projection-plot",
+      "interest-plot",
+      "gdp-plot",
+      "new-money-plot",
+    ]
   ): Promise<{ page: Page; close: () => Promise<void> }> {
     const held = await signedOutPage(
       server,
@@ -1030,7 +1060,7 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
       width < 480 ? 812 : 800
     );
     await held.page.goto(route);
-    for (const testid of ["projection-plot", "interest-plot", "gdp-plot"]) {
+    for (const testid of plots) {
       await expect(held.page.getByTestId(testid)).toHaveClass(
         /js-plotly-plot/,
         { timeout: 60_000 }
@@ -1897,6 +1927,7 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
         "daily-treasury-rates.csv",
         "fredgraph.csv?id=T10YIE",
         "fredgraph.csv?id=GDPC1",
+        "fredgraph.csv?id=M2SL",
       ]) {
         expect(stubHits[path] ?? 0, `${path} hit`).toBeGreaterThan(0);
       }
@@ -1988,6 +2019,16 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
       for (const assumption of SOMA_INTEREST_ASSUMPTIONS) {
         await expect(assumptions).toContainText(assumption);
       }
+      // US-515: the four new-money lines, with the stub's figures.
+      const stubGdp = gdpFourQuarterGrowth(
+        STUB_GDPC1.map(([date, pct]) => ({ date, pct }))
+      );
+      for (const assumption of newMoneyAssumptions(
+        stubGdp?.pct as number,
+        2.17
+      )) {
+        await expect(assumptions).toContainText(assumption);
+      }
       // The design's chart headings and keys.
       for (const text of [
         SOMA_INTEREST_MAIN_TITLE,
@@ -2049,7 +2090,15 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
         await expect(cells.nth(0)).toHaveText(
           `${rows[i].debtGrowthPct.toFixed(1)}%`
         );
-        await expect(cells.nth(1)).toHaveText(trillionsText(rows[i].dollars));
+        // US-515: the dollar text node is unchanged; the % of M2 sits in
+        // its own small line underneath.
+        const dollarText = await cells
+          .nth(1)
+          .evaluate((el) => el.firstChild?.textContent?.trim() ?? "");
+        expect(dollarText).toBe(trillionsText(rows[i].dollars));
+        await expect(cells.nth(1)).toContainText(
+          `${((rows[i].dollars / STUB_M2_DOLLARS) * 100).toFixed(1)}% of M2`
+        );
         await expect(cells.nth(2)).toHaveText(
           `${rows[i].neededPct.toFixed(1)}%`
         );
@@ -2072,6 +2121,139 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
           months[i]
         );
       }
+    } finally {
+      await close();
+    }
+  });
+
+  test("US-515 metric 2: the new-money chart, key, table, 2036 cell and M2 caption", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const { page, close } = await openNewCards(ui!, browser, 1280);
+    try {
+      const section = page.getByRole("region", { name: SOMA_INTEREST_REGION });
+      await expect(
+        section.getByRole("heading", { name: SOMA_NEW_MONEY_TITLE })
+      ).toBeVisible();
+      await expect(section).toContainText(SOMA_NEW_MONEY_SUB);
+
+      // The chart's four lines, each stopping where its path stops.
+      const traces = await plotOf(page, "new-money-plot");
+      expect(traces.map((t) => t.name)).toEqual([
+        "Debt up 3% a year",
+        "CBO, Feb 2026",
+        "Penn Wharton, Dec 2026",
+        "House plan, Jul 2026",
+        "",
+      ]);
+      expect(traces.map((t) => t.dash)).toEqual([
+        null,
+        "dashdot",
+        "longdash",
+        "longdashdot",
+        null,
+      ]);
+      expect(traces[0].x).toHaveLength(361);
+      expect(traces[1].x).toHaveLength(359);
+      expect(traces[2].x).toHaveLength(359);
+      expect(traces[3].x).toHaveLength(119);
+      expect(traces[0].x[traces[0].x.length - 1]).toBe("2056-11");
+      expect(traces[1].x[traces[1].x.length - 1]).toBe("2056-09");
+      expect(traces[3].x[traces[3].x.length - 1]).toBe("2036-09");
+
+      // Two points equal the values worked out in the spec from the
+      // same stub rows the server read.
+      const treasury = expectedTreasuryLine();
+      const expected = expectedInterest(treasury);
+      const gdpPct = expected.gdp?.pct as number;
+      const money3 = newMoneyNeeded(expected.projection, gdpPct, 2.17);
+      for (const t of [58, 118]) {
+        expect(traces[0].y[t]).toBeCloseTo(money3[t].dollars / 1e12, 9);
+      }
+      const paths = expectedPaths(treasury);
+      const moneyCbo = newMoneyNeeded(
+        paths.sourced[0].projection,
+        gdpPct,
+        2.17
+      );
+      for (const t of [58, 118]) {
+        expect(traces[1].y[t]).toBeCloseTo(moneyCbo[t].dollars / 1e12, 9);
+      }
+      // The right axis draws: the y2 ticks share the y layer.
+      // Both axes draw with their spelled-out labels: dollars left, %
+      // of M2 right.
+      const ticks = await page.getByTestId("new-money-plot").evaluate((el) => ({
+        y: [...el.querySelectorAll(".yaxislayer-above .ytick text")].map(
+          (t) => t.textContent
+        ),
+        y2: [...el.querySelectorAll(".y2tick text")].map((t) => t.textContent),
+      }));
+      expect(ticks.y.length).toBeGreaterThan(0);
+      expect(ticks.y2.length).toBeGreaterThan(0);
+      expect(ticks.y[0]).toBe("$0T");
+      expect(ticks.y2[0]).toBe("0%");
+
+      // The key names the same lines in the same order as the GDP key.
+      const names = [
+        "Debt up 3% a year",
+        "CBO, Feb 2026",
+        "Penn Wharton, Dec 2026",
+        "House plan, Jul 2026",
+      ];
+      const moneyKey = await section
+        .getByTestId("new-money-key")
+        .locator("li")
+        .allTextContents();
+      expect(moneyKey.map((t) => t.trim())).toEqual(names);
+      const gdpKeyEntries = await section
+        .getByTestId("gdp-key")
+        .locator("li")
+        .allTextContents();
+      expect(gdpKeyEntries.slice(0, 4).map((t) => t.trim())).toEqual(names);
+
+      // The table: the five Septembers, 3% first, dollars with % under.
+      expect(NEW_MONEY_TABLE_MONTHS).toEqual([
+        "2027-09",
+        "2031-09",
+        "2036-09",
+        "2046-09",
+        "2056-09",
+      ]);
+      const table = section.getByTestId("new-money-table");
+      const headers = await table.locator("thead th").allTextContents();
+      expect(headers.map((t) => t.trim())).toEqual([
+        "Source",
+        "Sep 2027",
+        "Sep 2031",
+        "Sep 2036",
+        "Sep 2046",
+        "Sep 2056",
+      ]);
+      await expect(table.locator("tbody tr")).toHaveCount(4);
+      await expect(table.locator("tbody tr").nth(0)).toContainText("3% a year");
+      const cboCell = table.locator("tbody tr").nth(1).locator("td").nth(2);
+      await expect(cboCell).toContainText(trillionsText(moneyCbo[118].dollars));
+      await expect(cboCell).toContainText(
+        `${((moneyCbo[118].dollars / STUB_M2_DOLLARS) * 100).toFixed(1)}% of M2`
+      );
+      // Past the House plan's end the cells are dashes.
+      const houseRow = table.locator("tbody tr").nth(3);
+      await expect(houseRow.locator("td").nth(3)).toHaveText("–");
+      await expect(houseRow.locator("td").nth(4)).toHaveText("–");
+
+      // The 2036 "A year's interest" cell keeps its dollars with a % line.
+      const debts = section.getByTestId("debt-paths-table");
+      const interest = debts.locator("tbody tr").nth(1).locator("td").nth(1);
+      await expect(interest).toContainText(
+        trillionsText(paths.sourced[0].at.dollars)
+      );
+      await expect(interest).toContainText("% of M2");
+
+      // The M2 caption shows the stub's value.
+      await expect(section).toContainText(
+        "M2 was $23.62 trillion in November 2026, up 6.2% over the last 12 months."
+      );
     } finally {
       await close();
     }
@@ -2320,7 +2502,13 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
     test.setTimeout(120_000);
     const stack = await startFailingStack({ drop: ["fredgraph.csv?id=GDPC1"] });
     try {
-      const { page, close } = await openNewCards(stack.ui, browser, 1280);
+      const { page, close } = await openNewCards(
+        stack.ui,
+        browser,
+        1280,
+        `/free/treasury-book-yield?asOf=${PINNED_AS_OF}`,
+        ["projection-plot", "interest-plot", "gdp-plot"]
+      );
       try {
         const interest = page.getByRole("region", {
           name: SOMA_INTEREST_REGION,
@@ -2341,6 +2529,16 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
           })
         ).toHaveCount(0);
         await expect(interest).toContainText(TREASURY_INTEREST_NO_GDP);
+        // US-515: the new-money chart and table are left out too, and
+        // the assumptions list is the base list alone.
+        await expect(page.getByTestId("new-money-plot")).toHaveCount(0);
+        await expect(page.getByTestId("new-money-table")).toHaveCount(0);
+        await expect(
+          interest.getByRole("heading", { name: SOMA_NEW_MONEY_TITLE })
+        ).toHaveCount(0);
+        await expect(
+          interest.getByRole("list", { name: "Assumptions" }).locator("li")
+        ).toHaveCount(SOMA_INTEREST_ASSUMPTIONS.length);
       } finally {
         await close();
       }
@@ -2378,8 +2576,67 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
           figureByLabel(interest, "real GDP growth over the last four quarters")
         ).toHaveText("2.3%");
         await expect(interest).toContainText(TREASURY_INTEREST_NO_INFLATION);
+        // US-515: the new-money chart and table are left out too, and
+        // the assumptions list is the base list alone.
+        await expect(held.page.getByTestId("new-money-plot")).toHaveCount(0);
+        await expect(held.page.getByTestId("new-money-table")).toHaveCount(0);
+        await expect(
+          interest.getByRole("heading", { name: SOMA_NEW_MONEY_TITLE })
+        ).toHaveCount(0);
+        await expect(
+          interest.getByRole("list", { name: "Assumptions" }).locator("li")
+        ).toHaveCount(SOMA_INTEREST_ASSUMPTIONS.length);
       } finally {
         await held.close();
+      }
+    } finally {
+      await stack.close();
+    }
+  });
+
+  test("US-515 metric 3: without M2SL the new-money dollars still show, with no share of M2", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const stack = await startFailingStack({
+      drop: ["fredgraph.csv?id=M2SL"],
+    });
+    try {
+      const { page, close } = await openNewCards(stack.ui, browser, 1280);
+      try {
+        const interest = page.getByRole("region", {
+          name: SOMA_INTEREST_REGION,
+        });
+        await expect(page.getByTestId("new-money-plot")).toHaveClass(
+          /js-plotly-plot/
+        );
+        const table = page.getByTestId("new-money-table");
+        await expect(table).toBeVisible();
+        await expect(table.locator("tbody tr")).toHaveCount(4);
+        await expect(table).toContainText("trillion");
+        await expect(table).not.toContainText("% of M2");
+        const debts = page.getByTestId("debt-paths-table");
+        await expect(debts).not.toContainText("% of M2");
+        await expect(interest).not.toContainText("M2 was $");
+        await expect(interest).toContainText(TREASURY_INTEREST_NO_M2);
+        // The plot has no y2 axis: only y ticks draw.
+        const traces = await plotOf(page, "new-money-plot");
+        expect(traces.map((t) => t.name)).toEqual([
+          "Debt up 3% a year",
+          "CBO, Feb 2026",
+          "Penn Wharton, Dec 2026",
+          "House plan, Jul 2026",
+        ]);
+        const ticks = await page
+          .getByTestId("new-money-plot")
+          .evaluate((el) => ({
+            y: el.querySelectorAll(".ytick").length,
+            y2: el.querySelectorAll(".y2tick").length,
+          }));
+        expect(ticks.y).toBeGreaterThan(0);
+        expect(ticks.y2).toBe(0);
+      } finally {
+        await close();
       }
     } finally {
       await stack.close();
@@ -2395,6 +2652,10 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
       try {
         // US-513: the table is drawn before the scroll check runs.
         await expect(page.getByTestId("debt-paths-table")).toBeVisible({
+          timeout: 60_000,
+        });
+        // US-515: so is the new-money table.
+        await expect(page.getByTestId("new-money-table")).toBeVisible({
           timeout: 60_000,
         });
         const scroll = await page.evaluate(() => ({
@@ -2464,7 +2725,12 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
           }
         }
 
-        for (const testid of ["projection-plot", "interest-plot", "gdp-plot"]) {
+        for (const testid of [
+          "projection-plot",
+          "interest-plot",
+          "gdp-plot",
+          "new-money-plot",
+        ]) {
           const verdict = (await page
             .getByTestId(testid)
             .evaluate((el: any) => {
@@ -2509,6 +2775,76 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
             small.y,
             "the small chart sits under the main one"
           ).toBeGreaterThanOrEqual(main.y + main.height - 1);
+          // US-515: the new-money chart sits under the small one, and
+          // its table scrolls inside its own box.
+          const money = await page.getByTestId("new-money-plot").boundingBox();
+          if (!money) throw new Error("no box for the new-money chart");
+          expect(
+            money.y,
+            "the new-money chart sits under the small one"
+          ).toBeGreaterThanOrEqual(small.y + small.height - 1);
+          const overflow = await page
+            .getByTestId("new-money-table")
+            .evaluate(
+              (el) =>
+                getComputedStyle(el.parentElement as HTMLElement).overflowX
+            );
+          expect(overflow).toBe("auto");
+          // US-515: the new-money cells never wrap: the box scrolls instead.
+          const wrapping = await page
+            .getByTestId("new-money-table")
+            .evaluate((el) =>
+              [...el.querySelectorAll("th, td")].map(
+                (cell) => getComputedStyle(cell).whiteSpace
+              )
+            );
+          expect(wrapping.length).toBeGreaterThan(0);
+          expect(new Set(wrapping)).toEqual(new Set(["nowrap"]));
+          // US-515: no new-money cell is wider inside than its column:
+          // with nowrap, overflowing text would run into its neighbour.
+          const cells = await page
+            .getByTestId("new-money-table")
+            .evaluate((el) =>
+              [...el.querySelectorAll("th, td")].map((cell) => ({
+                text: (cell.textContent ?? "").slice(0, 40),
+                scrollWidth: cell.scrollWidth,
+                clientWidth: cell.clientWidth,
+              }))
+            );
+          expect(cells.length).toBeGreaterThan(0);
+          for (const cell of cells) {
+            expect(
+              cell.scrollWidth,
+              `"${cell.text}" fits inside its column`
+            ).toBeLessThanOrEqual(cell.clientWidth);
+          }
+          // US-515: the hover box fits inside the chart: hovered at 60%
+          // of its width, it starts and ends within the plot's edges.
+          // Re-measured on each try, as in US-337: Plotly throttles
+          // hover, so the label can follow the move.
+          const moneyPlot = page.getByTestId("new-money-plot");
+          await moneyPlot.scrollIntoViewIfNeeded();
+          await expect(async () => {
+            const plotBox = await moneyPlot.boundingBox();
+            if (!plotBox) throw new Error("no box for the new-money chart");
+            await page.mouse.move(
+              plotBox.x + plotBox.width * 0.6,
+              plotBox.y + plotBox.height * 0.5
+            );
+            const label = await moneyPlot
+              .locator(".hoverlayer .legend")
+              .boundingBox();
+            if (!label) throw new Error("no hover box on the new-money chart");
+            expect(
+              label.x,
+              "hover box starts at or right of the plot's left edge"
+            ).toBeGreaterThanOrEqual(plotBox.x - 1);
+            expect(
+              label.x + label.width,
+              "hover box ends at or left of the plot's right edge"
+            ).toBeLessThanOrEqual(plotBox.x + plotBox.width + 1);
+          }).toPass({ timeout: 20_000 });
+          await page.mouse.move(0, 0);
         }
       } finally {
         await close();
