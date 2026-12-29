@@ -87,10 +87,7 @@
     <div class="headline-grid">
       <div class="headline">
         <span class="figure">{trillions(view.nowDollars)}</span>
-        <p>
-          a year's interest now, {monthLabel(view.dates.face)}, at 3% a year
-          debt growth
-        </p>
+        <p>a year's interest now, {monthLabel(view.dates.face)}</p>
       </div>
       <div class="headline">
         <span class="figure">{trillions(view.in10YearsDollars)}</span>

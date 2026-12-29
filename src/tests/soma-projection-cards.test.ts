@@ -599,7 +599,7 @@ describe("SomaInterestCost", () => {
         ...screen.getByTestId("gdp-key").querySelectorAll("li"),
       ].map((el) => (el.textContent ?? "").trim());
       expect(gdpKeyEntries).toEqual([
-        "Needed",
+        "Debt up 3% a year",
         "CBO, Feb 2026",
         "Penn Wharton, Dec 2026",
         "House plan, Jul 2026",
@@ -716,7 +716,7 @@ describe("SomaInterestCost", () => {
         ...screen.getByTestId("gdp-key").querySelectorAll("li"),
       ].map((el) => (el.textContent ?? "").trim());
       expect(entries).toEqual([
-        "Needed",
+        "Debt up 3% a year",
         "CBO, Feb 2026",
         "Penn Wharton, Dec 2026",
         "House plan, Jul 2026",
@@ -764,7 +764,7 @@ describe("SomaInterestCost", () => {
     }
   });
 
-  test("US-513: the projected headline labels say they use 3%; the observed GDP label does not", () => {
+  test("US-513: the projected headline labels say they use 3%; the now and observed GDP labels do not", () => {
     const { container, unmount } = render(SomaInterestCost, {
       props: { interest: { ok: true, data: interestOf() } },
     });
@@ -773,7 +773,9 @@ describe("SomaInterestCost", () => {
         (el) => el.textContent ?? ""
       );
       expect(labels).toHaveLength(6);
-      for (const label of labels.slice(0, 5)) {
+      expect(labels[0]).toContain("a year's interest now");
+      expect(labels[0]).not.toContain("3%");
+      for (const label of labels.slice(1, 5)) {
         expect(label).toContain("3%");
       }
       expect(labels[5]).toBe("real GDP growth over the last four quarters");
@@ -792,12 +794,25 @@ describe("SomaInterestCost", () => {
       "House plan, Jul 2026",
     ]);
     expect(gdpKey(view).map((e) => e.name)).toEqual([
-      "Needed",
+      "Debt up 3% a year",
       "CBO, Feb 2026",
       "Penn Wharton, Dec 2026",
       "House plan, Jul 2026",
       "Last four quarters",
     ]);
+    const hover = new Map(
+      gdpNeededSpec(view).data.map((t) => [t.name, t.hovertemplate])
+    );
+    expect(hover.get(SOMA_INTEREST_LINE_NAMES.needed)).toContain(
+      "Debt up 3% a year"
+    );
+    for (const name of [
+      "CBO, Feb 2026",
+      "Penn Wharton, Dec 2026",
+      "House plan, Jul 2026",
+    ]) {
+      expect(hover.get(name)).toContain(name);
+    }
   });
 
   test("without real GDP only the level and its figure are left out, with a sentence", () => {

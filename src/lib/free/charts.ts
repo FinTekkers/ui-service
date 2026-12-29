@@ -1856,7 +1856,11 @@ export const SOMA_GDP_SUB =
 /** US-509: the small chart's key: the needed line, then the dotted
  * level (left out with the level when real GDP could not be read). */
 export const SOMA_GDP_KEY: ChartKeyEntry[] = [
-  { name: "Needed", color: SOMA_INTEREST_NEEDED_COLOR, dash: "solid" },
+  {
+    name: "Debt up 3% a year",
+    color: SOMA_INTEREST_NEEDED_COLOR,
+    dash: "solid",
+  },
   {
     name: "Last four quarters",
     color: SOMA_INTEREST_GDP_COLOR,
@@ -2069,7 +2073,7 @@ export function gdpNeededSpec(view: InterestCostView): PlotSpec {
       connectgaps: false,
       line: { color: SOMA_INTEREST_NEEDED_COLOR, width: 2 },
       marker: { color: SOMA_INTEREST_NEEDED_COLOR, size: 6 },
-      hovertemplate: `Year %{x}: %{y:.1f}%<extra></extra>`,
+      hovertemplate: `${SOMA_GDP_KEY[0].name}, year %{x}: %{y:.1f}%<extra></extra>`,
     },
     ...sourced.map((path) => {
       const name = debtPathLabel(path);
@@ -2084,7 +2088,7 @@ export function gdpNeededSpec(view: InterestCostView): PlotSpec {
         connectgaps: false,
         line: { color: style.color, width: 2, dash: style.dash },
         marker: { color: style.color, size: 6 },
-        hovertemplate: `Year %{x}: %{y:.1f}%<extra></extra>`,
+        hovertemplate: `${name}, year %{x}: %{y:.1f}%<extra></extra>`,
       };
     }),
   ];

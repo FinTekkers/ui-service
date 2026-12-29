@@ -108,7 +108,7 @@ try {
   const table = interest.getByTestId("debt-paths-table");
   await expectVisible(table);
 
-  // The start month from the now headline ("..., November 2026, at 3% ...").
+  // The start month from the now headline ("a year's interest now, November 2026").
   const nowLabel = await interest
     .locator(".headline", { hasText: "a year's interest now" })
     .locator("p")
@@ -148,7 +148,8 @@ try {
   });
 
   // Recompute the needed column from the table's interest cells, the now
-  // headline and the inflation line.
+  // headline and the inflation line. The cells are rounded to $0.01tn, so
+  // allow the metric's 0.15 points rather than the debt column's 0.05.
   const nowText = await interest
     .locator(".headline", { hasText: "a year's interest now" })
     .locator(".figure")
@@ -167,7 +168,7 @@ try {
       100;
     check(
       `recomputed GDP growth needed ${keys[i]}`,
-      Math.abs(got - want) <= 0.05,
+      Math.abs(got - want) <= 0.15,
       `table ${got}% vs recomputed ${want.toFixed(2)}%`
     );
   });
