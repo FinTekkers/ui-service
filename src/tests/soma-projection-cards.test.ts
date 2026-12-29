@@ -6,7 +6,7 @@
  * here. The drawn traces are covered in the browser
  * (tests/e2e/free-soma-notes.spec.ts).
  */
-import { render, screen } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import { describe, expect, test } from "vitest";
 import {
   gdpNeededSpec,
@@ -262,6 +262,132 @@ describe("SomaYieldProjection", () => {
     }
   });
 
+  test("US-511: the assumptions sit under their own level 3 heading", () => {
+    const { container, unmount } = render(SomaYieldProjection, {
+      props: { projection: { ok: true, data: projectionOf() } },
+    });
+    try {
+      const section = within(container).getByRole("region", {
+        name: SOMA_PROJECTION_REGION,
+      });
+      const scoped = within(section);
+      const heading = scoped.getByRole("heading", {
+        level: 3,
+        name: "Assumptions",
+      });
+      const list = scoped.getByRole("list", { name: "Assumptions" });
+      expect(list.getAttribute("aria-labelledby")).toBe(heading.id);
+      expect(heading.id).toBe("projection-assumptions-title");
+      expect(
+        [...list.querySelectorAll("li")].map((el) => el.textContent)
+      ).toEqual([...SOMA_PROJECTION_ASSUMPTIONS]);
+    } finally {
+      unmount();
+    }
+  });
+
+  test.each([
+    {
+      name: "rising",
+      start: 2.93,
+      terminal: 5.09,
+      halfway: "for the Fed to reach 4.01%, halfway from 2.93% today",
+      within: "for the Fed to reach 4.84%, within 0.25 points of the end",
+      treasuryWithin:
+        "for Treasury debt to reach 4.84%, within 0.25 points of the end",
+    },
+    {
+      name: "falling",
+      start: 5.2,
+      terminal: 4.1,
+      halfway: "for the Fed to reach 4.65%, halfway from 5.20% today",
+      within: "for the Fed to reach 4.35%, within 0.25 points of the end",
+      treasuryWithin:
+        "for Treasury debt to reach 4.35%, within 0.25 points of the end",
+    },
+  ])(
+    "US-511: the $name line's figures name their halfway and within-0.25 yields",
+    ({ start, terminal, halfway, within: withinLabel, treasuryWithin }) => {
+      const line = lineOf({
+        points: [
+          { date: "2026-11-30", pct: start },
+          { date: "2026-12-30", pct: start },
+        ],
+        terminalPct: terminal,
+      });
+      const { container, unmount } = render(SomaYieldProjection, {
+        props: { projection: { ok: true, data: projectionOf(line, line) } },
+      });
+      try {
+        const labels = [...container.querySelectorAll(".headline p")].map(
+          (el) => el.textContent
+        );
+        expect(labels).toContain(halfway);
+        expect(labels).toContain(withinLabel);
+        expect(labels).toContain(treasuryWithin);
+      } finally {
+        unmount();
+      }
+    }
+  );
+
+  test("US-511: past the horizon the figures read 'more than 30 years' and still name their yields", () => {
+    const line = lineOf({
+      points: [
+        { date: "2026-11-30", pct: 2.93 },
+        { date: "2026-12-30", pct: 2.93 },
+      ],
+      terminalPct: 5.09,
+      halfwayYears: null,
+      within025Years: null,
+    });
+    const { container, unmount } = render(SomaYieldProjection, {
+      props: { projection: { ok: true, data: projectionOf(line) } },
+    });
+    try {
+      const headlines = [...container.querySelectorAll(".fig-group")].map(
+        (group) => group.textContent
+      );
+      expect(headlines[0]).toContain("more than 30 years");
+      const labels = [...container.querySelectorAll(".headline p")].map(
+        (el) => el.textContent
+      );
+      expect(labels).toContain(
+        "for the Fed to reach 4.01%, halfway from 2.93% today"
+      );
+      expect(labels).toContain(
+        "for the Fed to reach 4.84%, within 0.25 points of the end"
+      );
+    } finally {
+      unmount();
+    }
+  });
+
+  test("US-511: a line starting within 0.25 points keeps today's within wording", () => {
+    const line = lineOf({
+      points: [
+        { date: "2026-11-30", pct: 4.0 },
+        { date: "2026-12-30", pct: 4.0 },
+      ],
+      terminalPct: 4.1,
+    });
+    const { container, unmount } = render(SomaYieldProjection, {
+      props: { projection: { ok: true, data: projectionOf(line, line) } },
+    });
+    try {
+      const labels = [...container.querySelectorAll(".headline p")].map(
+        (el) => el.textContent
+      );
+      expect(labels).toContain(
+        "for the Fed to reach 4.05%, halfway from 4.00% today"
+      );
+      expect(labels).toContain("for the Fed to get within 0.25 points");
+      expect(labels).toContain("for Treasury debt to get within 0.25 points");
+    } finally {
+      unmount();
+    }
+  });
+
   test("a time past the horizon shows 'more than 30 years'", () => {
     const { container, unmount } = render(SomaYieldProjection, {
       props: {
@@ -366,6 +492,64 @@ describe("SomaInterestCost", () => {
       unmount();
     }
   });
+
+  test("US-511: the assumptions sit under their own level 3 heading", () => {
+    const { container, unmount } = render(SomaInterestCost, {
+      props: { interest: { ok: true, data: interestOf() } },
+    });
+    try {
+      const section = within(container).getByRole("region", {
+        name: SOMA_INTEREST_REGION,
+      });
+      const scoped = within(section);
+      const heading = scoped.getByRole("heading", {
+        level: 3,
+        name: "Assumptions",
+      });
+      const list = scoped.getByRole("list", { name: "Assumptions" });
+      expect(list.getAttribute("aria-labelledby")).toBe(heading.id);
+      expect(heading.id).toBe("interest-assumptions-title");
+      expect(
+        [...list.querySelectorAll("li")].map((el) => el.textContent)
+      ).toEqual([...SOMA_INTEREST_ASSUMPTIONS]);
+    } finally {
+      unmount();
+    }
+  });
+
+  test.each([
+    {
+      name: "with inflation and GDP",
+      over: {},
+      line: "Debt face and average rate for November 2026; par yields for Dec 28, 2026; expected inflation for Dec 28, 2026; real GDP for Q3 2026.",
+    },
+    {
+      name: "without inflation",
+      over: { inflation: null, needed: null },
+      line: "Debt face and average rate for November 2026; par yields for Dec 28, 2026; real GDP for Q3 2026.",
+    },
+    {
+      name: "without GDP",
+      over: { gdp: null },
+      line: "Debt face and average rate for November 2026; par yields for Dec 28, 2026; expected inflation for Dec 28, 2026.",
+    },
+  ])(
+    "US-511: the data dates line $name has no space before a semicolon",
+    ({ over, line }) => {
+      const { container, unmount } = render(SomaInterestCost, {
+        props: { interest: { ok: true, data: interestOf(over) } },
+      });
+      try {
+        const caption = [...container.querySelectorAll(".caption")].find((el) =>
+          (el.textContent ?? "").startsWith("Debt face")
+        );
+        expect(caption?.textContent).toBe(line);
+        expect(caption?.textContent).not.toMatch(/ ;/);
+      } finally {
+        unmount();
+      }
+    }
+  );
 
   test("without the inflation figure the growth chart and its figures are left out, with a sentence", () => {
     const { container, unmount } = render(SomaInterestCost, {

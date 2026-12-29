@@ -61,6 +61,18 @@
   function neededAt(years: number): number | null {
     return view?.needed?.find((p) => p.years === years)?.pct ?? null;
   }
+
+  /** The data dates as one line, so no markup whitespace lands before a ";". */
+  $: datesLine = view
+    ? [
+        `Debt face and average rate for ${monthLabel(view.dates.face)}`,
+        `par yields for ${weekLabel(view.dates.curve)}`,
+        ...(view.inflation
+          ? [`expected inflation for ${weekLabel(view.inflation.date)}`]
+          : []),
+        ...(view.gdp ? [`real GDP for ${quarterLabel(view.gdp.date)}`] : []),
+      ].join("; ") + "."
+    : "";
 </script>
 
 <section aria-labelledby="interest-title" class="interest">
@@ -131,11 +143,14 @@
         <PlotlyChart spec={gdpSpec} label={gdpLabel} testid="gdp-plot" />
       </div>
     {/if}
-    <ul class="assumptions">
-      {#each SOMA_INTEREST_ASSUMPTIONS as assumption}
-        <li>{assumption}</li>
-      {/each}
-    </ul>
+    <div class="chart-block">
+      <h3 id="interest-assumptions-title" class="chart-title">Assumptions</h3>
+      <ul class="assumptions" aria-labelledby="interest-assumptions-title">
+        {#each SOMA_INTEREST_ASSUMPTIONS as assumption}
+          <li>{assumption}</li>
+        {/each}
+      </ul>
+    </div>
     {#each view.missing as line}
       <p class="missing">{line}</p>
     {/each}
@@ -149,14 +164,7 @@
     <p class="caption">{TREASURY_INTEREST_NOTES.budget}</p>
     <p class="caption">{TREASURY_INTEREST_NOTES.rate}</p>
     <p class="caption">{TREASURY_INTEREST_NOTES.leftOut}</p>
-    <p class="caption">
-      Debt face and average rate for {monthLabel(view.dates.face)}; par yields
-      for {weekLabel(view.dates.curve)}
-      {#if view.inflation}; expected inflation for {weekLabel(
-          view.inflation.date
-        )}{/if}
-      {#if view.gdp}; real GDP for {quarterLabel(view.gdp.date)}{/if}.
-    </p>
+    <p class="caption">{datesLine}</p>
   {/if}
 </section>
 
@@ -266,11 +274,12 @@
   .assumptions {
     margin: 0;
     padding-left: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+    list-style: disc;
     font-size: 14px;
     line-height: 1.5;
     color: var(--muted);
+  }
+  .assumptions li + li {
+    margin-top: 4px;
   }
 </style>
