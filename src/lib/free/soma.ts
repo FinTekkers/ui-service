@@ -723,7 +723,7 @@ export const SOMA_PROJECTION_ASSUMPTIONS = [
   "The term mix is kept the same: maturing face is bought again at the same original length.",
   "Both the Fed's holdings and all Treasury debt grow 3% a year.",
   "This is arithmetic, not a forecast.",
-  "TIPS, floating-rate notes, mortgage securities and Fed purchases with no known price are left out, as in the chart above.",
+  "TIPS, floating-rate notes and mortgage securities are left out of both lines. Fed purchases with no known price are left out of the Fed's line.",
   "This card always starts from the latest data, whichever Business date is picked.",
 ] as const;
 
