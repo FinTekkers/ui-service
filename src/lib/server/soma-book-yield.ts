@@ -57,13 +57,12 @@ export const SOMA_LEFT_OUT_PRODUCT_TYPES = new Map<string, "tips" | "frns">([
 ]);
 
 /** The transaction types the sweep understands, as the loader names them.
- * The loader searches BUY and SELL only; MATURATION and
- * MATURATION_OFFSET rows are skipped when they appear (the maturity
- * date on the security drops matured holdings). Anything else blanks
- * the weeks from its date, never skipped silently. */
+ * The loader searches BUY and SELL only, so those are the only types
+ * the sweep sees; the maturity date on the security drops matured
+ * holdings. Anything else blanks the weeks from its date, never
+ * skipped silently. */
 const SOMA_TRADE_BUY = "BUY";
 const SOMA_TRADE_SELL = "SELL";
-const SOMA_SKIPPED_TYPES = new Set(["MATURATION", "MATURATION_OFFSET"]);
 
 /** A stored price of exactly 100 has no known price (about 1.2% of
  * today's face): left out of the average, never counted at a yield. */
@@ -344,8 +343,8 @@ interface Lot {
  * floating-rate notes' face left out. Each purchase's yield is worked
  * out once, in trade-date order; a sale scales every held lot of its
  * CUSIP by the same share; a maturity on or before the week drops the
- * CUSIP. Zero-quantity rows are skipped, whatever they lack, as are
- * MATURATION and MATURATION_OFFSET rows. An in-scope row with no trade
+ * CUSIP. Zero-quantity rows are skipped, whatever they lack. An
+ * in-scope row with no trade
  * date, quantity, CUSIP or maturity, with an unknown transaction type,
  * or a purchase whose yield cannot be worked out (no price, no
  * note/bond coupon, or no solution) is never filled in: the weeks from
@@ -390,12 +389,6 @@ export function somaBookYieldWeeks(
       }
     } catch {
       face = null;
-    }
-    if (
-      row.transactionType !== null &&
-      SOMA_SKIPPED_TYPES.has(row.transactionType)
-    ) {
-      continue;
     }
     if (row.productType === null) {
       markBad(row);
@@ -491,7 +484,9 @@ export function somaBookYieldWeeks(
     ms += 7 * DAY_MS
   ) {
     const week = new Date(ms).toISOString().slice(0, 10);
-    if (badFrom !== null && week >= badFrom) break;
+    // badFrom is only assigned inside markBad, so this flow still sees
+    // null: the assertion keeps the comparison from narrowing to never.
+    if (badFrom !== null && week >= (badFrom as string)) break;
     for (; next < usable.length && usable[next].tradeDate <= week; next++) {
       const event = usable[next];
       if (event.kind === "BUY") {
@@ -653,9 +648,12 @@ export function somaBookYieldView(
   }
   const latest = fed[fed.length - 1];
   const published = new Map((effr ?? []).map((p) => [p.date, p.pct]));
-  const marketableLine = (marketable ?? []).filter(
-    (p) => p.date >= "2019-01" && p.date <= asOf
-  );
+  // Rounded once, here, so the tile, the sentence and the chart always
+  // read the same: a published 3.355 is 3.36 everywhere, never 3.35 in
+  // one place (toFixed) and 3.36 in another (round).
+  const marketableLine = (marketable ?? [])
+    .filter((p) => p.date >= "2019-01" && p.date <= asOf)
+    .map((p) => ({ date: p.date, pct: round2(p.pct) }));
   const missing: string[] = [];
   if (effr === null) {
     missing.push(

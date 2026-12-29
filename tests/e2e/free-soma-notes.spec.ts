@@ -21,7 +21,7 @@
  */
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createServer, type Server } from "node:http";
-import type { Address } from "node:net";
+import type { AddressInfo } from "node:net";
 import {
   SOMA_BOOK_YIELD_LINE_NAMES,
   SOMA_BOOK_YIELD_SOURCES,
@@ -250,7 +250,7 @@ async function startRatesStub({
     res.end("no such stub");
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as Address;
+  const { port } = server.address() as AddressInfo;
   return {
     baseURL: `http://127.0.0.1:${port}`,
     notesNov2026,
@@ -289,7 +289,7 @@ async function closedPort(): Promise<number> {
   await new Promise<void>((resolve) =>
     probe.listen(0, "127.0.0.1", () => resolve())
   );
-  const { port } = probe.address() as Address;
+  const { port } = probe.address() as AddressInfo;
   await new Promise<void>((resolve) => probe.close(() => resolve()));
   return port;
 }
@@ -901,7 +901,7 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
           const label = plot.locator("text", {
             hasText: new RegExp(`^${escapeRegExp(text)}$`),
           });
-          await expect(label).toHaveCount(1, `end label ${text}`);
+          await expect(label).toHaveCount(1);
           const box = await label.first().boundingBox();
           if (!box) throw new Error(`no box for ${text}`);
           boxes.push({ text, box });

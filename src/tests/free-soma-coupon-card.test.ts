@@ -234,6 +234,29 @@ describe("SomaCouponRate with a series missing", () => {
     unmount();
   });
 
+  test("a published 3.355 reads 3.36 in the tile, the sentence and the chart", () => {
+    const view = viewOf(EFFR, [
+      { date: "2026-10-31", pct: 3.355 },
+      { date: "2026-11-30", pct: 3.355 },
+    ]);
+    // Rounded once in the view, so every place agrees.
+    expect(view.marketable.map((p) => p.pct)).toEqual([3.36, 3.36]);
+    expect(view.marketableNow).toEqual({ date: "2026-11-30", pct: 3.36 });
+
+    const { container, unmount } = render(SomaCouponRate, {
+      props: { bookYield: sectionOf(view), asOfLabel: AS_OF_LABEL },
+    });
+    const section = within(container).getByRole("region", { name: REGION });
+    const figures = [...section.querySelectorAll(".figure")];
+    expect(figures.map((f) => f.textContent)[1]).toBe("3.36%");
+    const text = (section.textContent ?? "").replace(/\s+/g, " ");
+    expect(text).toContain("the Treasury's 3.36% for November 2026.");
+    expect(labelTexts(view)[0]).toBe(
+      `3.36% · ${SOMA_BOOK_YIELD_LINE_NAMES.marketable}`
+    );
+    unmount();
+  });
+
   test("guardrail: with no left-out figure the card still names TIPS, FRNs and mortgage securities, with no dollar figure and no $0", () => {
     const view = viewOf(EFFR, MARKETABLE, {
       ...WEEKS,

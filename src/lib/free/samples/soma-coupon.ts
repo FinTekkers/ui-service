@@ -37,38 +37,20 @@ const buys = await service.searchWithSecurityAndPortfolio(asOf.toProto(), filter
 const sells = await service.searchWithSecurityAndPortfolio(asOf.toProto(), filterFor('SELL'), 100000);
 const trades = [...buys, ...sells];
 
-// A bill's bond-equivalent (investment) yield, %: price P per 100, d days
-// to maturity, B 366 when a 29 February falls within the 12 months after
-// settlement, else 365. Up to 182 days the simple formula holds; beyond,
-// a*i^2 + b*i + c = 0 with a = d/(2B) - 0.25, b = d/B, c = (P - 100)/P.
-function billInvestmentYield(price: number, settle: string, maturity: string): number {
-  const days = Math.round((Date.parse(maturity) - Date.parse(settle)) / DAY);
-  const end = new Date(Date.parse(settle));
-  end.setUTCFullYear(end.getUTCFullYear() + 1);
-  const endIso = end.toISOString().slice(0, 10);
-  let basis = 365;
-  for (let year = Number(settle.slice(0, 4)); year <= Number(endIso.slice(0, 4)); year++) {
-    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-    if (leap && `${year}-02-29` > settle && `${year}-02-29` <= endIso) basis = 366;
-  }
-  if (days <= 182) return ((100 - price) / price) * (basis / days) * 100;
-  const a = days / (2 * basis) - 0.25;
-  const b = days / basis;
-  const c = (price - 100) / price;
-  if (a === 0) return (-c / b) * 100;
-  return ((-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a)) * 100;
-}
-
-// Each purchase's price, coupon and maturity: the page turns them into book yields.
+// Each trade's type, price, coupon, maturity and face: the page turns each
+// purchase into a book yield at the price paid, weighted by face still held.
 for (const trade of trades) {
   const raw = trade.proto.getPrice()?.getPrice();
+  const quantity = trade.proto.getQuantity();
   const security = trade.getSecurity();
   const maturity = security.getMaturityDate();
   console.log(
     trade.getTradeDate()?.toISOString().slice(0, 10),
+    trade.getTransactionType().toString(),
     raw ? toCanonicalString(decodeDecimal(raw)) : 'no price',
     security.isBond() ? security.getCouponRate()?.toString() ?? '' : '',
-    maturity ? maturity.toISOString().slice(0, 10) : '');
+    maturity ? maturity.toISOString().slice(0, 10) : '',
+    quantity ? toCanonicalString(decodeDecimal(quantity)) : 'no face');
 }
 
 export const transactions = { bookYield: trades };

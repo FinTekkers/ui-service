@@ -6,13 +6,11 @@
  *   TransactionService mocked and a fixed clock, it sends exactly the
  *   as-of, filters and limit of src/lib/server/requests/soma.ts's
  *   somaTransactionRequests, with the key from $FINTEKKERS_API_KEY, and
- *   compiles against the installed ledger-models. It also shows the
- *   bill investment yield.
+ *   compiles against the installed ledger-models.
  * - Python (samples/soma-coupon.py): names the request module's values
  *   (the portfolio, the trade-date, transaction-type and product-type
  *   filters, the horizon, the end of the day in New York, the limit),
- *   shows the bill investment yield, reads $FINTEKKERS_API_KEY and
- *   parses.
+ *   reads $FINTEKKERS_API_KEY and parses.
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -108,7 +106,7 @@ describe("TypeScript sample (samples/soma-coupon.ts)", () => {
     RUN_TIMEOUT_MS
   );
 
-  test("shows the filtered searches and the bill investment yield", () => {
+  test("shows the filtered searches and prints each trade's type and face", () => {
     const source = readFileSync(TS_SAMPLE, "utf8");
     const missing = [
       "FieldProto.TRANSACTION_TYPE",
@@ -116,11 +114,11 @@ describe("TypeScript sample (samples/soma-coupon.ts)", () => {
       "FieldProto.PRODUCT_TYPE",
       "PositionFilterOperator.NOT_EQUALS",
       SOMA_BOOK_YIELD_EXCLUDED_TYPE,
-      "billInvestmentYield",
-      "days / (2 * basis) - 0.25",
-      "days <= 182",
+      "getTransactionType",
+      "getQuantity",
     ].filter((value) => !source.includes(value));
     expect(missing).toEqual([]);
+    expect(source).not.toContain("billInvestmentYield");
   });
 
   test(
@@ -193,11 +191,16 @@ describe("Python sample (samples/soma-coupon.py)", () => {
       "TransactionTypeProto.SELL",
       SOMA_BOOK_YIELD_EXCLUDED_TYPE,
       `limit=${SOMA_TRANSACTIONS_LIMIT}`,
-      "bill_investment_yield",
-      "days / (2 * basis) - 0.25",
-      "days <= 182",
+      // PositionFilter refuses TRANSACTION_TYPE, so the sample appends it
+      // to the proto directly.
+      "FieldMapEntry",
+      "proto.filters.append",
+      "transaction_type",
+      "t.quantity",
     ].filter((value) => !source.includes(value));
     expect(missing).toEqual([]);
+    expect(source).not.toContain("bill_investment_yield");
+    expect(source).not.toContain("import math");
   });
 
   const python = spawnSync("python3", ["--version"]).status === 0;

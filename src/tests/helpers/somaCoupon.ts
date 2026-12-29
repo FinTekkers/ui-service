@@ -1,8 +1,8 @@
 /**
  * US-507: the Transaction search's rows for vitest suites: trade
- * transactions, as protos or read through somaTradeRowOf. Vitest only:
- * the Playwright mock SOMA broker assembles the same pieces through
- * createRequire.
+ * transactions as protos, and the full securities links resolve to.
+ * Vitest only: the Playwright mock SOMA broker assembles the same
+ * pieces through createRequire.
  */
 import transaction_type_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_type_pb.js";
 import transaction_pkg from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_pb.js";
@@ -19,8 +19,6 @@ import {
   encodeDecimal,
   parseDecimalString,
 } from "@fintekkers/ledger-models/node/wrappers/models/utils/decimal";
-import { somaTradeRowOf } from "$lib/server/free-soma-coupon";
-import type { SomaTradeRow } from "$lib/server/soma-book-yield";
 import {
   buildSomaTradeSecurity,
   buildSomaTradeTransactions,
@@ -52,16 +50,6 @@ export function somaTradeTransactionsOf(
   trades: SomaTradeTransaction[]
 ): TransactionProto[] {
   return buildSomaTradeTransactions(trades, SOMA_TRADE_LM);
-}
-
-/** `trades` as the search returns them, read through somaTradeRowOf. */
-export function somaTradeRowsOf(
-  trades: SomaTradeTransaction[],
-  securities: Map<string, SecurityProto> = new Map()
-): SomaTradeRow[] {
-  return somaTradeTransactionsOf(trades).map((tx) =>
-    somaTradeRowOf(tx, securities)
-  );
 }
 
 /** The full security for `trade` with hyphenated `uuid`. */

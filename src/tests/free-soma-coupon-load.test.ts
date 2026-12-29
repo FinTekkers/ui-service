@@ -54,7 +54,7 @@ import {
   fetchSomaBookYieldWeeks,
   loadSomaCouponPage,
   resetSomaBookYieldCache,
-  somaTradeRowOf,
+  SOMA_COUPON_TIMEOUT_MS,
   SOMA_GETBYIDS_CHUNK,
   type SomaBookYieldDeps,
 } from "$lib/server/free-soma-coupon";
@@ -73,7 +73,6 @@ import fiscalRates from "./fixtures/rates-fiscal-debt.json";
 import type { SomaTradeTransaction } from "./fixtures/soma-coupon-data";
 import {
   SOMA_TRADE_LM,
-  somaTradeRowsOf,
   somaTradeSecurityOf,
   somaTradeTransactionsOf,
 } from "./helpers/somaCoupon";
@@ -125,32 +124,40 @@ function stubRates() {
   return { calls, fetchImpl };
 }
 
+/** A streamTransactions stub over `protos` (built from `trades`, in
+ * order): each search streams only its own TRANSACTION_TYPE, mapping
+ * each trade as it arrives like production. */
+function streamImplFor(
+  protos: TransactionProto[],
+  trades: SomaTradeTransaction[]
+) {
+  return (
+    request: QueryTransactionRequestProto,
+    _key: string,
+    onTx: (tx: TransactionProto) => void
+  ) => {
+    const filters = request.getSearchTransactionInput()?.getFiltersList() ?? [];
+    const typeFilter = filters.find(
+      (f) => f.getField() === FieldProto.TRANSACTION_TYPE
+    );
+    const wanted = typeFilter
+      ? Object.entries(TransactionTypeProto).find(
+          ([, v]) => v === typeFilter.getEnumValue()
+        )?.[0] ?? null
+      : null;
+    const matching = wanted
+      ? protos.filter((_, i) => trades[i].transactionType === wanted)
+      : protos;
+    for (const tx of matching) onTx(tx);
+    return { done: Promise.resolve(), cancel: vi.fn() };
+  };
+}
+
 /** The mocked searches stream `trades`, filtered by each request's
  * TRANSACTION_TYPE, mapping each trade as it arrives like production. */
 function mockStreamWith(trades: SomaTradeTransaction[]) {
-  const protos = somaTradeTransactionsOf(trades);
   mocks.streamTransactions.mockImplementation(
-    (
-      request: QueryTransactionRequestProto,
-      _key: string,
-      onTx: (tx: TransactionProto) => void
-    ) => {
-      const filters =
-        request.getSearchTransactionInput()?.getFiltersList() ?? [];
-      const typeFilter = filters.find(
-        (f) => f.getField() === FieldProto.TRANSACTION_TYPE
-      );
-      const wanted = typeFilter
-        ? Object.entries(TransactionTypeProto).find(
-            ([, v]) => v === typeFilter.getEnumValue()
-          )?.[0] ?? null
-        : null;
-      const matching = wanted
-        ? protos.filter((_, i) => trades[i].transactionType === wanted)
-        : protos;
-      for (const tx of matching) onTx(tx);
-      return { done: Promise.resolve(), cancel: vi.fn() };
-    }
+    streamImplFor(somaTradeTransactionsOf(trades), trades)
   );
 }
 
@@ -276,29 +283,7 @@ describe("guardrail 1: the fetch is read-only", () => {
     stream: ReturnType<typeof vi.fn>;
   } {
     const protos = somaTradeTransactionsOf(trades);
-    const stream = vi.fn(
-      (
-        request: QueryTransactionRequestProto,
-        _key: string,
-        onTx: (tx: TransactionProto) => void
-      ) => {
-        const filters =
-          request.getSearchTransactionInput()?.getFiltersList() ?? [];
-        const typeFilter = filters.find(
-          (f) => f.getField() === FieldProto.TRANSACTION_TYPE
-        );
-        const wanted = typeFilter
-          ? Object.entries(TransactionTypeProto).find(
-              ([, v]) => v === typeFilter.getEnumValue()
-            )?.[0] ?? null
-          : null;
-        const matching = wanted
-          ? protos.filter((_, i) => trades[i].transactionType === wanted)
-          : protos;
-        for (const tx of matching) onTx(tx);
-        return { done: Promise.resolve(), cancel: vi.fn() };
-      }
-    );
+    const stream = vi.fn(streamImplFor(protos, trades));
     const getByIds = vi.fn(async () => securities);
     return {
       deps: { streamTransactions: stream, getSecuritiesByIds: getByIds },
@@ -389,72 +374,106 @@ describe("guardrail 1: the fetch is read-only", () => {
   });
 });
 
-describe("somaTradeRowOf", () => {
-  test("reads the trade date, type, absolute quantity, raw price and the security's type, coupon, maturity and CUSIP", () => {
-    const [row] = somaTradeRowsOf([CONTROL_TRADES[0]]);
-    expect(row).toEqual({
-      tradeDate: "2019-01-02",
-      transactionType: "BUY",
-      productType: "TREASURY_NOTE",
-      cusip: "500L00001",
-      maturityDate: "2030-01-15",
-      couponPct: "2.00",
-      price: "99.00",
-      quantity: "100",
+describe("the fetch reads each trade as production does", () => {
+  function fetchOf(
+    protos: TransactionProto[],
+    trades: SomaTradeTransaction[],
+    securities: SecurityProto[] = []
+  ) {
+    const stream = vi.fn(streamImplFor(protos, trades));
+    const getByIds = vi.fn(async () => securities);
+    return fetchSomaBookYieldWeeks(SENTINEL, LATEST_WEEK, {
+      streamTransactions: stream,
+      getSecuritiesByIds: getByIds,
     });
+  }
+
+  test("the control trades read with their dates, prices, coupons and faces: 100 then 200 of face, fully covered, averaging between the coupons", async () => {
+    const computed = await fetchOf(
+      somaTradeTransactionsOf(CONTROL_TRADES),
+      CONTROL_TRADES
+    );
+    expect(computed?.value.badFrom).toBeNull();
+    const byWeek = new Map(computed?.value.weeks.map((w) => [w.week, w]));
+    // The trade dates read: the second lot joins at its week.
+    expect(byWeek.get("2019-01-02")?.face).toBe("100");
+    const later = byWeek.get("2020-01-08");
+    expect(later?.face).toBe("200");
+    expect(later?.coveredPct).toBe(100);
+    // The prices and coupons read: below par at a 2% coupon yields over
+    // 2%, above par at 3% yields under 3%, so the mean sits between.
+    expect(later?.avgYieldPct).toBeGreaterThan(2);
+    expect(later?.avgYieldPct).toBeLessThan(3);
   });
 
-  test("a negative quantity reads as its absolute face", () => {
-    const [row] = somaTradeRowsOf([
+  test("a negative quantity counts as its absolute face", async () => {
+    const trades: SomaTradeTransaction[] = [
+      CONTROL_TRADES[0],
       {
         ...CONTROL_TRADES[0],
+        tradeDate: "2019-02-05",
         transactionType: "SELL",
         quantity: "-100",
       },
-    ]);
-    expect(row.transactionType).toBe("SELL");
-    expect(row.quantity).toBe("100");
+    ];
+    const computed = await fetchOf(somaTradeTransactionsOf(trades), trades);
+    expect(computed?.value.badFrom).toBeNull();
+    const byWeek = new Map(computed?.value.weeks.map((w) => [w.week, w]));
+    expect(byWeek.get("2019-01-30")?.face).toBe("100");
+    expect(byWeek.get("2019-02-06")?.face).toBe("0");
   });
 
-  test("a price the trade does not carry stays null: no bid, ask or midpoint is read", () => {
-    const [tx] = somaTradeTransactionsOf([
+  test("a price the trade does not carry is never read from its bid: the purchase blanks every week", async () => {
+    const trades: SomaTradeTransaction[] = [
       { ...CONTROL_TRADES[0], price: null },
-    ]);
+    ];
+    const [tx] = somaTradeTransactionsOf(trades);
     const bidOnly = new SOMA_TRADE_LM.PriceProto();
     bidOnly.setBid(
       SOMA_TRADE_LM.encodeDecimal(SOMA_TRADE_LM.parseDecimalString("99.50"))
     );
     tx.setPrice(bidOnly);
-    expect(somaTradeRowOf(tx, new Map()).price).toBeNull();
+    // Had the 99.50 bid been read as the price, the purchase would
+    // price and the fetch would hold weeks.
+    await expect(fetchOf([tx], trades)).resolves.toBeNull();
   });
 
-  test("a link resolves through the map; an unresolvable link leaves the security fields null", () => {
-    const uuid = "51000000-0000-4000-8000-000000000004";
-    const linked: SomaTradeTransaction = {
-      ...CONTROL_TRADES[0],
-      securityLink: uuid,
-    };
-    const [tx] = somaTradeTransactionsOf([linked]);
-    const resolved = somaTradeRowOf(
-      tx,
-      new Map([[uuid, somaTradeSecurityOf(linked, uuid)]])
-    );
-    expect(resolved.productType).toBe("TREASURY_NOTE");
-    expect(resolved.cusip).toBe("500L00001");
-    expect(resolved.maturityDate).toBe("2030-01-15");
-    expect(resolved.couponPct).toBe("2.00");
-    const missing = somaTradeRowOf(tx, new Map());
-    expect(missing.productType).toBeNull();
-    expect(missing.cusip).toBeNull();
-    expect(missing.maturityDate).toBeNull();
-    expect(missing.couponPct).toBeNull();
+  test("an unresolvable link blanks every week: its security fields stay null", async () => {
+    const trades: SomaTradeTransaction[] = [
+      {
+        ...CONTROL_TRADES[0],
+        securityLink: "51000000-0000-4000-8000-000000000004",
+      },
+    ];
+    await expect(
+      fetchOf(somaTradeTransactionsOf(trades), trades, [])
+    ).resolves.toBeNull();
   });
 
-  test("an unmapped transaction type reads as its number, so the maths blanks from its date", () => {
+  test("an unmapped transaction type blanks every week, never skipped silently", async () => {
     const [tx] = somaTradeTransactionsOf([CONTROL_TRADES[0]]);
-    tx.setTransactionType(99);
-    const [row] = [somaTradeRowOf(tx, new Map())];
-    expect(row.transactionType).toBe("99");
+    tx.setTransactionType(99 as TransactionTypeProto);
+    await expect(fetchOf([tx], [CONTROL_TRADES[0]])).resolves.toBeNull();
+  });
+
+  test("when one search fails, the other is cancelled", async () => {
+    const cancelSell = vi.fn();
+    mocks.streamTransactions
+      .mockImplementationOnce(() => ({
+        done: Promise.reject(new Error("14 UNAVAILABLE")),
+        cancel: vi.fn(),
+      }))
+      .mockImplementationOnce(() => ({
+        done: new Promise<void>(() => undefined),
+        cancel: cancelSell,
+      }));
+    await expect(
+      fetchSomaBookYieldWeeks(SENTINEL, LATEST_WEEK, {
+        streamTransactions: mocks.streamTransactions,
+        getSecuritiesByIds: vi.fn(async () => []),
+      })
+    ).resolves.toBeNull();
+    expect(cancelSell).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -489,6 +508,84 @@ describe("metric 3 (loader level): the Transaction searches fail", () => {
     });
     expect(card.textContent).toContain(somaBookYieldUnavailable("Nov 4, 2026"));
     expect(container.querySelector("[data-testid=coupon-plot]")).toBeNull();
+  });
+});
+
+describe("metric 3: the 30 s limit covers the searches and the lookups", () => {
+  const UNAVAILABLE = {
+    ok: false as const,
+    message: somaBookYieldUnavailable("Nov 4, 2026"),
+  };
+
+  function withTimeoutTimers() {
+    // Re-installed: beforeEach fakes Date only.
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(NOW);
+  }
+
+  test("a search that never ends gives the card's error at 30 s, and the next load tries again", async () => {
+    withTimeoutTimers();
+    const cancels = [vi.fn(), vi.fn()];
+    let n = 0;
+    mocks.streamTransactions.mockImplementation(() => ({
+      done: new Promise<void>(() => undefined),
+      cancel: cancels[n++ % 2],
+    }));
+    const { fetchImpl } = stubRates();
+
+    const first = loadSomaCouponPage(SENTINEL, null, NOW, fetchImpl);
+    let settled: unknown = "pending";
+    first.streamed.bookYield.then((v) => (settled = v));
+    await vi.advanceTimersByTimeAsync(SOMA_COUPON_TIMEOUT_MS - 1);
+    expect(settled).toBe("pending");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toEqual(UNAVAILABLE);
+    expect(mocks.streamTransactions).toHaveBeenCalledTimes(2);
+    expect(cancels[0]).toHaveBeenCalledTimes(1);
+    expect(cancels[1]).toHaveBeenCalledTimes(1);
+
+    // The timed-out fetch is never cached: the next load searches again.
+    const second = loadSomaCouponPage(SENTINEL, null, NOW, fetchImpl);
+    let settledAgain: unknown = "pending";
+    second.streamed.bookYield.then((v) => (settledAgain = v));
+    await vi.advanceTimersByTimeAsync(SOMA_COUPON_TIMEOUT_MS);
+    expect(settledAgain).toEqual(UNAVAILABLE);
+    expect(mocks.streamTransactions).toHaveBeenCalledTimes(4);
+  });
+
+  test("a lookup that never answers gives the card's error at 30 s, and the next load tries again", async () => {
+    withTimeoutTimers();
+    const uuid = "51000000-0000-4000-8000-000000000005";
+    const trades: SomaTradeTransaction[] = [
+      { ...CONTROL_TRADES[0], securityLink: uuid },
+    ];
+    const protos = somaTradeTransactionsOf(trades);
+    const stream = vi.fn(streamImplFor(protos, trades));
+    const getByIds = vi.fn(() => new Promise<SecurityProto[]>(() => undefined));
+    const { fetchImpl } = stubRates();
+    const deps: SomaBookYieldDeps = {
+      streamTransactions: stream,
+      getSecuritiesByIds: getByIds,
+    };
+
+    const first = loadSomaCouponPage(SENTINEL, null, NOW, fetchImpl, deps);
+    let settled: unknown = "pending";
+    first.streamed.bookYield.then((v) => (settled = v));
+    await vi.advanceTimersByTimeAsync(SOMA_COUPON_TIMEOUT_MS - 1);
+    expect(settled).toBe("pending");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toEqual(UNAVAILABLE);
+    expect(stream).toHaveBeenCalledTimes(2);
+    expect(getByIds).toHaveBeenCalledTimes(1);
+
+    const second = loadSomaCouponPage(SENTINEL, null, NOW, fetchImpl, deps);
+    let settledAgain: unknown = "pending";
+    second.streamed.bookYield.then((v) => (settledAgain = v));
+    await vi.advanceTimersByTimeAsync(SOMA_COUPON_TIMEOUT_MS);
+    expect(settledAgain).toEqual(UNAVAILABLE);
+    expect(stream).toHaveBeenCalledTimes(4);
+    expect(getByIds).toHaveBeenCalledTimes(2);
   });
 });
 

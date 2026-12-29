@@ -68,8 +68,9 @@ import {
 } from "$lib/free/soma";
 
 /** How long the page's book yield waits for its searches and any
- * security lookup; the card is streamed, so a slow week still renders the
- * page. A timed-out search is cancelled. */
+ * security lookup, under one limit; the card is streamed, so a slow week
+ * still renders the page. A timed-out search is cancelled, and when one
+ * search fails the other is cancelled too. */
 export const SOMA_COUPON_TIMEOUT_MS = 30_000;
 
 /** Securities resolved per Security/GetByIds call: one call may refuse
@@ -175,38 +176,6 @@ function tradeFieldsOf(
   return out;
 }
 
-/**
- * One SOMA trade as a SomaTradeRow. The trade date, type, quantity and
- * price are read off the transaction; the product type, coupon, maturity
- * and CUSIP come from the trade's security, or from `securities` when
- * the trade carries only a link. An unreadable or unresolvable security
- * leaves its fields null, so the row then blanks the weeks from its
- * date.
- */
-export function somaTradeRowOf(
-  tx: TransactionProto,
-  securities: Map<string, SecurityProto>
-): SomaTradeRow {
-  const out: SomaTradeRow = {
-    ...tradeFieldsOf(tx),
-    productType: null,
-    cusip: null,
-    maturityDate: null,
-    couponPct: null,
-  };
-  try {
-    let security = tx.getSecurity();
-    if (security?.getIsLink()) {
-      const uuid = uuidOf(security.getUuid());
-      security = (uuid && securities.get(uuid)) || undefined;
-    }
-    if (!security || security.getIsLink()) return out;
-    return { ...out, ...securityFieldsOf(security) };
-  } catch {
-    return out;
-  }
-}
-
 /** One streamed trade, mapped at once to a small plain record: the
  * reply object is never kept. `linkUuid` is the security link to resolve
  * later, or null when the row already carries its security fields. */
@@ -288,9 +257,11 @@ function latestDate(rows: { tradeDate: string | null }[]): string | null {
  * read. Each trade is mapped to a small plain record as it streams in;
  * the reply objects are never kept. Securities the replies carry only as
  * links are resolved in batched GetByIds calls through the broker, each
- * mapped to its small fields at once. Both searches are cancelled on
- * timeout. Null, logged, when a search or a lookup fails, times out or
- * gives no week. Only the computed weeks are kept; the rows are not.
+ * mapped to its small fields at once. Searches and lookups share one
+ * 30 s limit; both searches are cancelled on timeout, and when one
+ * search fails the other is cancelled. Null, logged, when a search or
+ * a lookup fails, times out or gives no week. Only the computed weeks
+ * are kept; the rows are not.
  */
 export async function fetchSomaBookYieldWeeks(
   apiKey: string,
@@ -306,26 +277,39 @@ export async function fetchSomaBookYieldWeeks(
     partials.push(row);
   };
   let streams: { done: Promise<void>; cancel: () => void }[] = [];
+  // One limit for the searches and the lookups together: a stalled
+  // lookup must not leave the card loading for ever, holding every
+  // later visitor on the shared cache's in-flight computation.
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      for (const s of streams) s.cancel();
+      reject(new Error(`no answer in ${SOMA_COUPON_TIMEOUT_MS} ms`));
+    }, SOMA_COUPON_TIMEOUT_MS);
+  });
+  timeout.catch(() => undefined);
   try {
     const requests = somaTransactionRequests(upTo);
     streams = requests.map((request) =>
       deps.streamTransactions(request, apiKey, onTx)
     );
+    // When one search fails, the other is cancelled too.
+    for (const s of streams) {
+      s.done.catch(() => {
+        for (const o of streams) if (o !== s) o.cancel();
+      });
+    }
     const searches = Promise.all(streams.map((s) => s.done));
     searches.catch(() => undefined);
-    await new Promise<void>((resolve, reject) => {
-      timer = setTimeout(() => {
-        for (const s of streams) s.cancel();
-        reject(new Error(`no answer in ${SOMA_COUPON_TIMEOUT_MS} ms`));
-      }, SOMA_COUPON_TIMEOUT_MS);
-      searches.then(() => resolve(), reject);
-    });
+    await Promise.race([searches, timeout]);
     const resolved = new Map<string, SomaSecurityFields>();
     const ids = [...linkUuids];
     for (let at = 0; at < ids.length; at += SOMA_GETBYIDS_CHUNK) {
       const chunk = ids.slice(at, at + SOMA_GETBYIDS_CHUNK);
-      const protos = await deps.getSecuritiesByIds(chunk, apiKey);
+      const protos = await Promise.race([
+        deps.getSecuritiesByIds(chunk, apiKey),
+        timeout,
+      ]);
       for (const proto of protos) {
         try {
           const uuid = uuidOf(proto.getUuid());

@@ -356,45 +356,6 @@ describe("somaBookYieldWeeks", () => {
     expect(jan.coveredPct).toBe(100);
   });
 
-  test("MATURATION and MATURATION_OFFSET rows are skipped: the maturity date drops holdings", () => {
-    // The loader searches BUY and SELL only; when a maturation row slips
-    // through it is skipped, never marked bad (it would otherwise blank
-    // every week after the first sale). Matured holdings drop out by
-    // their maturity date, as the test above shows.
-    const weeks = weeksOf(
-      [
-        trade("2019-01-02", "A", "2030-01-15", "2.00", "99.00", "100"),
-        trade("2019-01-02", "D", "2030-01-15", "2.00", "99.00", "100"),
-        trade(
-          "2019-02-05",
-          "D",
-          "2030-01-15",
-          "2.00",
-          null,
-          "-100",
-          "TREASURY_NOTE",
-          "MATURATION"
-        ),
-        trade(
-          "2019-02-05",
-          "D",
-          "2030-01-15",
-          "2.00",
-          null,
-          "100",
-          "TREASURY_NOTE",
-          "MATURATION_OFFSET"
-        ),
-      ],
-      "2019-03-06"
-    );
-    expect(weeks.badFrom).toBeNull();
-    expect(weekOf(weeks, "2019-01-30").face).toBe("200");
-    const feb = weekOf(weeks, "2019-02-06");
-    expect(feb.face).toBe("200");
-    expect(feb.coveredPct).toBe(100);
-  });
-
   test("metric 1: a purchase stored at 100 is left out, and the covered share falls by its face", () => {
     const weeks = weeksOf(
       [
