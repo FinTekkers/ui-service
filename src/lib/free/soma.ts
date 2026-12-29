@@ -628,7 +628,8 @@ export type SomaPageWithHistory = SomaPageData & {
 
 /** US-507: /free/treasury-book-yield's load: the week shown, and the book yield
  * under `streamed`, so the page renders at once and fills in when the
- * search ends. The promise never rejects. */
+ * search ends. The promise never rejects. US-509: so do the two new
+ * cards, which never depend on `asOf`. */
 export interface SomaCouponPageData {
   /** The H.4.1 week shown (a Wednesday, ISO) and the same in words. */
   asOf: string;
@@ -637,5 +638,119 @@ export interface SomaCouponPageData {
   today: string;
   streamed: {
     bookYield: Promise<Section<SomaBookYieldView>>;
+    projection: Promise<Section<BookYieldProjectionView>>;
+    interest: Promise<Section<InterestCostView>>;
   };
 }
+
+/** US-509: one projected yield line, one point a month for 30 years. */
+export interface ProjectionLineView {
+  /** ISO date the line starts from. */
+  start: string;
+  points: { date: string; pct: number }[];
+  /** Each starting length's face share times today's yield for it, %. */
+  terminalPct: number;
+  /** Years to halfway there; null when past the 30-year horizon. */
+  halfwayYears: number | null;
+  /** Years to within 0.25 points; null when past the horizon. */
+  within025Years: number | null;
+  /** The line's yield 10 years on, %. */
+  in10YearsPct: number;
+}
+
+/** US-509: the yield card: the Fed's and the Treasury's book yields over
+ * the next 30 years, always from the latest data whatever week is picked. */
+export interface BookYieldProjectionView {
+  fed: ProjectionLineView;
+  treasury: ProjectionLineView;
+  /** The data's dates: the Fed's latest week, the MSPD table_3 record
+   * date, and the par curve's date (all ISO). */
+  dates: { fedWeek: string; mspd: string; curve: string };
+}
+
+/** US-509: one month's yearly interest bill, in dollars. */
+export interface InterestPointView {
+  /** "YYYY-MM". */
+  month: string;
+  dollars: number;
+}
+
+/** US-509: the interest card: a year's interest on all Treasury bills,
+ * notes and bonds, 20 years back and 30 forward, and the real GDP
+ * growth needed for it to be no bigger a share of the economy. */
+export interface InterestCostView {
+  /** The last 20 years, one point a month. */
+  history: InterestPointView[];
+  /** The next 30 years, one point a month, from the history's last point. */
+  projection: InterestPointView[];
+  /** A year's interest now and in 10 years, in dollars. */
+  nowDollars: number;
+  in10YearsDollars: number;
+  /** The average yearly real GDP growth needed to each year, 1 to 30;
+   * null when the inflation figure could not be read. */
+  needed: { years: number; pct: number }[] | null;
+  /** The one inflation figure taken off, from FRED T10YIE; null with
+   * `needed`. */
+  inflation: { date: string; pct: number } | null;
+  /** Real GDP growth over the last four quarters; null when GDPC1 could
+   * not be read. */
+  gdp: { date: string; pct: number } | null;
+  /** The data's dates: the face and average-rate months ("YYYY-MM") and
+   * the curve, inflation and GDP dates (ISO, null when not read). */
+  dates: {
+    face: string;
+    avgRate: string;
+    curve: string;
+    mspd: string;
+    inflation: string | null;
+    gdp: string | null;
+  };
+  /** One plain sentence per FRED series that could not be read. */
+  missing: string[];
+}
+
+/** US-509: the yield card's region name. */
+export const SOMA_PROJECTION_REGION = "Where book yields settle";
+
+/** US-509: the interest card's region name. */
+export const SOMA_INTEREST_REGION = "Interest cost";
+
+/** US-509: what the yield card assumes, in plain words. */
+export const SOMA_PROJECTION_ASSUMPTIONS = [
+  "Par yields stay as they are today.",
+  "The term mix is kept the same: maturing face is bought again at the same original length.",
+  "Both the Fed's holdings and all Treasury debt grow 3% a year.",
+  "This is arithmetic, not a forecast.",
+] as const;
+
+/** US-509: the interest card's notes, in plain words. */
+export const TREASURY_INTEREST_NOTES = {
+  /** Interest keeps its share of the budget too when these grow with GDP. */
+  budget:
+    "Interest also keeps its share of the budget if tax income and spending grow in line with GDP.",
+  /** The chart's dollars are a rate, not cash paid. */
+  rate: "This is a yearly rate at that month's yield, not cash paid.",
+  /** What the dollar figures leave out. */
+  leftOut:
+    "TIPS, floating-rate notes, savings bonds and debt the government owes itself are left out.",
+} as const;
+
+/** US-509: the section message when the yield projection could not be loaded. */
+export function somaProjectionUnavailable(): string {
+  return "Unavailable: where book yields settle could not be loaded.";
+}
+
+/** US-509: the section message when the interest card could not be loaded. */
+export function treasuryInterestUnavailable(): string {
+  return "Unavailable: the interest cost could not be loaded.";
+}
+
+/** US-509: the interest card's sentence when the inflation figure could
+ * not be read: the growth chart and its figures are left out. */
+export const TREASURY_INTEREST_NO_INFLATION =
+  "Real GDP growth needed is not shown: the market's expected inflation could not be read.";
+
+/** US-509: the interest card's sentence when real GDP could not be read:
+ * only the level and its figure are left out. */
+export const TREASURY_INTEREST_NO_GDP =
+  "The last four quarters' real GDP growth is not shown: the series could not be read.";

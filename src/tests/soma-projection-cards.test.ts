@@ -1,0 +1,367 @@
+/**
+ * US-509: the two new cards (SomaYieldProjection.svelte and
+ * SomaInterestCost.svelte) render their figures, and the figures
+ * (somaProjectionSpec, treasuryInterestSpec, gdpNeededSpec) are asserted
+ * as objects, per the Vitest Plotly gotcha: Plotly itself never draws
+ * here. The drawn traces are covered in the browser
+ * (tests/e2e/free-soma-notes.spec.ts).
+ */
+import { render, screen } from "@testing-library/svelte";
+import { describe, expect, test } from "vitest";
+import {
+  gdpNeededSpec,
+  somaProjectionSpec,
+  treasuryInterestSpec,
+  SOMA_INTEREST_LINE_NAMES,
+  SOMA_PROJECTION_LINE_NAMES,
+} from "$lib/free/charts";
+import {
+  SOMA_INTEREST_REGION,
+  SOMA_PROJECTION_ASSUMPTIONS,
+  SOMA_PROJECTION_REGION,
+  TREASURY_INTEREST_NOTES,
+  TREASURY_INTEREST_NO_GDP,
+  TREASURY_INTEREST_NO_INFLATION,
+  somaProjectionUnavailable,
+  treasuryInterestUnavailable,
+  type BookYieldProjectionView,
+  type InterestCostView,
+  type ProjectionLineView,
+} from "$lib/free/soma";
+import SomaInterestCost from "../components/free/soma/SomaInterestCost.svelte";
+import SomaYieldProjection from "../components/free/soma/SomaYieldProjection.svelte";
+
+function lineOf(over: Partial<ProjectionLineView> = {}): ProjectionLineView {
+  return {
+    start: "2026-11-30",
+    points: [
+      { date: "2026-11-30", pct: 3.5 },
+      { date: "2026-12-30", pct: 3.6 },
+    ],
+    terminalPct: 5.09,
+    halfwayYears: 4.2,
+    within025Years: 18.2,
+    in10YearsPct: 4.36,
+    ...over,
+  };
+}
+
+function projectionOf(
+  fed: ProjectionLineView = lineOf(),
+  treasury: ProjectionLineView = lineOf({
+    start: "2026-11-30",
+    terminalPct: 4.95,
+    halfwayYears: 2.8,
+    within025Years: 12.7,
+    in10YearsPct: 4.68,
+  })
+): BookYieldProjectionView {
+  return {
+    fed,
+    treasury,
+    dates: { fedWeek: "2026-12-23", mspd: "2026-11-30", curve: "2026-12-28" },
+  };
+}
+
+function interestOf(over: Partial<InterestCostView> = {}): InterestCostView {
+  return {
+    history: [
+      { month: "2026-10", dollars: 1.06e12 },
+      { month: "2026-11", dollars: 1.074e12 },
+    ],
+    projection: [
+      { month: "2026-11", dollars: 1.074e12 },
+      { month: "2026-12", dollars: 1.08e12 },
+    ],
+    nowDollars: 1.074e12,
+    in10YearsDollars: 1.862e12,
+    needed: [
+      { years: 1, pct: 10.7 },
+      { years: 5, pct: 5.4 },
+      { years: 10, pct: 3.4 },
+      { years: 30, pct: 1.9 },
+    ],
+    inflation: { date: "2026-12-28", pct: 2.17 },
+    gdp: { date: "2026-07-01", pct: 2.3 },
+    dates: {
+      face: "2026-11",
+      avgRate: "2026-11-30",
+      curve: "2026-12-28",
+      mspd: "2026-11-30",
+      inflation: "2026-12-28",
+      gdp: "2026-07-01",
+    },
+    missing: [],
+    ...over,
+  };
+}
+
+describe("somaProjectionSpec", () => {
+  test("two lines in 30-year order with a dotted terminal level each", () => {
+    const spec = somaProjectionSpec(projectionOf());
+    expect(spec.data.map((t) => t.name)).toEqual([
+      SOMA_PROJECTION_LINE_NAMES.treasury,
+      SOMA_PROJECTION_LINE_NAMES.treasuryLevel,
+      SOMA_PROJECTION_LINE_NAMES.fed,
+      SOMA_PROJECTION_LINE_NAMES.fedLevel,
+    ]);
+    const byName = new Map(spec.data.map((t) => [t.name, t]));
+    for (const name of [
+      SOMA_PROJECTION_LINE_NAMES.treasury,
+      SOMA_PROJECTION_LINE_NAMES.fed,
+    ]) {
+      expect(byName.get(name)?.x).toHaveLength(2);
+    }
+    for (const name of [
+      SOMA_PROJECTION_LINE_NAMES.treasuryLevel,
+      SOMA_PROJECTION_LINE_NAMES.fedLevel,
+    ]) {
+      const level = byName.get(name);
+      expect(level?.x).toHaveLength(2);
+      expect((level?.line as { dash: string }).dash, `${name} is dotted`).toBe(
+        "dot"
+      );
+    }
+    expect(spec.data[1].y).toEqual([4.95, 4.95]);
+    expect(spec.data[3].y).toEqual([5.09, 5.09]);
+  });
+});
+
+describe("treasuryInterestSpec and gdpNeededSpec", () => {
+  test("the history is solid and the projection dashed, meeting at the latest month", () => {
+    const spec = treasuryInterestSpec(interestOf());
+    expect(spec.data.map((t) => t.name)).toEqual([
+      SOMA_INTEREST_LINE_NAMES.history,
+      SOMA_INTEREST_LINE_NAMES.projected,
+    ]);
+    expect((spec.data[0].line as { dash?: string }).dash).toBeUndefined();
+    expect((spec.data[1].line as { dash: string }).dash).toBe("dash");
+    const x0 = spec.data[0].x as string[];
+    const x1 = spec.data[1].x as string[];
+    const y0 = spec.data[0].y as number[];
+    const y1 = spec.data[1].y as number[];
+    expect(x1[0]).toBe(x0[x0.length - 1]);
+    expect(y1[0]).toBe(y0[y0.length - 1]);
+  });
+
+  test("the small chart has one line and one dotted level", () => {
+    const spec = gdpNeededSpec(interestOf());
+    expect(spec.data.map((t) => t.name)).toEqual([
+      SOMA_INTEREST_LINE_NAMES.needed,
+      SOMA_INTEREST_LINE_NAMES.gdp,
+    ]);
+    expect((spec.data[1].line as { dash: string }).dash).toBe("dot");
+    expect(spec.data[1].y).toEqual([2.3, 2.3]);
+  });
+
+  test("without real GDP the level is left out", () => {
+    const spec = gdpNeededSpec(interestOf({ gdp: null }));
+    expect(spec.data.map((t) => t.name)).toEqual([
+      SOMA_INTEREST_LINE_NAMES.needed,
+    ]);
+  });
+});
+
+describe("SomaYieldProjection", () => {
+  test("the six figures, the assumptions and the data dates", () => {
+    const { container, unmount } = render(SomaYieldProjection, {
+      props: { projection: { ok: true, data: projectionOf() } },
+    });
+    try {
+      const section = screen.getByRole("region", {
+        name: SOMA_PROJECTION_REGION,
+      });
+      expect(section).toBeTruthy();
+      const figures = [...container.querySelectorAll(".headline .figure")].map(
+        (el) => el.textContent
+      );
+      expect(figures).toEqual([
+        "5.09%",
+        "4.2 years",
+        "18.2 years",
+        "4.95%",
+        "2.8 years",
+        "12.7 years",
+      ]);
+      for (const assumption of SOMA_PROJECTION_ASSUMPTIONS) {
+        expect(container.textContent).toContain(assumption);
+      }
+      expect(container.textContent).toContain("Dec 23, 2026");
+      expect(container.textContent).toContain("Nov 30, 2026");
+      expect(container.textContent).toContain("Dec 28, 2026");
+    } finally {
+      unmount();
+    }
+  });
+
+  test("a time past the horizon shows 'more than 30 years'", () => {
+    const { container, unmount } = render(SomaYieldProjection, {
+      props: {
+        projection: {
+          ok: true,
+          data: projectionOf(
+            lineOf({ halfwayYears: null, within025Years: null })
+          ),
+        },
+      },
+    });
+    try {
+      const figures = [...container.querySelectorAll(".headline .figure")].map(
+        (el) => el.textContent
+      );
+      expect(figures.slice(1, 3)).toEqual([
+        "more than 30 years",
+        "more than 30 years",
+      ]);
+    } finally {
+      unmount();
+    }
+  });
+
+  test("loading and error states", () => {
+    const loading = render(SomaYieldProjection, {
+      props: { projection: null },
+    });
+    try {
+      expect(loading.container.textContent).toContain(
+        "Loading where book yields settle…"
+      );
+    } finally {
+      loading.unmount();
+    }
+    const failed = render(SomaYieldProjection, {
+      props: {
+        projection: { ok: false, message: somaProjectionUnavailable() },
+      },
+    });
+    try {
+      expect(failed.container.textContent).toContain(
+        somaProjectionUnavailable()
+      );
+      expect(
+        failed.container.querySelectorAll(".headline .figure")
+      ).toHaveLength(0);
+    } finally {
+      failed.unmount();
+    }
+  });
+});
+
+describe("SomaInterestCost", () => {
+  test("the figures, the notes, the inflation line and the data dates", () => {
+    const { container, unmount } = render(SomaInterestCost, {
+      props: { interest: { ok: true, data: interestOf() } },
+    });
+    try {
+      expect(
+        screen.getByRole("region", { name: SOMA_INTEREST_REGION })
+      ).toBeTruthy();
+      const figures = [...container.querySelectorAll(".headline .figure")].map(
+        (el) => el.textContent
+      );
+      expect(figures).toEqual([
+        "$1.07 trillion",
+        "$1.86 trillion",
+        "5.4%",
+        "3.4%",
+        "1.9%",
+        "2.3%",
+      ]);
+      expect(container.textContent).toContain(TREASURY_INTEREST_NOTES.budget);
+      expect(container.textContent).toContain(TREASURY_INTEREST_NOTES.rate);
+      expect(container.textContent).toContain(TREASURY_INTEREST_NOTES.leftOut);
+      expect(container.textContent?.replace(/\s+/g, " ")).toContain(
+        "Expected inflation is 2.17% a year (FRED T10YIE, Dec 28, 2026)"
+      );
+      expect(container.textContent).toContain("November 2026");
+      expect(container.textContent).toContain("Q3 2026");
+      expect(screen.getByTestId("interest-plot")).toBeTruthy();
+      expect(screen.getByTestId("gdp-plot")).toBeTruthy();
+    } finally {
+      unmount();
+    }
+  });
+
+  test("without the inflation figure the growth chart and its figures are left out, with a sentence", () => {
+    const { container, unmount } = render(SomaInterestCost, {
+      props: {
+        interest: {
+          ok: true,
+          data: interestOf({
+            needed: null,
+            inflation: null,
+            missing: [TREASURY_INTEREST_NO_INFLATION],
+          }),
+        },
+      },
+    });
+    try {
+      expect(screen.getByTestId("interest-plot")).toBeTruthy();
+      expect(container.querySelector("[data-testid=gdp-plot]")).toBeNull();
+      const figures = [...container.querySelectorAll(".headline .figure")].map(
+        (el) => el.textContent
+      );
+      expect(figures).toEqual(["$1.07 trillion", "$1.86 trillion", "2.3%"]);
+      expect(container.textContent).toContain(TREASURY_INTEREST_NO_INFLATION);
+      expect(container.textContent).not.toContain("Expected inflation is");
+    } finally {
+      unmount();
+    }
+  });
+
+  test("without real GDP only the level and its figure are left out, with a sentence", () => {
+    const { container, unmount } = render(SomaInterestCost, {
+      props: {
+        interest: {
+          ok: true,
+          data: interestOf({ gdp: null, missing: [TREASURY_INTEREST_NO_GDP] }),
+        },
+      },
+    });
+    try {
+      expect(screen.getByTestId("interest-plot")).toBeTruthy();
+      expect(screen.getByTestId("gdp-plot")).toBeTruthy();
+      const figures = [...container.querySelectorAll(".headline .figure")].map(
+        (el) => el.textContent
+      );
+      expect(figures).toEqual([
+        "$1.07 trillion",
+        "$1.86 trillion",
+        "5.4%",
+        "3.4%",
+        "1.9%",
+      ]);
+      expect(container.textContent).toContain(TREASURY_INTEREST_NO_GDP);
+    } finally {
+      unmount();
+    }
+  });
+
+  test("loading and error states", () => {
+    const loading = render(SomaInterestCost, {
+      props: { interest: null },
+    });
+    try {
+      expect(loading.container.textContent).toContain(
+        "Loading the interest cost…"
+      );
+    } finally {
+      loading.unmount();
+    }
+    const failed = render(SomaInterestCost, {
+      props: {
+        interest: { ok: false, message: treasuryInterestUnavailable() },
+      },
+    });
+    try {
+      expect(failed.container.textContent).toContain(
+        treasuryInterestUnavailable()
+      );
+      expect(
+        failed.container.querySelectorAll(".headline .figure")
+      ).toHaveLength(0);
+    } finally {
+      failed.unmount();
+    }
+  });
+});

@@ -25,7 +25,29 @@ import type { AddressInfo } from "node:net";
 import {
   SOMA_BOOK_YIELD_LINE_NAMES,
   SOMA_BOOK_YIELD_SOURCES,
+  SOMA_INTEREST_REGION,
+  SOMA_PROJECTION_ASSUMPTIONS,
+  SOMA_PROJECTION_REGION,
+  TREASURY_INTEREST_NOTES,
+  TREASURY_INTEREST_NO_GDP,
+  TREASURY_INTEREST_NO_INFLATION,
+  weekLabel,
 } from "../../src/lib/free/soma";
+import {
+  SOMA_INTEREST_LINE_NAMES,
+  SOMA_PROJECTION_LINE_NAMES,
+} from "../../src/lib/free/charts";
+import {
+  gdpFourQuarterGrowth,
+  gdpGrowthNeeded,
+  interestHistory,
+  interestProjection,
+  mspdSecurities,
+  projectYield,
+  type YieldLine,
+} from "../../src/lib/server/bookYieldProjection";
+import { purchaseYield } from "../../src/lib/server/soma-book-yield";
+import { SOMA_BOOK_YIELD_E2E_TRADES } from "../../src/tests/fixtures/soma-coupon-data";
 import {
   startMockSomaBroker,
   type MockSomaBroker,
@@ -66,7 +88,27 @@ interface RatesStub {
    * point must be the Total Marketable row, not these. */
   notesNov2026: string;
   totalNov2026: string;
+  /** US-509: hits per stub path, for the no-outside-calls check. */
+  hits: Record<string, number>;
+  /** US-509: serve every held-back path's pending replies. */
+  releaseAll: () => void;
   close: () => Promise<void>;
+}
+
+/** US-509: the stub path a rates URL serves, for hits, holds and drops. */
+function stubPathOf(url: string): string {
+  if (url.includes("avg_interest_rates")) return "avg_interest_rates";
+  if (url.includes("/effr/")) return "effr";
+  if (url.includes("mspd_table_3_market")) return "mspd_table_3_market";
+  if (url.includes("mspd_table_1")) return "mspd_table_1";
+  if (url.includes("daily-treasury-rates.csv"))
+    return "daily-treasury-rates.csv";
+  if (url.includes("fredgraph.csv")) {
+    return url.includes("id=GDPC1")
+      ? "fredgraph.csv?id=GDPC1"
+      : "fredgraph.csv?id=T10YIE";
+  }
+  return "unknown";
 }
 
 /** The funds target's upper bound by effective date: the real steps,
@@ -102,8 +144,10 @@ function targetTo(effectiveDate: string): number {
   return to;
 }
 
-/** The Total Marketable anchors: [month, %]. */
+/** The Total Marketable anchors: [month, %]. US-509: back to 2006-11,
+ * so the interest card's 20-year history is covered. */
 const MARKETABLE_ANCHORS: [string, number][] = [
+  ["2006-11", 4.9],
   ["2019-01", 2.57],
   ["2022-01", 1.56],
   ["2022-03", 1.61],
@@ -117,6 +161,7 @@ const MARKETABLE_ANCHORS: [string, number][] = [
 /** The Total Interest-bearing Debt decoy anchors: different at every
  * month the tests assert, so the tests can tell which row was read. */
 const DECOY_TOTAL_ANCHORS: [string, number][] = [
+  ["2006-11", 4.94],
   ["2019-01", 2.61],
   ["2022-01", 1.6],
   ["2022-03", 1.66],
@@ -126,6 +171,193 @@ const DECOY_TOTAL_ANCHORS: [string, number][] = [
   ["2025-11", 3.4],
   ["2026-11", 3.59],
 ];
+
+/** US-509: the stub par curve's yields per sold length, as the stub CSV
+ * serves them for 12/28/2026. The CSV is generated from this object, and
+ * the expected figures are worked out from it. */
+const STUB_CURVE_YIELDS: Record<string, number> = {
+  "4w": 4.1,
+  "6w": 4.2,
+  "8w": 4.25,
+  "13w": 4.3,
+  "17w": 4.35,
+  "26w": 4.4,
+  "52w": 4.5,
+  "2y": 4.6,
+  "3y": 4.62,
+  "5y": 4.7,
+  "7y": 4.8,
+  "10y": 4.9,
+  "20y": 5.2,
+  "30y": 5.15,
+};
+
+const STUB_CURVE_COLUMNS: [string, string][] = [
+  ["4w", "1 Mo"],
+  ["6w", "1.5 Month"],
+  ["8w", "2 Mo"],
+  ["13w", "3 Mo"],
+  ["17w", "4 Mo"],
+  ["26w", "6 Mo"],
+  ["52w", "1 Yr"],
+  ["2y", "2 Yr"],
+  ["3y", "3 Yr"],
+  ["5y", "5 Yr"],
+  ["7y", "7 Yr"],
+  ["10y", "10 Yr"],
+  ["20y", "20 Yr"],
+  ["30y", "30 Yr"],
+];
+
+/** US-509: the stub curve CSV: the curve above for 12/28/2026, and an
+ * older row a point lower, so the tests can tell the newest won. */
+function stubCurveCsv(): string {
+  const header = ["Date", ...STUB_CURVE_COLUMNS.map(([, c]) => `"${c}"`)];
+  const row = (date: string, shift: number) =>
+    [
+      date,
+      ...STUB_CURVE_COLUMNS.map(([key]) =>
+        (STUB_CURVE_YIELDS[key] + shift).toFixed(2)
+      ),
+    ].join(",");
+  return [
+    header.join(","),
+    row("12/28/2026", 0),
+    row("12/24/2026", -0.01),
+  ].join("\n");
+}
+
+/** US-509: the stub MSPD table_3 rows: a 10y note, a reopened 5y note (two
+ * rows, the face on the first), a 13-week bill, October rows for the
+ * latest-wins rule, and rows the projection leaves out. */
+const STUB_T3_ROWS: Record<string, string>[] = [
+  {
+    record_date: "2026-11-30",
+    security_class1_desc: "Notes",
+    security_class2_desc: "91282CAA1",
+    issue_date: "2020-01-15",
+    maturity_date: "2030-01-15",
+    yield_pct: "2.0",
+    issued_amt: "100000",
+    outstanding_amt: "500000",
+  },
+  {
+    record_date: "2026-11-30",
+    security_class1_desc: "Notes",
+    security_class2_desc: "91282CAB2",
+    issue_date: "2024-02-15",
+    maturity_date: "2029-02-15",
+    yield_pct: "3.0",
+    issued_amt: "100000",
+    outstanding_amt: "300000",
+  },
+  {
+    record_date: "2026-11-30",
+    security_class1_desc: "Notes",
+    security_class2_desc: "91282CAB2",
+    issue_date: "2024-05-15",
+    maturity_date: "2029-02-15",
+    yield_pct: "4.0",
+    issued_amt: "200000",
+    outstanding_amt: "null",
+  },
+  {
+    record_date: "2026-11-30",
+    security_class1_desc: "Bills Maturity Value",
+    security_class2_desc: "912797AA0",
+    issue_date: "2026-09-03",
+    maturity_date: "2026-12-03",
+    yield_pct: "4.0",
+    issued_amt: "50000",
+    outstanding_amt: "150000",
+  },
+  {
+    record_date: "2026-10-31",
+    security_class1_desc: "Notes",
+    security_class2_desc: "91282CAA1",
+    issue_date: "2020-01-15",
+    maturity_date: "2030-01-15",
+    yield_pct: "2.0",
+    issued_amt: "100000",
+    outstanding_amt: "490000",
+  },
+  {
+    record_date: "2026-11-30",
+    security_class1_desc: "Inflation-Protected Securities",
+    security_class2_desc: "91282CJL2",
+    issue_date: "2020-01-15",
+    maturity_date: "2030-01-15",
+    yield_pct: "0.5",
+    issued_amt: "100000",
+    outstanding_amt: "200000",
+  },
+  {
+    record_date: "2026-11-30",
+    security_class1_desc: "Notes",
+    security_class2_desc: "Total Treasury Notes",
+    issue_date: "2020-01-15",
+    maturity_date: "2030-01-15",
+    yield_pct: "2.0",
+    issued_amt: "100000",
+    outstanding_amt: "999999",
+  },
+];
+
+/** US-509: the stub MSPD table_1 face, November 2006 to November 2026:
+ * $4.4T growing exponentially to the live $29,620,962.5457M, split
+ * 25/56/19 across Bills, Notes and Bonds. */
+function stubFaceMonths(): {
+  month: string;
+  bills: number;
+  notes: number;
+  bonds: number;
+}[] {
+  const out: { month: string; bills: number; notes: number; bonds: number }[] =
+    [];
+  for (let m = 0; m <= 240; m++) {
+    const total = 4_400_000 * Math.pow(29_620_962.5457 / 4_400_000, m / 240);
+    const y = 2006 + Math.floor((10 + m) / 12);
+    const mm = String(((10 + m) % 12) + 1).padStart(2, "0");
+    const bills = Math.round(total * 0.25 * 1e4) / 1e4;
+    const notes = Math.round(total * 0.56 * 1e4) / 1e4;
+    out.push({
+      month: `${y}-${mm}`,
+      bills,
+      notes,
+      bonds: Math.round((total - bills - notes) * 1e4) / 1e4,
+    });
+  }
+  return out;
+}
+
+/** US-509: the stub's Total Marketable rate for `month`, as served. */
+function stubMarketableRate(month: string): number {
+  return Number(anchoredAt(MARKETABLE_ANCHORS, month).toFixed(3));
+}
+
+/** US-509: the stub FRED T10YIE CSV: newest non-blank 2.17 on 12/28. */
+const STUB_T10YIE_CSV = [
+  "observation_date,T10YIE",
+  "2026-12-26,.",
+  "2026-12-27,",
+  "2026-12-28,2.17",
+].join("\n");
+
+/** US-509: the stub real-GDP quarters, oldest first. */
+const STUB_GDPC1: [string, number][] = [
+  ["2025-07-01", 24112.966],
+  ["2025-10-01", 24125.479],
+  ["2026-01-01", 24274.383],
+  ["2026-04-01", 24408.011],
+  ["2026-07-01", 24663.36],
+];
+
+function stubGdpc1Csv(): string {
+  return [
+    "observation_date,GDPC1",
+    ...STUB_GDPC1.map(([date, value]) => `${date},${value}`),
+  ].join("\n");
+}
 
 /** The stub's value for month `ym`: linear between `anchors`, flat past
  * the last one. */
@@ -151,21 +383,39 @@ function anchoredAt(anchors: [string, number][], ym: string): number {
  * real series (1.61% in March 2022, 3.63% in November 2026), a decoy
  * Total Interest-bearing Debt row, a decoy Treasury Notes row ramping
  * 3.000% to 3.450%, and a yearly Non-marketable row. With `failFiscal`
- * or `failNyfed` that series answers 500. */
+ * or `failNyfed` that series answers 500. US-509: the Fiscal month-ends
+ * run back to November 2006, and the stub also serves the two MSPD
+ * tables, the par curve (for /2026/ only: every other year answers 404,
+ * so runs in 2027 take the year-before fallback) and the two FRED
+ * series. `drop` holds stub paths answering 500; `hold` holds stub
+ * paths whose replies wait for `releaseAll`. */
 async function startRatesStub({
   failFiscal = false,
   failNyfed = false,
+  drop = [],
+  hold = [],
+}: {
+  failFiscal?: boolean;
+  failNyfed?: boolean;
+  drop?: string[];
+  hold?: string[];
 } = {}): Promise<RatesStub> {
   const now = new Date();
   const wednesdays: string[] = [];
-  const monthEnds: string[] = [];
   const cursor = new Date(Date.UTC(2019, 0, 1));
   while (cursor <= now) {
     const y = cursor.getUTCFullYear();
     const m = cursor.getUTCMonth();
     wednesdays.push(lastWednesday(y, m));
-    monthEnds.push(new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10));
     cursor.setUTCMonth(m + 1);
+  }
+  const monthEnds: string[] = [];
+  const fiscalCursor = new Date(Date.UTC(2006, 10, 1));
+  while (fiscalCursor <= now) {
+    const y = fiscalCursor.getUTCFullYear();
+    const m = fiscalCursor.getUTCMonth();
+    monthEnds.push(new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10));
+    fiscalCursor.setUTCMonth(m + 1);
   }
   const dates = [...new Set([...wednesdays, latestWednesday(now)])].sort();
   if (!dates.includes(PINNED_AS_OF)) dates.push(PINNED_AS_OF);
@@ -224,30 +474,112 @@ async function startRatesStub({
   const nov2026 = monthEnds.findIndex((d) => d === "2026-11-30");
   const notesNov2026 = notesAt(nov2026);
   const totalNov2026 = anchoredAt(DECOY_TOTAL_ANCHORS, "2026-11").toFixed(3);
+  const curveCsv = stubCurveCsv();
+  const faceMonths = stubFaceMonths();
+  const t1Rows = faceMonths.flatMap(({ month, bills, notes, bonds }) => {
+    const record_date = new Date(
+      Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)
+    )
+      .toISOString()
+      .slice(0, 10);
+    return (
+      [
+        ["Bills", bills],
+        ["Notes", notes],
+        ["Bonds", bonds],
+      ] as [string, number][]
+    ).map(([security_class_desc, mil]) => ({
+      record_date,
+      security_type_desc: "Marketable",
+      security_class_desc,
+      total_mil_amt: String(mil),
+    }));
+  });
+  const gdpc1Csv = stubGdpc1Csv();
+  const hits: Record<string, number> = {};
+  const held = new Set(hold);
+  let waiting: (() => void)[] = [];
   const server: Server = createServer((req, res) => {
     const url = req.url ?? "";
-    if (url.includes("avg_interest_rates")) {
-      if (failFiscal) {
+    const path = stubPathOf(url);
+    hits[path] = (hits[path] ?? 0) + 1;
+    const serve = () => {
+      if (drop.includes(path)) {
         res.statusCode = 500;
-        res.end("mock fiscal failure");
+        res.end(`mock ${path} failure`);
         return;
       }
-      res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify(fiscal));
-      return;
-    }
-    if (url.includes("/effr/")) {
-      if (failNyfed) {
-        res.statusCode = 500;
-        res.end("mock NY Fed failure");
+      if (path === "avg_interest_rates") {
+        if (failFiscal) {
+          res.statusCode = 500;
+          res.end("mock fiscal failure");
+          return;
+        }
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify(fiscal));
         return;
       }
-      res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify(nyfed));
+      if (path === "effr") {
+        if (failNyfed) {
+          res.statusCode = 500;
+          res.end("mock NY Fed failure");
+          return;
+        }
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify(nyfed));
+        return;
+      }
+      if (path === "mspd_table_3_market") {
+        res.setHeader("content-type", "application/json");
+        res.end(
+          JSON.stringify({
+            data: STUB_T3_ROWS,
+            meta: {
+              count: STUB_T3_ROWS.length,
+              "total-count": STUB_T3_ROWS.length,
+            },
+          })
+        );
+        return;
+      }
+      if (path === "mspd_table_1") {
+        res.setHeader("content-type", "application/json");
+        res.end(
+          JSON.stringify({
+            data: t1Rows,
+            meta: { count: t1Rows.length, "total-count": t1Rows.length },
+          })
+        );
+        return;
+      }
+      if (path === "daily-treasury-rates.csv") {
+        if (!url.includes("/2026/")) {
+          res.statusCode = 404;
+          res.end("no curve for that year");
+          return;
+        }
+        res.setHeader("content-type", "text/csv");
+        res.end(curveCsv);
+        return;
+      }
+      if (path === "fredgraph.csv?id=T10YIE") {
+        res.setHeader("content-type", "text/csv");
+        res.end(STUB_T10YIE_CSV);
+        return;
+      }
+      if (path === "fredgraph.csv?id=GDPC1") {
+        res.setHeader("content-type", "text/csv");
+        res.end(gdpc1Csv);
+        return;
+      }
+      res.statusCode = 404;
+      res.end("no such stub");
+    };
+    if (held.has(path)) {
+      waiting.push(serve);
       return;
     }
-    res.statusCode = 404;
-    res.end("no such stub");
+    serve();
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
@@ -255,6 +587,13 @@ async function startRatesStub({
     baseURL: `http://127.0.0.1:${port}`,
     notesNov2026,
     totalNov2026,
+    hits,
+    releaseAll: () => {
+      held.clear();
+      const pending = waiting;
+      waiting = [];
+      for (const serve of pending) serve();
+    },
     close: () =>
       new Promise((resolve, reject) =>
         server.close((err) => (err ? reject(err) : resolve()))
@@ -302,6 +641,7 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
   let closeStub: (() => Promise<void>) | undefined;
   let notesNov2026 = "";
   let totalNov2026 = "";
+  let stubHits: Record<string, number> = {};
 
   test.beforeAll(async () => {
     // Set timeout for this hook: the UI server takes a while to boot.
@@ -310,12 +650,15 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
     closeStub = stub.close;
     notesNov2026 = stub.notesNov2026;
     totalNov2026 = stub.totalNov2026;
+    stubHits = stub.hits;
     broker = await startMockSomaBroker();
     closeBroker = broker.close;
     process.env.FT_HOMEPAGE_API_KEY = "e2e-fixture-key";
     ui = await startMockUiServer(broker.address, {
       FREE_RATES_NYFED_URL: stub.baseURL,
       FREE_RATES_FISCAL_URL: stub.baseURL,
+      FREE_RATES_TREASURY_URL: stub.baseURL,
+      FREE_RATES_FRED_URL: stub.baseURL,
     });
   });
 
@@ -405,16 +748,24 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
     });
   }
 
-  /** A UI server with a failing feed: no broker, a 500 Fiscal series, or
-   * a 500 NY Fed series. */
+  /** A UI server with a failing feed: no broker, a 500 Fiscal series, a
+   * 500 NY Fed series, dropped stub paths, or held-back stub paths. */
   async function startFailingStack(options: {
     brokerDown?: boolean;
     failFiscal?: boolean;
     failNyfed?: boolean;
-  }): Promise<{ ui: MockUiServer; close: () => Promise<void> }> {
+    drop?: string[];
+    hold?: string[];
+  }): Promise<{
+    ui: MockUiServer;
+    stub: RatesStub;
+    close: () => Promise<void>;
+  }> {
     const stub = await startRatesStub({
       failFiscal: options.failFiscal ?? false,
       failNyfed: options.failNyfed ?? false,
+      drop: options.drop ?? [],
+      hold: options.hold ?? [],
     });
     let closeMockBroker: (() => Promise<void>) | undefined;
     let brokerAddress: string;
@@ -429,15 +780,181 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
     const failing = await startMockUiServer(brokerAddress, {
       FREE_RATES_NYFED_URL: stub.baseURL,
       FREE_RATES_FISCAL_URL: stub.baseURL,
+      FREE_RATES_TREASURY_URL: stub.baseURL,
+      FREE_RATES_FRED_URL: stub.baseURL,
     });
     return {
       ui: failing,
+      stub,
       close: async () => {
         await failing.close();
         await closeMockBroker?.();
         await stub.close();
       },
     };
+  }
+
+  /** US-509: the stub Treasury line, worked out in the spec from the
+   * same stub rows the server reads. */
+  function expectedTreasuryLine(): YieldLine {
+    const rows = STUB_T3_ROWS.filter((r) => r.record_date === "2026-11-30");
+    const holdings = mspdSecurities(rows);
+    if (!holdings) throw new Error("stub table_3 unusable");
+    const line = projectYield(holdings, "2026-11-30", STUB_CURVE_YIELDS);
+    if (!line) throw new Error("stub treasury line null");
+    return line;
+  }
+
+  /** US-509: the stub Fed holdings at `fedWeek`, from the fixture trades
+   * the mock broker serves: priced lots still held, like the server's
+   * latestHoldings (the fixture has one lot per CUSIP and no sales). */
+  function expectedFedHoldings(fedWeek: string) {
+    const scoped = new Set(["TBILL", "TREASURY_NOTE", "TREASURY_BOND"]);
+    const out: {
+      cusip: string;
+      face: number;
+      yieldPct: number;
+      issueDate: string;
+      maturityDate: string;
+    }[] = [];
+    for (const t of SOMA_BOOK_YIELD_E2E_TRADES) {
+      if (!scoped.has(t.productType)) continue;
+      if (!t.tradeDate || t.tradeDate > fedWeek) continue;
+      if (!t.maturityDate || t.maturityDate <= fedWeek) continue;
+      if (!t.cusip || !t.issueDate || t.quantity === null) continue;
+      const yieldPct = purchaseYield({
+        tradeDate: t.tradeDate,
+        transactionType: t.transactionType,
+        productType: t.productType,
+        cusip: t.cusip,
+        maturityDate: t.maturityDate,
+        issueDate: t.issueDate,
+        couponPct: t.couponPct,
+        price: t.price,
+        quantity: t.quantity,
+      });
+      if (yieldPct === null) continue;
+      out.push({
+        cusip: t.cusip,
+        face: Math.abs(Number(t.quantity)),
+        yieldPct,
+        issueDate: t.issueDate,
+        maturityDate: t.maturityDate,
+      });
+    }
+    return out;
+  }
+
+  /** US-509: the stub Fed line at `fedWeek`. */
+  function expectedFedLine(fedWeek: string): YieldLine {
+    const line = projectYield(
+      expectedFedHoldings(fedWeek),
+      fedWeek,
+      STUB_CURVE_YIELDS
+    );
+    if (!line) throw new Error("stub fed line null");
+    return line;
+  }
+
+  /** The last day of `month` ("YYYY-MM"), ISO. */
+  function monthEndOf(month: string): string {
+    return new Date(
+      Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)
+    )
+      .toISOString()
+      .slice(0, 10);
+  }
+
+  /** US-509: the stub interest figures, from the stub face, the stub
+   * rates and the Treasury line. */
+  function expectedInterest(treasuryLine: YieldLine) {
+    const months = stubFaceMonths();
+    const face = months.map(({ month, bills, notes, bonds }) => ({
+      month,
+      face: (bills + notes + bonds) * 1e6,
+    }));
+    const rates = months.map(({ month }) => ({
+      date: monthEndOf(month),
+      pct: stubMarketableRate(month),
+    }));
+    const history = interestHistory(face, rates);
+    const now = history[history.length - 1];
+    const faceNow = face.find((f) => f.month === now.month)?.face as number;
+    const projection = interestProjection(now, treasuryLine, faceNow);
+    const needed = gdpGrowthNeeded(projection, 2.17);
+    const gdp = gdpFourQuarterGrowth(
+      STUB_GDPC1.map(([date, pct]) => ({ date, pct }))
+    );
+    return { history, now, projection, needed, gdp };
+  }
+
+  /** US-509: a headline figure by its visible label. */
+  function figureByLabel(
+    section: ReturnType<Page["getByRole"]>,
+    label: string
+  ) {
+    return section.locator(".headline", { hasText: label }).locator(".figure");
+  }
+
+  /** US-509: a drawn plot's traces by testid: names, points and dashes. */
+  async function plotOf(
+    page: Page,
+    testid: string
+  ): Promise<
+    { name: string; x: (string | number)[]; y: number[]; dash: string | null }[]
+  > {
+    return page.getByTestId(testid).evaluate((el: any) =>
+      (el.data as any[]).map((t) => ({
+        name: t.name as string,
+        x: t.x as (string | number)[],
+        y: t.y as number[],
+        dash: (t.line?.dash as string | undefined) ?? null,
+      }))
+    );
+  }
+
+  /** US-509: the page with both new cards' charts drawn, at `width` px. */
+  async function openNewCards(
+    server: MockUiServer,
+    browser: Browser,
+    width: number,
+    route = `/free/treasury-book-yield?asOf=${PINNED_AS_OF}`
+  ): Promise<{ page: Page; close: () => Promise<void> }> {
+    const held = await signedOutPage(
+      server,
+      browser,
+      width,
+      width < 480 ? 812 : 800
+    );
+    await held.page.goto(route);
+    for (const testid of ["projection-plot", "interest-plot", "gdp-plot"]) {
+      await expect(held.page.getByTestId(testid)).toHaveClass(
+        /js-plotly-plot/,
+        { timeout: 60_000 }
+      );
+    }
+    return held;
+  }
+
+  /** US-509: an ISO date shifted by whole calendar months. */
+  function addMonths(iso: string, months: number): string {
+    const [y, m, d] = iso.split("-").map(Number);
+    const total = m - 1 + months;
+    const year = y + Math.floor(total / 12);
+    const month = ((total % 12) + 12) % 12;
+    const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${year}-${pad(month + 1)}-${pad(Math.min(d, last))}`;
+  }
+
+  /** US-509: dollars a year as the interest card shows them. */
+  function trillionsText(dollars: number): string {
+    return `$${(dollars / 1e12).toFixed(2)} trillion`;
+  }
+
+  /** US-509: years as the yield card shows them. */
+  function yearsText(years: number | null): string {
+    return years === null ? "more than 30 years" : `${years.toFixed(1)} years`;
   }
 
   test("metric 2: signed out, the page shows the title, tabs, three lines, headlines, gap, covered share, sources and left-out text", async ({
@@ -717,8 +1234,21 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
         );
         await expect(section).toContainText("Where each line comes from:");
         await expect(section.getByTestId("coupon-plot")).toHaveCount(0);
-        // Only the card shows the error.
-        await expect(held.page.getByText("could not be loaded")).toHaveCount(1);
+        // US-509: both Fed cards show the error, and only they do; the
+        // interest card needs no search, so it still draws.
+        const projection = held.page.getByRole("region", {
+          name: SOMA_PROJECTION_REGION,
+        });
+        await expect(projection).toContainText(
+          "Unavailable: where book yields settle could not be loaded."
+        );
+        await expect(held.page.getByText("could not be loaded")).toHaveCount(2);
+        const interest = held.page.getByRole("region", {
+          name: SOMA_INTEREST_REGION,
+        });
+        await expect(interest.getByTestId("interest-plot")).toBeVisible({
+          timeout: 60_000,
+        });
         // The data endpoint is 200 too.
         const data = await held.page.request.get(
           `${stack.ui.baseURL}/free/treasury-book-yield/__data.json?asOf=${PINNED_AS_OF}`
@@ -1159,4 +1689,560 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
       await stack.close();
     }
   });
+
+  test("US-509 metric 2: the yield card shows both 30-year lines, both terminal levels, the six figures, the assumptions and the dates", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const { page, close } = await openNewCards(ui!, browser, 1280);
+    try {
+      const traces = await plotOf(page, "projection-plot");
+      expect(traces.map((t) => t.name)).toEqual([
+        SOMA_PROJECTION_LINE_NAMES.treasury,
+        SOMA_PROJECTION_LINE_NAMES.treasuryLevel,
+        SOMA_PROJECTION_LINE_NAMES.fed,
+        SOMA_PROJECTION_LINE_NAMES.fedLevel,
+      ]);
+      const treasury = traces[0];
+      const fed = traces[2];
+      expect(treasury.x).toHaveLength(361);
+      expect(treasury.x[0]).toBe("2026-11-30");
+      expect(treasury.x[360]).toBe("2056-11-30");
+      expect(fed.x).toHaveLength(361);
+      const fedWeek = fed.x[0] as string;
+      expect(fed.x[360]).toBe(addMonths(fedWeek, 360));
+      expect(traces[1].dash).toBe("dot");
+      expect(traces[3].dash).toBe("dot");
+
+      // Worked out in the spec from the same stub rows, curve and
+      // fixture trades the server read: exact, whatever day it runs.
+      const expectedTreasury = expectedTreasuryLine();
+      const expectedFed = expectedFedLine(fedWeek);
+      expect(traces[1].y).toEqual([
+        expectedTreasury.terminalPct,
+        expectedTreasury.terminalPct,
+      ]);
+      expect(traces[3].y).toEqual([
+        expectedFed.terminalPct,
+        expectedFed.terminalPct,
+      ]);
+      // By hand: (500000 x 4.90 + 300000 x 4.70 + 150000 x 4.30) / 950000.
+      expect(expectedTreasury.terminalPct).toBeCloseTo(4.7421, 4);
+
+      const section = page.getByRole("region", {
+        name: SOMA_PROJECTION_REGION,
+      });
+      await expect(
+        figureByLabel(
+          section,
+          "terminal book yield, the Fed's bills, notes and bonds"
+        )
+      ).toHaveText(`${expectedFed.terminalPct.toFixed(2)}%`);
+      await expect(
+        figureByLabel(section, "for the Fed to get halfway there")
+      ).toHaveText(yearsText(expectedFed.halfwayYears));
+      await expect(
+        figureByLabel(section, "for the Fed to get within 0.25 points")
+      ).toHaveText(yearsText(expectedFed.within025Years));
+      await expect(
+        figureByLabel(
+          section,
+          "terminal book yield, all Treasury marketable debt"
+        )
+      ).toHaveText("4.74%");
+      await expect(
+        figureByLabel(
+          section,
+          "terminal book yield, all Treasury marketable debt"
+        )
+      ).toHaveText(`${expectedTreasury.terminalPct.toFixed(2)}%`);
+      await expect(
+        figureByLabel(section, "for Treasury debt to get halfway there")
+      ).toHaveText(yearsText(expectedTreasury.halfwayYears));
+      await expect(
+        figureByLabel(section, "for Treasury debt to get within 0.25 points")
+      ).toHaveText(yearsText(expectedTreasury.within025Years));
+      for (const assumption of SOMA_PROJECTION_ASSUMPTIONS) {
+        await expect(section).toContainText(assumption);
+      }
+      await expect(section).toContainText(`week of ${weekLabel(fedWeek)}`);
+      await expect(section).toContainText("Nov 30, 2026");
+      await expect(section).toContainText("Dec 28, 2026");
+
+      // Guardrail 3 (R11): every new source was read from the stub.
+      for (const path of [
+        "mspd_table_3_market",
+        "mspd_table_1",
+        "daily-treasury-rates.csv",
+        "fredgraph.csv?id=T10YIE",
+        "fredgraph.csv?id=GDPC1",
+      ]) {
+        expect(stubHits[path] ?? 0, `${path} hit`).toBeGreaterThan(0);
+      }
+    } finally {
+      await close();
+    }
+  });
+
+  test("US-509 metric 2: the interest card shows 20 solid years meeting 30 dashed ones, the small chart, the figures, the notes and the dates", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const { page, close } = await openNewCards(ui!, browser, 1280);
+    try {
+      const traces = await plotOf(page, "interest-plot");
+      expect(traces.map((t) => t.name)).toEqual([
+        SOMA_INTEREST_LINE_NAMES.history,
+        SOMA_INTEREST_LINE_NAMES.projected,
+      ]);
+      const history = traces[0];
+      const projected = traces[1];
+      expect(history.dash).toBeNull();
+      expect(projected.dash).toBe("dash");
+      expect(history.x).toHaveLength(240);
+      expect(history.x[history.x.length - 1]).toBe("2026-11");
+      expect(projected.x).toHaveLength(361);
+      expect(projected.x[0]).toBe(history.x[history.x.length - 1]);
+      expect(projected.y[0]).toBe(history.y[history.y.length - 1]);
+
+      const gdp = await plotOf(page, "gdp-plot");
+      expect(gdp.map((t) => t.name)).toEqual([
+        SOMA_INTEREST_LINE_NAMES.needed,
+        SOMA_INTEREST_LINE_NAMES.gdp,
+      ]);
+      expect(gdp[0].x).toHaveLength(30);
+      expect(gdp[1].dash).toBe("dot");
+
+      const expected = expectedInterest(expectedTreasuryLine());
+      expect(expected.history).toHaveLength(240);
+      const section = page.getByRole("region", { name: SOMA_INTEREST_REGION });
+      await expect(figureByLabel(section, "a year's interest now")).toHaveText(
+        "$1.08 trillion"
+      );
+      await expect(figureByLabel(section, "a year's interest now")).toHaveText(
+        trillionsText(expected.now.dollars)
+      );
+      await expect(
+        figureByLabel(section, "a year's interest in 10 years")
+      ).toHaveText(trillionsText(expected.projection[120].dollars));
+      for (const years of [5, 10, 30]) {
+        const pct = expected.needed.find((p) => p.years === years)
+          ?.pct as number;
+        await expect(
+          figureByLabel(
+            section,
+            `real GDP growth needed a year over the next ${years} years`
+          )
+        ).toHaveText(`${pct.toFixed(1)}%`);
+      }
+      await expect(
+        figureByLabel(section, "real GDP growth over the last four quarters")
+      ).toHaveText("2.3%");
+      await expect(section).toContainText(TREASURY_INTEREST_NOTES.budget);
+      await expect(section).toContainText(TREASURY_INTEREST_NOTES.rate);
+      await expect(section).toContainText(TREASURY_INTEREST_NOTES.leftOut);
+      await expect(section).toContainText(
+        "Expected inflation is 2.17% a year (FRED T10YIE, Dec 28, 2026); " +
+          "it is taken off because interest is in ordinary dollars."
+      );
+      await expect(section).toContainText("November 2026");
+      await expect(section).toContainText("Q3 2026");
+    } finally {
+      await close();
+    }
+  });
+
+  test("US-509 metric 2 (R4): two Business dates show the same exact figures", async ({
+    browser,
+  }) => {
+    test.setTimeout(180_000);
+    const labels = [
+      "terminal book yield, the Fed's bills",
+      "for the Fed to get halfway",
+      "for the Fed to get within 0.25",
+      "terminal book yield, all Treasury",
+      "for Treasury debt to get halfway",
+      "for Treasury debt to get within 0.25",
+    ];
+    const interestLabels = [
+      "a year's interest now",
+      "a year's interest in 10 years",
+      "over the next 5 years",
+      "over the next 10 years",
+      "over the next 30 years",
+      "over the last four quarters",
+    ];
+    const seen: string[][] = [];
+    for (const asOf of ["2026-12-23", "2026-11-11"]) {
+      const { page, close } = await openNewCards(
+        ui!,
+        browser,
+        1280,
+        `/free/treasury-book-yield?asOf=${asOf}`
+      );
+      try {
+        const projection = page.getByRole("region", {
+          name: SOMA_PROJECTION_REGION,
+        });
+        const interest = page.getByRole("region", {
+          name: SOMA_INTEREST_REGION,
+        });
+        const figures: string[] = [];
+        for (const label of labels) {
+          figures.push(
+            (
+              (await figureByLabel(projection, label).textContent()) ?? ""
+            ).trim()
+          );
+        }
+        for (const label of interestLabels) {
+          figures.push(
+            ((await figureByLabel(interest, label).textContent()) ?? "").trim()
+          );
+        }
+        // Real figures, not placeholders: each carries a number.
+        for (const figure of figures) {
+          expect(figure).toMatch(/\d/);
+        }
+        seen.push(figures);
+      } finally {
+        await close();
+      }
+    }
+    expect(seen[1]).toEqual(seen[0]);
+    // And the exact expected ones, from the Fed line's own start week.
+    const { page, close } = await openNewCards(ui!, browser, 1280);
+    try {
+      const fedWeek = (await plotOf(page, "projection-plot"))[2].x[0] as string;
+      const fed = expectedFedLine(fedWeek);
+      const treasury = expectedTreasuryLine();
+      const interest = expectedInterest(treasury);
+      expect(seen[0]).toEqual([
+        `${fed.terminalPct.toFixed(2)}%`,
+        yearsText(fed.halfwayYears),
+        yearsText(fed.within025Years),
+        `${treasury.terminalPct.toFixed(2)}%`,
+        yearsText(treasury.halfwayYears),
+        yearsText(treasury.within025Years),
+        trillionsText(interest.now.dollars),
+        trillionsText(interest.projection[120].dollars),
+        `${interest.needed.find((p) => p.years === 5)?.pct.toFixed(1)}%`,
+        `${interest.needed.find((p) => p.years === 10)?.pct.toFixed(1)}%`,
+        `${interest.needed.find((p) => p.years === 30)?.pct.toFixed(1)}%`,
+        `${interest.gdp?.pct.toFixed(1)}%`,
+      ]);
+    } finally {
+      await close();
+    }
+  });
+
+  test("US-509 metric 3 (R5): while table_1 is held back the interest card loads and the other cards draw", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const stack = await startFailingStack({ hold: ["mspd_table_1"] });
+    try {
+      const held = await signedOutPage(stack.ui, browser, 1280, 800);
+      try {
+        // The held source keeps the streamed response open, so the page
+        // is read from its first chunk, not from the load event.
+        await held.page.goto(`/free/treasury-book-yield?asOf=${PINNED_AS_OF}`, {
+          waitUntil: "commit",
+        });
+        const interest = held.page.getByRole("region", {
+          name: SOMA_INTEREST_REGION,
+        });
+        await expect(interest).toContainText("Loading the interest cost…");
+        stack.stub.releaseAll();
+        const projection = held.page.getByRole("region", {
+          name: SOMA_PROJECTION_REGION,
+        });
+        const section = held.page.getByRole("region", { name: REGION });
+        await expect(section.getByTestId("coupon-plot")).toBeVisible({
+          timeout: 60_000,
+        });
+        await expect(
+          figureByLabel(projection, "terminal book yield, all Treasury")
+        ).toBeVisible({ timeout: 60_000 });
+        await expect(
+          figureByLabel(interest, "a year's interest now")
+        ).toHaveText("$1.08 trillion", { timeout: 60_000 });
+      } finally {
+        await held.close();
+      }
+    } finally {
+      await stack.close();
+    }
+  });
+
+  test("US-509 metric 3 (R5): while the curve is held back both new cards load and the first chart draws", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const stack = await startFailingStack({
+      hold: ["daily-treasury-rates.csv"],
+    });
+    try {
+      const held = await signedOutPage(stack.ui, browser, 1280, 800);
+      try {
+        await held.page.goto(`/free/treasury-book-yield?asOf=${PINNED_AS_OF}`, {
+          waitUntil: "commit",
+        });
+        const projection = held.page.getByRole("region", {
+          name: SOMA_PROJECTION_REGION,
+        });
+        const interest = held.page.getByRole("region", {
+          name: SOMA_INTEREST_REGION,
+        });
+        await expect(projection).toContainText(
+          "Loading where book yields settle…"
+        );
+        await expect(interest).toContainText("Loading the interest cost…");
+        stack.stub.releaseAll();
+        const section = held.page.getByRole("region", { name: REGION });
+        await expect(section.getByTestId("coupon-plot")).toBeVisible({
+          timeout: 60_000,
+        });
+        await expect(
+          figureByLabel(projection, "terminal book yield, all Treasury")
+        ).toHaveText("4.74%", { timeout: 60_000 });
+        await expect(
+          figureByLabel(interest, "a year's interest now")
+        ).toHaveText("$1.08 trillion", { timeout: 60_000 });
+      } finally {
+        await held.close();
+      }
+    } finally {
+      await stack.close();
+    }
+  });
+
+  test("US-509 metric 3 (R6): without the curve both new cards show a message and no figure, and the first chart draws", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const stack = await startFailingStack({
+      drop: ["daily-treasury-rates.csv"],
+    });
+    try {
+      const held = await signedOutPage(stack.ui, browser, 1280, 800);
+      try {
+        await held.page.goto(`/free/treasury-book-yield?asOf=${PINNED_AS_OF}`);
+        const projection = held.page.getByRole("region", {
+          name: SOMA_PROJECTION_REGION,
+        });
+        const interest = held.page.getByRole("region", {
+          name: SOMA_INTEREST_REGION,
+        });
+        await expect(projection).toContainText(
+          "Unavailable: where book yields settle could not be loaded.",
+          { timeout: 60_000 }
+        );
+        await expect(interest).toContainText(
+          "Unavailable: the interest cost could not be loaded."
+        );
+        for (const card of [projection, interest]) {
+          expect(await card.textContent()).not.toMatch(/\d%/);
+          expect(await card.textContent()).not.toMatch(/\$\d/);
+        }
+        const section = held.page.getByRole("region", { name: REGION });
+        await expect(section.getByTestId("coupon-plot")).toBeVisible({
+          timeout: 60_000,
+        });
+      } finally {
+        await held.close();
+      }
+    } finally {
+      await stack.close();
+    }
+  });
+
+  test("US-509 metric 3 (R6): without table_1 only the interest card shows its message", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const stack = await startFailingStack({ drop: ["mspd_table_1"] });
+    try {
+      const held = await signedOutPage(stack.ui, browser, 1280, 800);
+      try {
+        const page = held.page;
+        await page.goto(`/free/treasury-book-yield?asOf=${PINNED_AS_OF}`);
+        const interest = page.getByRole("region", {
+          name: SOMA_INTEREST_REGION,
+        });
+        await expect(page.getByTestId("interest-plot")).toHaveCount(0);
+        await expect(interest).toContainText(
+          "Unavailable: the interest cost could not be loaded."
+        );
+        expect(await interest.textContent()).not.toMatch(/\d%/);
+        const projection = page.getByRole("region", {
+          name: SOMA_PROJECTION_REGION,
+        });
+        await expect(
+          figureByLabel(projection, "terminal book yield, all Treasury")
+        ).toHaveText("4.74%");
+      } finally {
+        await held.close();
+      }
+    } finally {
+      await stack.close();
+    }
+  });
+
+  test("US-509 metric 3 (R6): without GDPC1 the interest card draws, leaving out only the level, its figure, and saying so", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const stack = await startFailingStack({ drop: ["fredgraph.csv?id=GDPC1"] });
+    try {
+      const { page, close } = await openNewCards(stack.ui, browser, 1280);
+      try {
+        const interest = page.getByRole("region", {
+          name: SOMA_INTEREST_REGION,
+        });
+        await expect(
+          figureByLabel(interest, "a year's interest now")
+        ).toHaveText("$1.08 trillion");
+        const gdp = await plotOf(page, "gdp-plot");
+        expect(gdp.map((t) => t.name)).toEqual([
+          SOMA_INTEREST_LINE_NAMES.needed,
+        ]);
+        await expect(
+          interest.locator(".headline", {
+            hasText: "real GDP growth over the last four quarters",
+          })
+        ).toHaveCount(0);
+        await expect(interest).toContainText(TREASURY_INTEREST_NO_GDP);
+      } finally {
+        await close();
+      }
+    } finally {
+      await stack.close();
+    }
+  });
+
+  test("US-509 metric 3 (R6): without T10YIE the interest chart still shows but the growth chart and its figures are left out", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const stack = await startFailingStack({
+      drop: ["fredgraph.csv?id=T10YIE"],
+    });
+    try {
+      const held = await signedOutPage(stack.ui, browser, 1280, 800);
+      try {
+        await held.page.goto(`/free/treasury-book-yield?asOf=${PINNED_AS_OF}`);
+        const interest = held.page.getByRole("region", {
+          name: SOMA_INTEREST_REGION,
+        });
+        await expect(held.page.getByTestId("interest-plot")).toHaveClass(
+          /js-plotly-plot/,
+          { timeout: 60_000 }
+        );
+        await expect(held.page.getByTestId("gdp-plot")).toHaveCount(0);
+        await expect(
+          figureByLabel(interest, "a year's interest now")
+        ).toHaveText("$1.08 trillion");
+        await expect(
+          interest.locator(".headline", { hasText: "growth needed a year" })
+        ).toHaveCount(0);
+        await expect(
+          figureByLabel(interest, "real GDP growth over the last four quarters")
+        ).toHaveText("2.3%");
+        await expect(interest).toContainText(TREASURY_INTEREST_NO_INFLATION);
+      } finally {
+        await held.close();
+      }
+    } finally {
+      await stack.close();
+    }
+  });
+
+  for (const width of [1280, 375]) {
+    test(`US-509 metric 4 (R7): at ${width} px both new cards draw with no sideways scroll, no overlapping figures, fitting ticks, and the small chart under the main one`, async ({
+      browser,
+    }) => {
+      test.setTimeout(120_000);
+      const { page, close } = await openNewCards(ui!, browser, width);
+      try {
+        const scroll = await page.evaluate(() => ({
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+        }));
+        expect(scroll.scrollWidth, "no sideways scroll").toBeLessThanOrEqual(
+          scroll.innerWidth
+        );
+
+        const boxes: { text: string; box: Box }[] = [];
+        for (const name of [SOMA_PROJECTION_REGION, SOMA_INTEREST_REGION]) {
+          const section = page.getByRole("region", { name });
+          for (const headline of await section.locator(".headline").all()) {
+            const box = await headline.boundingBox();
+            if (!box) throw new Error(`no box for a headline in ${name}`);
+            boxes.push({
+              text: ((await headline.textContent()) ?? name).slice(0, 40),
+              box,
+            });
+          }
+        }
+        for (let i = 0; i < boxes.length; i++) {
+          for (let j = i + 1; j < boxes.length; j++) {
+            expect(
+              overlaps(boxes[i].box, boxes[j].box),
+              `${boxes[i].text} overlaps ${boxes[j].text}`
+            ).toBe(false);
+          }
+        }
+
+        for (const testid of ["projection-plot", "interest-plot", "gdp-plot"]) {
+          const verdict = (await page
+            .getByTestId(testid)
+            .evaluate((el: any) => {
+              const plot = el.getBoundingClientRect();
+              const ticks = [
+                ...el.querySelectorAll(
+                  ".yaxislayer-above text, .xaxislayer-above text"
+                ),
+              ].map((t: any) => {
+                const r = t.getBoundingClientRect();
+                return { x: r.x, y: r.y, width: r.width, height: r.height };
+              });
+              return {
+                plot: {
+                  x: plot.x,
+                  y: plot.y,
+                  width: plot.width,
+                  height: plot.height,
+                },
+                ticks,
+              };
+            })) as { plot: Box; ticks: Box[] };
+          expect(verdict.ticks.length, `${testid} has ticks`).toBeGreaterThan(
+            0
+          );
+          for (const tick of verdict.ticks) {
+            expect(
+              tick.x,
+              `${testid}: tick inside the chart`
+            ).toBeGreaterThanOrEqual(verdict.plot.x - 1);
+            expect(tick.x + tick.width).toBeLessThanOrEqual(
+              verdict.plot.x + verdict.plot.width + 1
+            );
+          }
+        }
+
+        if (width < 480) {
+          const main = await page.getByTestId("interest-plot").boundingBox();
+          const small = await page.getByTestId("gdp-plot").boundingBox();
+          if (!main || !small) throw new Error("no box for an interest chart");
+          expect(
+            small.y,
+            "the small chart sits under the main one"
+          ).toBeGreaterThanOrEqual(main.y + main.height - 1);
+        }
+      } finally {
+        await close();
+      }
+    });
+  }
 });

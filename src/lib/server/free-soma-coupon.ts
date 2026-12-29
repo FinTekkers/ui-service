@@ -49,7 +49,12 @@ import { fetchSomaLatestTrade } from "./free-soma";
 import { createWeekCache, type Computed } from "./soma-cache";
 import {
   loadFedFundsTarget,
+  loadGdpc1,
   loadMarketableAvg,
+  loadMspdFace,
+  loadMspdMarketable,
+  loadParCurve,
+  loadT10yie,
   type FetchImpl,
 } from "./rates-public";
 import {
@@ -59,9 +64,24 @@ import {
   type SomaTradeRow,
 } from "./soma-book-yield";
 import {
+  gdpFourQuarterGrowth,
+  gdpGrowthNeeded,
+  interestHistory,
+  interestProjection,
+  mspdSecurities,
+  projectYield,
+  type YieldLine,
+} from "./bookYieldProjection";
+import {
   somaBookYieldUnavailable,
+  somaProjectionUnavailable,
   somaWeek,
+  treasuryInterestUnavailable,
+  TREASURY_INTEREST_NO_GDP,
+  TREASURY_INTEREST_NO_INFLATION,
   weekLabel,
+  type BookYieldProjectionView,
+  type InterestCostView,
   type Section,
   type SomaBookYieldView,
   type SomaCouponPageData,
@@ -98,7 +118,7 @@ function uuidOf(proto: UUIDProto | undefined): string | null {
 /** A security's book-yield fields, as small plain strings. */
 type SomaSecurityFields = Pick<
   SomaTradeRow,
-  "productType" | "couponPct" | "maturityDate" | "cusip"
+  "productType" | "couponPct" | "maturityDate" | "cusip" | "issueDate"
 >;
 
 function securityFieldsOf(security: SecurityProto): SomaSecurityFields {
@@ -107,6 +127,7 @@ function securityFieldsOf(security: SecurityProto): SomaSecurityFields {
     couponPct: null,
     maturityDate: null,
     cusip: null,
+    issueDate: null,
   };
   try {
     out.productType = enumNameOf(security.getProductType(), ProductTypeProto);
@@ -114,6 +135,9 @@ function securityFieldsOf(security: SecurityProto): SomaSecurityFields {
     out.couponPct = fromDecimalProto(bond?.getCouponRate?.()) || null;
     const maturity = bond?.getMaturityDate?.();
     out.maturityDate = maturity?.getYear() ? isoDate(maturity) : null;
+    // US-509: the original issue date, right for reopened securities too.
+    const issue = bond?.getIssueDate?.();
+    out.issueDate = issue?.getYear() ? isoDate(issue) : null;
     out.cusip =
       security
         .getIdentifiersList?.()
@@ -129,6 +153,7 @@ function securityFieldsOf(security: SecurityProto): SomaSecurityFields {
     out.couponPct = null;
     out.maturityDate = null;
     out.cusip = null;
+    out.issueDate = null;
   }
   return out;
 }
@@ -188,6 +213,7 @@ function partialRowOf(tx: TransactionProto): SomaPartialRow {
     cusip: null,
     maturityDate: null,
     couponPct: null,
+    issueDate: null,
     linkUuid: null,
   };
   try {
@@ -364,8 +390,12 @@ export function resetSomaBookYieldCache(): void {
  * its Wednesday; the latest week when missing, invalid or after `now`),
  * and the book yield under `streamed`, started at once but not awaited,
  * so a slow or failed search never holds up the page. It reads through
- * the cache for the latest week, then cuts to the page's week. No key:
- * unavailable, and no call is made. Never rejects. `deps` is for tests;
+ * the cache for the latest week, then cuts to the page's week. US-509:
+ * the yield projection and the interest cost stream beside it, from the
+ * latest data whatever week is picked; each has its own catch, so one
+ * missing source blanks only its own card. No key: the Fed cards are
+ * unavailable and no search is made, but the interest card still draws
+ * from the public sources. Never rejects. `deps` is for tests;
  * production uses the broker.
  */
 export function loadSomaCouponPage(
@@ -382,8 +412,65 @@ export function loadSomaCouponPage(
     ok: false as const,
     message: somaBookYieldUnavailable(weekLabel(asOf)),
   };
+  const projectionUnavailable = {
+    ok: false as const,
+    message: somaProjectionUnavailable(),
+  };
+  const interestUnavailable = {
+    ok: false as const,
+    message: treasuryInterestUnavailable(),
+  };
+  // The public series feed the cards below, started together: they are
+  // never awaited on the page path, so a slow source can't hold up the
+  // rest of the page.
+  const effr = loadFedFundsTarget(fetchImpl);
+  const marketable = loadMarketableAvg(fetchImpl);
+  const mspdMarketable = loadMspdMarketable(fetchImpl);
+  const mspdFace = loadMspdFace(fetchImpl);
+  const parCurve = loadParCurve(fetchImpl);
+  const t10yie = loadT10yie(fetchImpl);
+  const gdpc1 = loadGdpc1(fetchImpl);
+  // The Treasury line on its own promise: both new cards consume it, so
+  // a Fed failure blanks only the yield card, never the interest card.
+  const treasuryLine: Promise<{
+    line: YieldLine;
+    recordDate: string;
+    curveDate: string;
+  } | null> = Promise.all([mspdMarketable, parCurve])
+    .then(([mspd, curve]) => {
+      if (!mspd || !curve) return null;
+      const holdings = mspdSecurities(mspd.rows);
+      if (!holdings) return null;
+      const line = projectYield(holdings, mspd.recordDate, curve.yields);
+      if (!line) return null;
+      return { line, recordDate: mspd.recordDate, curveDate: curve.date };
+    })
+    .catch(() => null);
+  const interest: Promise<Section<InterestCostView>> = Promise.all([
+    treasuryLine,
+    mspdFace,
+    marketable,
+    t10yie,
+    gdpc1,
+  ])
+    .then(([treasury, face, marketableSeries, inflation, gdp]) => {
+      const view =
+        treasury &&
+        face &&
+        marketableSeries &&
+        interestCostView(treasury, face, marketableSeries, inflation, gdp);
+      return view ? { ok: true as const, data: view } : interestUnavailable;
+    })
+    .catch(() => interestUnavailable);
   if (!apiKey) {
-    return { ...base, streamed: { bookYield: Promise.resolve(unavailable) } };
+    return {
+      ...base,
+      streamed: {
+        bookYield: Promise.resolve(unavailable),
+        projection: Promise.resolve(projectionUnavailable),
+        interest,
+      },
+    };
   }
   // The cache holds every trade up to the latest week; a picked week is
   // cut from that.
@@ -393,11 +480,6 @@ export function loadSomaCouponPage(
     (week) => fetchSomaBookYieldWeeks(apiKey, week, deps),
     () => fetchSomaLatestTrade(apiKey, upTo)
   );
-  // The two public series feed only this card, started together: they are
-  // never awaited on the page path, so a slow NY Fed or Fiscal Data can't
-  // hold up the rest of the page.
-  const effr = loadFedFundsTarget(fetchImpl);
-  const marketable = loadMarketableAvg(fetchImpl);
   const bookYield: Promise<Section<SomaBookYieldView>> = Promise.all([
     weeks,
     effr,
@@ -409,5 +491,87 @@ export function loadSomaCouponPage(
       return view ? { ok: true as const, data: view } : unavailable;
     })
     .catch(() => unavailable);
-  return { ...base, streamed: { bookYield } };
+  const projection: Promise<Section<BookYieldProjectionView>> = Promise.all([
+    weeks,
+    treasuryLine,
+    parCurve,
+  ])
+    .then(([held, treasury, curve]) => {
+      const fed =
+        held?.latestHoldings &&
+        curve &&
+        projectYield(held.latestHoldings, upTo, curve.yields);
+      if (!held || !treasury || !curve || !fed) return projectionUnavailable;
+      return {
+        ok: true as const,
+        data: {
+          fed: { start: upTo, ...fed },
+          treasury: { start: treasury.recordDate, ...treasury.line },
+          dates: {
+            fedWeek: upTo,
+            mspd: treasury.recordDate,
+            curve: treasury.curveDate,
+          },
+        },
+      };
+    })
+    .catch(() => projectionUnavailable);
+  return { ...base, streamed: { bookYield, projection, interest } };
+}
+
+/**
+ * US-509: the interest card from the Treasury line, the monthly face,
+ * the Total Marketable average rate and the two FRED series. "Now" is
+ * the latest month face and rate share at or before the MSPD table_3
+ * month, so the solid and dashed lines meet there. A missing FRED
+ * series leaves out only what needed it, with a sentence; anything
+ * else missing gives null.
+ */
+function interestCostView(
+  treasury: { line: YieldLine; recordDate: string; curveDate: string },
+  face: { month: string; face: number }[],
+  marketableSeries: { date: string; pct: number }[],
+  inflationSeries: { date: string; pct: number }[] | null,
+  gdpSeries: { date: string; pct: number }[] | null
+): InterestCostView | null {
+  const history = interestHistory(face, marketableSeries).filter(
+    (p) => p.month <= treasury.recordDate.slice(0, 7)
+  );
+  const now = history[history.length - 1];
+  const faceNow = face.find((f) => f.month === now?.month)?.face;
+  if (!now || faceNow === undefined) return null;
+  const projection = interestProjection(now, treasury.line, faceNow);
+  const rateDate = [...marketableSeries]
+    .reverse()
+    .find((p) => p.date.slice(0, 7) === now.month)?.date;
+  if (!rateDate) return null;
+  const missing: string[] = [];
+  const inflationPoint = inflationSeries?.[inflationSeries.length - 1] ?? null;
+  const inflation =
+    inflationPoint === null
+      ? null
+      : { date: inflationPoint.date, pct: inflationPoint.pct };
+  const needed =
+    inflation === null ? null : gdpGrowthNeeded(projection, inflation.pct);
+  if (inflation === null) missing.push(TREASURY_INTEREST_NO_INFLATION);
+  const gdp = gdpSeries === null ? null : gdpFourQuarterGrowth(gdpSeries);
+  if (gdp === null) missing.push(TREASURY_INTEREST_NO_GDP);
+  return {
+    history,
+    projection,
+    nowDollars: now.dollars,
+    in10YearsDollars: projection[120].dollars,
+    needed,
+    inflation,
+    gdp,
+    dates: {
+      face: now.month,
+      avgRate: rateDate,
+      curve: treasury.curveDate,
+      mspd: treasury.recordDate,
+      inflation: inflation?.date ?? null,
+      gdp: gdp?.date ?? null,
+    },
+    missing,
+  };
 }
