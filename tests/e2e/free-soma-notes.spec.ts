@@ -2800,6 +2800,24 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
             );
           expect(wrapping.length).toBeGreaterThan(0);
           expect(new Set(wrapping)).toEqual(new Set(["nowrap"]));
+          // US-515: no new-money cell is wider inside than its column:
+          // with nowrap, overflowing text would run into its neighbour.
+          const cells = await page
+            .getByTestId("new-money-table")
+            .evaluate((el) =>
+              [...el.querySelectorAll("th, td")].map((cell) => ({
+                text: (cell.textContent ?? "").slice(0, 40),
+                scrollWidth: cell.scrollWidth,
+                clientWidth: cell.clientWidth,
+              }))
+            );
+          expect(cells.length).toBeGreaterThan(0);
+          for (const cell of cells) {
+            expect(
+              cell.scrollWidth,
+              `"${cell.text}" fits inside its column`
+            ).toBeLessThanOrEqual(cell.clientWidth);
+          }
           // US-515: the hover box fits inside the chart: hovered at 60%
           // of its width, it starts and ends within the plot's edges.
           // Re-measured on each try, as in US-337: Plotly throttles

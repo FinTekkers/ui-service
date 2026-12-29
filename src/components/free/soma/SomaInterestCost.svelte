@@ -242,7 +242,7 @@
           <table
             data-testid="new-money-table"
             class="paths money"
-            style="min-width:640px"
+            style="min-width:820px"
           >
             <thead>
               <tr>
