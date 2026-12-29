@@ -49,7 +49,13 @@ import { PositionFilterOperator } from "@fintekkers/ledger-models/node/fintekker
 import { TransactionTypeProto } from "@fintekkers/ledger-models/node/fintekkers/models/transaction/transaction_type_pb.js";
 
 const { FieldProto } = field_pkg;
-import { somaBookYieldUnavailable } from "$lib/free/soma";
+import {
+  somaBookYieldUnavailable,
+  somaProjectionUnavailable,
+  treasuryInterestUnavailable,
+  TREASURY_INTEREST_NO_GDP,
+  TREASURY_INTEREST_NO_INFLATION,
+} from "$lib/free/soma";
 import {
   fetchSomaBookYieldWeeks,
   loadSomaCouponPage,
@@ -82,7 +88,7 @@ const SENTINEL = "sentinel-homepage-key-507";
 const NOW = new Date("2026-11-05T15:00:00Z");
 const LATEST_WEEK = "2026-11-04";
 
-// Two notes held for years: the control load's card draws.
+// Two notes held for years: the control load's cards draw.
 const CONTROL_TRADES: SomaTradeTransaction[] = [
   {
     tradeDate: "2019-01-02",
@@ -90,6 +96,7 @@ const CONTROL_TRADES: SomaTradeTransaction[] = [
     productType: "TREASURY_NOTE",
     cusip: "500L00001",
     maturityDate: "2030-01-15",
+    issueDate: "2016-01-15",
     couponPct: "2.00",
     price: "99.00",
     quantity: "100",
@@ -100,25 +107,100 @@ const CONTROL_TRADES: SomaTradeTransaction[] = [
     productType: "TREASURY_NOTE",
     cusip: "500L00002",
     maturityDate: "2030-01-15",
+    issueDate: "2016-01-15",
     couponPct: "3.00",
     price: "101.00",
     quantity: "100",
   },
 ];
 
-/** The recorded public series, answered by URL, recording its calls. */
-function stubRates() {
+// US-509: the new cards' stub sources: one 10y note at table_3's November
+// record, two months of face, a full curve row, and the two FRED series.
+const STUB_T3 = {
+  data: [
+    {
+      record_date: "2026-11-30",
+      security_class1_desc: "Notes",
+      security_class2_desc: "912828ZQ6",
+      issue_date: "2020-01-15",
+      maturity_date: "2030-01-15",
+      yield_pct: "2.0",
+      issued_amt: "100",
+      outstanding_amt: "500",
+    },
+  ],
+  meta: { count: 1, "total-count": 1 },
+};
+
+const STUB_T1 = {
+  data: ["2026-10-31", "2026-11-30"].flatMap((record_date) =>
+    ["Bills", "Notes", "Bonds"].map((security_class_desc) => ({
+      record_date,
+      security_type_desc: "Marketable",
+      security_class_desc,
+      total_mil_amt: "100",
+    }))
+  ),
+  meta: { count: 6, "total-count": 6 },
+};
+
+const STUB_CURVE = [
+  'Date,"1 Mo","1.5 Month","2 Mo","3 Mo","4 Mo","6 Mo","1 Yr","2 Yr","3 Yr","5 Yr","7 Yr","10 Yr","20 Yr","30 Yr"',
+  "12/28/2026,4.36,4.45,4.49,4.50,4.57,4.64,4.75,4.85,4.85,4.87,4.94,5.04,5.47,5.44",
+].join("\n");
+
+const STUB_T10YIE = "observation_date,T10YIE\n2026-12-28,2.17\n";
+
+const STUB_GDPC1 = [
+  "observation_date,GDPC1",
+  "2025-07-01,24112.966",
+  "2025-10-01,24125.479",
+  "2026-01-01,24274.383",
+  "2026-04-01,24408.011",
+  "2026-07-01,24663.360",
+].join("\n");
+
+/** The recorded public series, answered by URL, recording its calls.
+ * `drop` holds URL substrings that answer 500 instead; `curve`, `t3`
+ * and `t1` replace those bodies. */
+function stubRates(
+  options: {
+    drop?: string[];
+    curve?: string;
+    t3?: unknown;
+    t1?: unknown;
+  } = {}
+) {
+  const { drop = [], curve = STUB_CURVE, t3 = STUB_T3, t1 = STUB_T1 } = options;
   const calls: string[] = [];
   const fetchImpl = (async (url: string) => {
     calls.push(url);
+    if (drop.some((key) => url.includes(key))) {
+      return {
+        ok: false,
+        status: 500,
+        headers: { get: () => null },
+        text: async () => "mock failure",
+      };
+    }
+    const body = url.includes("avg_interest_rates")
+      ? JSON.stringify(fiscalRates)
+      : url.includes("mspd_table_3_market")
+      ? JSON.stringify(t3)
+      : url.includes("mspd_table_1")
+      ? JSON.stringify(t1)
+      : url.includes("daily-treasury-rates.csv")
+      ? curve
+      : url.includes("id=T10YIE")
+      ? STUB_T10YIE
+      : url.includes("id=GDPC1")
+      ? STUB_GDPC1
+      : JSON.stringify(nyfedRates);
     return {
       ok: true,
       status: 200,
       headers: { get: () => null },
-      text: async () =>
-        JSON.stringify(
-          url.includes("avg_interest_rates") ? fiscalRates : nyfedRates
-        ),
+      text: async () => body,
     };
   }) as unknown as FetchImpl;
   return { calls, fetchImpl };
@@ -184,7 +266,7 @@ afterEach(() => {
 });
 
 describe("guardrail 2: the book-yield load's two searches", () => {
-  test("a cold load makes the BUY and SELL searches and reads the two public series; a second load in the week makes no new search", async () => {
+  test("a cold load makes the BUY and SELL searches and reads the seven public series; a second load in the week makes no new search", async () => {
     mockStreamWith(CONTROL_TRADES);
     const { calls, fetchImpl } = stubRates();
 
@@ -210,9 +292,18 @@ describe("guardrail 2: the book-yield load's two searches", () => {
       );
       expect(request.getLimit()).toBe(SOMA_TRANSACTIONS_LIMIT);
     }
-    expect(calls).toHaveLength(2);
-    expect(calls.join(" ")).toContain("/effr/");
-    expect(calls.join(" ")).toContain("avg_interest_rates");
+    expect(calls).toHaveLength(7);
+    for (const path of [
+      "/effr/",
+      "avg_interest_rates",
+      "mspd_table_3_market",
+      "mspd_table_1",
+      "daily-treasury-rates.csv",
+      "id=T10YIE",
+      "id=GDPC1",
+    ]) {
+      expect(calls.join(" "), `reads ${path}`).toContain(path);
+    }
     // The trades load never searches positions: no position search runs
     // on this path at all.
     expect(mocks.searchPositions).not.toHaveBeenCalled();
@@ -222,7 +313,7 @@ describe("guardrail 2: the book-yield load's two searches", () => {
     expect(held.ok).toBe(true);
     expect(mocks.streamTransactions).toHaveBeenCalledTimes(2);
     expect(mocks.fetchSomaLatestTrade).not.toHaveBeenCalled();
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(7);
   });
 
   test("in a new week the probe's newer trade date makes two more searches", async () => {
@@ -243,18 +334,23 @@ describe("guardrail 2: the book-yield load's two searches", () => {
     expect(mocks.searchPositions).not.toHaveBeenCalled();
   });
 
-  test("with no key the card is unavailable and no search or public read starts", async () => {
-    const fetchImpl = vi.fn(async () => {
-      throw new Error("must not be called");
-    }) as unknown as FetchImpl;
+  test("with no key no search starts: the Fed cards are unavailable and the interest card still draws", async () => {
+    const { fetchImpl } = stubRates();
     const data = loadSomaCouponPage(undefined, null, NOW, fetchImpl);
     expect(mocks.streamTransactions).not.toHaveBeenCalled();
     expect(mocks.searchPositions).not.toHaveBeenCalled();
-    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(mocks.fetchSomaLatestTrade).not.toHaveBeenCalled();
     expect(await data.streamed.bookYield).toEqual({
       ok: false,
       message: somaBookYieldUnavailable("Nov 4, 2026"),
     });
+    expect(await data.streamed.projection).toEqual({
+      ok: false,
+      message: somaProjectionUnavailable(),
+    });
+    const interest = await data.streamed.interest;
+    if (!interest.ok) throw new Error(interest.message);
+    expect(interest.data.history.length).toBeGreaterThan(0);
   });
 
   test("the route reads FT_HOMEPAGE_API_KEY when called and snaps ?asOf= to its week", async () => {
@@ -508,6 +604,175 @@ describe("metric 3 (loader level): the Transaction searches fail", () => {
     });
     expect(card.textContent).toContain(somaBookYieldUnavailable("Nov 4, 2026"));
     expect(container.querySelector("[data-testid=coupon-plot]")).toBeNull();
+  });
+});
+
+describe("metric 3 (loader level): the new cards fail on their own", () => {
+  async function streamsOf(fetchImpl: FetchImpl) {
+    mockStreamWith(CONTROL_TRADES);
+    const data = loadSomaCouponPage(SENTINEL, null, NOW, fetchImpl);
+    return {
+      bookYield: await data.streamed.bookYield,
+      projection: await data.streamed.projection,
+      interest: await data.streamed.interest,
+    };
+  }
+
+  test("the control load draws all three cards", async () => {
+    const { bookYield, projection, interest } = await streamsOf(
+      stubRates().fetchImpl
+    );
+    expect(bookYield.ok).toBe(true);
+    if (!projection.ok) throw new Error(projection.message);
+    expect(projection.data.fed.points).toHaveLength(361);
+    expect(projection.data.treasury.points).toHaveLength(361);
+    expect(projection.data.dates).toEqual({
+      fedWeek: LATEST_WEEK,
+      mspd: "2026-11-30",
+      curve: "2026-12-28",
+    });
+    if (!interest.ok) throw new Error(interest.message);
+    expect(interest.data.history).toHaveLength(2);
+    expect(interest.data.projection).toHaveLength(361);
+    expect(interest.data.projection[0]).toEqual(
+      interest.data.history[interest.data.history.length - 1]
+    );
+    expect(interest.data.needed).toHaveLength(30);
+    expect(interest.data.gdp).not.toBeNull();
+    expect(interest.data.missing).toEqual([]);
+  });
+
+  test.each([
+    ["the curve", "daily-treasury-rates.csv", "projection", "interest"],
+    ["table_3", "mspd_table_3_market", "projection", "interest"],
+    ["table_1", "mspd_table_1", "interest"],
+    ["the average rate", "avg_interest_rates", "interest"],
+  ])(
+    "when %s is missing only its own cards show a message",
+    async (_what, dropped, ...blanked) => {
+      const streams = await streamsOf(stubRates({ drop: [dropped] }).fetchImpl);
+      expect(streams.bookYield.ok).toBe(true);
+      for (const [name, stream] of Object.entries(streams)) {
+        if (name === "bookYield") continue;
+        expect(
+          stream.ok,
+          `${name} ${blanked.includes(name) ? "blanks" : "draws"}`
+        ).toBe(!blanked.includes(name));
+      }
+      if (blanked.includes("projection")) {
+        expect(streams.projection).toEqual({
+          ok: false,
+          message: somaProjectionUnavailable(),
+        });
+      }
+      if (blanked.includes("interest")) {
+        expect(streams.interest).toEqual({
+          ok: false,
+          message: treasuryInterestUnavailable(),
+        });
+      }
+    }
+  );
+
+  test("when the searches fail the interest card still draws from its Treasury-only line", async () => {
+    mocks.streamTransactions.mockImplementation(() => ({
+      done: Promise.reject(new Error("14 UNAVAILABLE")),
+      cancel: vi.fn(),
+    }));
+    const data = loadSomaCouponPage(SENTINEL, null, NOW, stubRates().fetchImpl);
+    expect((await data.streamed.bookYield).ok).toBe(false);
+    expect(await data.streamed.projection).toEqual({
+      ok: false,
+      message: somaProjectionUnavailable(),
+    });
+    const interest = await data.streamed.interest;
+    if (!interest.ok) throw new Error(interest.message);
+    expect(interest.data.projection).toHaveLength(361);
+  });
+
+  test("a held length with no curve yield blanks its cards: a missing 10y blanks both, a Fed-only 10y blanks the yield card", async () => {
+    const no10y = STUB_CURVE.replace(',"10 Yr"', ',"10 YRX"');
+    // Both hold a 10y note: both new cards blank, the first still draws.
+    const both = await streamsOf(stubRates({ curve: no10y }).fetchImpl);
+    expect(both.bookYield.ok).toBe(true);
+    expect(both.projection.ok).toBe(false);
+    expect(both.interest.ok).toBe(false);
+    // Table_3 holds a 5y note instead: only the yield card blanks.
+    resetRatesCaches();
+    const t3 = {
+      ...STUB_T3,
+      data: [
+        {
+          ...STUB_T3.data[0],
+          issue_date: "2021-11-15",
+          maturity_date: "2026-12-15",
+        },
+      ],
+    };
+    const fedOnly = await streamsOf(stubRates({ curve: no10y, t3 }).fetchImpl);
+    expect(fedOnly.bookYield.ok).toBe(true);
+    expect(fedOnly.projection.ok).toBe(false);
+    if (!fedOnly.interest.ok) throw new Error(fedOnly.interest.message);
+    expect(fedOnly.interest.data.projection).toHaveLength(361);
+  });
+
+  test("when T10YIE is missing the interest chart still shows but the growth chart and its figures are left out", async () => {
+    const streams = await streamsOf(
+      stubRates({ drop: ["id=T10YIE"] }).fetchImpl
+    );
+    expect(streams.bookYield.ok).toBe(true);
+    expect(streams.projection.ok).toBe(true);
+    if (!streams.interest.ok) throw new Error(streams.interest.message);
+    expect(streams.interest.data.history.length).toBeGreaterThan(0);
+    expect(streams.interest.data.needed).toBeNull();
+    expect(streams.interest.data.inflation).toBeNull();
+    expect(streams.interest.data.gdp).not.toBeNull();
+    expect(streams.interest.data.missing).toEqual([
+      TREASURY_INTEREST_NO_INFLATION,
+    ]);
+  });
+
+  test("when only GDPC1 is missing the level and its figure are left out, with a sentence", async () => {
+    const streams = await streamsOf(
+      stubRates({ drop: ["id=GDPC1"] }).fetchImpl
+    );
+    expect(streams.bookYield.ok).toBe(true);
+    expect(streams.projection.ok).toBe(true);
+    if (!streams.interest.ok) throw new Error(streams.interest.message);
+    expect(streams.interest.data.needed).toHaveLength(30);
+    expect(streams.interest.data.gdp).toBeNull();
+    expect(streams.interest.data.missing).toEqual([TREASURY_INTEREST_NO_GDP]);
+  });
+
+  test("now is the latest month face and rate share at or before the table_3 month", async () => {
+    // Face and rate run through November, but table_3's record is
+    // October: the lines meet in October.
+    const t3 = {
+      ...STUB_T3,
+      data: [{ ...STUB_T3.data[0], record_date: "2026-10-31" }],
+    };
+    const streams = await streamsOf(stubRates({ t3 }).fetchImpl);
+    if (!streams.interest.ok) throw new Error(streams.interest.message);
+    expect(streams.interest.data.history.map((p) => p.month)).toEqual([
+      "2026-10",
+    ]);
+    expect(streams.interest.data.projection[0].month).toBe("2026-10");
+    expect(streams.interest.data.dates.mspd).toBe("2026-10-31");
+  });
+
+  test("two Business dates show the same projection and interest figures", async () => {
+    mockStreamWith(CONTROL_TRADES);
+    const { fetchImpl } = stubRates();
+    const first = loadSomaCouponPage(SENTINEL, "2026-10-14", NOW, fetchImpl);
+    const second = loadSomaCouponPage(SENTINEL, "2026-11-04", NOW, fetchImpl);
+    expect(first.asOf).toBe("2026-10-14");
+    expect(second.asOf).toBe("2026-11-04");
+    expect(await first.streamed.projection).toEqual(
+      await second.streamed.projection
+    );
+    expect(await first.streamed.interest).toEqual(
+      await second.streamed.interest
+    );
   });
 });
 

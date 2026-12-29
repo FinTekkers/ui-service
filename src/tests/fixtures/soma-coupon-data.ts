@@ -13,6 +13,9 @@ export interface SomaTradeTransaction {
   productType: string;
   cusip: string | null;
   maturityDate: string | null;
+  /** US-509: the original issue date (ISO); unset when the trade's
+   * security carries none. */
+  issueDate?: string;
   couponPct: string | null;
   /** The price paid per 100; null when the trade carries none. */
   price: string | null;
@@ -64,11 +67,17 @@ export function buildSomaTradeSecurity(
           ]
         : []
     );
-  if (trade.maturityDate || trade.couponPct) {
+  if (trade.maturityDate || trade.couponPct || trade.issueDate) {
     const bond = new lm.BondDetailsProto();
     if (trade.maturityDate) {
       const [y, m, d] = trade.maturityDate.split("-").map(Number);
       bond.setMaturityDate(
+        new lm.LocalDateProto().setYear(y).setMonth(m).setDay(d)
+      );
+    }
+    if (trade.issueDate) {
+      const [y, m, d] = trade.issueDate.split("-").map(Number);
+      bond.setIssueDate(
         new lm.LocalDateProto().setYear(y).setMonth(m).setDay(d)
       );
     }
@@ -158,6 +167,7 @@ export const SOMA_BOOK_YIELD_E2E_TRADES: SomaTradeTransaction[] = (() => {
       productType: "TREASURY_NOTE",
       cusip: "500N00000",
       maturityDate: "2038-12-15",
+      issueDate: "2018-12-15",
       couponPct: "2.00",
       price: PRICE["2.80-anchor"],
       quantity: "100000000000",
@@ -177,6 +187,7 @@ export const SOMA_BOOK_YIELD_E2E_TRADES: SomaTradeTransaction[] = (() => {
         productType: n === 10 ? "TREASURY_BOND" : "TREASURY_NOTE",
         cusip: `500N${String(n + 1).padStart(5, "0")}`,
         maturityDate: `${y + 10}-${mm}-15`,
+        issueDate: `${y}-${mm}-15`,
         couponPct: "2.00",
         price: PRICE[target],
         quantity: "10000000000",
@@ -192,6 +203,7 @@ export const SOMA_BOOK_YIELD_E2E_TRADES: SomaTradeTransaction[] = (() => {
       productType: "TBILL",
       cusip: "500B00002",
       maturityDate: "2027-01-14",
+      issueDate: "2026-10-15",
       couponPct: null,
       price: "99.00",
       quantity: "10000000000",
@@ -203,6 +215,7 @@ export const SOMA_BOOK_YIELD_E2E_TRADES: SomaTradeTransaction[] = (() => {
       productType: "TREASURY_NOTE",
       cusip: "500U00001",
       maturityDate: "2036-06-15",
+      issueDate: "2026-06-15",
       couponPct: "2.00",
       price: "100",
       quantity: "50000000000",
@@ -215,6 +228,7 @@ export const SOMA_BOOK_YIELD_E2E_TRADES: SomaTradeTransaction[] = (() => {
       productType: "TIPS",
       cusip: "500T00001",
       maturityDate: "2035-01-15",
+      issueDate: "2026-01-15",
       couponPct: null,
       price: null,
       quantity: "150000000000",
@@ -225,6 +239,7 @@ export const SOMA_BOOK_YIELD_E2E_TRADES: SomaTradeTransaction[] = (() => {
       productType: "TREASURY_FRN",
       cusip: "500F00001",
       maturityDate: "2031-03-15",
+      issueDate: "2026-03-15",
       couponPct: null,
       price: null,
       quantity: "25000000000",
@@ -236,6 +251,7 @@ export const SOMA_BOOK_YIELD_E2E_TRADES: SomaTradeTransaction[] = (() => {
       productType: "MORTGAGE_BACKED",
       cusip: "500M00001",
       maturityDate: "2050-06-15",
+      issueDate: "2020-06-15",
       couponPct: "3.00",
       price: "99.00",
       quantity: "200000000000",

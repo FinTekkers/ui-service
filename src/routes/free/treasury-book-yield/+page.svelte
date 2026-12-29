@@ -3,11 +3,14 @@
      Treasury marketable debt and the funds target. (US-505's average
      coupon, swapped for the book yield.) The chart card waits for the
      server load's streamed searches (data.streamed.bookYield); the code
-     samples need no search. -->
+     samples need no search. US-509: two more streamed cards under it:
+     where both yields end up, then the interest cost. -->
 <script lang="ts">
   import FreeCodeCard from "../../../components/free/FreeCodeCard.svelte";
   import SomaCouponRate from "../../../components/free/soma/SomaCouponRate.svelte";
+  import SomaInterestCost from "../../../components/free/soma/SomaInterestCost.svelte";
   import SomaTabs from "../../../components/free/soma/SomaTabs.svelte";
+  import SomaYieldProjection from "../../../components/free/soma/SomaYieldProjection.svelte";
   import SomaWeekPicker from "../../../components/free/soma/SomaWeekPicker.svelte";
   import pySample from "$lib/free/samples/soma-coupon.py?raw";
   import tsSample from "$lib/free/samples/soma-coupon.ts?raw";
@@ -34,6 +37,18 @@
   <SomaCouponRate bookYield={null} asOfLabel={data.asOfLabel} />
 {:then bookYield}
   <SomaCouponRate {bookYield} asOfLabel={data.asOfLabel} />
+{/await}
+
+{#await data.streamed.projection}
+  <SomaYieldProjection projection={null} />
+{:then projection}
+  <SomaYieldProjection {projection} />
+{/await}
+
+{#await data.streamed.interest}
+  <SomaInterestCost interest={null} />
+{:then interest}
+  <SomaInterestCost {interest} />
 {/await}
 
 <section aria-labelledby="code-title" class="code-section">

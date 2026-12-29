@@ -23,7 +23,9 @@
  * the priced face is read off, with the share of face covered. The page
  * gets one point per month: each month's last Wednesday before the
  * page's month, then the page's week itself. Only percentages, faces and
- * counts leave this module.
+ * counts leave this module, plus US-509's latest holdings per CUSIP,
+ * which the server load turns into projection points and never sends
+ * to the client.
  *
  * Nothing is filled in: a row the maths cannot use blanks the weeks from
  * its trade date on (a bad row in 2026 can't blank a 2019 week), and a
@@ -35,6 +37,7 @@ import type {
   SomaBookYieldPoint,
   SomaBookYieldView,
 } from "$lib/free/soma";
+import type { ProjectionHolding } from "./bookYieldProjection";
 
 /** The first week the chart covers: January 2019's first Wednesday.
  * Trades before it still count towards it. */
@@ -83,6 +86,10 @@ export interface SomaTradeRow {
   cusip: string | null;
   /** ISO date, from the security. */
   maturityDate: string | null;
+  /** US-509: the original issue date, ISO, from the security; null when
+   * the row's security could not be read, so the projection cannot use
+   * it. */
+  issueDate: string | null;
   /** The coupon in percent, as the ledger sends it; null when missing or
    * when the type (bills) has none. */
   couponPct: string | null;
@@ -110,11 +117,17 @@ export interface SomaBookYieldWeek {
 /** Every week's book yield, the trade date of the earliest row that could
  * not be used ("" when one had no trade date): no week on or after it has
  * a value; and the same for the earliest unusable TIPS or floating-rate
- * row, which blanks only the left-out figure. */
+ * row, which blanks only the left-out figure. US-509: and the latest
+ * week's bills, notes and bonds per CUSIP, for the yield projection. */
 export interface SomaBookYieldWeeks {
   weeks: SomaBookYieldWeek[];
   badFrom: string | null;
   leftOutBadFrom: string | null;
+  /** US-509: each held CUSIP's priced face, face-weighted lot yield and
+   * dates at the last week; null when a held CUSIP has no issue date,
+   * when `badFrom` is set, or when no priced face is held. TIPS,
+   * floating-rate notes and purchases with no known price are left out. */
+  latestHoldings: ProjectionHolding[] | null;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -318,6 +331,7 @@ type InScopeEvent =
       tradeDate: string;
       cusip: string;
       maturity: string;
+      issueDate: string | null;
       face: Decimal;
       yieldPct: number | null;
     }
@@ -449,6 +463,7 @@ export function somaBookYieldWeeks(
         tradeDate: row.tradeDate,
         cusip: row.cusip,
         maturity: row.maturityDate,
+        issueDate: row.issueDate,
         face,
         yieldPct: purchaseYield(row),
       });
@@ -469,7 +484,10 @@ export function somaBookYieldWeeks(
     a.tradeDate < b.tradeDate ? -1 : a.tradeDate > b.tradeDate ? 1 : 0
   );
 
-  const held = new Map<string, { lots: Lot[]; maturity: string }>();
+  const held = new Map<
+    string,
+    { lots: Lot[]; maturity: string; issueDate: string | null }
+  >();
   const heldOut = new Map<
     string,
     { face: Decimal; kind: "tips" | "frns"; maturity: string }
@@ -491,13 +509,15 @@ export function somaBookYieldWeeks(
       const event = usable[next];
       if (event.kind === "BUY") {
         const entry = held.get(event.cusip);
-        // One CUSIP is one security: its maturity never changes.
+        // One CUSIP is one security: its maturity and original issue
+        // date never change.
         if (entry)
           entry.lots.push({ face: event.face, yieldPct: event.yieldPct });
         else
           held.set(event.cusip, {
             lots: [{ face: event.face, yieldPct: event.yieldPct }],
             maturity: event.maturity,
+            issueDate: event.issueDate,
           });
       } else {
         const entry = held.get(event.cusip);
@@ -575,9 +595,36 @@ export function somaBookYieldWeeks(
       `SOMA book yield ignored ${ignoredSales} sale(s) with nothing held`
     );
   }
-  return weeks.some((w) => w.avgYieldPct !== null)
-    ? { weeks, badFrom, leftOutBadFrom }
-    : null;
+  if (!weeks.some((w) => w.avgYieldPct !== null)) return null;
+  return { weeks, badFrom, leftOutBadFrom, latestHoldings: holdingsOf() };
+
+  /** US-509: the CUSIPs still held, with priced face only: matured ones
+   * left `held` above. Null when a held CUSIP has no issue date, when
+   * `badFrom` is set, or when no priced face is held. */
+  function holdingsOf(): ProjectionHolding[] | null {
+    if (badFrom !== null) return null;
+    const out: ProjectionHolding[] = [];
+    for (const [cusip, entry] of held) {
+      let face = new Decimal(0);
+      let faceYield = new Decimal(0);
+      for (const lot of entry.lots) {
+        if (lot.yieldPct === null) continue;
+        face = face.plus(lot.face);
+        faceYield = faceYield.plus(lot.face.times(lot.yieldPct));
+      }
+      if (!face.gt(0)) continue;
+      if (!entry.issueDate) return null;
+      out.push({
+        cusip,
+        face: face.toNumber(),
+        yieldPct: faceYield.dividedBy(face).toNumber(),
+        issueDate: entry.issueDate,
+        maturityDate: entry.maturity,
+      });
+    }
+    out.sort((a, b) => (a.cusip < b.cusip ? -1 : a.cusip > b.cusip ? 1 : 0));
+    return out.length ? out : null;
+  }
 }
 
 /** The last Wednesday of the month holding the UTC date at `ms`. */

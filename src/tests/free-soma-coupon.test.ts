@@ -33,13 +33,15 @@ const trade = (
   price: string | null,
   quantity: string | null,
   productType: string | null = "TREASURY_NOTE",
-  transactionType: string | null = "BUY"
+  transactionType: string | null = "BUY",
+  issueDate: string | null = null
 ): SomaTradeRow => ({
   tradeDate,
   transactionType,
   productType,
   cusip,
   maturityDate,
+  issueDate,
   couponPct,
   price,
   quantity,
@@ -756,6 +758,7 @@ describe("somaBookYieldView", () => {
     const weeks: SomaBookYieldWeeks = {
       badFrom: null,
       leftOutBadFrom: null,
+      latestHoldings: null,
       weeks: [
         {
           week: "2019-01-30",
@@ -790,6 +793,7 @@ describe("somaBookYieldView", () => {
     const weeks: SomaBookYieldWeeks = {
       badFrom: null,
       leftOutBadFrom: null,
+      latestHoldings: null,
       weeks: [
         {
           week: "2019-01-30",
@@ -820,6 +824,7 @@ describe("somaBookYieldView", () => {
     const weeks: SomaBookYieldWeeks = {
       badFrom: null,
       leftOutBadFrom: null,
+      latestHoldings: null,
       weeks: [
         {
           week: "2019-01-30",
@@ -925,5 +930,164 @@ describe("somaBookYieldView", () => {
       "Fed funds target not shown: the New York Fed's rates API could not be read.",
       "Treasury marketable debt not shown: the Treasury's Fiscal Data series could not be read.",
     ]);
+  });
+});
+
+describe("latestHoldings", () => {
+  const ISSUE = "2016-01-15";
+
+  test("US-509: two lots bought then partly sold give priced face and the face-weighted lot yield", () => {
+    const a = trade(
+      "2019-01-02",
+      "C1",
+      "2030-01-15",
+      "2.00",
+      "99.00",
+      "100",
+      "TREASURY_NOTE",
+      "BUY",
+      ISSUE
+    );
+    const b = trade(
+      "2019-02-05",
+      "C1",
+      "2030-01-15",
+      "2.00",
+      "101.00",
+      "100",
+      "TREASURY_NOTE",
+      "BUY",
+      ISSUE
+    );
+    const weeks = weeksOf([a, b], "2019-04-03");
+    const ya = purchaseYield(a) as number;
+    const yb = purchaseYield(b) as number;
+    expect(weeks.latestHoldings?.map((h) => h.cusip)).toEqual(["C1"]);
+    const [holding] = weeks.latestHoldings ?? [];
+    expect(holding.face).toBe(200);
+    expect(holding.yieldPct).toBeCloseTo((ya + yb) / 2, 6);
+    expect(holding.issueDate).toBe(ISSUE);
+    expect(holding.maturityDate).toBe("2030-01-15");
+
+    // A sale shrinks every lot by the same share: half the face, the
+    // same average.
+    const sold = weeksOf(
+      [
+        a,
+        b,
+        trade(
+          "2019-03-05",
+          "C1",
+          "2030-01-15",
+          "2.00",
+          "100.00",
+          "100",
+          "TREASURY_NOTE",
+          "SELL",
+          ISSUE
+        ),
+      ],
+      "2019-04-03"
+    );
+    expect(sold.latestHoldings?.[0].face).toBe(100);
+    expect(sold.latestHoldings?.[0].yieldPct).toBeCloseTo((ya + yb) / 2, 6);
+  });
+
+  test("US-509: a purchase at 100, a matured CUSIP and TIPS are left out", () => {
+    const weeks = weeksOf(
+      [
+        trade(
+          "2019-01-02",
+          "C1",
+          "2030-01-15",
+          "2.00",
+          "99.00",
+          "100",
+          "TREASURY_NOTE",
+          "BUY",
+          ISSUE
+        ),
+        // No known price: in the face held, out of the holdings.
+        trade(
+          "2019-01-02",
+          "C1",
+          "2030-01-15",
+          "2.00",
+          "100",
+          "50",
+          "TREASURY_NOTE",
+          "BUY",
+          ISSUE
+        ),
+        // Matured before the last week.
+        trade(
+          "2019-01-02",
+          "C2",
+          "2019-02-15",
+          null,
+          "99.00",
+          "100",
+          "TBILL",
+          "BUY",
+          "2018-11-15"
+        ),
+        // Left out of the line.
+        trade(
+          "2019-01-02",
+          "C3",
+          "2030-01-15",
+          null,
+          "99.00",
+          "100",
+          "TIPS",
+          "BUY",
+          ISSUE
+        ),
+      ],
+      "2019-04-03"
+    );
+    expect(weeks.latestHoldings?.map((h) => h.cusip)).toEqual(["C1"]);
+    expect(weeks.latestHoldings?.[0].face).toBe(100);
+  });
+
+  test("US-509: null when a held CUSIP has no issue date or badFrom is set", () => {
+    const noIssue = weeksOf(
+      [trade("2019-01-02", "C1", "2030-01-15", "2.00", "99.00", "100")],
+      "2019-04-03"
+    );
+    expect(noIssue.weeks.length).toBeGreaterThan(0);
+    expect(noIssue.latestHoldings).toBeNull();
+
+    // An unusable row after the last week still sets badFrom: the weeks
+    // draw, but the holdings are null.
+    const bad = weeksOf(
+      [
+        trade(
+          "2019-01-02",
+          "C1",
+          "2030-01-15",
+          "2.00",
+          "99.00",
+          "100",
+          "TREASURY_NOTE",
+          "BUY",
+          ISSUE
+        ),
+        trade(
+          "2030-01-15",
+          "C9",
+          "2035-01-15",
+          "2.00",
+          "99.00",
+          "100",
+          "TREASURY_NOTE",
+          "SPLIT"
+        ),
+      ],
+      "2019-04-03"
+    );
+    expect(bad.badFrom).toBe("2030-01-15");
+    expect(bad.weeks.length).toBeGreaterThan(0);
+    expect(bad.latestHoldings).toBeNull();
   });
 });

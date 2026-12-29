@@ -8,11 +8,24 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   RATES_CACHE_MS,
+  RATES_PROJECTION_TIMEOUT_MS,
+  RATES_STALE_MS,
+  RATES_TIMEOUT_MS,
   fiscalDebtUrl,
+  fredUrl,
   loadFedFundsTarget,
+  loadGdpc1,
   loadMarketableAvg,
+  loadMspdFace,
+  loadMspdMarketable,
+  loadParCurve,
+  loadT10yie,
+  mspdFaceUrl,
+  mspdMarketableUrl,
   nyfedEffrUrl,
+  parCurveUrl,
   resetRatesCaches,
+  splitCsv,
   type FetchImpl,
 } from "$lib/server/rates-public";
 import {
@@ -47,7 +60,7 @@ const BODIES = {
 };
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   vi.setSystemTime(NOW);
   resetRatesCaches();
   vi.spyOn(console, "log").mockImplementation(() => undefined);
@@ -59,6 +72,8 @@ afterEach(() => {
   resetRatesCaches();
   delete process.env.FREE_RATES_NYFED_URL;
   delete process.env.FREE_RATES_FISCAL_URL;
+  delete process.env.FREE_RATES_TREASURY_URL;
+  delete process.env.FREE_RATES_FRED_URL;
 });
 
 describe("loadFedFundsTarget", () => {
@@ -116,8 +131,9 @@ describe("loadMarketableAvg", () => {
       { date: "2026-11-30", pct: 3.63 },
     ]);
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toBe(fiscalDebtUrl());
+    expect(calls[0]).toBe(fiscalDebtUrl("2026-12-24"));
     expect(calls[0]).toContain("security_desc:eq:Total%20Marketable");
+    expect(calls[0]).toContain("record_date:gte:2005-12-24");
   });
 
   test("a failed read is null and never cached: the next load fetches again", async () => {
@@ -134,6 +150,7 @@ describe("loadMarketableAvg", () => {
   const WEEKS: SomaBookYieldWeeks = {
     badFrom: null,
     leftOutBadFrom: null,
+    latestHoldings: null,
     weeks: [
       {
         week: "2026-10-28",
@@ -158,6 +175,24 @@ describe("loadMarketableAvg", () => {
       },
     ],
   };
+
+  test("the first chart still starts at 2019 when the series reaches further back", () => {
+    const view = somaBookYieldView(
+      WEEKS,
+      "2026-12-23",
+      [],
+      [
+        { date: "2006-11-30", pct: 4.9 },
+        { date: "2018-12-31", pct: 2.6 },
+        { date: "2019-01-31", pct: 2.572 },
+        { date: "2026-11-30", pct: 3.63 },
+      ]
+    );
+    expect(view?.marketable.map((p) => p.date)).toEqual([
+      "2019-01-31",
+      "2026-11-30",
+    ]);
+  });
 
   test.each([
     ["2026-11-18", "2026-10-31"],
@@ -226,6 +261,338 @@ describe("the caches", () => {
     expect(calls).toEqual([
       expect.stringMatching(/^http:\/\/127\.0\.0\.1:9\/nyfed\/api\//),
       expect.stringMatching(/^http:\/\/127\.0\.0\.1:9\/fiscal\/services\//),
+    ]);
+  });
+});
+
+/**
+ * US-509: the two projection cards' sources, through the same cached
+ * loader. Guardrail 4: every fetch is injected, so no test reaches the
+ * outside sites.
+ */
+const MSPD_TABLE_3 = {
+  data: [
+    {
+      record_date: "2026-10-31",
+      security_class1_desc: "Notes",
+      security_class2_desc: "912828ZQ6",
+      issue_date: "2020-05-15",
+      maturity_date: "2030-05-15",
+      yield_pct: "0.7",
+      issued_amt: "100",
+      outstanding_amt: "400",
+    },
+    {
+      record_date: "2026-11-30",
+      security_class1_desc: "Notes",
+      security_class2_desc: "912828ZQ6",
+      issue_date: "2020-05-15",
+      maturity_date: "2030-05-15",
+      yield_pct: "0.7",
+      issued_amt: "100",
+      outstanding_amt: "500",
+    },
+  ],
+  meta: { count: 2, "total-count": 2 },
+};
+
+const MSPD_TABLE_1 = {
+  data: [
+    {
+      record_date: "2026-10-31",
+      security_type_desc: "Marketable",
+      security_class_desc: "Bills",
+      total_mil_amt: "100.5",
+    },
+    {
+      record_date: "2026-10-31",
+      security_type_desc: "Marketable",
+      security_class_desc: "Notes",
+      total_mil_amt: "200",
+    },
+    {
+      record_date: "2026-10-31",
+      security_type_desc: "Marketable",
+      security_class_desc: "Bonds",
+      total_mil_amt: "300",
+    },
+    {
+      record_date: "2026-11-30",
+      security_type_desc: "Marketable",
+      security_class_desc: "Bills",
+      total_mil_amt: "100",
+    },
+    {
+      record_date: "2026-11-30",
+      security_type_desc: "Marketable",
+      security_class_desc: "Notes",
+      total_mil_amt: "200",
+    },
+  ],
+  meta: { count: 5, "total-count": 5 },
+};
+
+const CURVE_CSV = [
+  'Date,"1 Mo","1.5 Month","2 Mo","3 Mo","4 Mo","6 Mo","1 Yr","2 Yr","3 Yr","5 Yr","7 Yr","10 Yr","20 Yr","30 Yr"',
+  "12/28/2026,4.36,4.45,4.49,4.50,4.57,4.64,4.75,4.85,4.85,,4.94,5.04,5.47,5.44",
+  "12/24/2026,4.35,4.44,4.48,4.46,4.57,4.66,4.77,4.85,4.85,4.86,4.93,5.04,5.46,5.43",
+].join("\n");
+
+const T10YIE_CSV = [
+  "observation_date,T10YIE",
+  "2026-12-26,.",
+  "2026-12-27,",
+  "2026-12-28,2.17",
+].join("\n");
+
+const GDPC1_CSV = [
+  "observation_date,GDPC1",
+  "2025-07-01,24112.966",
+  "2025-10-01,24125.479",
+  "2026-01-01,24274.383",
+  "2026-04-01,24408.011",
+  "2026-07-01,24663.360",
+].join("\n");
+
+/** An injected fetch answering `bodies` by URL, with a status per URL. */
+function stubFetchWithStatus(
+  bodies: Record<string, { status: number; body: string }>
+) {
+  const calls: string[] = [];
+  const fetchImpl = (async (url: string) => {
+    calls.push(url);
+    const found = Object.entries(bodies).find(([key]) =>
+      url.includes(key)
+    )?.[1] ?? { status: 404, body: "no stub" };
+    return {
+      ok: found.status >= 200 && found.status < 300,
+      status: found.status,
+      headers: { get: () => null },
+      text: async () => found.body,
+    };
+  }) as unknown as FetchImpl;
+  return { calls, fetchImpl };
+}
+
+describe("loadMspdMarketable and loadMspdFace", () => {
+  test("table_3 keeps only the latest record_date's rows", async () => {
+    const { calls, fetchImpl } = stubFetch({
+      mspd_table_3_market: JSON.stringify(MSPD_TABLE_3),
+    });
+    const mspd = await loadMspdMarketable(fetchImpl);
+    expect(mspd?.recordDate).toBe("2026-11-30");
+    expect(mspd?.rows).toHaveLength(1);
+    expect(calls[0]).toBe(mspdMarketableUrl("2026-12-24"));
+    expect(calls[0]).toContain("record_date:gte:2026-10-23");
+  });
+
+  test("table_1 sums Bills, Notes and Bonds per month, dropping a month without all three", async () => {
+    const { calls, fetchImpl } = stubFetch({
+      mspd_table_1: JSON.stringify(MSPD_TABLE_1),
+    });
+    expect(await loadMspdFace(fetchImpl)).toEqual([
+      { month: "2026-10", face: 600.5e6 },
+    ]);
+    expect(calls[0]).toBe(mspdFaceUrl("2026-12-24"));
+    expect(calls[0]).toContain("record_date:gte:2005-12-24");
+  });
+
+  test.each(["table_3", "table_1"])(
+    "metric 3 (R10): a %s page cut short by paging is unavailable, never part of the data",
+    async (table) => {
+      const fixture = table === "table_3" ? MSPD_TABLE_3 : MSPD_TABLE_1;
+      const cut = {
+        ...fixture,
+        meta: { count: fixture.data.length, "total-count": 99999 },
+      };
+      const { fetchImpl } = stubFetch({
+        [`mspd_${table}`]: JSON.stringify(cut),
+      });
+      const load = table === "table_3" ? loadMspdMarketable : loadMspdFace;
+      await expect(load(fetchImpl)).resolves.toBeNull();
+    }
+  );
+});
+
+describe("loadParCurve", () => {
+  test("the newest row's yields map by header name; an empty cell is no yield, never 0", async () => {
+    const { calls, fetchImpl } = stubFetch({
+      "daily-treasury-rates.csv": CURVE_CSV,
+    });
+    const curve = await loadParCurve(fetchImpl);
+    expect(curve?.date).toBe("2026-12-28");
+    expect(curve?.yields["4w"]).toBe(4.36);
+    expect(curve?.yields["6w"]).toBe(4.45);
+    expect(curve?.yields["52w"]).toBe(4.75);
+    expect(curve?.yields["10y"]).toBe(5.04);
+    expect(curve?.yields).not.toHaveProperty("5y");
+    expect(calls[0]).toBe(parCurveUrl(2026));
+  });
+
+  test("metric 3: on 2027-01-02 a 404 for 2027 reads 2026", async () => {
+    vi.setSystemTime(new Date("2027-01-02T15:00:00Z"));
+    const { calls, fetchImpl } = stubFetchWithStatus({
+      "/2027/": { status: 404, body: "not found" },
+      "/2026/": { status: 200, body: CURVE_CSV },
+    });
+    const curve = await loadParCurve(fetchImpl);
+    expect(curve?.date).toBe("2026-12-28");
+    expect(calls).toEqual([parCurveUrl(2027), parCurveUrl(2026)]);
+  });
+
+  test("metric 3 (R10): an empty 2027 file falls back, but a 5xx fails the load", async () => {
+    vi.setSystemTime(new Date("2027-01-02T15:00:00Z"));
+    const empty = stubFetchWithStatus({
+      "/2027/": { status: 200, body: "  \n" },
+      "/2026/": { status: 200, body: CURVE_CSV },
+    });
+    expect((await loadParCurve(empty.fetchImpl))?.date).toBe("2026-12-28");
+    expect(empty.calls).toHaveLength(2);
+    resetRatesCaches();
+    const failing = stubFetchWithStatus({
+      "/2027/": { status: 500, body: "error" },
+      "/2026/": { status: 200, body: CURVE_CSV },
+    });
+    await expect(loadParCurve(failing.fetchImpl)).resolves.toBeNull();
+    expect(failing.calls).toHaveLength(1);
+  });
+});
+
+describe("loadT10yie and loadGdpc1", () => {
+  const bodies = () => ({
+    "id=T10YIE": T10YIE_CSV,
+    "id=GDPC1": GDPC1_CSV,
+  });
+
+  test("the newest non-blank T10YIE value; a FRED '.' is never 0", async () => {
+    const { calls, fetchImpl } = stubFetch(bodies());
+    const series = await loadT10yie(fetchImpl);
+    expect(series).toEqual([{ date: "2026-12-28", pct: 2.17 }]);
+    expect(calls[0]).toBe(fredUrl("T10YIE"));
+  });
+
+  test("the quarterly GDPC1 values, oldest first", async () => {
+    const { calls, fetchImpl } = stubFetch(bodies());
+    const series = await loadGdpc1(fetchImpl);
+    expect(series).toHaveLength(5);
+    expect(series?.[0]).toEqual({ date: "2025-07-01", pct: 24112.966 });
+    expect(series?.[4]).toEqual({ date: "2026-07-01", pct: 24663.36 });
+    expect(calls[0]).toBe(fredUrl("GDPC1"));
+  });
+});
+
+describe("splitCsv", () => {
+  test("quotes, commas in quotes and CRLF", () => {
+    expect(splitCsv('a,"b,c","d""e"\r\n1,2,3\n')).toEqual([
+      ["a", "b,c", 'd"e'],
+      ["1", "2", "3"],
+    ]);
+  });
+});
+
+describe("the projection timeout", () => {
+  const hanging = () =>
+    vi.fn(async () => new Promise(() => undefined)) as unknown as FetchImpl;
+
+  test.each([
+    [
+      "loadMspdMarketable",
+      () => loadMspdMarketable,
+      "Fiscal Data MSPD table_3",
+    ],
+    ["loadMspdFace", () => loadMspdFace, "Fiscal Data MSPD table_1"],
+    ["loadParCurve", () => loadParCurve, "Treasury par yield curve"],
+    ["loadT10yie", () => loadT10yie, "FRED T10YIE"],
+    ["loadGdpc1", () => loadGdpc1, "FRED GDPC1"],
+  ])("%s waits 20 s, still pending at 5 s", async (_, get, name) => {
+    const pending = get()(hanging());
+    let settled = false;
+    void pending.then(
+      () => (settled = true),
+      () => (settled = true)
+    );
+    await vi.advanceTimersByTimeAsync(RATES_TIMEOUT_MS);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(
+      RATES_PROJECTION_TIMEOUT_MS - RATES_TIMEOUT_MS + 1
+    );
+    await expect(pending).resolves.toBeNull();
+    expect(console.log).toHaveBeenCalledWith(
+      `${name} not loaded:`,
+      "timed out after 20000 ms"
+    );
+  });
+
+  test.each([
+    ["loadFedFundsTarget", () => loadFedFundsTarget, "NY Fed EFFR target"],
+    [
+      "loadMarketableAvg",
+      () => loadMarketableAvg,
+      "Fiscal Data Total Marketable",
+    ],
+  ])("%s still times out after 5 s", async (_, get, name) => {
+    const pending = get()(hanging());
+    await vi.advanceTimersByTimeAsync(RATES_TIMEOUT_MS + 1);
+    await expect(pending).resolves.toBeNull();
+    expect(console.log).toHaveBeenCalledWith(
+      `${name} not loaded:`,
+      "timed out after 5000 ms"
+    );
+  });
+});
+
+describe("guardrail 2: the new loaders share the cached loader", () => {
+  const bodies = () => ({
+    mspd_table_3_market: JSON.stringify(MSPD_TABLE_3),
+    mspd_table_1: JSON.stringify(MSPD_TABLE_1),
+    "daily-treasury-rates.csv": CURVE_CSV,
+    "id=T10YIE": T10YIE_CSV,
+    "id=GDPC1": GDPC1_CSV,
+  });
+
+  test.each([
+    ["loadMspdMarketable", () => loadMspdMarketable],
+    ["loadMspdFace", () => loadMspdFace],
+    ["loadParCurve", () => loadParCurve],
+    ["loadT10yie", () => loadT10yie],
+    ["loadGdpc1", () => loadGdpc1],
+  ])("%s called twice makes one fetch", async (_, get) => {
+    const { fetchImpl } = stubFetch(bodies());
+    const counted = vi.fn(fetchImpl);
+    const load = get();
+    const first = await load(counted);
+    expect(first).not.toBeNull();
+    expect(await load(counted)).toBe(first);
+    expect(counted).toHaveBeenCalledTimes(1);
+  });
+
+  test("a failed refetch serves the last good copy to 72 h, then nothing", async () => {
+    const { fetchImpl } = stubFetch(bodies());
+    const first = await loadParCurve(fetchImpl);
+    expect(first).not.toBeNull();
+    const failing = vi.fn(async () => {
+      throw new Error("connection refused");
+    }) as unknown as FetchImpl;
+    vi.setSystemTime(NOW.getTime() + RATES_CACHE_MS + 1);
+    expect(await loadParCurve(failing)).toBe(first);
+    vi.setSystemTime(NOW.getTime() + RATES_STALE_MS + 1);
+    await expect(loadParCurve(failing)).resolves.toBeNull();
+  });
+
+  test("FREE_RATES_TREASURY_URL and FREE_RATES_FRED_URL override the base, read when called", async () => {
+    process.env.FREE_RATES_TREASURY_URL = "http://127.0.0.1:9/treasury/";
+    process.env.FREE_RATES_FRED_URL = "http://127.0.0.1:9/fred/";
+    const { calls, fetchImpl } = stubFetch({
+      "/treasury/": CURVE_CSV,
+      "/fred/": T10YIE_CSV,
+    });
+    expect(await loadParCurve(fetchImpl)).not.toBeNull();
+    expect(await loadT10yie(fetchImpl)).not.toBeNull();
+    expect(calls).toEqual([
+      expect.stringMatching(
+        /^http:\/\/127\.0\.0\.1:9\/treasury\/resource-center\//
+      ),
+      expect.stringMatching(/^http:\/\/127\.0\.0\.1:9\/fred\/graph\//),
     ]);
   });
 });

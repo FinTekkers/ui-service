@@ -1,0 +1,4588 @@
+{
+  "data": [
+    {
+      "record_date": "2005-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "986934.119"
+    },
+    {
+      "record_date": "2005-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2339795.0246"
+    },
+    {
+      "record_date": "2005-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "516627.001"
+    },
+    {
+      "record_date": "2005-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "963866.815"
+    },
+    {
+      "record_date": "2005-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2360793.4706"
+    },
+    {
+      "record_date": "2005-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "516620.9987"
+    },
+    {
+      "record_date": "2006-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "956249.822"
+    },
+    {
+      "record_date": "2006-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2361102.4306"
+    },
+    {
+      "record_date": "2006-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "516618.8042"
+    },
+    {
+      "record_date": "2006-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "999561.128"
+    },
+    {
+      "record_date": "2006-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "526716.4827"
+    },
+    {
+      "record_date": "2006-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2391741.9826"
+    },
+    {
+      "record_date": "2006-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1042049.982"
+    },
+    {
+      "record_date": "2006-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2409746.8046"
+    },
+    {
+      "record_date": "2006-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "526703.6596"
+    },
+    {
+      "record_date": "2006-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "965107.248"
+    },
+    {
+      "record_date": "2006-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2409739.8586"
+    },
+    {
+      "record_date": "2006-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "526701.7564"
+    },
+    {
+      "record_date": "2006-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "954441.122"
+    },
+    {
+      "record_date": "2006-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "523165.9094"
+    },
+    {
+      "record_date": "2006-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2407985.5966"
+    },
+    {
+      "record_date": "2006-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2427397.2486"
+    },
+    {
+      "record_date": "2006-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "523157.0324"
+    },
+    {
+      "record_date": "2006-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "916706.523"
+    },
+    {
+      "record_date": "2006-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "932693.752"
+    },
+    {
+      "record_date": "2006-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2416903.3846"
+    },
+    {
+      "record_date": "2006-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "523155.6359"
+    },
+    {
+      "record_date": "2006-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "962312.918"
+    },
+    {
+      "record_date": "2006-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2439162.7886"
+    },
+    {
+      "record_date": "2006-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "534710.7858"
+    },
+    {
+      "record_date": "2006-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "911530.573"
+    },
+    {
+      "record_date": "2006-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2447160.1606"
+    },
+    {
+      "record_date": "2006-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "534709.8843"
+    },
+    {
+      "record_date": "2006-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "929516.57"
+    },
+    {
+      "record_date": "2006-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2444385.1066"
+    },
+    {
+      "record_date": "2006-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "534709.11125"
+    },
+    {
+      "record_date": "2006-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "989036.222"
+    },
+    {
+      "record_date": "2006-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2433862.1746"
+    },
+    {
+      "record_date": "2006-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "530694.37015"
+    },
+    {
+      "record_date": "2006-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "944223.529"
+    },
+    {
+      "record_date": "2006-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2441859.9776"
+    },
+    {
+      "record_date": "2006-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "530682.03315"
+    },
+    {
+      "record_date": "2007-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "932075.37"
+    },
+    {
+      "record_date": "2007-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2459740.0856"
+    },
+    {
+      "record_date": "2007-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "530675.82065"
+    },
+    {
+      "record_date": "2007-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "982088.789"
+    },
+    {
+      "record_date": "2007-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2460490.7436"
+    },
+    {
+      "record_date": "2007-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "540496.94915"
+    },
+    {
+      "record_date": "2007-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "540495.05715"
+    },
+    {
+      "record_date": "2007-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1033096.039"
+    },
+    {
+      "record_date": "2007-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2468490.1816"
+    },
+    {
+      "record_date": "2007-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "944086.87"
+    },
+    {
+      "record_date": "2007-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2482719.8646"
+    },
+    {
+      "record_date": "2007-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "540494.14715"
+    },
+    {
+      "record_date": "2007-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "919078.942"
+    },
+    {
+      "record_date": "2007-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2462977.4006"
+    },
+    {
+      "record_date": "2007-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "547256.62505"
+    },
+    {
+      "record_date": "2007-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "547255.26195"
+    },
+    {
+      "record_date": "2007-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "869051.6"
+    },
+    {
+      "record_date": "2007-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2470975.7566"
+    },
+    {
+      "record_date": "2007-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "892068.285"
+    },
+    {
+      "record_date": "2007-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2494059.5736"
+    },
+    {
+      "record_date": "2007-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "547253.57695"
+    },
+    {
+      "record_date": "2007-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1014066.795"
+    },
+    {
+      "record_date": "2007-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2450041.1676"
+    },
+    {
+      "record_date": "2007-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "561098.65745"
+    },
+    {
+      "record_date": "2007-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "958081.267"
+    },
+    {
+      "record_date": "2007-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2458038.6506"
+    },
+    {
+      "record_date": "2007-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "561098.15045"
+    },
+    {
+      "record_date": "2007-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "561097.60295"
+    },
+    {
+      "record_date": "2007-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "938072.722"
+    },
+    {
+      "record_date": "2007-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2482113.8316"
+    },
+    {
+      "record_date": "2007-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1035049.336"
+    },
+    {
+      "record_date": "2007-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "558541.7229"
+    },
+    {
+      "record_date": "2007-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2465000.1706"
+    },
+    {
+      "record_date": "2007-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1003874.672"
+    },
+    {
+      "record_date": "2007-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2488486.6706"
+    },
+    {
+      "record_date": "2007-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "558537.8349"
+    },
+    {
+      "record_date": "2008-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "984387.575"
+    },
+    {
+      "record_date": "2008-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "558536.7784"
+    },
+    {
+      "record_date": "2008-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2503949.1076"
+    },
+    {
+      "record_date": "2008-02-29",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1125392.783"
+    },
+    {
+      "record_date": "2008-02-29",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2478366.7366"
+    },
+    {
+      "record_date": "2008-02-29",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "571830.4004"
+    },
+    {
+      "record_date": "2008-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1158388.046"
+    },
+    {
+      "record_date": "2008-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2514087.0996"
+    },
+    {
+      "record_date": "2008-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "571829.5994"
+    },
+    {
+      "record_date": "2008-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1025716.2554"
+    },
+    {
+      "record_date": "2008-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "571828.9219"
+    },
+    {
+      "record_date": "2008-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2540745.1899"
+    },
+    {
+      "record_date": "2008-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1119245.4436"
+    },
+    {
+      "record_date": "2008-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "581059.2056"
+    },
+    {
+      "record_date": "2008-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2476584.4307"
+    },
+    {
+      "record_date": "2008-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1060456.8025"
+    },
+    {
+      "record_date": "2008-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "581058.8716"
+    },
+    {
+      "record_date": "2008-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2543441.5796"
+    },
+    {
+      "record_date": "2008-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1135785.9504"
+    },
+    {
+      "record_date": "2008-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "581057.7681"
+    },
+    {
+      "record_date": "2008-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2574753.0783"
+    },
+    {
+      "record_date": "2008-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1227192.348"
+    },
+    {
+      "record_date": "2008-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "582874.1345"
+    },
+    {
+      "record_date": "2008-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2556438.4783"
+    },
+    {
+      "record_date": "2008-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1489808.2462"
+    },
+    {
+      "record_date": "2008-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "582871.5363"
+    },
+    {
+      "record_date": "2008-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2624759.0767"
+    },
+    {
+      "record_date": "2008-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1909735.6563"
+    },
+    {
+      "record_date": "2008-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "582870.3733"
+    },
+    {
+      "record_date": "2008-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2686604.3241"
+    },
+    {
+      "record_date": "2008-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2003705.9193"
+    },
+    {
+      "record_date": "2008-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "594641.6771"
+    },
+    {
+      "record_date": "2008-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2674880.3123"
+    },
+    {
+      "record_date": "2008-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1866666.324"
+    },
+    {
+      "record_date": "2008-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "594641.143"
+    },
+    {
+      "record_date": "2008-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2792206.332"
+    },
+    {
+      "record_date": "2009-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1798562.7548"
+    },
+    {
+      "record_date": "2009-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "594640.862"
+    },
+    {
+      "record_date": "2009-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2826009.3365"
+    },
+    {
+      "record_date": "2009-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1985567.0542"
+    },
+    {
+      "record_date": "2009-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "609353.172"
+    },
+    {
+      "record_date": "2009-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "2891961.1991"
+    },
+    {
+      "record_date": "2009-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2033565.516"
+    },
+    {
+      "record_date": "2009-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "620548.4363"
+    },
+    {
+      "record_date": "2009-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "3084887.1901"
+    },
+    {
+      "record_date": "2009-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1994533.33"
+    },
+    {
+      "record_date": "2009-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "620548.2671"
+    },
+    {
+      "record_date": "2009-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "3204451.5904"
+    },
+    {
+      "record_date": "2009-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2065401.3323"
+    },
+    {
+      "record_date": "2009-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "632545.9337"
+    },
+    {
+      "record_date": "2009-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "3211302.9045"
+    },
+    {
+      "record_date": "2009-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2006462.8656"
+    },
+    {
+      "record_date": "2009-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "643660.3126"
+    },
+    {
+      "record_date": "2009-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "3417740.1155"
+    },
+    {
+      "record_date": "2009-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2020483.8473"
+    },
+    {
+      "record_date": "2009-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "654845.3634"
+    },
+    {
+      "record_date": "2009-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "3547482.3391"
+    },
+    {
+      "record_date": "2009-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2068494.4821"
+    },
+    {
+      "record_date": "2009-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "667776.20325"
+    },
+    {
+      "record_date": "2009-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "3638634.9734"
+    },
+    {
+      "record_date": "2009-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1992507.9059"
+    },
+    {
+      "record_date": "2009-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "679800.03835"
+    },
+    {
+      "record_date": "2009-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "3773767.2079"
+    },
+    {
+      "record_date": "2009-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1858506.7152"
+    },
+    {
+      "record_date": "2009-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "691887.65865"
+    },
+    {
+      "record_date": "2009-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "3818223.7377"
+    },
+    {
+      "record_date": "2009-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1850499.4237"
+    },
+    {
+      "record_date": "2009-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "704861.87175"
+    },
+    {
+      "record_date": "2009-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "4039775.8967"
+    },
+    {
+      "record_date": "2009-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1793480.4983"
+    },
+    {
+      "record_date": "2009-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "717931.18025"
+    },
+    {
+      "record_date": "2009-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "4181107.9899"
+    },
+    {
+      "record_date": "2010-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1689452.68"
+    },
+    {
+      "record_date": "2010-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "731435.74275"
+    },
+    {
+      "record_date": "2010-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "4229470.0553"
+    },
+    {
+      "record_date": "2010-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1736455.3439"
+    },
+    {
+      "record_date": "2010-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "749232.29055"
+    },
+    {
+      "record_date": "2010-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "4337337.2712"
+    },
+    {
+      "record_date": "2010-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1843478.1791"
+    },
+    {
+      "record_date": "2010-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "762385.96815"
+    },
+    {
+      "record_date": "2010-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "4566056.8075"
+    },
+    {
+      "record_date": "2010-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1847529.914"
+    },
+    {
+      "record_date": "2010-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "776337.46555"
+    },
+    {
+      "record_date": "2010-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "4704282.5508"
+    },
+    {
+      "record_date": "2010-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1855517.8015"
+    },
+    {
+      "record_date": "2010-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "793731.41425"
+    },
+    {
+      "record_date": "2010-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "4734001.1391"
+    },
+    {
+      "record_date": "2010-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1782525.5611"
+    },
+    {
+      "record_date": "2010-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "806805.73285"
+    },
+    {
+      "record_date": "2010-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "4938376.0173"
+    },
+    {
+      "record_date": "2010-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1790503.3211"
+    },
+    {
+      "record_date": "2010-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "819809.23395"
+    },
+    {
+      "record_date": "2010-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "4981389.8133"
+    },
+    {
+      "record_date": "2010-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1825518.2359"
+    },
+    {
+      "record_date": "2010-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "836767.3683"
+    },
+    {
+      "record_date": "2010-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "5148300.1813"
+    },
+    {
+      "record_date": "2010-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1788452.9038"
+    },
+    {
+      "record_date": "2010-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "849907.58725"
+    },
+    {
+      "record_date": "2010-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "5255885.6088"
+    },
+    {
+      "record_date": "2010-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1768460.2339"
+    },
+    {
+      "record_date": "2010-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "863021.90755"
+    },
+    {
+      "record_date": "2010-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "5296344.6004"
+    },
+    {
+      "record_date": "2010-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1775456.0445"
+    },
+    {
+      "record_date": "2010-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "879450.7691"
+    },
+    {
+      "record_date": "2010-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "5467787.962"
+    },
+    {
+      "record_date": "2010-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1772527.8812"
+    },
+    {
+      "record_date": "2010-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "892639.6369"
+    },
+    {
+      "record_date": "2010-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "5571748.5499"
+    },
+    {
+      "record_date": "2011-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1760544.1584"
+    },
+    {
+      "record_date": "2011-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "905924.5037"
+    },
+    {
+      "record_date": "2011-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "5672183.7712"
+    },
+    {
+      "record_date": "2011-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1738515.1597"
+    },
+    {
+      "record_date": "2011-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "922290.5085"
+    },
+    {
+      "record_date": "2011-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "5750826.6413"
+    },
+    {
+      "record_date": "2011-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1698500.8335"
+    },
+    {
+      "record_date": "2011-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "935289.1711"
+    },
+    {
+      "record_date": "2011-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "5847871.2418"
+    },
+    {
+      "record_date": "2011-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1638492.5634"
+    },
+    {
+      "record_date": "2011-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "948928.9523"
+    },
+    {
+      "record_date": "2011-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "5903480.348"
+    },
+    {
+      "record_date": "2011-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1578504.8412"
+    },
+    {
+      "record_date": "2011-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "964928.8472"
+    },
+    {
+      "record_date": "2011-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "6054739.7154"
+    },
+    {
+      "record_date": "2011-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1531494.871"
+    },
+    {
+      "record_date": "2011-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "977924.2478"
+    },
+    {
+      "record_date": "2011-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "6151264.3033"
+    },
+    {
+      "record_date": "2011-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1492496.7899"
+    },
+    {
+      "record_date": "2011-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "990924.14635"
+    },
+    {
+      "record_date": "2011-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "6204263.5055"
+    },
+    {
+      "record_date": "2011-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1493509.9843"
+    },
+    {
+      "record_date": "2011-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1007413.89525"
+    },
+    {
+      "record_date": "2011-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "6318673.9828"
+    },
+    {
+      "record_date": "2011-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1477505.2662"
+    },
+    {
+      "record_date": "2011-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1020412.85405"
+    },
+    {
+      "record_date": "2011-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "6412493.4748"
+    },
+    {
+      "record_date": "2011-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1482502.8165"
+    },
+    {
+      "record_date": "2011-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1033412.64595"
+    },
+    {
+      "record_date": "2011-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "6506992.1828"
+    },
+    {
+      "record_date": "2011-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1512477.9716"
+    },
+    {
+      "record_date": "2011-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1050636.75495"
+    },
+    {
+      "record_date": "2011-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "6578957.8158"
+    },
+    {
+      "record_date": "2011-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1520517.2592"
+    },
+    {
+      "record_date": "2011-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1064112.32805"
+    },
+    {
+      "record_date": "2011-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "6605055.7671"
+    },
+    {
+      "record_date": "2012-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1525445.6916"
+    },
+    {
+      "record_date": "2012-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1078034.59035"
+    },
+    {
+      "record_date": "2012-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "6711316.2653"
+    },
+    {
+      "record_date": "2012-02-29",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1610416.1175"
+    },
+    {
+      "record_date": "2012-02-29",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1095985.37815"
+    },
+    {
+      "record_date": "2012-02-29",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "6754414.9779"
+    },
+    {
+      "record_date": "2012-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1674435.3526"
+    },
+    {
+      "record_date": "2012-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1109888.03625"
+    },
+    {
+      "record_date": "2012-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "6776484.2499"
+    },
+    {
+      "record_date": "2012-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1613425.568"
+    },
+    {
+      "record_date": "2012-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1125253.47255"
+    },
+    {
+      "record_date": "2012-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "6883348.8926"
+    },
+    {
+      "record_date": "2012-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1142254.46815"
+    },
+    {
+      "record_date": "2012-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "6941507.3612"
+    },
+    {
+      "record_date": "2012-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1605420.9405"
+    },
+    {
+      "record_date": "2012-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1596401.8579"
+    },
+    {
+      "record_date": "2012-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1156172.2096"
+    },
+    {
+      "record_date": "2012-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "6962879.3243"
+    },
+    {
+      "record_date": "2012-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1580992.2901"
+    },
+    {
+      "record_date": "2012-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1169171.93965"
+    },
+    {
+      "record_date": "2012-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7067150.6114"
+    },
+    {
+      "record_date": "2012-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1663005.4137"
+    },
+    {
+      "record_date": "2012-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1185172.11725"
+    },
+    {
+      "record_date": "2012-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7105788.544"
+    },
+    {
+      "record_date": "2012-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1616008.8098"
+    },
+    {
+      "record_date": "2012-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1198167.29445"
+    },
+    {
+      "record_date": "2012-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7120705.1073"
+    },
+    {
+      "record_date": "2012-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1622004.6351"
+    },
+    {
+      "record_date": "2012-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1211167.20545"
+    },
+    {
+      "record_date": "2012-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7228168.5763"
+    },
+    {
+      "record_date": "2012-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1694989.2453"
+    },
+    {
+      "record_date": "2012-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1227162.17825"
+    },
+    {
+      "record_date": "2012-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7267744.767"
+    },
+    {
+      "record_date": "2012-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1628970.579"
+    },
+    {
+      "record_date": "2012-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1240161.13605"
+    },
+    {
+      "record_date": "2012-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7327115.4968"
+    },
+    {
+      "record_date": "2013-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1607947.9669"
+    },
+    {
+      "record_date": "2013-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1253161.11175"
+    },
+    {
+      "record_date": "2013-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7386165.1087"
+    },
+    {
+      "record_date": "2013-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1741950.0838"
+    },
+    {
+      "record_date": "2013-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7422461.6073"
+    },
+    {
+      "record_date": "2013-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1269160.87025"
+    },
+    {
+      "record_date": "2013-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1790952.2896"
+    },
+    {
+      "record_date": "2013-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1282160.82875"
+    },
+    {
+      "record_date": "2013-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7434988.1756"
+    },
+    {
+      "record_date": "2013-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1694949.3497"
+    },
+    {
+      "record_date": "2013-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1295160.68305"
+    },
+    {
+      "record_date": "2013-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7527969.9528"
+    },
+    {
+      "record_date": "2013-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1606939.8532"
+    },
+    {
+      "record_date": "2013-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1311160.5785"
+    },
+    {
+      "record_date": "2013-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7564929.2488"
+    },
+    {
+      "record_date": "2013-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1569949.7052"
+    },
+    {
+      "record_date": "2013-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1324160.4598"
+    },
+    {
+      "record_date": "2013-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7581719.1189"
+    },
+    {
+      "record_date": "2013-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1555957.7714"
+    },
+    {
+      "record_date": "2013-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1337159.536"
+    },
+    {
+      "record_date": "2013-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7680082.4569"
+    },
+    {
+      "record_date": "2013-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1637964.141"
+    },
+    {
+      "record_date": "2013-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1353158.3519"
+    },
+    {
+      "record_date": "2013-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7666524.9168"
+    },
+    {
+      "record_date": "2013-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1529971.7638"
+    },
+    {
+      "record_date": "2013-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1366158.2706"
+    },
+    {
+      "record_date": "2013-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7757950.7977"
+    },
+    {
+      "record_date": "2013-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1544961.5736"
+    },
+    {
+      "record_date": "2013-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1379158.2344"
+    },
+    {
+      "record_date": "2013-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7811275.2959"
+    },
+    {
+      "record_date": "2013-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7801785.21409999"
+    },
+    {
+      "record_date": "2013-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1620955.697"
+    },
+    {
+      "record_date": "2013-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1395153.2433"
+    },
+    {
+      "record_date": "2013-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1591951.6288"
+    },
+    {
+      "record_date": "2013-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1408152.938"
+    },
+    {
+      "record_date": "2013-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7881733.76729999"
+    },
+    {
+      "record_date": "2014-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1485976.6554"
+    },
+    {
+      "record_date": "2014-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1421152.9401"
+    },
+    {
+      "record_date": "2014-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7929093.41709999"
+    },
+    {
+      "record_date": "2014-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1613972.1987"
+    },
+    {
+      "record_date": "2014-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1437152.5759"
+    },
+    {
+      "record_date": "2014-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7949334.19539999"
+    },
+    {
+      "record_date": "2014-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1651968.5286"
+    },
+    {
+      "record_date": "2014-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1450152.58695"
+    },
+    {
+      "record_date": "2014-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "7992892.59679999"
+    },
+    {
+      "record_date": "2014-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1458970.5999"
+    },
+    {
+      "record_date": "2014-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1463152.51815"
+    },
+    {
+      "record_date": "2014-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8034161.25559999"
+    },
+    {
+      "record_date": "2014-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1448984.1529"
+    },
+    {
+      "record_date": "2014-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1479147.64885"
+    },
+    {
+      "record_date": "2014-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8027852.92869999"
+    },
+    {
+      "record_date": "2014-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1387986.4895"
+    },
+    {
+      "record_date": "2014-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1492147.58545"
+    },
+    {
+      "record_date": "2014-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8089288.38169999"
+    },
+    {
+      "record_date": "2014-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1409986.5554"
+    },
+    {
+      "record_date": "2014-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1505144.55265"
+    },
+    {
+      "record_date": "2014-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8123336.76319999"
+    },
+    {
+      "record_date": "2014-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8116633.99599999"
+    },
+    {
+      "record_date": "2014-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1451997.6675"
+    },
+    {
+      "record_date": "2014-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1521144.43495"
+    },
+    {
+      "record_date": "2014-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1410980.0165"
+    },
+    {
+      "record_date": "2014-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1534144.44085"
+    },
+    {
+      "record_date": "2014-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8167758.62489999"
+    },
+    {
+      "record_date": "2014-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1413945.199"
+    },
+    {
+      "record_date": "2014-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1547144.40135"
+    },
+    {
+      "record_date": "2014-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8199717.98289999"
+    },
+    {
+      "record_date": "2014-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1439922.0847"
+    },
+    {
+      "record_date": "2014-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1563165.78605"
+    },
+    {
+      "record_date": "2014-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8189862.61909999"
+    },
+    {
+      "record_date": "2014-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1576165.79205"
+    },
+    {
+      "record_date": "2014-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8229186.12369999"
+    },
+    {
+      "record_date": "2014-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1457885.0944"
+    },
+    {
+      "record_date": "2015-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1412886.9067"
+    },
+    {
+      "record_date": "2015-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1589165.25815"
+    },
+    {
+      "record_date": "2015-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8239914.54699999"
+    },
+    {
+      "record_date": "2015-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1472887.7399"
+    },
+    {
+      "record_date": "2015-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1594648.22405"
+    },
+    {
+      "record_date": "2015-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8230115.39299999"
+    },
+    {
+      "record_date": "2015-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1477899.5856"
+    },
+    {
+      "record_date": "2015-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1607646.96835"
+    },
+    {
+      "record_date": "2015-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8264432.88169999"
+    },
+    {
+      "record_date": "2015-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1432934.6255"
+    },
+    {
+      "record_date": "2015-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1620646.01215"
+    },
+    {
+      "record_date": "2015-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8284023.459"
+    },
+    {
+      "record_date": "2015-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1446958.3383"
+    },
+    {
+      "record_date": "2015-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1637007.694"
+    },
+    {
+      "record_date": "2015-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8264634.7447"
+    },
+    {
+      "record_date": "2015-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1394991.4999"
+    },
+    {
+      "record_date": "2015-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1650007.3415"
+    },
+    {
+      "record_date": "2015-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8305379.2065"
+    },
+    {
+      "record_date": "2015-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1439988.715"
+    },
+    {
+      "record_date": "2015-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1663007.3256"
+    },
+    {
+      "record_date": "2015-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8335145.2591"
+    },
+    {
+      "record_date": "2015-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1423975.0643"
+    },
+    {
+      "record_date": "2015-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8338758.6069"
+    },
+    {
+      "record_date": "2015-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1675306.0414"
+    },
+    {
+      "record_date": "2015-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1357997.0004"
+    },
+    {
+      "record_date": "2015-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8372656.876"
+    },
+    {
+      "record_date": "2015-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1688305.20595"
+    },
+    {
+      "record_date": "2015-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1272997.9737"
+    },
+    {
+      "record_date": "2015-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8385657.2974"
+    },
+    {
+      "record_date": "2015-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1701304.88065"
+    },
+    {
+      "record_date": "2015-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1505974.838"
+    },
+    {
+      "record_date": "2015-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8422584.7158"
+    },
+    {
+      "record_date": "2015-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1711802.50145"
+    },
+    {
+      "record_date": "2015-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1513957.2206"
+    },
+    {
+      "record_date": "2015-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8456830.9907"
+    },
+    {
+      "record_date": "2015-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1724802.16825"
+    },
+    {
+      "record_date": "2016-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1477933.7185"
+    },
+    {
+      "record_date": "2016-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8469829.3416"
+    },
+    {
+      "record_date": "2016-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1737796.95385"
+    },
+    {
+      "record_date": "2016-02-29",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1551947.1178"
+    },
+    {
+      "record_date": "2016-02-29",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8515939.109"
+    },
+    {
+      "record_date": "2016-02-29",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1748541.52855"
+    },
+    {
+      "record_date": "2016-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1617959.5923"
+    },
+    {
+      "record_date": "2016-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8543199.6816"
+    },
+    {
+      "record_date": "2016-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1760539.60255"
+    },
+    {
+      "record_date": "2016-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1526955.9099"
+    },
+    {
+      "record_date": "2016-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8555483.26069999"
+    },
+    {
+      "record_date": "2016-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1772617.95825"
+    },
+    {
+      "record_date": "2016-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1523956.9109"
+    },
+    {
+      "record_date": "2016-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8587680.4292"
+    },
+    {
+      "record_date": "2016-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1772196.76565"
+    },
+    {
+      "record_date": "2016-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1507947.049"
+    },
+    {
+      "record_date": "2016-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1784191.8013"
+    },
+    {
+      "record_date": "2016-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8606607.3399"
+    },
+    {
+      "record_date": "2016-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1549932.3032"
+    },
+    {
+      "record_date": "2016-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8621472.27629999"
+    },
+    {
+      "record_date": "2016-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1796971.3829"
+    },
+    {
+      "record_date": "2016-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1632948.8173"
+    },
+    {
+      "record_date": "2016-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8619230.9175"
+    },
+    {
+      "record_date": "2016-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1813507.2034"
+    },
+    {
+      "record_date": "2016-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1646964.0462"
+    },
+    {
+      "record_date": "2016-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8630992.4818"
+    },
+    {
+      "record_date": "2016-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1825507.0457"
+    },
+    {
+      "record_date": "2016-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1752948.7932"
+    },
+    {
+      "record_date": "2016-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1837505.3466"
+    },
+    {
+      "record_date": "2016-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8641228.0458"
+    },
+    {
+      "record_date": "2016-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1837001.5194"
+    },
+    {
+      "record_date": "2016-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1872954.4948"
+    },
+    {
+      "record_date": "2016-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8645042.67889999"
+    },
+    {
+      "record_date": "2016-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1817963.28"
+    },
+    {
+      "record_date": "2016-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1849001.396"
+    },
+    {
+      "record_date": "2016-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8659017.5005"
+    },
+    {
+      "record_date": "2017-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1761978.809"
+    },
+    {
+      "record_date": "2017-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1861666.1989"
+    },
+    {
+      "record_date": "2017-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8678480.2028"
+    },
+    {
+      "record_date": "2017-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1752962.9443"
+    },
+    {
+      "record_date": "2017-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8684635.42449999"
+    },
+    {
+      "record_date": "2017-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1878397.8816"
+    },
+    {
+      "record_date": "2017-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1756960.3962"
+    },
+    {
+      "record_date": "2017-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1890397.5338"
+    },
+    {
+      "record_date": "2017-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8702373.6253"
+    },
+    {
+      "record_date": "2017-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1741990.8498"
+    },
+    {
+      "record_date": "2017-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8716710.5762"
+    },
+    {
+      "record_date": "2017-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1902496.0869"
+    },
+    {
+      "record_date": "2017-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1747958.689"
+    },
+    {
+      "record_date": "2017-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8735869.0551"
+    },
+    {
+      "record_date": "2017-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1906887.4027"
+    },
+    {
+      "record_date": "2017-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1717958.0643"
+    },
+    {
+      "record_date": "2017-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1918886.8992"
+    },
+    {
+      "record_date": "2017-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8758317.0138"
+    },
+    {
+      "record_date": "2017-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1757956.5041"
+    },
+    {
+      "record_date": "2017-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1931160.2356"
+    },
+    {
+      "record_date": "2017-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8782310.0219"
+    },
+    {
+      "record_date": "2017-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1747922.415"
+    },
+    {
+      "record_date": "2017-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8788504.888"
+    },
+    {
+      "record_date": "2017-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1939705.0102"
+    },
+    {
+      "record_date": "2017-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1801936.2262"
+    },
+    {
+      "record_date": "2017-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8805498.70479999"
+    },
+    {
+      "record_date": "2017-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1951704.8064"
+    },
+    {
+      "record_date": "2017-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1855928.7075"
+    },
+    {
+      "record_date": "2017-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8830132.6074"
+    },
+    {
+      "record_date": "2017-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1963703.9483"
+    },
+    {
+      "record_date": "2017-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1970909.9183"
+    },
+    {
+      "record_date": "2017-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8830744.6209"
+    },
+    {
+      "record_date": "2017-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1980525.011"
+    },
+    {
+      "record_date": "2017-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1955932.5583"
+    },
+    {
+      "record_date": "2017-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "1992524.0613"
+    },
+    {
+      "record_date": "2017-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8849743.682"
+    },
+    {
+      "record_date": "2018-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "1966939.3541"
+    },
+    {
+      "record_date": "2018-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8889175.20159999"
+    },
+    {
+      "record_date": "2018-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2004929.724"
+    },
+    {
+      "record_date": "2018-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2077966.3355"
+    },
+    {
+      "record_date": "2018-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8899556.5108"
+    },
+    {
+      "record_date": "2018-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2023951.8172"
+    },
+    {
+      "record_date": "2018-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2288968.9573"
+    },
+    {
+      "record_date": "2018-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8924555.3232"
+    },
+    {
+      "record_date": "2018-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2036951.7793"
+    },
+    {
+      "record_date": "2018-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2168986.9804"
+    },
+    {
+      "record_date": "2018-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "8974219.4869"
+    },
+    {
+      "record_date": "2018-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2049973.9426"
+    },
+    {
+      "record_date": "2018-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2183982.1355"
+    },
+    {
+      "record_date": "2018-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2064354.6624"
+    },
+    {
+      "record_date": "2018-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9002197.3424"
+    },
+    {
+      "record_date": "2018-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2157980.7514"
+    },
+    {
+      "record_date": "2018-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2078354.5502"
+    },
+    {
+      "record_date": "2018-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9032196.3167"
+    },
+    {
+      "record_date": "2018-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9094940.9371"
+    },
+    {
+      "record_date": "2018-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2092407.8692"
+    },
+    {
+      "record_date": "2018-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2205896.0077"
+    },
+    {
+      "record_date": "2018-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2340923.0734"
+    },
+    {
+      "record_date": "2018-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9120380.4952"
+    },
+    {
+      "record_date": "2018-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2112822.5747"
+    },
+    {
+      "record_date": "2018-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2239936.2821"
+    },
+    {
+      "record_date": "2018-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2127822.5328"
+    },
+    {
+      "record_date": "2018-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9154379.6796"
+    },
+    {
+      "record_date": "2018-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2258001.4007"
+    },
+    {
+      "record_date": "2018-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2142822.2643"
+    },
+    {
+      "record_date": "2018-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9218210.1813"
+    },
+    {
+      "record_date": "2018-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2389100.0968"
+    },
+    {
+      "record_date": "2018-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9240433.6325"
+    },
+    {
+      "record_date": "2018-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2158521.1729"
+    },
+    {
+      "record_date": "2018-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2339992.5847"
+    },
+    {
+      "record_date": "2018-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9297047.4965"
+    },
+    {
+      "record_date": "2018-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2174521.1348"
+    },
+    {
+      "record_date": "2019-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2299064.8784"
+    },
+    {
+      "record_date": "2019-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9355849.7375"
+    },
+    {
+      "record_date": "2019-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2190515.7075"
+    },
+    {
+      "record_date": "2019-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2396041.9429"
+    },
+    {
+      "record_date": "2019-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9376271.07659999"
+    },
+    {
+      "record_date": "2019-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2200999.8032"
+    },
+    {
+      "record_date": "2019-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2480035.1888"
+    },
+    {
+      "record_date": "2019-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9414269.8447"
+    },
+    {
+      "record_date": "2019-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2216999.6079"
+    },
+    {
+      "record_date": "2019-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2383993.1211"
+    },
+    {
+      "record_date": "2019-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2233001.5642"
+    },
+    {
+      "record_date": "2019-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9491388.68729999"
+    },
+    {
+      "record_date": "2019-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2353946.2359"
+    },
+    {
+      "record_date": "2019-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9516392.11219999"
+    },
+    {
+      "record_date": "2019-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2258474.0521"
+    },
+    {
+      "record_date": "2019-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2250933.8631"
+    },
+    {
+      "record_date": "2019-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9554416.6458"
+    },
+    {
+      "record_date": "2019-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2274473.64285"
+    },
+    {
+      "record_date": "2019-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9642221.13739999"
+    },
+    {
+      "record_date": "2019-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2205896.846"
+    },
+    {
+      "record_date": "2019-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2290609.63825"
+    },
+    {
+      "record_date": "2019-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2331915.1312"
+    },
+    {
+      "record_date": "2019-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9656422.1656"
+    },
+    {
+      "record_date": "2019-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2303067.20205"
+    },
+    {
+      "record_date": "2019-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9762783.76379999"
+    },
+    {
+      "record_date": "2019-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2376957.9278"
+    },
+    {
+      "record_date": "2019-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2319064.98825"
+    },
+    {
+      "record_date": "2019-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2456075.3764"
+    },
+    {
+      "record_date": "2019-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9834945.2884"
+    },
+    {
+      "record_date": "2019-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2335064.78705"
+    },
+    {
+      "record_date": "2019-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2515128.0788"
+    },
+    {
+      "record_date": "2019-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9830428.8083"
+    },
+    {
+      "record_date": "2019-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2363058.42575"
+    },
+    {
+      "record_date": "2019-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2416864.223"
+    },
+    {
+      "record_date": "2019-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9929230.59729999"
+    },
+    {
+      "record_date": "2019-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2379057.23485"
+    },
+    {
+      "record_date": "2020-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2404290.7659"
+    },
+    {
+      "record_date": "2020-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9998735.9517"
+    },
+    {
+      "record_date": "2020-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2395568.84385"
+    },
+    {
+      "record_date": "2020-02-29",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2564583.1002"
+    },
+    {
+      "record_date": "2020-02-29",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "9994275.0288"
+    },
+    {
+      "record_date": "2020-02-29",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2413542.04825"
+    },
+    {
+      "record_date": "2020-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2429557.18935"
+    },
+    {
+      "record_date": "2020-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "2657439.3487"
+    },
+    {
+      "record_date": "2020-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "10092497.4356"
+    },
+    {
+      "record_date": "2020-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4001773.206"
+    },
+    {
+      "record_date": "2020-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "10163726.6956"
+    },
+    {
+      "record_date": "2020-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2446613.12005"
+    },
+    {
+      "record_date": "2020-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4629918.641"
+    },
+    {
+      "record_date": "2020-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "10176713.1857"
+    },
+    {
+      "record_date": "2020-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2472665.68055"
+    },
+    {
+      "record_date": "2020-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5079626.0736"
+    },
+    {
+      "record_date": "2020-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "10314464.9741"
+    },
+    {
+      "record_date": "2020-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2533360.64365"
+    },
+    {
+      "record_date": "2020-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5078940.9177"
+    },
+    {
+      "record_date": "2020-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "10427628.8625"
+    },
+    {
+      "record_date": "2020-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2572959.32675"
+    },
+    {
+      "record_date": "2020-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5076721.4434"
+    },
+    {
+      "record_date": "2020-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "10524031.8627"
+    },
+    {
+      "record_date": "2020-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2624535.39575"
+    },
+    {
+      "record_date": "2020-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5028907.6508"
+    },
+    {
+      "record_date": "2020-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "10663763.6561"
+    },
+    {
+      "record_date": "2020-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2673492.79245"
+    },
+    {
+      "record_date": "2020-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4985339.5272"
+    },
+    {
+      "record_date": "2020-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "10729201.6322"
+    },
+    {
+      "record_date": "2020-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2697136.165"
+    },
+    {
+      "record_date": "2020-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4943663.5075"
+    },
+    {
+      "record_date": "2020-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "10919135.8752"
+    },
+    {
+      "record_date": "2020-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2786619.2894"
+    },
+    {
+      "record_date": "2020-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4964139.8545"
+    },
+    {
+      "record_date": "2020-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "11091924.1943"
+    },
+    {
+      "record_date": "2020-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2839292.9035"
+    },
+    {
+      "record_date": "2021-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4954950.1575"
+    },
+    {
+      "record_date": "2021-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "11172761.7718"
+    },
+    {
+      "record_date": "2021-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2865705.4896"
+    },
+    {
+      "record_date": "2021-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4859032.8506"
+    },
+    {
+      "record_date": "2021-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "11312275.9404"
+    },
+    {
+      "record_date": "2021-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "2919668.38995"
+    },
+    {
+      "record_date": "2021-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4669038.5121"
+    },
+    {
+      "record_date": "2021-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "11597217.0102"
+    },
+    {
+      "record_date": "2021-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3006314.52555"
+    },
+    {
+      "record_date": "2021-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4540050.4092"
+    },
+    {
+      "record_date": "2021-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "11783304.1551"
+    },
+    {
+      "record_date": "2021-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3062582.24235"
+    },
+    {
+      "record_date": "2021-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4377077.6849"
+    },
+    {
+      "record_date": "2021-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "11830354.9449"
+    },
+    {
+      "record_date": "2021-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3093839.08715"
+    },
+    {
+      "record_date": "2021-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4275091.9676"
+    },
+    {
+      "record_date": "2021-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "12106351.5556"
+    },
+    {
+      "record_date": "2021-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3179928.58705"
+    },
+    {
+      "record_date": "2021-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4142126.6849"
+    },
+    {
+      "record_date": "2021-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "12185025.8327"
+    },
+    {
+      "record_date": "2021-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3207879.53015"
+    },
+    {
+      "record_date": "2021-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4038112.7478"
+    },
+    {
+      "record_date": "2021-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "12411912.9732"
+    },
+    {
+      "record_date": "2021-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3294109.64765"
+    },
+    {
+      "record_date": "2021-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3714118.5683"
+    },
+    {
+      "record_date": "2021-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "12578941.0997"
+    },
+    {
+      "record_date": "2021-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3347555.48905"
+    },
+    {
+      "record_date": "2021-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3852105.9434"
+    },
+    {
+      "record_date": "2021-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "12646164.4239"
+    },
+    {
+      "record_date": "2021-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3373360.36695"
+    },
+    {
+      "record_date": "2021-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "12854561.257"
+    },
+    {
+      "record_date": "2021-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3433525.32765"
+    },
+    {
+      "record_date": "2021-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3786096.3274"
+    },
+    {
+      "record_date": "2021-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3770065.5681"
+    },
+    {
+      "record_date": "2021-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13000506.5035"
+    },
+    {
+      "record_date": "2021-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3481511.35525"
+    },
+    {
+      "record_date": "2022-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3961051.3703"
+    },
+    {
+      "record_date": "2022-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13141550.8918"
+    },
+    {
+      "record_date": "2022-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3530029.43345"
+    },
+    {
+      "record_date": "2022-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4055001.6865"
+    },
+    {
+      "record_date": "2022-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13227624.8696"
+    },
+    {
+      "record_date": "2022-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3589195.61345"
+    },
+    {
+      "record_date": "2022-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3928960.8736"
+    },
+    {
+      "record_date": "2022-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13348463.4502"
+    },
+    {
+      "record_date": "2022-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3631506.43125"
+    },
+    {
+      "record_date": "2022-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3827928.1023"
+    },
+    {
+      "record_date": "2022-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13409539.3332"
+    },
+    {
+      "record_date": "2022-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3656277.27435"
+    },
+    {
+      "record_date": "2022-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3672923.3171"
+    },
+    {
+      "record_date": "2022-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13516330.681"
+    },
+    {
+      "record_date": "2022-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3731432.15505"
+    },
+    {
+      "record_date": "2022-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3523925.3166"
+    },
+    {
+      "record_date": "2022-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13583597.3176"
+    },
+    {
+      "record_date": "2022-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3766619.82165"
+    },
+    {
+      "record_date": "2022-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3514936.0012"
+    },
+    {
+      "record_date": "2022-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13630963.2107"
+    },
+    {
+      "record_date": "2022-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3788041.43245"
+    },
+    {
+      "record_date": "2022-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3724979.382"
+    },
+    {
+      "record_date": "2022-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13672145.8143"
+    },
+    {
+      "record_date": "2022-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3844352.77325"
+    },
+    {
+      "record_date": "2022-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3644620.2004"
+    },
+    {
+      "record_date": "2022-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13703795.3525"
+    },
+    {
+      "record_date": "2022-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3874352.14345"
+    },
+    {
+      "record_date": "2022-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3665978.4493"
+    },
+    {
+      "record_date": "2022-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13734209.0577"
+    },
+    {
+      "record_date": "2022-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3904340.27515"
+    },
+    {
+      "record_date": "2022-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3811905.1514"
+    },
+    {
+      "record_date": "2022-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13717937.3537"
+    },
+    {
+      "record_date": "2022-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3941889.45065"
+    },
+    {
+      "record_date": "2022-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3697386.1438"
+    },
+    {
+      "record_date": "2022-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13751916.8697"
+    },
+    {
+      "record_date": "2022-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "3959873.60605"
+    },
+    {
+      "record_date": "2023-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3938873.4478"
+    },
+    {
+      "record_date": "2023-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13753790.5674"
+    },
+    {
+      "record_date": "2023-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4001861.70805"
+    },
+    {
+      "record_date": "2023-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4057778.624"
+    },
+    {
+      "record_date": "2023-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13730524.3871"
+    },
+    {
+      "record_date": "2023-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4033694.11415"
+    },
+    {
+      "record_date": "2023-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4068832.8519"
+    },
+    {
+      "record_date": "2023-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13737852.8711"
+    },
+    {
+      "record_date": "2023-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4063693.6588"
+    },
+    {
+      "record_date": "2023-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3942645.4053"
+    },
+    {
+      "record_date": "2023-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13774295.519"
+    },
+    {
+      "record_date": "2023-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4082825.0224"
+    },
+    {
+      "record_date": "2023-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "3993421.184"
+    },
+    {
+      "record_date": "2023-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13718277.4073"
+    },
+    {
+      "record_date": "2023-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4140503.5304"
+    },
+    {
+      "record_date": "2023-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4466697.7316"
+    },
+    {
+      "record_date": "2023-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13723968.5165"
+    },
+    {
+      "record_date": "2023-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4170502.2054"
+    },
+    {
+      "record_date": "2023-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "4770514.5957"
+    },
+    {
+      "record_date": "2023-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13732106.4332"
+    },
+    {
+      "record_date": "2023-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4200350.8121"
+    },
+    {
+      "record_date": "2023-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5073922.4119"
+    },
+    {
+      "record_date": "2023-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13702547.2695"
+    },
+    {
+      "record_date": "2023-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4226927.2683"
+    },
+    {
+      "record_date": "2023-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5260406.9244"
+    },
+    {
+      "record_date": "2023-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13729486.2761"
+    },
+    {
+      "record_date": "2023-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4246926.2789"
+    },
+    {
+      "record_date": "2023-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5456998.4133"
+    },
+    {
+      "record_date": "2023-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13762307.1879"
+    },
+    {
+      "record_date": "2023-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4292925.4729"
+    },
+    {
+      "record_date": "2023-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5671149.2182"
+    },
+    {
+      "record_date": "2023-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13729610.5661"
+    },
+    {
+      "record_date": "2023-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4333565.4224"
+    },
+    {
+      "record_date": "2023-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5675781.0635"
+    },
+    {
+      "record_date": "2023-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13758204.841"
+    },
+    {
+      "record_date": "2023-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4354552.9642"
+    },
+    {
+      "record_date": "2024-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5780243.7895"
+    },
+    {
+      "record_date": "2024-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13831182.6937"
+    },
+    {
+      "record_date": "2024-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4401548.0275"
+    },
+    {
+      "record_date": "2024-02-29",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6011236.3775"
+    },
+    {
+      "record_date": "2024-02-29",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13829792.0693"
+    },
+    {
+      "record_date": "2024-02-29",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4445076.9741"
+    },
+    {
+      "record_date": "2024-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6062865.3366"
+    },
+    {
+      "record_date": "2024-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13863195.0028"
+    },
+    {
+      "record_date": "2024-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4467056.3456"
+    },
+    {
+      "record_date": "2024-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5866762.4481"
+    },
+    {
+      "record_date": "2024-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "13994853.4997"
+    },
+    {
+      "record_date": "2024-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4515268.1728"
+    },
+    {
+      "record_date": "2024-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5866780.3757"
+    },
+    {
+      "record_date": "2024-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "14013772.2025"
+    },
+    {
+      "record_date": "2024-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4560357.9355"
+    },
+    {
+      "record_date": "2024-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5765830.0899"
+    },
+    {
+      "record_date": "2024-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "14046707.3817"
+    },
+    {
+      "record_date": "2024-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4581064.9061"
+    },
+    {
+      "record_date": "2024-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5915782.1837"
+    },
+    {
+      "record_date": "2024-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "14226985.2226"
+    },
+    {
+      "record_date": "2024-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4631803.5488"
+    },
+    {
+      "record_date": "2024-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6121801.8453"
+    },
+    {
+      "record_date": "2024-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "14192205.4659"
+    },
+    {
+      "record_date": "2024-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4657558.2077"
+    },
+    {
+      "record_date": "2024-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6004760.6777"
+    },
+    {
+      "record_date": "2024-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "14343433.8238"
+    },
+    {
+      "record_date": "2024-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4708307.828"
+    },
+    {
+      "record_date": "2024-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6186777.7925"
+    },
+    {
+      "record_date": "2024-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "14443632.6176"
+    },
+    {
+      "record_date": "2024-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4743828.2596"
+    },
+    {
+      "record_date": "2024-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6389763.232"
+    },
+    {
+      "record_date": "2024-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "14409501.9226"
+    },
+    {
+      "record_date": "2024-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4759296.1254"
+    },
+    {
+      "record_date": "2024-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6186882.0707"
+    },
+    {
+      "record_date": "2024-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "14565431.0631"
+    },
+    {
+      "record_date": "2024-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4811667.7061"
+    },
+    {
+      "record_date": "2025-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6379924.9602"
+    },
+    {
+      "record_date": "2025-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "14691030.3768"
+    },
+    {
+      "record_date": "2025-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4850208.2672"
+    },
+    {
+      "record_date": "2025-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6367951.7093"
+    },
+    {
+      "record_date": "2025-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "14736013.5853"
+    },
+    {
+      "record_date": "2025-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4886175.8747"
+    },
+    {
+      "record_date": "2025-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6155950.4395"
+    },
+    {
+      "record_date": "2025-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "14813886.5171"
+    },
+    {
+      "record_date": "2025-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4919912.8173"
+    },
+    {
+      "record_date": "2025-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6060018.6605"
+    },
+    {
+      "record_date": "2025-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "14907753.1978"
+    },
+    {
+      "record_date": "2025-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4957464.5207"
+    },
+    {
+      "record_date": "2025-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6003024.2416"
+    },
+    {
+      "record_date": "2025-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "14897646.6432"
+    },
+    {
+      "record_date": "2025-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "4987268.9904"
+    },
+    {
+      "record_date": "2025-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5784061.0518"
+    },
+    {
+      "record_date": "2025-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "15073596.7044"
+    },
+    {
+      "record_date": "2025-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5040146.4794"
+    },
+    {
+      "record_date": "2025-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "5995910.2789"
+    },
+    {
+      "record_date": "2025-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "15206990.3684"
+    },
+    {
+      "record_date": "2025-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5076632.5811"
+    },
+    {
+      "record_date": "2025-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6369006.639"
+    },
+    {
+      "record_date": "2025-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "15211301.9838"
+    },
+    {
+      "record_date": "2025-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5094927.924"
+    },
+    {
+      "record_date": "2025-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6397045.0501"
+    },
+    {
+      "record_date": "2025-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "15392478.8812"
+    },
+    {
+      "record_date": "2025-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5142560.5762"
+    },
+    {
+      "record_date": "2025-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6593194.1855"
+    },
+    {
+      "record_date": "2025-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "15505681.5835"
+    },
+    {
+      "record_date": "2025-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5172699.2598"
+    },
+    {
+      "record_date": "2025-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6723293.4315"
+    },
+    {
+      "record_date": "2025-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "15497852.4891"
+    },
+    {
+      "record_date": "2025-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5198797.6404"
+    },
+    {
+      "record_date": "2025-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6547260.1224"
+    },
+    {
+      "record_date": "2025-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "15636873.5906"
+    },
+    {
+      "record_date": "2025-12-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5249001.4798"
+    },
+    {
+      "record_date": "2026-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6595659.6707"
+    },
+    {
+      "record_date": "2026-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "15719111.7584"
+    },
+    {
+      "record_date": "2026-01-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5271405.0137"
+    },
+    {
+      "record_date": "2026-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6808105.8252"
+    },
+    {
+      "record_date": "2026-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "15767155.1195"
+    },
+    {
+      "record_date": "2026-02-28",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5298564.1847"
+    },
+    {
+      "record_date": "2026-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6819563.1112"
+    },
+    {
+      "record_date": "2026-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "15879393.8119"
+    },
+    {
+      "record_date": "2026-03-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5348623.8583"
+    },
+    {
+      "record_date": "2026-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6621986.4025"
+    },
+    {
+      "record_date": "2026-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "15937917.6745"
+    },
+    {
+      "record_date": "2026-04-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5383160.7773"
+    },
+    {
+      "record_date": "2026-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6758778.5857"
+    },
+    {
+      "record_date": "2026-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "15942721.4171"
+    },
+    {
+      "record_date": "2026-05-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5412096.5247"
+    },
+    {
+      "record_date": "2026-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6690688.6431"
+    },
+    {
+      "record_date": "2026-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "16060855.8302"
+    },
+    {
+      "record_date": "2026-06-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5459454.6399"
+    },
+    {
+      "record_date": "2026-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "6988890.9629"
+    },
+    {
+      "record_date": "2026-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "16171712.2023"
+    },
+    {
+      "record_date": "2026-07-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5488717.203"
+    },
+    {
+      "record_date": "2026-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "7248070.0207"
+    },
+    {
+      "record_date": "2026-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "16218420.9377"
+    },
+    {
+      "record_date": "2026-08-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5525284.0943"
+    },
+    {
+      "record_date": "2026-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "7118145.3141"
+    },
+    {
+      "record_date": "2026-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "16281507.3155"
+    },
+    {
+      "record_date": "2026-09-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5551017.8251"
+    },
+    {
+      "record_date": "2026-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "7381670.6965"
+    },
+    {
+      "record_date": "2026-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "16337017.8865"
+    },
+    {
+      "record_date": "2026-10-31",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5562539.833"
+    },
+    {
+      "record_date": "2026-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bills",
+      "total_mil_amt": "7608574.8413"
+    },
+    {
+      "record_date": "2026-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Notes",
+      "total_mil_amt": "16420171.4586"
+    },
+    {
+      "record_date": "2026-11-30",
+      "security_type_desc": "Marketable",
+      "security_class_desc": "Bonds",
+      "total_mil_amt": "5592216.2458"
+    }
+  ],
+  "meta": {
+    "count": 759,
+    "labels": {
+      "record_date": "Record Date",
+      "security_type_desc": "Security Type Description",
+      "security_class_desc": "Security Class Description",
+      "total_mil_amt": "Total Public Debt Outstanding (in Millions)"
+    },
+    "dataTypes": {
+      "record_date": "DATE",
+      "security_type_desc": "STRING",
+      "security_class_desc": "STRING",
+      "total_mil_amt": "CURRENCY0"
+    },
+    "dataFormats": {
+      "record_date": "YYYY-MM-DD",
+      "security_type_desc": "String",
+      "security_class_desc": "String",
+      "total_mil_amt": "$1,000,000"
+    },
+    "total-count": 759,
+    "total-pages": 1
+  },
+  "links": {
+    "self": "&page%5Bnumber%5D=1&page%5Bsize%5D=3000",
+    "first": "&page%5Bnumber%5D=1&page%5Bsize%5D=3000",
+    "prev": null,
+    "next": null,
+    "last": "&page%5Bnumber%5D=1&page%5Bsize%5D=3000"
+  }
+}

@@ -38,6 +38,7 @@ const AS_OF_LABEL = "Dec 23, 2026";
 const WEEKS: SomaBookYieldWeeks = {
   badFrom: null,
   leftOutBadFrom: null,
+  latestHoldings: null,
   weeks: [
     {
       week: "2026-10-28",
@@ -261,6 +262,7 @@ describe("SomaCouponRate with a series missing", () => {
     const view = viewOf(EFFR, MARKETABLE, {
       ...WEEKS,
       leftOutBadFrom: "2026-12-01",
+      latestHoldings: null,
     });
     expect(view.leftOut).toBeNull();
     const { container, unmount } = render(SomaCouponRate, {
@@ -347,6 +349,7 @@ describe("somaBookYieldSpec labels", () => {
     const falling: SomaBookYieldWeeks = {
       badFrom: null,
       leftOutBadFrom: null,
+      latestHoldings: null,
       weeks: [
         {
           week: "2026-10-28",

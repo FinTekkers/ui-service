@@ -63,6 +63,8 @@ export async function startMockUiServer(
       BROKER_HOST: brokerAddress,
       FREE_RATES_NYFED_URL: `http://127.0.0.1:${ratesPort}/nyfed`,
       FREE_RATES_FISCAL_URL: `http://127.0.0.1:${ratesPort}/fiscal`,
+      FREE_RATES_TREASURY_URL: `http://127.0.0.1:${ratesPort}/treasury`,
+      FREE_RATES_FRED_URL: `http://127.0.0.1:${ratesPort}/fred`,
       ...extraEnv,
     },
     stdio: ["ignore", "pipe", "pipe"],

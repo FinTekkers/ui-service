@@ -25,6 +25,8 @@ import {
   mixTooltip,
   weekLabel,
   weekTooltip,
+  type BookYieldProjectionView,
+  type InterestCostView,
   type SomaHistoryPoint,
   type SomaMixPoint,
   type SomaBookYieldView,
@@ -1711,4 +1713,308 @@ export function somaBookYieldSpec(
     }
   );
   return { data, layout, config: CONFIG, fit };
+}
+
+/** US-509: the yield card's lines, in the first chart's colours: the Fed's
+ * book yield (thick) and Treasury marketable debt. */
+export const SOMA_PROJECTION_FED_COLOR = SOMA_BOOK_YIELD_FED_COLOR;
+export const SOMA_PROJECTION_TREASURY_COLOR = SOMA_BOOK_YIELD_MARKETABLE_COLOR;
+
+/** US-509: the yield card's trace names. */
+export const SOMA_PROJECTION_LINE_NAMES = {
+  fed: SOMA_BOOK_YIELD_LINE_NAMES.fed,
+  treasury: SOMA_BOOK_YIELD_LINE_NAMES.marketable,
+  fedLevel: "Fed's terminal yield",
+  treasuryLevel: "Treasury's terminal yield",
+} as const;
+
+/** US-509: one HTML key entry under a new card's chart: the approved
+ * canvas's names, in the traces' colours and dash styles. */
+export interface ChartKeyEntry {
+  name: string;
+  color: string;
+  dash: "solid" | "dash" | "dot";
+}
+
+/** US-509: the yield card's figure-group headings, as the canvas has them. */
+export const SOMA_PROJECTION_GROUP_NAMES = {
+  fed: "Fed book yield",
+  treasury: "All Treasury marketable debt",
+} as const;
+
+/** US-509: the yield chart's key: both lines, then the one dotted
+ * terminal level both share (in muted, as the canvas draws it: the two
+ * levels have their lines' colours on the chart). */
+export const SOMA_PROJECTION_KEY: ChartKeyEntry[] = [
+  {
+    name: SOMA_PROJECTION_GROUP_NAMES.fed,
+    color: SOMA_PROJECTION_FED_COLOR,
+    dash: "solid",
+  },
+  {
+    name: SOMA_PROJECTION_GROUP_NAMES.treasury,
+    color: SOMA_PROJECTION_TREASURY_COLOR,
+    dash: "solid",
+  },
+  { name: "Terminal level", color: MUTED, dash: "dot" },
+];
+
+/** US-509: the interest card's trace names and colours. */
+export const SOMA_INTEREST_LINE_NAMES = {
+  history: "A year's interest",
+  projected: "A year's interest, projected",
+  needed: "Real GDP growth needed",
+  gdp: "Real growth, last four quarters",
+} as const;
+export const SOMA_INTEREST_HISTORY_COLOR = "#0d1b2a";
+export const SOMA_INTEREST_PROJECTED_COLOR = "#0d1b2a";
+export const SOMA_INTEREST_NEEDED_COLOR = "#2f5bb7";
+export const SOMA_INTEREST_GDP_COLOR = "#2f5bb7";
+
+/** US-509: the interest card's main chart heading, as the canvas has it. */
+export const SOMA_INTEREST_MAIN_TITLE = "A year's interest, in dollars";
+export const SOMA_INTEREST_MAIN_SUB =
+  "Face outstanding times average yield, one point a month.";
+
+/** US-509: the main chart's key: the solid past, then the dashed future. */
+export const SOMA_INTEREST_MAIN_KEY: ChartKeyEntry[] = [
+  { name: "Last 20 years", color: SOMA_INTEREST_HISTORY_COLOR, dash: "solid" },
+  {
+    name: "Next 30 years if rates stay as they are",
+    color: SOMA_INTEREST_PROJECTED_COLOR,
+    dash: "dash",
+  },
+];
+
+/** US-509: the small chart's heading, as the canvas has it. */
+export const SOMA_GDP_TITLE = "GDP growth needed to keep interest's share";
+export const SOMA_GDP_SUB =
+  "Average real growth a year from today to each year, for interest to be no bigger a share of GDP than today.";
+
+/** US-509: the small chart's key: the needed line, then the dotted
+ * level (left out with the level when real GDP could not be read). */
+export const SOMA_GDP_KEY: ChartKeyEntry[] = [
+  { name: "Needed", color: SOMA_INTEREST_NEEDED_COLOR, dash: "solid" },
+  {
+    name: "Last four quarters",
+    color: SOMA_INTEREST_GDP_COLOR,
+    dash: "dot",
+  },
+];
+
+/**
+ * US-509: the yield card: the Fed's and the Treasury's book yields over
+ * the next 30 years, one point a month, in the first chart's colours,
+ * with a dotted level marking where each one ends. No end labels: the
+ * headline figures carry the values.
+ */
+export function somaProjectionSpec(view: BookYieldProjectionView): PlotSpec {
+  const lines = [
+    {
+      key: "treasury" as const,
+      line: view.treasury,
+      color: SOMA_PROJECTION_TREASURY_COLOR,
+    },
+    {
+      key: "fed" as const,
+      line: view.fed,
+      color: SOMA_PROJECTION_FED_COLOR,
+    },
+  ];
+  const fit: FitTarget[] = [
+    {
+      axis: "yaxis",
+      zero: false,
+      rows: [
+        ...lines.flatMap((entry) =>
+          entry.line.points.map((p) => ({ x: p.date, lo: p.pct, hi: p.pct }))
+        ),
+        // The levels, at both ends of the chart.
+        ...lines.flatMap((entry) => [
+          {
+            x: entry.line.points[0].date,
+            lo: entry.line.terminalPct,
+            hi: entry.line.terminalPct,
+          },
+          {
+            x: entry.line.points[entry.line.points.length - 1].date,
+            lo: entry.line.terminalPct,
+            hi: entry.line.terminalPct,
+          },
+        ]),
+      ],
+    },
+  ];
+  const ranges = withRanges(fit);
+  const data: Record<string, unknown>[] = [];
+  for (const entry of lines) {
+    const name =
+      entry.key === "fed"
+        ? SOMA_PROJECTION_LINE_NAMES.fed
+        : SOMA_PROJECTION_LINE_NAMES.treasury;
+    data.push({
+      type: "scatter",
+      mode: "lines",
+      name,
+      x: entry.line.points.map((p) => p.date),
+      y: entry.line.points.map((p) => p.pct),
+      connectgaps: false,
+      line: { color: entry.color, width: entry.key === "fed" ? 3 : 2 },
+      hovertemplate: `${name}: %{y:.2f}%<extra></extra>`,
+    });
+    const first = entry.line.points[0].date;
+    const last = entry.line.points[entry.line.points.length - 1].date;
+    const levelName =
+      entry.key === "fed"
+        ? SOMA_PROJECTION_LINE_NAMES.fedLevel
+        : SOMA_PROJECTION_LINE_NAMES.treasuryLevel;
+    data.push({
+      type: "scatter",
+      mode: "lines",
+      name: levelName,
+      x: [first, last],
+      y: [entry.line.terminalPct, entry.line.terminalPct],
+      connectgaps: false,
+      line: { color: entry.color, width: 1.5, dash: "dot" },
+      hovertemplate: `${levelName}: %{y:.2f}%<extra></extra>`,
+    });
+  }
+  // No range buttons: 1Y and 5Y back from 2056 is not a useful zoom.
+  const layout = layoutFor("", DAY_FORMAT, {
+    yaxis: yAxis("", ranges.yaxis, { ticksuffix: "%" }),
+  });
+  const xaxis = { ...layout.xaxis };
+  delete xaxis.rangeselector;
+  return {
+    data,
+    layout: { ...layout, xaxis, margin: { ...layout.margin, t: 16 } },
+    config: CONFIG,
+    fit,
+  };
+}
+
+/**
+ * US-509: the interest card's main chart: a year's interest in dollars,
+ * the last 20 years as a solid line and the next 30 dashed, meeting at
+ * the latest month. Dollars in $ trillions.
+ */
+export function treasuryInterestSpec(view: InterestCostView): PlotSpec {
+  const T = 1e12;
+  const fit: FitTarget[] = [
+    {
+      axis: "yaxis",
+      zero: false,
+      rows: [
+        ...view.history.map((p) => ({
+          x: p.month,
+          lo: p.dollars / T,
+          hi: p.dollars / T,
+        })),
+        ...view.projection.map((p) => ({
+          x: p.month,
+          lo: p.dollars / T,
+          hi: p.dollars / T,
+        })),
+      ],
+    },
+  ];
+  const ranges = withRanges(fit);
+  // No range buttons: 1Y and 5Y back from 2056 is not a useful zoom.
+  const layout = layoutFor("", MONTH_FORMAT, {
+    yaxis: yAxis("", ranges.yaxis, {
+      tickprefix: "$",
+      ticksuffix: "T",
+    }),
+  });
+  const xaxis = { ...layout.xaxis };
+  delete xaxis.rangeselector;
+  return {
+    data: [
+      {
+        type: "scatter",
+        mode: "lines",
+        name: SOMA_INTEREST_LINE_NAMES.history,
+        x: view.history.map((p) => p.month),
+        y: view.history.map((p) => p.dollars / T),
+        connectgaps: false,
+        line: { color: SOMA_INTEREST_HISTORY_COLOR, width: 3 },
+        hovertemplate: `${SOMA_INTEREST_LINE_NAMES.history}: $%{y:,.2f}T<extra></extra>`,
+      },
+      {
+        type: "scatter",
+        mode: "lines",
+        name: SOMA_INTEREST_LINE_NAMES.projected,
+        x: view.projection.map((p) => p.month),
+        y: view.projection.map((p) => p.dollars / T),
+        connectgaps: false,
+        line: {
+          color: SOMA_INTEREST_PROJECTED_COLOR,
+          width: 2,
+          dash: "dash",
+        },
+        hovertemplate: `${SOMA_INTEREST_LINE_NAMES.projected}: $%{y:,.2f}T<extra></extra>`,
+      },
+    ],
+    layout: { ...layout, xaxis, margin: { ...layout.margin, t: 16 } },
+    config: CONFIG,
+    fit,
+  };
+}
+
+/**
+ * US-509: the interest card's small chart: the average yearly real GDP
+ * growth needed to each year, 1 to 30, with the last four quarters'
+ * real growth as a dotted level. The x-axis is years, not dates, so it
+ * has its own layout with no range buttons.
+ */
+export function gdpNeededSpec(view: InterestCostView): PlotSpec {
+  const needed = view.needed ?? [];
+  const data: Record<string, unknown>[] = [
+    {
+      type: "scatter",
+      mode: needed.length > 1 ? "lines" : "lines+markers",
+      name: SOMA_INTEREST_LINE_NAMES.needed,
+      x: needed.map((p) => p.years),
+      y: needed.map((p) => p.pct),
+      connectgaps: false,
+      line: { color: SOMA_INTEREST_NEEDED_COLOR, width: 2 },
+      marker: { color: SOMA_INTEREST_NEEDED_COLOR, size: 6 },
+      hovertemplate: `Year %{x}: %{y:.1f}%<extra></extra>`,
+    },
+  ];
+  if (view.gdp !== null) {
+    data.push({
+      type: "scatter",
+      mode: "lines",
+      name: SOMA_INTEREST_LINE_NAMES.gdp,
+      x: [1, 30],
+      y: [view.gdp.pct, view.gdp.pct],
+      connectgaps: false,
+      line: { color: SOMA_INTEREST_GDP_COLOR, width: 1.5, dash: "dot" },
+      hovertemplate: `${SOMA_INTEREST_LINE_NAMES.gdp}: %{y:.1f}%<extra></extra>`,
+    });
+  }
+  return {
+    data,
+    layout: {
+      height: 320,
+      margin: { l: 8, r: 8, t: 16, b: 8 },
+      paper_bgcolor: "#ffffff",
+      plot_bgcolor: "#ffffff",
+      font: { family: MONO, size: 12, color: MUTED },
+      showlegend: false,
+      hovermode: "x unified",
+      hoverlabel: { font: { family: MONO, size: 12, color: INK } },
+      xaxis: axis("Years from now", {
+        fixedrange: false,
+        autorange: false,
+        range: [1, 30],
+        tickmode: "array",
+        tickvals: [1, 5, 10, 15, 20, 25, 30],
+      }),
+      yaxis: yAxis("", null, { ticksuffix: "%" }),
+    },
+    config: CONFIG,
+    fit: [],
+  };
 }
