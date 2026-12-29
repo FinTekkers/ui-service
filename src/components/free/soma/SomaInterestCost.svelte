@@ -6,13 +6,13 @@
 <script lang="ts">
   import PlotlyChart from "../PlotlyChart.svelte";
   import {
-    SOMA_GDP_KEY,
     SOMA_GDP_SUB,
     SOMA_GDP_TITLE,
-    SOMA_INTEREST_MAIN_KEY,
     SOMA_INTEREST_MAIN_SUB,
     SOMA_INTEREST_MAIN_TITLE,
+    gdpKey,
     gdpNeededSpec,
+    interestMainKey,
     treasuryInterestSpec,
   } from "$lib/free/charts";
   import {
@@ -20,6 +20,7 @@
     SOMA_INTEREST_REGION,
     TREASURY_INTEREST_NOTES,
     monthLabel,
+    shortMonthLabel,
     weekLabel,
     type InterestCostView,
     type Section,
@@ -30,7 +31,8 @@
   $: view = interest && interest.ok ? interest.data : null;
   $: spec = view ? treasuryInterestSpec(view) : null;
   $: gdpSpec = view && view.needed ? gdpNeededSpec(view) : null;
-  $: gdpKey = view?.gdp ? SOMA_GDP_KEY : SOMA_GDP_KEY.slice(0, 1);
+  $: mainKey = view ? interestMainKey(view) : [];
+  $: gdpKeyEntries = view ? gdpKey(view) : [];
   $: label =
     view != null
       ? `A year's interest on Treasury bills, notes and bonds, last 20 years and next 30: ` +
@@ -89,7 +91,7 @@
       </div>
       <div class="headline">
         <span class="figure">{trillions(view.in10YearsDollars)}</span>
-        <p>a year's interest in 10 years</p>
+        <p>a year's interest in 10 years, at 3% a year debt growth</p>
       </div>
       {#if view.needed}
         {#each [5, 10, 30] as years}
@@ -98,7 +100,8 @@
             <div class="headline">
               <span class="figure">{pct.toFixed(1)}%</span>
               <p>
-                real GDP growth needed a year over the next {years} years
+                real GDP growth needed a year over the next {years} years, at 3%
+                a year debt growth
               </p>
             </div>
           {/if}
@@ -112,10 +115,50 @@
       {/if}
     </div>
     <div class="chart-block">
+      <h3 class="chart-title">At September 2036, by debt path</h3>
+      <table data-testid="debt-paths-table" class="paths">
+        <thead>
+          <tr>
+            <th scope="col">Source</th>
+            <th scope="col">Debt growth a year</th>
+            <th scope="col">A year's interest</th>
+            <th scope="col">Real GDP growth needed a year</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each view.paths as path}
+            <tr>
+              <th scope="row">
+                {#if path.url}
+                  <a href={path.url} target="_blank" rel="noopener"
+                    >{path.name}</a
+                  >
+                {:else}
+                  {path.name}
+                {/if}
+                {#if path.published}
+                  <span class="pub">{shortMonthLabel(path.published)}</span>
+                {/if}
+              </th>
+              <td>
+                {path.at ? `${path.at.debtGrowthPct.toFixed(1)}%` : "—"}
+              </td>
+              <td>{path.at ? trillions(path.at.dollars) : "—"}</td>
+              <td>
+                {path.at?.neededPct != null
+                  ? `${path.at.neededPct.toFixed(1)}%`
+                  : "—"}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+    <div class="chart-block">
       <h3 class="chart-title">{SOMA_INTEREST_MAIN_TITLE}</h3>
       <p class="chart-sub">{SOMA_INTEREST_MAIN_SUB}</p>
       <ul class="legend" data-testid="interest-key">
-        {#each SOMA_INTEREST_MAIN_KEY as entry}
+        {#each mainKey as entry}
           <li>
             <span
               class="key-line {entry.dash}"
@@ -131,7 +174,7 @@
         <h3 class="chart-title">{SOMA_GDP_TITLE}</h3>
         <p class="chart-sub">{SOMA_GDP_SUB}</p>
         <ul class="legend" data-testid="gdp-key">
-          {#each gdpKey as entry}
+          {#each gdpKeyEntries as entry}
             <li>
               <span
                 class="key-line {entry.dash}"
@@ -270,6 +313,69 @@
   .key-line.dot {
     height: 0;
     border-top: 2px dotted var(--key-color);
+  }
+  .key-line.dashdot {
+    height: 2px;
+    background: repeating-linear-gradient(
+      to right,
+      var(--key-color) 0 5px,
+      transparent 5px 7px,
+      var(--key-color) 7px 8px,
+      transparent 8px 10px
+    );
+  }
+  .key-line.longdash {
+    height: 2px;
+    background: repeating-linear-gradient(
+      to right,
+      var(--key-color) 0 8px,
+      transparent 8px 11px
+    );
+  }
+  .key-line.longdashdot {
+    height: 2px;
+    background: repeating-linear-gradient(
+      to right,
+      var(--key-color) 0 8px,
+      transparent 8px 10px,
+      var(--key-color) 10px 11px,
+      transparent 11px 13px
+    );
+  }
+  .paths {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .paths th,
+  .paths td {
+    padding: 8px 8px 8px 0;
+    border-top: 1px solid var(--line);
+    vertical-align: top;
+    text-align: left;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+  .paths thead th {
+    border-top: 0;
+    color: var(--muted);
+  }
+  .paths tbody th {
+    color: var(--ink);
+  }
+  .paths td {
+    font-family: var(--mono);
+    color: var(--ink);
+  }
+  .paths a {
+    color: var(--accent);
+  }
+  .paths .pub {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
   }
   .assumptions {
     margin: 0;

@@ -17,6 +17,7 @@ import { somaBookYieldSpec } from "$lib/free/charts";
 import { SOMA_BOOK_YIELD_LINE_NAMES } from "$lib/free/soma";
 import {
   billInvestmentYield,
+  billSettlementDate,
   purchaseYield,
   somaBookYieldView,
   somaBookYieldWeeks,
@@ -291,6 +292,94 @@ describe("purchaseYield", () => {
         trade("2026-10-15", "B", "2027-01-14", null, "99.00", "100", "TBILL")
       )
     ).toBeCloseTo(4.0515, 3);
+  });
+
+  test("US-513 metric 2: a 91-day bill stored on the Wednesday six days after its auction settles yields the auction yield", () => {
+    // The auction settled Thursday 15 Oct 2026 for 14 Jan 2027 (91 days);
+    // the snapshot stores it Wednesday 21 Oct, 85 days out. Shifting back
+    // 6 days lands exactly on the 91-day term. Hand yield at 99.00:
+    // (100 - 99)/99 x 365/91 x 100 = 4.05150% (no 29 February within the
+    // 12 months after, so B is 365).
+    expect(billSettlementDate("2026-10-21", "2027-01-14")).toBe("2026-10-15");
+    const bought = purchaseYield(
+      trade("2026-10-21", "B", "2027-01-14", null, "99.00", "100", "TBILL")
+    );
+    expect(bought).toBe(
+      billInvestmentYield(new Decimal("99.00"), "2026-10-15", "2027-01-14")
+    );
+    expect(bought).toBeCloseTo(4.0515, 3);
+  });
+
+  test("US-513 metric 2: a bill one day off a standard term (holiday) is shifted", () => {
+    // Stored Wednesday 21 Oct 2026 for 13 Jan 2027: 84 days out, and no
+    // shift back lands exactly on a term (85 to 90 days). Six days back
+    // leaves 90 days, one short of 91, so the holiday rule settles it
+    // Thursday 15 Oct. Hand yield at 99.00: (1/99) x (365/90) x 100 =
+    // 4.09652%.
+    expect(billSettlementDate("2026-10-21", "2027-01-13")).toBe("2026-10-15");
+    const bought = purchaseYield(
+      trade("2026-10-21", "B", "2027-01-13", null, "99.00", "100", "TBILL")
+    );
+    expect(bought).toBe(
+      billInvestmentYield(new Decimal("99.00"), "2026-10-15", "2027-01-13")
+    );
+    expect(bought).toBeCloseTo(4.0965, 3);
+  });
+
+  test("US-513 metric 2: a bill with no standard term within reach keeps its trade date", () => {
+    // Stored Wednesday 21 Oct 2026 for 30 Dec 2026: 70 days out, and the
+    // six days back (70 to 76 days) touch neither a term nor a term give
+    // or take a day, so the price stays on the trade date. Hand yield at
+    // 99.00: (1/99) x (365/70) x 100 = 5.26696%.
+    expect(billSettlementDate("2026-10-21", "2026-12-30")).toBe("2026-10-21");
+    const bought = purchaseYield(
+      trade("2026-10-21", "B", "2026-12-30", null, "99.00", "100", "TBILL")
+    );
+    expect(bought).toBe(
+      billInvestmentYield(new Decimal("99.00"), "2026-10-21", "2026-12-30")
+    );
+    expect(bought).toBeCloseTo(5.267, 3);
+  });
+
+  test("US-513 metric 2: a note is not shifted", () => {
+    // A 10-year 2% note stored Wednesday 21 Oct 2026 prices on that day,
+    // whatever the bill terms say: purchaseYield is exactly the street
+    // yield from the trade date.
+    const row = trade(
+      "2026-10-21",
+      "N",
+      "2036-10-15",
+      "2.00",
+      "99.00",
+      "100",
+      "TREASURY_NOTE"
+    );
+    expect(purchaseYield(row)).toBe(
+      streetYield(
+        new Decimal("99.00"),
+        new Decimal("2.00"),
+        "2026-10-21",
+        "2036-10-15"
+      )
+    );
+  });
+
+  test("US-513 pass order: an exact term at shift 5 beats a holiday term at shift 4", () => {
+    // Stored Wednesday 21 Oct 2026 for 15 Jan 2027: 86 days out. Four days
+    // back leaves 90 days (91 give or take a day), five back leaves
+    // exactly 91, and the exact pass runs first, so the smaller shift
+    // loses. (An exact match at shift 5 with a holiday match at shift 1
+    // cannot happen: the terms sit at least 14 days apart, so a window
+    // holding both would need two terms 3 to 5 days apart. Shift 4 is the
+    // nearest smaller shift that can.)
+    expect(billSettlementDate("2026-10-21", "2027-01-15")).toBe("2026-10-16");
+    expect(
+      purchaseYield(
+        trade("2026-10-21", "B", "2027-01-15", null, "99.00", "100", "TBILL")
+      )
+    ).toBe(
+      billInvestmentYield(new Decimal("99.00"), "2026-10-16", "2027-01-15")
+    );
   });
 });
 

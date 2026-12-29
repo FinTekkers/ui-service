@@ -23,9 +23,12 @@ import {
   SOMA_STACK_COLORS,
   SOMA_STACK_LABELS,
   mixTooltip,
+  shortMonthLabel,
   weekLabel,
   weekTooltip,
   type BookYieldProjectionView,
+  type DebtPathKey,
+  type DebtPathView,
   type InterestCostView,
   type SomaHistoryPoint,
   type SomaMixPoint,
@@ -1733,7 +1736,7 @@ export const SOMA_PROJECTION_LINE_NAMES = {
 export interface ChartKeyEntry {
   name: string;
   color: string;
-  dash: "solid" | "dash" | "dot";
+  dash: "solid" | "dash" | "dot" | "dashdot" | "longdash" | "longdashdot";
 }
 
 /** US-509: the yield card's figure-group headings, as the canvas has them. */
@@ -1780,11 +1783,70 @@ export const SOMA_INTEREST_MAIN_SUB =
 export const SOMA_INTEREST_MAIN_KEY: ChartKeyEntry[] = [
   { name: "Last 20 years", color: SOMA_INTEREST_HISTORY_COLOR, dash: "solid" },
   {
-    name: "Next 30 years if rates stay as they are",
+    name: "Next 30 years, debt up 3% a year",
     color: SOMA_INTEREST_PROJECTED_COLOR,
     dash: "dash",
   },
 ];
+
+/** US-513: the published paths' trace styles: each differs from the navy
+ * 3% line and the blue GDP lines by colour and by dash. */
+export const SOMA_DEBT_PATH_STYLES: Record<
+  DebtPathKey,
+  { color: string; dash: "dashdot" | "longdash" | "longdashdot" }
+> = {
+  cbo: { color: "#0e7c5b", dash: "dashdot" },
+  pwbm: { color: "#b42318", dash: "longdash" },
+  house: { color: "#7c3aed", dash: "longdashdot" },
+};
+
+/** US-513: a published path's trace and key label: "CBO, Feb 2026". */
+export function debtPathLabel(
+  path: Pick<DebtPathView, "name" | "published">
+): string {
+  return path.published
+    ? `${path.name}, ${shortMonthLabel(path.published)}`
+    : path.name;
+}
+
+/** US-513: the main chart's key from the view's paths: the solid past,
+ * then the 3% future, then each published path. */
+export function interestMainKey(view: InterestCostView): ChartKeyEntry[] {
+  const paths = view.paths ?? [];
+  if (paths.length === 0) return [...SOMA_INTEREST_MAIN_KEY];
+  const entries = [SOMA_INTEREST_MAIN_KEY[0]];
+  for (const path of paths) {
+    if (path.key === "3pct") {
+      entries.push(SOMA_INTEREST_MAIN_KEY[1]);
+    } else {
+      entries.push({
+        name: debtPathLabel(path),
+        ...SOMA_DEBT_PATH_STYLES[path.key],
+      });
+    }
+  }
+  return entries;
+}
+
+/** US-513: the small chart's key from the view's paths: the 3% needed
+ * line, then each published path with a needed line, then the dotted
+ * level when real GDP was read. */
+export function gdpKey(view: InterestCostView): ChartKeyEntry[] {
+  const paths = (view.paths ?? []).filter((p) => p.needed);
+  const entries: ChartKeyEntry[] = paths.length === 0 ? [SOMA_GDP_KEY[0]] : [];
+  for (const path of paths) {
+    if (path.key === "3pct") {
+      entries.push(SOMA_GDP_KEY[0]);
+    } else {
+      entries.push({
+        name: debtPathLabel(path),
+        ...SOMA_DEBT_PATH_STYLES[path.key],
+      });
+    }
+  }
+  if (view.gdp) entries.push(SOMA_GDP_KEY[1]);
+  return entries;
+}
 
 /** US-509: the small chart's heading, as the canvas has it. */
 export const SOMA_GDP_TITLE = "GDP growth needed to keep interest's share";
@@ -1794,7 +1856,11 @@ export const SOMA_GDP_SUB =
 /** US-509: the small chart's key: the needed line, then the dotted
  * level (left out with the level when real GDP could not be read). */
 export const SOMA_GDP_KEY: ChartKeyEntry[] = [
-  { name: "Needed", color: SOMA_INTEREST_NEEDED_COLOR, dash: "solid" },
+  {
+    name: "Debt up 3% a year",
+    color: SOMA_INTEREST_NEEDED_COLOR,
+    dash: "solid",
+  },
   {
     name: "Last four quarters",
     color: SOMA_INTEREST_GDP_COLOR,
@@ -1900,6 +1966,8 @@ export function somaProjectionSpec(view: BookYieldProjectionView): PlotSpec {
  */
 export function treasuryInterestSpec(view: InterestCostView): PlotSpec {
   const T = 1e12;
+  // US-513: one trace per published path, after the 3% dashed line.
+  const sourced = (view.paths ?? []).filter((p) => p.key !== "3pct");
   const fit: FitTarget[] = [
     {
       axis: "yaxis",
@@ -1915,6 +1983,13 @@ export function treasuryInterestSpec(view: InterestCostView): PlotSpec {
           lo: p.dollars / T,
           hi: p.dollars / T,
         })),
+        ...sourced.flatMap((path) =>
+          path.projection.map((p) => ({
+            x: p.month,
+            lo: p.dollars / T,
+            hi: p.dollars / T,
+          }))
+        ),
       ],
     },
   ];
@@ -1954,6 +2029,20 @@ export function treasuryInterestSpec(view: InterestCostView): PlotSpec {
         },
         hovertemplate: `${SOMA_INTEREST_LINE_NAMES.projected}: $%{y:,.2f}T<extra></extra>`,
       },
+      ...sourced.map((path) => {
+        const name = debtPathLabel(path);
+        const style = SOMA_DEBT_PATH_STYLES[path.key as DebtPathKey];
+        return {
+          type: "scatter",
+          mode: "lines",
+          name,
+          x: path.projection.map((p) => p.month),
+          y: path.projection.map((p) => p.dollars / T),
+          connectgaps: false,
+          line: { color: style.color, width: 2, dash: style.dash },
+          hovertemplate: `${name}: $%{y:,.2f}T<extra></extra>`,
+        };
+      }),
     ],
     layout: { ...layout, xaxis, margin: { ...layout.margin, t: 16 } },
     config: CONFIG,
@@ -1969,6 +2058,11 @@ export function treasuryInterestSpec(view: InterestCostView): PlotSpec {
  */
 export function gdpNeededSpec(view: InterestCostView): PlotSpec {
   const needed = view.needed ?? [];
+  // US-513: one trace per published path with a needed line, after the
+  // 3% line and before the dotted level.
+  const sourced = (view.paths ?? []).filter(
+    (p) => p.key !== "3pct" && p.needed
+  );
   const data: Record<string, unknown>[] = [
     {
       type: "scatter",
@@ -1979,8 +2073,24 @@ export function gdpNeededSpec(view: InterestCostView): PlotSpec {
       connectgaps: false,
       line: { color: SOMA_INTEREST_NEEDED_COLOR, width: 2 },
       marker: { color: SOMA_INTEREST_NEEDED_COLOR, size: 6 },
-      hovertemplate: `Year %{x}: %{y:.1f}%<extra></extra>`,
+      hovertemplate: `${SOMA_GDP_KEY[0].name}, year %{x}: %{y:.1f}%<extra></extra>`,
     },
+    ...sourced.map((path) => {
+      const name = debtPathLabel(path);
+      const style = SOMA_DEBT_PATH_STYLES[path.key as DebtPathKey];
+      const points = path.needed ?? [];
+      return {
+        type: "scatter",
+        mode: points.length > 1 ? "lines" : "lines+markers",
+        name,
+        x: points.map((p) => p.years),
+        y: points.map((p) => p.pct),
+        connectgaps: false,
+        line: { color: style.color, width: 2, dash: style.dash },
+        marker: { color: style.color, size: 6 },
+        hovertemplate: `${name}, year %{x}: %{y:.1f}%<extra></extra>`,
+      };
+    }),
   ];
   if (view.gdp !== null) {
     data.push({

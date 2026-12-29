@@ -158,12 +158,59 @@ function daysBetweenISO(a: string, b: string): number {
   return Math.round((Date.parse(b) - Date.parse(a)) / DAY_MS);
 }
 
+/** An ISO date shifted by `days` days. */
+function addDaysISO(iso: string, days: number): string {
+  return new Date(Date.parse(iso) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** US-513: the bill terms, in days, a Treasury auction bill can have. */
+export const BILL_TERMS_DAYS = [28, 42, 56, 91, 119, 182, 364] as const;
+
+/**
+ * US-513: the settlement date for a TBILL bought on `trade` and maturing
+ * on `maturity` (both ISO). The Fed's bill purchases are stored on the
+ * Wednesday of the weekly snapshot, but their price is the auction's,
+ * which settled up to six days earlier. Pass 1 takes the smallest shift
+ * back, 0 to 6 days, that leaves exactly a standard term to maturity;
+ * pass 2 takes the smallest shift that leaves a standard term give or
+ * take a day, for holidays. With neither in reach the trade date is kept.
+ * Never throws: an unreadable date keeps the trade date, and the caller
+ * prices it as before.
+ */
+export function billSettlementDate(trade: string, maturity: string): string {
+  if (
+    !Number.isFinite(Date.parse(trade)) ||
+    !Number.isFinite(Date.parse(maturity))
+  ) {
+    return trade;
+  }
+  const terms = new Set<number>(BILL_TERMS_DAYS);
+  const nearTerm = (days: number): boolean => {
+    for (const term of BILL_TERMS_DAYS) {
+      if (Math.abs(days - term) <= 1) return true;
+    }
+    return false;
+  };
+  const candidates: string[] = [];
+  for (let shift = 0; shift <= 6; shift++) {
+    candidates.push(addDaysISO(trade, -shift));
+  }
+  for (const candidate of candidates) {
+    if (terms.has(daysBetweenISO(candidate, maturity))) return candidate;
+  }
+  for (const candidate of candidates) {
+    if (nearTerm(daysBetweenISO(candidate, maturity))) return candidate;
+  }
+  return trade;
+}
+
 /**
  * A bill's day-count basis: 366 when a 29 February falls within the 12
  * months after `settle` (exclusive of the trade date, inclusive of the
  * date a year on), else 365. The Treasury's rule runs from the issue
- * date, but settlement here is the trade date (the brief fixes that), so
- * this rule runs from the trade date instead.
+ * date, but a SOMA bill settles on its auction settlement date
+ * (billSettlementDate), so this rule runs from the settlement date
+ * instead.
  */
 function billBasis(settle: string): number {
   const end = addMonthsISO(settle, 12);
@@ -295,12 +342,13 @@ export function streetYield(
 
 /**
  * One purchase's yield to maturity, %: the bill investment rate for a
- * TBILL, the street yield for a note or bond, settling on the trade
- * date. Null when the price is stored at exactly 100, which has no known
- * price. Throws when a purchase with any other price cannot be priced
- * (no trade date, no maturity, no note/bond coupon, no positive price,
- * or settlement on or after maturity): the caller blanks the weeks from
- * its date, and nothing is filled in.
+ * TBILL, the street yield for a note or bond. A bill settles on its
+ * auction settlement date (billSettlementDate); a note or bond settles
+ * on the trade date. Null when the price is stored at exactly 100,
+ * which has no known price. Throws when a purchase with any other price
+ * cannot be priced (no trade date, no maturity, no note/bond coupon, no
+ * positive price, or settlement on or after maturity): the caller blanks
+ * the weeks from its date, and nothing is filled in.
  */
 export function purchaseYield(row: SomaTradeRow): number | null {
   if (row.price === null) {
@@ -312,7 +360,11 @@ export function purchaseYield(row: SomaTradeRow): number | null {
     throw new Error("purchase without a trade date or maturity");
   }
   if (row.productType === "TBILL") {
-    return billInvestmentYield(price, row.tradeDate, row.maturityDate);
+    return billInvestmentYield(
+      price,
+      billSettlementDate(row.tradeDate, row.maturityDate),
+      row.maturityDate
+    );
   }
   if (row.couponPct === null) {
     throw new Error("note or bond purchase without a coupon");
