@@ -2331,6 +2331,9 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
         const gdp = await plotOf(page, "gdp-plot");
         expect(gdp.map((t) => t.name)).toEqual([
           SOMA_INTEREST_LINE_NAMES.needed,
+          "CBO, Feb 2026",
+          "Penn Wharton, Dec 2026",
+          "House plan, Jul 2026",
         ]);
         await expect(
           interest.locator(".headline", {
