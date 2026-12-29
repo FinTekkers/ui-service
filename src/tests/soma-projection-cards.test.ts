@@ -9,16 +9,21 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { describe, expect, test } from "vitest";
 import {
+  debtPathLabel,
+  gdpKey,
   gdpNeededSpec,
+  interestMainKey,
   somaProjectionSpec,
   treasuryInterestSpec,
-  SOMA_GDP_KEY,
+  SOMA_DEBT_PATH_STYLES,
   SOMA_GDP_SUB,
   SOMA_GDP_TITLE,
+  SOMA_INTEREST_GDP_COLOR,
   SOMA_INTEREST_LINE_NAMES,
-  SOMA_INTEREST_MAIN_KEY,
   SOMA_INTEREST_MAIN_SUB,
   SOMA_INTEREST_MAIN_TITLE,
+  SOMA_INTEREST_NEEDED_COLOR,
+  SOMA_INTEREST_PROJECTED_COLOR,
   SOMA_PROJECTION_GROUP_NAMES,
   SOMA_PROJECTION_KEY,
   SOMA_PROJECTION_LINE_NAMES,
@@ -34,9 +39,11 @@ import {
   somaProjectionUnavailable,
   treasuryInterestUnavailable,
   type BookYieldProjectionView,
+  type DebtPathView,
   type InterestCostView,
   type ProjectionLineView,
 } from "$lib/free/soma";
+import { DEBT_PATHS } from "$lib/server/debtPaths";
 import SomaInterestCost from "../components/free/soma/SomaInterestCost.svelte";
 import SomaYieldProjection from "../components/free/soma/SomaYieldProjection.svelte";
 
@@ -72,6 +79,47 @@ function projectionOf(
   };
 }
 
+function pathOf(
+  key: DebtPathView["key"],
+  over: Partial<DebtPathView> = {}
+): DebtPathView {
+  const names: Record<
+    string,
+    { name: string; published: string | null; url: string | null }
+  > = {
+    "3pct": { name: "3% a year", published: null, url: null },
+    cbo: {
+      name: "CBO",
+      published: "2026-02",
+      url: "https://www.cbo.gov/publication/61882",
+    },
+    pwbm: {
+      name: "Penn Wharton",
+      published: "2026-12",
+      url: "https://budgetmodel.wharton.upenn.edu/p/2026-12-01-the-budget-demographic-and-economic-outlook-2026-2056-november-2026/",
+    },
+    house: {
+      name: "House plan",
+      published: "2026-07",
+      url: "https://docs.house.gov/meetings/BU/BU00/20260716/119471/HMKP-119-BU00-20260716-SD002.pdf",
+    },
+  };
+  return {
+    key,
+    ...names[key],
+    projection: [
+      { month: "2026-11", dollars: 1.074e12 },
+      { month: "2036-09", dollars: 2e12 },
+    ],
+    needed: [
+      { years: 1, pct: 10.7 },
+      { years: 9, pct: 3.4 },
+    ],
+    at: { month: "2036-09", debtGrowthPct: 5.8, dollars: 2e12, neededPct: 4.5 },
+    ...over,
+  };
+}
+
 function interestOf(over: Partial<InterestCostView> = {}): InterestCostView {
   return {
     history: [
@@ -101,6 +149,7 @@ function interestOf(over: Partial<InterestCostView> = {}): InterestCostView {
       gdp: "2026-07-01",
     },
     missing: [],
+    paths: [pathOf("3pct"), pathOf("cbo"), pathOf("pwbm"), pathOf("house")],
     ...over,
   };
 }
@@ -180,6 +229,9 @@ describe("treasuryInterestSpec and gdpNeededSpec", () => {
     expect(spec.data.map((t) => t.name)).toEqual([
       SOMA_INTEREST_LINE_NAMES.history,
       SOMA_INTEREST_LINE_NAMES.projected,
+      "CBO, Feb 2026",
+      "Penn Wharton, Dec 2026",
+      "House plan, Jul 2026",
     ]);
     expect((spec.data[0].line as { dash?: string }).dash).toBeUndefined();
     expect((spec.data[1].line as { dash: string }).dash).toBe("dash");
@@ -191,8 +243,67 @@ describe("treasuryInterestSpec and gdpNeededSpec", () => {
     expect(y1[0]).toBe(y0[y0.length - 1]);
   });
 
+  test("US-513: each published path adds a trace in its own style, on both charts", () => {
+    const view = interestOf();
+    const main = treasuryInterestSpec(view);
+    const small = gdpNeededSpec(view);
+    for (const key of ["cbo", "pwbm", "house"] as const) {
+      const path = view.paths.find((p) => p.key === key) as DebtPathView;
+      const name = debtPathLabel(path);
+      const style = SOMA_DEBT_PATH_STYLES[key];
+      for (const spec of [main, small]) {
+        const trace = spec.data.find((t) => t.name === name);
+        expect(trace, `${name} traces on both charts`).toBeTruthy();
+        expect(trace?.line).toMatchObject({
+          color: style.color,
+          dash: style.dash,
+        });
+      }
+    }
+    expect(main.data.map((t) => t.name).slice(2)).toEqual([
+      "CBO, Feb 2026",
+      "Penn Wharton, Dec 2026",
+      "House plan, Jul 2026",
+    ]);
+    expect(small.data.map((t) => t.name)).toEqual([
+      SOMA_INTEREST_LINE_NAMES.needed,
+      "CBO, Feb 2026",
+      "Penn Wharton, Dec 2026",
+      "House plan, Jul 2026",
+      SOMA_INTEREST_LINE_NAMES.gdp,
+    ]);
+  });
+
+  test("US-513: every trace's colour-and-dash pair is unique, and every trace has a matching key entry", () => {
+    const view = interestOf();
+    for (const [spec, key] of [
+      [treasuryInterestSpec(view), interestMainKey(view)],
+      [gdpNeededSpec(view), gdpKey(view)],
+    ] as const) {
+      const pairs = spec.data.map((t) => {
+        const line = t.line as { color: string; dash?: string };
+        return `${line.color} ${line.dash ?? "solid"}`;
+      });
+      expect(new Set(pairs).size, "unique styles").toBe(pairs.length);
+      for (const trace of spec.data) {
+        const line = trace.line as { color: string; dash?: string };
+        const entry = key.find(
+          (e) => e.color === line.color && e.dash === (line.dash ?? "solid")
+        );
+        expect(entry, `${trace.name} has a key entry`).toBeTruthy();
+      }
+    }
+    // No published path reuses the navy 3% line or the blue GDP lines.
+    for (const key of ["cbo", "pwbm", "house"] as const) {
+      const style = SOMA_DEBT_PATH_STYLES[key];
+      expect(style.color).not.toBe(SOMA_INTEREST_PROJECTED_COLOR);
+      expect(style.color).not.toBe(SOMA_INTEREST_NEEDED_COLOR);
+      expect(style.color).not.toBe(SOMA_INTEREST_GDP_COLOR);
+    }
+  });
+
   test("the small chart has one line and one dotted level", () => {
-    const spec = gdpNeededSpec(interestOf());
+    const spec = gdpNeededSpec(interestOf({ paths: [pathOf("3pct")] }));
     expect(spec.data.map((t) => t.name)).toEqual([
       SOMA_INTEREST_LINE_NAMES.needed,
       SOMA_INTEREST_LINE_NAMES.gdp,
@@ -205,6 +316,9 @@ describe("treasuryInterestSpec and gdpNeededSpec", () => {
     const spec = gdpNeededSpec(interestOf({ gdp: null }));
     expect(spec.data.map((t) => t.name)).toEqual([
       SOMA_INTEREST_LINE_NAMES.needed,
+      "CBO, Feb 2026",
+      "Penn Wharton, Dec 2026",
+      "House plan, Jul 2026",
     ]);
   });
 });
@@ -474,13 +588,23 @@ describe("SomaInterestCost", () => {
       const mainKey = [
         ...screen.getByTestId("interest-key").querySelectorAll("li"),
       ].map((el) => (el.textContent ?? "").trim());
-      expect(mainKey).toEqual(
-        SOMA_INTEREST_MAIN_KEY.map((entry) => entry.name)
-      );
-      const gdpKey = [
+      expect(mainKey).toEqual([
+        "Last 20 years",
+        "Next 30 years, debt up 3% a year",
+        "CBO, Feb 2026",
+        "Penn Wharton, Dec 2026",
+        "House plan, Jul 2026",
+      ]);
+      const gdpKeyEntries = [
         ...screen.getByTestId("gdp-key").querySelectorAll("li"),
       ].map((el) => (el.textContent ?? "").trim());
-      expect(gdpKey).toEqual(SOMA_GDP_KEY.map((entry) => entry.name));
+      expect(gdpKeyEntries).toEqual([
+        "Needed",
+        "CBO, Feb 2026",
+        "Penn Wharton, Dec 2026",
+        "House plan, Jul 2026",
+        "Last four quarters",
+      ]);
       expect(container.textContent?.replace(/\s+/g, " ")).toContain(
         "Expected inflation is 2.17% a year (FRED T10YIE, Dec 28, 2026)"
       );
@@ -588,13 +712,92 @@ describe("SomaInterestCost", () => {
       },
     });
     try {
-      const gdpKey = [
+      const entries = [
         ...screen.getByTestId("gdp-key").querySelectorAll("li"),
       ].map((el) => (el.textContent ?? "").trim());
-      expect(gdpKey).toEqual([SOMA_GDP_KEY[0].name]);
+      expect(entries).toEqual([
+        "Needed",
+        "CBO, Feb 2026",
+        "Penn Wharton, Dec 2026",
+        "House plan, Jul 2026",
+      ]);
     } finally {
       unmount();
     }
+  });
+
+  test("US-513: the table has one row per path, linking the three source documents", () => {
+    const { container, unmount } = render(SomaInterestCost, {
+      props: { interest: { ok: true, data: interestOf() } },
+    });
+    try {
+      const table = screen.getByTestId("debt-paths-table");
+      const rows = table.querySelectorAll("tbody tr");
+      expect(rows).toHaveLength(4);
+      expect(rows[0].textContent).toContain("3% a year");
+      expect(rows[0].querySelector("a")).toBeNull();
+      const links = within(table).getAllByRole("link");
+      expect(links).toHaveLength(3);
+      // Against the server table, not the fixture: a changed URL fails here.
+      for (const link of links) {
+        const href = link.getAttribute("href");
+        expect(DEBT_PATHS.map((p) => p.url)).toContain(href);
+        expect(link.getAttribute("target")).toBe("_blank");
+        expect(link.getAttribute("rel")).toBe("noopener");
+      }
+      expect(links.map((l) => l.textContent)).toEqual([
+        "CBO",
+        "Penn Wharton",
+        "House plan",
+      ]);
+      expect(container.textContent).toContain("Feb 2026");
+      expect(container.textContent).toContain("Dec 2026");
+      expect(container.textContent).toContain("Jul 2026");
+      // The September 2036 cells, as formatted.
+      expect(rows[1].textContent?.replace(/\s+/g, " ")).toContain("5.8%");
+      expect(rows[1].textContent?.replace(/\s+/g, " ")).toContain(
+        "$2.00 trillion"
+      );
+      expect(rows[1].textContent?.replace(/\s+/g, " ")).toContain("4.5%");
+    } finally {
+      unmount();
+    }
+  });
+
+  test("US-513: the projected headline labels say they use 3%; the observed GDP label does not", () => {
+    const { container, unmount } = render(SomaInterestCost, {
+      props: { interest: { ok: true, data: interestOf() } },
+    });
+    try {
+      const labels = [...container.querySelectorAll(".headline p")].map(
+        (el) => el.textContent ?? ""
+      );
+      expect(labels).toHaveLength(6);
+      for (const label of labels.slice(0, 5)) {
+        expect(label).toContain("3%");
+      }
+      expect(labels[5]).toBe("real GDP growth over the last four quarters");
+    } finally {
+      unmount();
+    }
+  });
+
+  test("US-513: the key names four projected lines on each chart", () => {
+    const view = interestOf();
+    expect(interestMainKey(view).map((e) => e.name)).toEqual([
+      "Last 20 years",
+      "Next 30 years, debt up 3% a year",
+      "CBO, Feb 2026",
+      "Penn Wharton, Dec 2026",
+      "House plan, Jul 2026",
+    ]);
+    expect(gdpKey(view).map((e) => e.name)).toEqual([
+      "Needed",
+      "CBO, Feb 2026",
+      "Penn Wharton, Dec 2026",
+      "House plan, Jul 2026",
+      "Last four quarters",
+    ]);
   });
 
   test("without real GDP only the level and its figure are left out, with a sentence", () => {

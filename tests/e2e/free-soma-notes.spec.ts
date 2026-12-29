@@ -56,6 +56,7 @@ import {
   type YieldLine,
 } from "../../src/lib/server/bookYieldProjection";
 import { purchaseYield } from "../../src/lib/server/soma-book-yield";
+import { DEBT_PATHS, monthlyGrowthPath } from "../../src/lib/server/debtPaths";
 import { SOMA_BOOK_YIELD_E2E_TRADES } from "../../src/tests/fixtures/soma-coupon-data";
 import {
   startMockSomaBroker,
@@ -917,7 +918,51 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
     const gdp = gdpFourQuarterGrowth(
       STUB_GDPC1.map(([date, pct]) => ({ date, pct }))
     );
-    return { history, now, projection, needed, gdp };
+    return { history, now, faceNow, projection, needed, gdp };
+  }
+
+  /** US-513: the stub interest for each published debt path, worked out
+   * in the spec from the same stub rows the server reads: the September
+   * 2036 row the table must show. */
+  function expectedPaths(treasuryLine: YieldLine) {
+    const { now, faceNow } = expectedInterest(treasuryLine);
+    const rows = STUB_T3_ROWS.filter((r) => r.record_date === "2026-11-30");
+    const holdings = mspdSecurities(rows);
+    if (!holdings) throw new Error("stub table_3 unusable");
+    const atSep2036 = (
+      projection: { month: string; dollars: number; face?: number }[]
+    ) => {
+      const t = projection.findIndex((p) => p.month === "2036-09");
+      const face = projection[t].face as number;
+      const dollars = projection[t].dollars;
+      return {
+        debtGrowthPct: (Math.pow(face / faceNow, 12 / t) - 1) * 100,
+        dollars,
+        neededPct: (Math.pow(dollars / now.dollars, 12 / t) / 1.0217 - 1) * 100,
+      };
+    };
+    const threePct = expectedInterest(treasuryLine).projection;
+    return {
+      threePct: atSep2036(threePct),
+      sourced: DEBT_PATHS.map((path) => {
+        const growth = monthlyGrowthPath(path, "2026-11");
+        if (!growth) throw new Error(`no growth for ${path.key}`);
+        const line = projectYield(
+          holdings,
+          "2026-11-30",
+          STUB_CURVE_YIELDS,
+          growth
+        );
+        if (!line) throw new Error(`no line for ${path.key}`);
+        const projection = interestProjection(now, line, faceNow, growth);
+        return {
+          path,
+          projection,
+          needed: gdpGrowthNeeded(projection, 2.17),
+          at: atSep2036(projection),
+        };
+      }),
+    };
   }
 
   /** US-509: a headline figure by its visible label. */
@@ -1870,6 +1915,9 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
       expect(traces.map((t) => t.name)).toEqual([
         SOMA_INTEREST_LINE_NAMES.history,
         SOMA_INTEREST_LINE_NAMES.projected,
+        "CBO, Feb 2026",
+        "Penn Wharton, Dec 2026",
+        "House plan, Jul 2026",
       ]);
       const history = traces[0];
       const projected = traces[1];
@@ -1880,14 +1928,27 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
       expect(projected.x).toHaveLength(361);
       expect(projected.x[0]).toBe(history.x[history.x.length - 1]);
       expect(projected.y[0]).toBe(history.y[history.y.length - 1]);
+      // US-513: each sourced line stops at its source's last month.
+      expect(traces[2].x[traces[2].x.length - 1]).toBe("2056-09");
+      expect(traces[3].x[traces[3].x.length - 1]).toBe("2056-09");
+      expect(traces[4].x[traces[4].x.length - 1]).toBe("2036-09");
+      expect(traces[2].x).toHaveLength(359);
+      expect(traces[3].x).toHaveLength(359);
+      expect(traces[4].x).toHaveLength(119);
 
       const gdp = await plotOf(page, "gdp-plot");
       expect(gdp.map((t) => t.name)).toEqual([
         SOMA_INTEREST_LINE_NAMES.needed,
+        "CBO, Feb 2026",
+        "Penn Wharton, Dec 2026",
+        "House plan, Jul 2026",
         SOMA_INTEREST_LINE_NAMES.gdp,
       ]);
       expect(gdp[0].x).toHaveLength(30);
-      expect(gdp[1].dash).toBe("dot");
+      expect(gdp[1].x).toHaveLength(29);
+      expect(gdp[2].x).toHaveLength(29);
+      expect(gdp[3].x).toHaveLength(9);
+      expect(gdp[4].dash).toBe("dot");
 
       const expected = expectedInterest(expectedTreasuryLine());
       expect(expected.history).toHaveLength(240);
@@ -1944,6 +2005,15 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
       for (const entry of SOMA_GDP_KEY) {
         await expect(gdpKey).toContainText(entry.name);
       }
+      // US-513: both keys name the three published paths too.
+      for (const name of [
+        "CBO, Feb 2026",
+        "Penn Wharton, Dec 2026",
+        "House plan, Jul 2026",
+      ]) {
+        await expect(mainKey).toContainText(name);
+        await expect(gdpKey).toContainText(name);
+      }
       // The average-rate request reaches back 21 years, and the stub
       // honours its date filter, so the 240 points above prove it.
       expect(stubUrls["avg_interest_rates"]).toContain(
@@ -1951,6 +2021,57 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
       );
       await expect(section).toContainText("November 2026");
       await expect(section).toContainText("Q3 2026");
+    } finally {
+      await close();
+    }
+  });
+
+  test("US-513 metric 5: the table compares the four debt paths at September 2036, with working source links", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const { page, close } = await openNewCards(ui!, browser, 1280);
+    try {
+      const section = page.getByRole("region", { name: SOMA_INTEREST_REGION });
+      const table = section.getByTestId("debt-paths-table");
+      await expect(table).toBeVisible({ timeout: 60_000 });
+      await expect(table.locator("tbody tr")).toHaveCount(4);
+
+      // Each September 2036 cell equals the value worked out in the spec
+      // from the same stub rows the server read.
+      const expected = expectedPaths(expectedTreasuryLine());
+      const names = ["3% a year", "CBO", "Penn Wharton", "House plan"];
+      const rows = [expected.threePct, ...expected.sourced.map((s) => s.at)];
+      for (let i = 0; i < 4; i++) {
+        const row = table.locator("tbody tr").nth(i);
+        await expect(row).toContainText(names[i]);
+        const cells = row.locator("td");
+        await expect(cells.nth(0)).toHaveText(
+          `${rows[i].debtGrowthPct.toFixed(1)}%`
+        );
+        await expect(cells.nth(1)).toHaveText(trillionsText(rows[i].dollars));
+        await expect(cells.nth(2)).toHaveText(
+          `${rows[i].neededPct.toFixed(1)}%`
+        );
+      }
+
+      // Each source is found the way a user finds it: a link with its
+      // publication month, opening in a new tab.
+      const months = ["Feb 2026", "Dec 2026", "Jul 2026"];
+      for (let i = 0; i < 3; i++) {
+        const link = table.getByRole("link", {
+          name: new RegExp(names[i + 1]),
+        });
+        await expect(link).toHaveAttribute(
+          "href",
+          expected.sourced[i].path.url
+        );
+        await expect(link).toHaveAttribute("target", "_blank");
+        expect(expected.sourced[i].path.url).toMatch(/^https:\/\//);
+        await expect(table.locator("tbody tr").nth(i + 1)).toContainText(
+          months[i]
+        );
+      }
     } finally {
       await close();
     }
@@ -2269,6 +2390,10 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
       test.setTimeout(120_000);
       const { page, close } = await openNewCards(ui!, browser, width);
       try {
+        // US-513: the table is drawn before the scroll check runs.
+        await expect(page.getByTestId("debt-paths-table")).toBeVisible({
+          timeout: 60_000,
+        });
         const scroll = await page.evaluate(() => ({
           scrollWidth: document.documentElement.scrollWidth,
           innerWidth: window.innerWidth,

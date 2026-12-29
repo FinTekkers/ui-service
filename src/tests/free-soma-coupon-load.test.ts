@@ -58,12 +58,19 @@ import {
 } from "$lib/free/soma";
 import {
   fetchSomaBookYieldWeeks,
+  growthTo,
+  interestCostView,
   loadSomaCouponPage,
   resetSomaBookYieldCache,
   SOMA_COUPON_TIMEOUT_MS,
   SOMA_GETBYIDS_CHUNK,
   type SomaBookYieldDeps,
 } from "$lib/server/free-soma-coupon";
+import {
+  interestProjection,
+  projectYield,
+} from "$lib/server/bookYieldProjection";
+import { DEBT_PATHS, monthlyGrowthPath } from "$lib/server/debtPaths";
 import {
   SOMA_BOOK_YIELD_EXCLUDED_TYPE,
   SOMA_PORTFOLIO_NAME,
@@ -773,6 +780,164 @@ describe("metric 3 (loader level): the new cards fail on their own", () => {
     expect(await first.streamed.interest).toEqual(
       await second.streamed.interest
     );
+  });
+});
+
+describe("US-513: the interest card's debt paths", () => {
+  test("the control load carries the 3% row and the three published paths, with stripped view points", async () => {
+    mockStreamWith(CONTROL_TRADES);
+    const data = loadSomaCouponPage(SENTINEL, null, NOW, stubRates().fetchImpl);
+    const interest = await data.streamed.interest;
+    if (!interest.ok) throw new Error(interest.message);
+    const { paths } = interest.data;
+    expect(paths.map((p) => p.key)).toEqual(["3pct", "cbo", "pwbm", "house"]);
+    expect(paths.map((p) => p.projection.length)).toEqual([361, 359, 359, 119]);
+    expect(paths.map((p) => p.needed?.length ?? null)).toEqual([30, 29, 29, 9]);
+    // The 3% row is the existing projection, and no view point carries
+    // the server-side face.
+    expect(paths[0].projection).toEqual(interest.data.projection);
+    for (const path of paths) {
+      for (const point of path.projection) {
+        expect("face" in point).toBe(false);
+      }
+    }
+    for (const point of interest.data.projection) {
+      expect("face" in point).toBe(false);
+    }
+    // The September 2036 rows, with the table's links and months.
+    expect(paths.map((p) => p.at?.month ?? null)).toEqual([
+      "2036-09",
+      "2036-09",
+      "2036-09",
+      "2036-09",
+    ]);
+    for (const path of paths.slice(1)) {
+      const tabled = DEBT_PATHS.find((p) => p.key === path.key);
+      expect(path.published).toBe(tabled?.published);
+      expect(path.url).toBe(tabled?.url);
+      expect(path.at?.dollars).toBeGreaterThan(0);
+    }
+    expect(paths[0].published).toBeNull();
+    expect(paths[0].url).toBeNull();
+  });
+
+  test("a record too early for the table leaves every published path out, keeping 3%", () => {
+    const holdings = [
+      {
+        cusip: "A",
+        face: 50e9,
+        yieldPct: 3,
+        issueDate: "2010-01-15",
+        maturityDate: "2040-01-15",
+      },
+    ];
+    const line = projectYield(holdings, "2020-11-30", { "30y": 5 });
+    if (!line) throw new Error("no line");
+    const view = interestCostView(
+      {
+        line,
+        recordDate: "2020-11-30",
+        curveDate: "2020-12-28",
+        holdings,
+        yields: { "30y": 5 },
+      },
+      [{ month: "2020-11", face: 50e9 }],
+      [{ date: "2020-11-30", pct: 3 }],
+      [{ date: "2020-12-28", pct: 2 }],
+      null
+    );
+    expect(view?.paths.map((p) => p.key)).toEqual(["3pct"]);
+    expect(view?.paths[0].at?.month).toBe("2036-09");
+  });
+
+  test("growthTo annualises the face and the interest to September 2036", () => {
+    // The metric-1 mix on the 3% line: face runs 100 to 100 x 1.03^(118/12)
+    // = 133.73119013, so interest is 4 + 0.05 x 33.73119013 = 5.68655951,
+    // over T = 118 months.
+    const holdings = [
+      {
+        cusip: "A",
+        face: 100e9,
+        yieldPct: 4,
+        issueDate: "2020-01-15",
+        maturityDate: "2057-01-15",
+      },
+    ];
+    const line = projectYield(holdings, "2026-11-30", { "30y": 5 });
+    if (!line) throw new Error("no line");
+    const now = { month: "2026-11", dollars: 4e9 };
+    const row = growthTo(
+      interestProjection(now, line, 100e9),
+      100e9,
+      "2036-09",
+      2.17
+    );
+    if (!row) throw new Error("no row");
+    // The 3% line grows exactly 3% a year by construction.
+    expect(row.debtGrowthPct).toBeCloseTo(3, 9);
+    expect(row.dollars / 1e9).toBeCloseTo(5.68655951, 6);
+    expect(row.neededPct).toBeCloseTo(1.44123589, 6);
+    expect(row.month).toBe("2036-09");
+    // A line that never reaches the month, and a point with no face,
+    // give null instead of a filled-in row.
+    expect(
+      growthTo([{ month: "2026-11", dollars: 4e9 }], 100e9, "2036-09", 2.17)
+    ).toBeNull();
+    expect(
+      growthTo(
+        [
+          { month: "2026-11", dollars: 4e9 },
+          { month: "2036-09", dollars: 5e9 },
+        ],
+        100e9,
+        "2036-09",
+        2.17
+      )
+    ).toBeNull();
+    // Without inflation the row stands but the needed figure is null.
+    const noInflation = growthTo(
+      interestProjection(now, line, 100e9),
+      100e9,
+      "2036-09",
+      null
+    );
+    if (!noInflation) throw new Error("no row");
+    expect(noInflation.dollars).toBe(row.dollars);
+    expect(noInflation.neededPct).toBeNull();
+  });
+
+  test("growthTo on the CBO path matches its hand values", () => {
+    // The metric-1 mix on the CBO path: face runs 100 to 173.27883481,
+    // interest 4 to 7.66394174, over T = 118 months at 2.17% inflation.
+    const holdings = [
+      {
+        cusip: "A",
+        face: 100e9,
+        yieldPct: 4,
+        issueDate: "2020-01-15",
+        maturityDate: "2057-01-15",
+      },
+    ];
+    const path = DEBT_PATHS[0];
+    const growth = monthlyGrowthPath(path, "2026-11");
+    if (!growth) throw new Error("no growth");
+    const line = projectYield(holdings, "2026-11-30", { "30y": 5 }, growth);
+    if (!line) throw new Error("no line");
+    const row = growthTo(
+      interestProjection(
+        { month: "2026-11", dollars: 4e9 },
+        line,
+        100e9,
+        growth
+      ),
+      100e9,
+      "2036-09",
+      2.17
+    );
+    if (!row) throw new Error("no row");
+    expect(row.debtGrowthPct).toBeCloseTo(5.74971493, 6);
+    expect(row.dollars / 1e9).toBeCloseTo(7.66394174, 6);
+    expect(row.neededPct).toBeCloseTo(4.56695411, 6);
   });
 });
 

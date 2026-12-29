@@ -17,6 +17,13 @@ import { billInvestmentYield } from "./soma-book-yield";
 /** The growth both portfolios are assumed to grow at, a year, compounded. */
 export const PROJECTION_GROWTH = 0.03;
 
+/**
+ * US-513: the debt growth a projection compounds: today's yearly rate, or
+ * a published path's monthly rates in order, one per projected month.
+ * Where the monthly list ends, the line stops: it is never extended.
+ */
+export type Growth = number | readonly number[];
+
 /** The projection's horizon, in months. */
 export const PROJECTION_MONTHS = 360;
 
@@ -272,14 +279,17 @@ interface Lot {
  * `curve` for that length, and the portfolio grows `growth` a year,
  * compounded monthly, in the starting mix at today's yields (the added
  * face rolls like the rest). Point 0 is the holdings' own average at
- * `start`. Null when a held length has no curve yield.
+ * `start`. US-513: `growth` may instead be a published path's monthly
+ * rates, one per step (`growth[t - 1]` at step t), and then `months`
+ * defaults to the list's length and the line stops there. Null when a
+ * held length has no curve yield.
  */
 export function projectYield(
   holdings: ProjectionHolding[],
   start: string,
   curve: CurveYields,
-  growth = PROJECTION_GROWTH,
-  months = PROJECTION_MONTHS
+  growth: Growth = PROJECTION_GROWTH,
+  months?: number
 ): YieldLine | null {
   const lots: Lot[] = holdings.map((h) => ({
     face: h.face,
@@ -305,7 +315,13 @@ export function projectYield(
     (sum, [length, weight]) => sum + weight * (curve[length] as number),
     0
   );
-  const monthlyGrowth = Math.pow(1 + growth, 1 / 12) - 1;
+  const monthlyGrowth =
+    typeof growth === "number" ? Math.pow(1 + growth, 1 / 12) - 1 : 0;
+  const steps =
+    months ?? (typeof growth === "number" ? PROJECTION_MONTHS : growth.length);
+  // A monthly list is never read past its end, whatever `months` says.
+  const capped =
+    typeof growth === "number" ? steps : Math.min(steps, growth.length);
   const lengths = [...share.keys()].sort();
   const points: YieldPoint[] = [];
   const average = () => {
@@ -318,7 +334,7 @@ export function projectYield(
     return faceYield / face;
   };
   points.push({ date: start, pct: average() });
-  for (let t = 1; t <= months; t++) {
+  for (let t = 1; t <= capped; t++) {
     const stepDate = addMonthsISO(start, t);
     const stepMs = Date.parse(stepDate);
     for (const lot of lots) {
@@ -328,9 +344,11 @@ export function projectYield(
         lot.maturityMs = Date.parse(lot.maturity);
       }
     }
-    if (monthlyGrowth !== 0) {
+    const stepGrowth =
+      typeof growth === "number" ? monthlyGrowth : growth[t - 1];
+    if (stepGrowth !== 0) {
       const total = lots.reduce((sum, lot) => sum + lot.face, 0);
-      const added = total * monthlyGrowth;
+      const added = total * stepGrowth;
       for (const length of lengths) {
         const maturity = rolledMaturity(stepDate, length);
         lots.push({
@@ -379,6 +397,9 @@ export interface InterestPoint {
   /** "YYYY-MM". */
   month: string;
   dollars: number;
+  /** US-513: the face outstanding that month, in dollars, on projected
+   * lines (the comparison table annualises it); histories leave it out. */
+  face?: number;
 }
 
 /**
@@ -420,13 +441,17 @@ function monthsBetween(a: string, b: string): number {
  * face growing `growth` a year times the Treasury line's yield t months
  * on from the `now` month. Past the line's end the terminal yield holds;
  * before its start its first point does (the sources share their month
- * in practice, so neither rule bites).
+ * in practice, so neither rule bites). US-513: `growth` may instead be
+ * the line's monthly rates in order, built from the line's start month,
+ * and then month t compounds `growth[offset + t - 1]`, months before the
+ * line's start grow 0%, and the line stops at the list's end: it never
+ * falls back to the terminal yield past the source's last date.
  */
 export function interestProjection(
   now: InterestPoint,
   treasuryLine: YieldLine,
   faceNow: number,
-  growth = PROJECTION_GROWTH
+  growth: Growth = PROJECTION_GROWTH
 ): InterestPoint[] {
   const lineStart = treasuryLine.points[0].date.slice(0, 7);
   const offset = monthsBetween(lineStart, now.month);
@@ -436,16 +461,36 @@ export function interestProjection(
     if (index >= treasuryLine.points.length) return treasuryLine.terminalPct;
     return treasuryLine.points[index].pct;
   };
-  const out: InterestPoint[] = [{ month: now.month, dollars: now.dollars }];
   const [y, m] = now.month.split("-").map(Number);
-  for (let t = 1; t <= PROJECTION_MONTHS; t++) {
+  const at = (t: number): string => {
     const total = m - 1 + t;
     const year = y + Math.floor(total / 12);
     const month = String((total % 12) + 1).padStart(2, "0");
-    out.push({
-      month: `${year}-${month}`,
-      dollars: ((faceNow * Math.pow(1 + growth, t / 12)) / 100) * yieldAt(t),
-    });
+    return `${year}-${month}`;
+  };
+  if (typeof growth === "number") {
+    const out: InterestPoint[] = [
+      { month: now.month, dollars: now.dollars, face: faceNow },
+    ];
+    for (let t = 1; t <= PROJECTION_MONTHS; t++) {
+      const face = faceNow * Math.pow(1 + growth, t / 12);
+      out.push({
+        month: at(t),
+        dollars: ((faceNow * Math.pow(1 + growth, t / 12)) / 100) * yieldAt(t),
+        face,
+      });
+    }
+    return out;
+  }
+  const out: InterestPoint[] = [
+    { month: now.month, dollars: now.dollars, face: faceNow },
+  ];
+  let face = faceNow;
+  for (let t = 1; ; t++) {
+    const gi = offset + t - 1;
+    if (gi >= growth.length) break;
+    face = face * (1 + (gi < 0 ? 0 : growth[gi]));
+    out.push({ month: at(t), dollars: (face / 100) * yieldAt(t), face });
   }
   return out;
 }
@@ -455,7 +500,8 @@ export function interestProjection(
  * to 30, for interest to be no bigger a share of GDP than today:
  * (interest then / interest now)^(1/years) / (1 + inflation) - 1, in %.
  * Interest is in ordinary dollars, so the one inflation figure comes
- * off first.
+ * off first. US-513: a line shorter than 30 years covers only the whole
+ * years it reaches.
  */
 export function gdpGrowthNeeded(
   projection: InterestPoint[],
@@ -463,7 +509,7 @@ export function gdpGrowthNeeded(
 ): { years: number; pct: number }[] {
   const now = projection[0].dollars;
   const out: { years: number; pct: number }[] = [];
-  for (let years = 1; years <= 30; years++) {
+  for (let years = 1; years <= 30 && years * 12 < projection.length; years++) {
     const then = projection[years * 12].dollars;
     out.push({
       years,

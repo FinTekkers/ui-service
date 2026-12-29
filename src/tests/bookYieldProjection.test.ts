@@ -25,6 +25,11 @@ import {
   type ProjectionHolding,
   type YieldLine,
 } from "$lib/server/bookYieldProjection";
+import {
+  DEBT_PATHS,
+  monthlyGrowthPath,
+  type DebtPath,
+} from "$lib/server/debtPaths";
 
 const holding = (
   cusip: string,
@@ -338,7 +343,11 @@ describe("interestHistory and interestProjection", () => {
       1e12
     );
     expect(projection).toHaveLength(361);
-    expect(projection[0]).toEqual({ month: "2026-11", dollars: 5e10 });
+    expect(projection[0]).toEqual({
+      month: "2026-11",
+      dollars: 5e10,
+      face: 1e12,
+    });
     expect(projection[12].month).toBe("2027-11");
     expect(projection[12].dollars).toBeCloseTo(5.15e10, -6);
     expect(projection[120].dollars).toBeCloseTo(1e12 * 1.03 ** 10 * 0.05, -6);
@@ -368,6 +377,261 @@ describe("gdpGrowthNeeded and gdpFourQuarterGrowth", () => {
     expect(gdpFourQuarterGrowth(quarters)?.date).toBe("2026-07-01");
     expect(gdpFourQuarterGrowth(quarters)?.pct).toBeCloseTo(4, 6);
     expect(gdpFourQuarterGrowth(quarters.slice(1))).toBeNull();
+  });
+});
+
+describe("US-513 debt paths", () => {
+  // The metric-1 mix: one 30-year lot at 4%, $100bn, maturing after 2056
+  // on a curve with 30Y at 5%. It never rolls, and neither does the added
+  // face, so month t holds F_t at (100 x 4 + (F_t - 100) x 5) / F_t: a
+  // year's interest is 4 + 0.05 x (F_t - 100), in $bn.
+  const NEVER_ROLLS = [holding("A", 100e9, 4, "2020-01-15", "2057-01-15")];
+  const FIVE_PCT: CurveYields = { "30y": 5 };
+  const NOW: InterestPoint = { month: "2026-11", dollars: 4e9 };
+
+  /** A path's line and interest from the mixed fixture above. */
+  function pathLines(path: DebtPath) {
+    const growth = monthlyGrowthPath(path, "2026-11");
+    if (!growth) throw new Error(`no growth for ${path.key}`);
+    const line = projectYield(NEVER_ROLLS, "2026-11-30", FIVE_PCT, growth);
+    if (!line) throw new Error(`no line for ${path.key}`);
+    return {
+      growth,
+      line,
+      projection: interestProjection(NOW, line, 100e9, growth),
+    };
+  }
+
+  const byKey = (key: string): DebtPath => {
+    const path = DEBT_PATHS.find((p) => p.key === key);
+    if (!path) throw new Error(`no path ${key}`);
+    return path;
+  };
+
+  test("the table holds 31, 31 and 11 September levels from fiscal 2026, with the published ends", () => {
+    expect(DEBT_PATHS.map((p) => p.key)).toEqual(["cbo", "pwbm", "house"]);
+    expect(DEBT_PATHS.map((p) => p.debt.length)).toEqual([31, 31, 11]);
+    for (const path of DEBT_PATHS) {
+      expect(path.firstYear).toBe(2026);
+    }
+    expect(byKey("cbo").debt[0]).toBe(32095.2);
+    expect(byKey("cbo").debt[30]).toBe(167530.2);
+    expect(byKey("pwbm").debt[0]).toBe(32245.4);
+    expect(byKey("pwbm").debt[30]).toBe(195196.2);
+    expect(byKey("house").debt[0]).toBe(32245.4);
+    expect(byKey("house").debt[10]).toBe(48476.3);
+    expect(DEBT_PATHS.map((p) => p.published)).toEqual([
+      "2026-02",
+      "2026-12",
+      "2026-07",
+    ]);
+  });
+
+  test.each([
+    ["cbo", 358],
+    ["pwbm", 358],
+    ["house", 118],
+  ])(
+    "monthlyGrowthPath(%s) from 2026-11 runs to its last September",
+    (key, len) => {
+      const growth = monthlyGrowthPath(byKey(key), "2026-11");
+      expect(growth).toHaveLength(len);
+    }
+  );
+
+  test("December 2026 grows at the FY2027 rate; October 2027 moves to the FY2028 rate", () => {
+    // Entry 0 is Dec 2026, entry 9 Sep 2027, entry 10 Oct 2027.
+    for (const path of DEBT_PATHS) {
+      const growth = monthlyGrowthPath(path, "2026-11");
+      if (!growth) throw new Error(`no growth for ${path.key}`);
+      const fy27 = Math.pow(path.debt[1] / path.debt[0], 1 / 12) - 1;
+      const fy28 = Math.pow(path.debt[2] / path.debt[1], 1 / 12) - 1;
+      expect(growth[0]).toBe(fy27);
+      expect(growth[9]).toBe(fy27);
+      expect(growth[10]).toBe(fy28);
+    }
+    // CBO by hand: (34004.5 / 32095.2)^(1/12) - 1 = 0.48271452% a month.
+    expect(
+      (monthlyGrowthPath(byKey("cbo"), "2026-11") as number[])[0] * 100
+    ).toBeCloseTo(0.48271452, 6);
+  });
+
+  test.each([
+    // key, Dec 2026 interest ($bn), Sep 2036 interest ($bn), year-1 and
+    // year-5 GDP growth needed at 2% inflation, hand-worked below.
+    ["cbo", 4.02413573, 7.66394174, 5.368695, 4.946047],
+    ["pwbm", 4.02720101, 8.6007487, 6.297332, 6.226296],
+    ["house", 4.02133132, 6.45304859, 4.52733, 3.774173],
+  ])(
+    "metric 1: %s matches its hand values in Dec 2026 and Sep 2036, within 0.01%%",
+    (key, dec, sep, n1, n5) => {
+      const path = byKey(key);
+      const { projection } = pathLines(path);
+      // The year's rates telescope from the October before the start, so
+      // only 10 months of FY2027 compound: face at Sep 2036 is 100 x
+      // Sep 2036 over Sep 2027, times 10 months of the FY2027 rate.
+      const r27 = path.debt[1] / path.debt[0];
+      const faceDec = 100 * Math.pow(r27, 1 / 12);
+      const faceSep =
+        100 * (path.debt[10] / path.debt[1]) * Math.pow(r27, 10 / 12);
+      const within01pct = (value: number, hand: number) =>
+        expect(Math.abs(value - hand) / hand).toBeLessThan(1e-4);
+      within01pct(projection[1].dollars / 1e9, 4 + 0.05 * (faceDec - 100));
+      within01pct(projection[118].dollars / 1e9, 4 + 0.05 * (faceSep - 100));
+      expect(projection[1].dollars / 1e9).toBeCloseTo(dec as number, 6);
+      expect(projection[118].dollars / 1e9).toBeCloseTo(sep as number, 6);
+      // Year 1 is Nov 2027: 10 months of FY2027 and 2 of FY2028. Year 5
+      // is Nov 2031: 10 months of FY2027, full FY2028 to FY2031, and 2
+      // months of FY2032.
+      const r28 = path.debt[2] / path.debt[1];
+      const r32 = path.debt[6] / path.debt[5];
+      const due1 =
+        4 + 0.05 * (100 * Math.pow(r27, 10 / 12) * Math.pow(r28, 2 / 12) - 100);
+      const due5 =
+        4 +
+        0.05 *
+          (100 *
+            (path.debt[5] / path.debt[1]) *
+            Math.pow(r27, 10 / 12) *
+            Math.pow(r32, 2 / 12) -
+            100);
+      const needed = gdpGrowthNeeded(projection, 2);
+      expect(needed[0].years).toBe(1);
+      expect(needed[0].pct).toBeCloseTo((due1 / 4 / 1.02 - 1) * 100, 6);
+      expect(needed[0].pct).toBeCloseTo(n1 as number, 4);
+      expect(needed[4].years).toBe(5);
+      expect(needed[4].pct).toBeCloseTo(
+        (Math.pow(due5 / 4, 1 / 5) / 1.02 - 1) * 100,
+        6
+      );
+      expect(needed[4].pct).toBeCloseTo(n5 as number, 4);
+    }
+  );
+
+  test.each([
+    ["cbo", "2056-09-30", "2056-09", 359, 29],
+    ["pwbm", "2056-09-30", "2056-09", 359, 29],
+    ["house", "2036-09-30", "2036-09", 119, 9],
+  ])(
+    "metric 1: %s stops at its source's last month, with %s GDP points",
+    (key, lineLast, last, points, gdp) => {
+      const { line, projection } = pathLines(byKey(key));
+      expect(line.points).toHaveLength(points as number);
+      expect(line.points[line.points.length - 1].date).toBe(lineLast);
+      expect(projection).toHaveLength(points as number);
+      expect(projection[0].month).toBe("2026-11");
+      expect(projection[projection.length - 1].month).toBe(last);
+      // Guardrail 1: no point past the last month, on either line.
+      for (const p of line.points) {
+        expect(p.date <= (lineLast as string)).toBe(true);
+      }
+      for (const p of projection) {
+        expect(p.month <= (last as string)).toBe(true);
+      }
+      expect(gdpGrowthNeeded(projection, 2)).toHaveLength(gdp as number);
+    }
+  );
+
+  test("the yield line and the interest line agree month by month on every path", () => {
+    for (const path of DEBT_PATHS) {
+      const { line, projection } = pathLines(path);
+      for (const t of [1, 12, 60, 118, projection.length - 1]) {
+        const face = projection[t].face as number;
+        const pct = line.points[t].pct;
+        expect(
+          Math.abs(projection[t].dollars - (face / 100) * pct) /
+            projection[t].dollars
+        ).toBeLessThan(1e-9);
+      }
+    }
+  });
+
+  test("a 3% monthly list matches the scalar 3% line", () => {
+    const list = new Array(360).fill(Math.pow(1.03, 1 / 12) - 1);
+    const holdings = [holding("A", 100, 2, "2020-01-15", "2050-01-15")];
+    const scalar = projectYield(holdings, "2026-11-30", { "30y": 6 }, 0.03);
+    const listed = projectYield(holdings, "2026-11-30", { "30y": 6 }, list);
+    expect(listed?.points).toEqual(scalar?.points);
+    const now: InterestPoint = { month: "2026-11", dollars: 5e10 };
+    const flat = flatLine("2026-11-30", 5);
+    const dollars = interestProjection(now, flat, 1e12, 0.03);
+    const listedDollars = interestProjection(now, flat, 1e12, list);
+    expect(listedDollars.map((p) => p.month)).toEqual(
+      dollars.map((p) => p.month)
+    );
+    // The faces compound in a different order, so they agree to float
+    // dust, not bit for bit.
+    for (const t of [1, 118, 360]) {
+      expect(listedDollars[t].dollars).toBeCloseTo(dollars[t].dollars, -6);
+      expect(
+        Math.abs(
+          (listedDollars[t].face as number) - (dollars[t].face as number)
+        ) / (dollars[t].face as number)
+      ).toBeLessThan(1e-9);
+    }
+  });
+
+  test("guardrail 1: a start too early for the table gives null, and the path is left out", () => {
+    for (const path of DEBT_PATHS) {
+      // December 2025 sits in FY2026, which needs Sep 2025: not tabled.
+      expect(monthlyGrowthPath(path, "2025-11")).toBeNull();
+      // At the last September there is no month left to project.
+      const last = `${path.firstYear + path.debt.length - 1}-09`;
+      expect(monthlyGrowthPath(path, last)).toBeNull();
+    }
+  });
+
+  test("guardrail 3: the default growth gives exactly the recorded 3% run", async () => {
+    // Recorded from the pre-change engine (verified identical before and
+    // after US-513): the three-lot line above at the default growth, and
+    // the interest on it from $1T. Any future drift fails here.
+    const recorded = (await import("./fixtures/us-513/growth-3pct.json"))
+      .default as { line: YieldLine; projection: InterestPoint[] };
+    const line = projectYield(
+      [
+        holding("A", 100, 0, "2025-01-15", "2027-01-15"),
+        holding("B", 100, 0, "2026-06-15", "2031-06-15"),
+        holding("C", 100, 0, "2020-01-15", "2050-01-15"),
+      ],
+      "2026-11-30",
+      { "2y": 6, "5y": 3, "30y": 0 }
+    );
+    expect(line).toEqual(recorded.line);
+    expect(
+      interestProjection(
+        { month: "2026-11", dollars: 5e10 },
+        line as YieldLine,
+        1e12
+      )
+    ).toEqual(recorded.projection);
+  });
+
+  test("guardrail 1: a debt month one month before the line's start grows 0% there, with no NaN", () => {
+    const path = byKey("cbo");
+    const growth = monthlyGrowthPath(path, "2026-11");
+    const line = projectYield(
+      NEVER_ROLLS,
+      "2026-11-30",
+      FIVE_PCT,
+      growth as number[]
+    );
+    if (!line) throw new Error("no line");
+    const early = interestProjection(
+      { month: "2026-10", dollars: 4e9 },
+      line,
+      100e9,
+      growth as number[]
+    );
+    for (const p of early) {
+      expect(Number.isFinite(p.dollars)).toBe(true);
+      expect(Number.isFinite(p.face)).toBe(true);
+    }
+    // November 2026 is before the line's start: the face is flat and the
+    // yield is the line's first point.
+    expect(early[1].month).toBe("2026-11");
+    expect(early[1].face).toBe(100e9);
+    expect(early[1].dollars).toBe((100e9 / 100) * line.points[0].pct);
+    expect(early[early.length - 1].month).toBe("2056-09");
   });
 });
 

@@ -490,7 +490,7 @@ export const SOMA_BOOK_YIELD_SOURCES = [
   {
     line: "Fed's book yield",
     href: "https://www.newyorkfed.org/markets/soma-holdings",
-    text: "the yield at the price paid, on the trade date, for each SOMA bill, note and bond, weighted by face still held",
+    text: "the yield at the price paid, on the trade date (a bill's on its auction settlement date), for each SOMA bill, note and bond, weighted by face still held",
   },
   {
     line: "Treasury marketable debt",
@@ -580,6 +580,12 @@ const FULL_MONTHS = [
 export function monthLabel(iso: string): string {
   const [year, month] = iso.split("-").map(Number);
   return `${FULL_MONTHS[month - 1]} ${year}`;
+}
+
+/** US-513: "2026-02" → "Feb 2026". */
+export function shortMonthLabel(ym: string): string {
+  const [year, month] = ym.split("-").map(Number);
+  return `${MONTHS[month - 1]} ${year}`;
 }
 
 /** Exact dollars of face in $ trillions, e.g. "$2.02 trillion". */
@@ -675,6 +681,35 @@ export interface InterestPointView {
   dollars: number;
 }
 
+/** US-513: a published debt path's key, as debtPaths.ts tables it.
+ * Defined here, next to DebtPathView, so client code never imports
+ * $lib/server. */
+export type DebtPathKey = "cbo" | "pwbm" | "house";
+
+/** US-513: one debt path's interest line: the 3% row or a published path. */
+export interface DebtPathView {
+  key: "3pct" | DebtPathKey;
+  /** "3% a year" for the 3% row; the short source name otherwise. */
+  name: string;
+  /** The publication month ("YYYY-MM"); null for the 3% row. */
+  published: string | null;
+  /** The source document; null for the 3% row. */
+  url: string | null;
+  /** The path's projected interest, from the history's last point. */
+  projection: InterestPointView[];
+  /** The average yearly real GDP growth needed to each whole year the
+   * line reaches; null when the inflation figure could not be read. */
+  needed: { years: number; pct: number }[] | null;
+  /** The September 2036 comparison row; null when the line does not
+   * reach it. */
+  at: {
+    month: string;
+    debtGrowthPct: number;
+    dollars: number;
+    neededPct: number | null;
+  } | null;
+}
+
 /** US-509: the interest card: a year's interest on all Treasury bills,
  * notes and bonds, 20 years back and 30 forward, and the real GDP
  * growth needed for it to be no bigger a share of the economy. */
@@ -707,6 +742,8 @@ export interface InterestCostView {
   };
   /** One plain sentence per FRED series that could not be read. */
   missing: string[];
+  /** US-513: the 3% row first, then each published path the table covers. */
+  paths: DebtPathView[];
 }
 
 /** US-509: the yield card's region name, as the approved canvas titles it. */
@@ -731,7 +768,9 @@ export const SOMA_PROJECTION_ASSUMPTIONS = [
 export const SOMA_INTEREST_ASSUMPTIONS = [
   "Par yields stay as they are today.",
   "The term mix is kept the same.",
-  "Debt grows 3% a year, compounded.",
+  "The headline figures assume debt grows 3% a year, compounded.",
+  "Each source's line takes only its debt growth, not its interest rates.",
+  "The House plan is a budget proposal, not a forecast.",
   "This is arithmetic, not a forecast.",
   "This card always starts from the latest data, whichever Business date is picked.",
 ] as const;

@@ -70,8 +70,12 @@ import {
   interestProjection,
   mspdSecurities,
   projectYield,
+  type CurveYields,
+  type InterestPoint,
+  type ProjectionHolding,
   type YieldLine,
 } from "./bookYieldProjection";
+import { DEBT_PATHS, DEBT_TABLE_MONTH, monthlyGrowthPath } from "./debtPaths";
 import {
   somaBookYieldUnavailable,
   somaProjectionUnavailable,
@@ -81,7 +85,10 @@ import {
   TREASURY_INTEREST_NO_INFLATION,
   weekLabel,
   type BookYieldProjectionView,
+  type DebtPathKey,
+  type DebtPathView,
   type InterestCostView,
+  type InterestPointView,
   type Section,
   type SomaBookYieldView,
   type SomaCouponPageData,
@@ -436,6 +443,8 @@ export function loadSomaCouponPage(
     line: YieldLine;
     recordDate: string;
     curveDate: string;
+    holdings: ProjectionHolding[];
+    yields: CurveYields;
   } | null> = Promise.all([mspdMarketable, parCurve])
     .then(([mspd, curve]) => {
       if (!mspd || !curve) return null;
@@ -443,7 +452,13 @@ export function loadSomaCouponPage(
       if (!holdings) return null;
       const line = projectYield(holdings, mspd.recordDate, curve.yields);
       if (!line) return null;
-      return { line, recordDate: mspd.recordDate, curveDate: curve.date };
+      return {
+        line,
+        recordDate: mspd.recordDate,
+        curveDate: curve.date,
+        holdings,
+        yields: curve.yields,
+      };
     })
     .catch(() => null);
   const interest: Promise<Section<InterestCostView>> = Promise.all([
@@ -520,15 +535,64 @@ export function loadSomaCouponPage(
 }
 
 /**
+ * US-513: one path's September 2036 comparison row: the debt growth a
+ * year annualised from the face at `month` over `faceNow`, the interest
+ * that month, and the real GDP growth needed a year over the same span.
+ * T is whole months from the projection's first point. Null when the
+ * line does not reach `month` or carries no face there: nothing is
+ * filled in.
+ */
+export function growthTo(
+  projection: InterestPoint[],
+  faceNow: number,
+  month: string,
+  inflationPct: number | null
+): DebtPathView["at"] {
+  const t = projection.findIndex((p) => p.month === month);
+  if (t <= 0) return null;
+  const face = projection[t].face;
+  if (face === undefined || !(face > 0) || !(faceNow > 0)) return null;
+  const dollars = projection[t].dollars;
+  if (!(dollars > 0) || !(projection[0].dollars > 0)) return null;
+  return {
+    month,
+    debtGrowthPct: (Math.pow(face / faceNow, 12 / t) - 1) * 100,
+    dollars,
+    neededPct:
+      inflationPct === null
+        ? null
+        : (Math.pow(dollars / projection[0].dollars, 12 / t) /
+            (1 + inflationPct / 100) -
+            1) *
+          100,
+  };
+}
+
+/** US-513: the published paths' short names, for the key and the table. */
+const DEBT_PATH_SHORT_NAMES: Record<DebtPathKey, string> = {
+  cbo: "CBO",
+  pwbm: "Penn Wharton",
+  house: "House plan",
+};
+
+/**
  * US-509: the interest card from the Treasury line, the monthly face,
  * the Total Marketable average rate and the two FRED series. "Now" is
  * the latest month face and rate share at or before the MSPD table_3
  * month, so the solid and dashed lines meet there. A missing FRED
  * series leaves out only what needed it, with a sentence; anything
- * else missing gives null.
+ * else missing gives null. US-513: `paths` carries the 3% row first,
+ * then each published path the debt table covers; a path whose growth
+ * or line is missing is left out, never filled in.
  */
-function interestCostView(
-  treasury: { line: YieldLine; recordDate: string; curveDate: string },
+export function interestCostView(
+  treasury: {
+    line: YieldLine;
+    recordDate: string;
+    curveDate: string;
+    holdings: ProjectionHolding[];
+    yields: CurveYields;
+  },
   face: { month: string; face: number }[],
   marketableSeries: { date: string; pct: number }[],
   inflationSeries: { date: string; pct: number }[] | null,
@@ -556,9 +620,54 @@ function interestCostView(
   if (inflation === null) missing.push(TREASURY_INTEREST_NO_INFLATION);
   const gdp = gdpSeries === null ? null : gdpFourQuarterGrowth(gdpSeries);
   if (gdp === null) missing.push(TREASURY_INTEREST_NO_GDP);
+  const toView = (p: InterestPoint): InterestPointView => ({
+    month: p.month,
+    dollars: p.dollars,
+  });
+  const inflationPct = inflation?.pct ?? null;
+  const paths: DebtPathView[] = [
+    {
+      key: "3pct",
+      name: "3% a year",
+      published: null,
+      url: null,
+      projection: projection.map(toView),
+      needed,
+      at: growthTo(projection, faceNow, DEBT_TABLE_MONTH, inflationPct),
+    },
+  ];
+  for (const path of DEBT_PATHS) {
+    try {
+      const growth = monthlyGrowthPath(path, treasury.recordDate.slice(0, 7));
+      if (!growth) continue;
+      const pathLine = projectYield(
+        treasury.holdings,
+        treasury.recordDate,
+        treasury.yields,
+        growth
+      );
+      if (!pathLine) continue;
+      const pathProjection = interestProjection(now, pathLine, faceNow, growth);
+      paths.push({
+        key: path.key,
+        name: DEBT_PATH_SHORT_NAMES[path.key],
+        published: path.published,
+        url: path.url,
+        projection: pathProjection.map(toView),
+        needed:
+          inflation === null
+            ? null
+            : gdpGrowthNeeded(pathProjection, inflation.pct),
+        at: growthTo(pathProjection, faceNow, DEBT_TABLE_MONTH, inflationPct),
+      });
+    } catch {
+      // One failing path leaves the card and the other paths standing.
+      continue;
+    }
+  }
   return {
     history,
-    projection,
+    projection: projection.map(toView),
     nowDollars: now.dollars,
     in10YearsDollars: projection[120].dollars,
     needed,
@@ -573,5 +682,6 @@ function interestCostView(
       gdp: gdp?.date ?? null,
     },
     missing,
+    paths,
   };
 }
