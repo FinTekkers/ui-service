@@ -15,6 +15,7 @@ import {
   fredUrl,
   loadFedFundsTarget,
   loadGdpc1,
+  loadM2sl,
   loadMarketableAvg,
   loadMspdFace,
   loadMspdMarketable,
@@ -34,6 +35,7 @@ import {
 } from "$lib/server/soma-book-yield";
 import nyfed from "./fixtures/rates-nyfed-effr.json";
 import fiscal from "./fixtures/rates-fiscal-debt.json";
+import m2slCsv from "./fixtures/us-515/m2sl.csv?raw";
 
 const NOW = new Date("2026-12-24T15:00:00Z");
 
@@ -481,6 +483,27 @@ describe("loadT10yie and loadGdpc1", () => {
   });
 });
 
+describe("loadM2sl", () => {
+  test("US-515: the monthly M2 values, oldest first, in $ billions", async () => {
+    const { calls, fetchImpl } = stubFetch({ "id=M2SL": m2slCsv });
+    const series = await loadM2sl(fetchImpl);
+    expect(series).toHaveLength(13);
+    expect(series?.[0]).toEqual({ date: "2025-11-01", pct: 22253.2 });
+    expect(series?.[12]).toEqual({ date: "2026-11-01", pct: 23623.4 });
+    expect(calls[0]).toBe(fredUrl("M2SL"));
+  });
+
+  test("US-515: a failed read is null, never a throw", async () => {
+    const fetchImpl = (async () => ({
+      ok: false,
+      status: 500,
+      headers: { get: () => null },
+      text: async () => "mock failure",
+    })) as unknown as FetchImpl;
+    await expect(loadM2sl(fetchImpl)).resolves.toBeNull();
+  });
+});
+
 describe("splitCsv", () => {
   test("quotes, commas in quotes and CRLF", () => {
     expect(splitCsv('a,"b,c","d""e"\r\n1,2,3\n')).toEqual([
@@ -504,6 +527,7 @@ describe("the projection timeout", () => {
     ["loadParCurve", () => loadParCurve, "Treasury par yield curve"],
     ["loadT10yie", () => loadT10yie, "FRED T10YIE"],
     ["loadGdpc1", () => loadGdpc1, "FRED GDPC1"],
+    ["loadM2sl", () => loadM2sl, "FRED M2SL"],
   ])("%s waits 20 s, still pending at 5 s", async (_, get, name) => {
     const pending = get()(hanging());
     let settled = false;
@@ -548,6 +572,7 @@ describe("guardrail 2: the new loaders share the cached loader", () => {
     "daily-treasury-rates.csv": CURVE_CSV,
     "id=T10YIE": T10YIE_CSV,
     "id=GDPC1": GDPC1_CSV,
+    "id=M2SL": m2slCsv,
   });
 
   test.each([
@@ -556,6 +581,7 @@ describe("guardrail 2: the new loaders share the cached loader", () => {
     ["loadParCurve", () => loadParCurve],
     ["loadT10yie", () => loadT10yie],
     ["loadGdpc1", () => loadGdpc1],
+    ["loadM2sl", () => loadM2sl],
   ])("%s called twice makes one fetch", async (_, get) => {
     const { fetchImpl } = stubFetch(bodies());
     const counted = vi.fn(fetchImpl);

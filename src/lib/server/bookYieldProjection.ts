@@ -521,6 +521,62 @@ export function gdpGrowthNeeded(
 }
 
 /**
+ * US-515: the new money needed a year to pay each month's interest, in
+ * dollars: the part growth does not cover if interest is to take no
+ * bigger a share of GDP than today. `g` is the economy's yearly growth
+ * rate, (1 + real GDP growth) x (1 + expected inflation); month t needs
+ * max(0, interest then - interest now x g^(t/12)). One point per
+ * projection month, so the line stops where the path stops. Never
+ * below zero.
+ */
+export function newMoneyNeeded(
+  projection: InterestPoint[],
+  gdpPct: number,
+  inflationPct: number
+): { month: string; dollars: number }[] {
+  if (projection.length === 0) return [];
+  const g = (1 + gdpPct / 100) * (1 + inflationPct / 100);
+  const now = projection[0].dollars;
+  return projection.map((p, t) => ({
+    month: p.month,
+    dollars: Math.max(0, p.dollars - now * Math.pow(g, t / 12)),
+  }));
+}
+
+/** US-515: the latest M2 reading and its growth over the 12 months
+ * before it. */
+export interface M2Snapshot {
+  /** The latest reading's date (ISO). */
+  date: string;
+  /** The latest reading in dollars (the series is in $ billions). */
+  dollars: number;
+  /** % growth over the reading 12 months before; null when that month
+   * is missing. */
+  growth12mPct: number | null;
+}
+
+/**
+ * US-515: the M2 money supply's latest reading, in dollars, with its
+ * growth over the reading 12 months before it. Null for an empty
+ * series.
+ */
+export function m2Snapshot(
+  series: { date: string; pct: number }[]
+): M2Snapshot | null {
+  if (series.length === 0) return null;
+  const latest = series[series.length - 1];
+  const [y, m] = latest.date.split("-").map(Number);
+  const back = `${y - 1}-${String(m).padStart(2, "0")}`;
+  const before = series.find((p) => p.date.slice(0, 7) === back);
+  return {
+    date: latest.date,
+    dollars: latest.pct * 1e9,
+    growth12mPct:
+      before && before.pct > 0 ? (latest.pct / before.pct - 1) * 100 : null,
+  };
+}
+
+/**
  * Real GDP growth over the last four quarters, %: the latest quarter
  * over the one four quarters before, minus 1. Null with fewer than
  * five quarters.

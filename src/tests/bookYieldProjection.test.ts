@@ -17,7 +17,9 @@ import {
   gdpGrowthNeeded,
   interestHistory,
   interestProjection,
+  m2Snapshot,
   mspdSecurities,
+  newMoneyNeeded,
   originalLength,
   projectYield,
   type CurveYields,
@@ -25,6 +27,7 @@ import {
   type ProjectionHolding,
   type YieldLine,
 } from "$lib/server/bookYieldProjection";
+import { interestCostView } from "$lib/server/free-soma-coupon";
 import {
   DEBT_PATHS,
   monthlyGrowthPath,
@@ -632,6 +635,245 @@ describe("US-513 debt paths", () => {
     expect(early[1].face).toBe(100e9);
     expect(early[1].dollars).toBe((100e9 / 100) * line.points[0].pct);
     expect(early[early.length - 1].month).toBe("2056-09");
+  });
+});
+
+describe("US-515: new money needed a year", () => {
+  // A fixed mix that never rolls: one 30-year lot at 2%, $100bn,
+  // maturing after 2056 on a curve with 30Y at 5%. Month t holds F_t at
+  // (100 x 2 + (F_t - 100) x 5) / F_t, so a year's interest is
+  // 2 + 0.03 x (F_t - 100), in $bn. Real GDP grows 2.28% (four
+  // quarters of 100, then 102.28), inflation is 2.17%, and M2 is the
+  // latest $23,623.4bn.
+  const TWO_PCT = [holding("A", 100e9, 2, "2020-01-15", "2057-01-15")];
+  const CURVE: CurveYields = { "30y": 5 };
+
+  function metric1View() {
+    const line = projectYield(TWO_PCT, "2026-11-30", CURVE);
+    if (!line) throw new Error("no line");
+    const view = interestCostView(
+      {
+        line,
+        recordDate: "2026-11-30",
+        curveDate: "2026-12-28",
+        holdings: TWO_PCT,
+        yields: CURVE,
+      },
+      [{ month: "2026-11", face: 100e9 }],
+      [{ date: "2026-11-30", pct: 2 }],
+      [{ date: "2026-12-28", pct: 2.17 }],
+      [
+        { date: "2025-07-01", pct: 100 },
+        { date: "2025-10-01", pct: 100 },
+        { date: "2026-01-01", pct: 100 },
+        { date: "2026-04-01", pct: 100 },
+        { date: "2026-07-01", pct: 102.28 },
+      ],
+      [
+        { date: "2025-11-01", pct: 22253.2 },
+        { date: "2026-11-01", pct: 23623.4 },
+      ]
+    );
+    if (!view) throw new Error("no view");
+    return view;
+  }
+
+  test("metric 1: 3% and CBO match hand-worked dollars and % of M2 at September 2031 and 2036", () => {
+    // By hand: g = 1.0228 x 1.0217 = 1.04499476, so month t is covered
+    // to $2bn x g^(t/12): $2.47408647bn at t = 58 (Sep 2031) and
+    // $3.08308457bn at t = 118 (Sep 2036). The 3% face is 100 x 1.03^(t/12),
+    // giving interest of $2.76788497bn and $3.68655951bn; the CBO face
+    // comes from its debt table, giving $3.56183375bn and $5.66394174bn.
+    // Each cell is interest minus covered, and over $23,623.4bn in %.
+    const view = metric1View();
+    const at = (key: string, month: string) => {
+      const cell = view.paths
+        .find((p) => p.key === key)
+        ?.newMoney?.find((p) => p.month === month);
+      if (!cell) throw new Error(`no ${key} ${month}`);
+      return cell;
+    };
+    expect(at("3pct", "2031-09").dollars / 1e9).toBeCloseTo(0.2937985, 6);
+    expect(at("3pct", "2031-09").m2Pct).toBeCloseTo(0.001244, 6);
+    expect(at("3pct", "2036-09").dollars / 1e9).toBeCloseTo(0.60347494, 6);
+    expect(at("3pct", "2036-09").m2Pct).toBeCloseTo(0.002555, 6);
+    expect(at("cbo", "2031-09").dollars / 1e9).toBeCloseTo(1.08774728, 6);
+    expect(at("cbo", "2031-09").m2Pct).toBeCloseTo(0.004605, 6);
+    expect(at("cbo", "2036-09").dollars / 1e9).toBeCloseTo(2.58085717, 6);
+    expect(at("cbo", "2036-09").m2Pct).toBeCloseTo(0.010925, 6);
+  });
+
+  test("a path whose interest falls below what growth covers gives exactly 0", () => {
+    const falling = newMoneyNeeded(
+      [
+        { month: "2026-11", dollars: 4e9 },
+        { month: "2026-12", dollars: 3.9e9 },
+        { month: "2027-01", dollars: 3.8e9 },
+      ],
+      2.28,
+      2.17
+    );
+    expect(falling.map((p) => p.month)).toEqual([
+      "2026-11",
+      "2026-12",
+      "2027-01",
+    ]);
+    expect(falling.map((p) => p.dollars)).toEqual([0, 0, 0]);
+    expect(newMoneyNeeded([], 2.28, 2.17)).toEqual([]);
+  });
+
+  test("each line stops at its source's last month: the House line ends at 2036-09", () => {
+    const view = metric1View();
+    for (const path of view.paths) {
+      expect(path.newMoney?.map((p) => p.month)).toEqual(
+        path.projection.map((p) => p.month)
+      );
+    }
+    const house = view.paths.find((p) => p.key === "house");
+    expect(house?.newMoney).toHaveLength(119);
+    expect(house?.newMoney?.[118]?.month).toBe("2036-09");
+  });
+
+  test("m2Snapshot reads the latest month in dollars, with its 12-month growth", () => {
+    const snap = m2Snapshot([
+      { date: "2025-11-01", pct: 22253.2 },
+      { date: "2026-06-01", pct: 23077.6 },
+      { date: "2026-11-01", pct: 23623.4 },
+    ]);
+    expect(snap?.date).toBe("2026-11-01");
+    expect((snap?.dollars ?? 0) / 1e9).toBeCloseTo(23623.4, 9);
+    expect(snap?.growth12mPct).toBeCloseTo(6.1573167, 6);
+  });
+
+  test("m2Snapshot without the month 12 months back has null growth; an empty series is null", () => {
+    const snap = m2Snapshot([{ date: "2026-11-01", pct: 23623.4 }]);
+    expect(snap?.dollars).toBeGreaterThan(0);
+    expect(snap?.growth12mPct).toBeNull();
+    expect(m2Snapshot([])).toBeNull();
+  });
+
+  test("metric 4: the recorded files reproduce the owner's new-money table", async () => {
+    const [
+      {
+        loadMspdMarketable,
+        loadMspdFace,
+        loadParCurve,
+        loadT10yie,
+        loadGdpc1,
+        loadM2sl,
+        loadMarketableAvg,
+        resetRatesCaches,
+      },
+      t3,
+      t1,
+      avg,
+    ] = await Promise.all([
+      import("$lib/server/rates-public"),
+      import("./fixtures/us-509/mspd_table_3_market.json"),
+      import("./fixtures/us-509/mspd_table_1.json"),
+      import("./fixtures/us-509/avg_rates.json"),
+    ]);
+    const curveCsv = (await import("./fixtures/us-509/curve-2026.csv?raw"))
+      .default as string;
+    const t10yieCsv = (await import("./fixtures/us-509/t10yie.csv?raw"))
+      .default as string;
+    const gdpc1Csv = (await import("./fixtures/us-509/gdpc1.csv?raw"))
+      .default as string;
+    const m2slCsv = (await import("./fixtures/us-515/m2sl.csv?raw"))
+      .default as string;
+    resetRatesCaches();
+    try {
+      const bodies: [string, string][] = [
+        ["mspd_table_3_market", JSON.stringify(t3.default)],
+        ["mspd_table_1", JSON.stringify(t1.default)],
+        ["daily-treasury-rates.csv", curveCsv],
+        ["id=T10YIE", t10yieCsv],
+        ["id=GDPC1", gdpc1Csv],
+        ["id=M2SL", m2slCsv],
+        ["avg_interest_rates", JSON.stringify(avg.default)],
+      ];
+      const fetchImpl = (async (url: string) => ({
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        text: async () => bodies.find(([key]) => url.includes(key))?.[1] ?? "",
+      })) as unknown as Parameters<typeof loadMspdMarketable>[0];
+      const [mspd, face, curve, t10yie, gdpc1, m2sl, marketable] =
+        await Promise.all([
+          loadMspdMarketable(fetchImpl),
+          loadMspdFace(fetchImpl),
+          loadParCurve(fetchImpl),
+          loadT10yie(fetchImpl),
+          loadGdpc1(fetchImpl),
+          loadM2sl(fetchImpl),
+          loadMarketableAvg(fetchImpl),
+        ]);
+      const holdings = mspdSecurities(mspd?.rows ?? []);
+      const line = projectYield(
+        holdings ?? [],
+        "2026-11-30",
+        curve?.yields ?? {}
+      );
+      if (!line || !holdings || !curve) throw new Error("no line");
+      const view = interestCostView(
+        {
+          line,
+          recordDate: "2026-11-30",
+          curveDate: curve.date,
+          holdings,
+          yields: curve.yields,
+        },
+        face ?? [],
+        marketable ?? [],
+        t10yie,
+        gdpc1,
+        m2sl
+      );
+      if (!view) throw new Error("no view");
+      // The owner's live inputs: 2.28% real growth, 2.17% inflation and
+      // M2 of $23.62 trillion in November 2026.
+      expect(view.gdp?.pct).toBeCloseTo(2.28, 2);
+      expect(view.inflation?.pct).toBe(2.17);
+      expect((view.m2?.dollars ?? 0) / 1e12).toBeCloseTo(23.62, 2);
+      expect(view.dates.m2).toBe("2026-11-01");
+      // The owner's table, in $ trillions at September 2031 / 2036 /
+      // 2046 / 2056, each within 0.02; the House plan ends at 2036-09.
+      const months = ["2031-09", "2036-09", "2046-09", "2056-09"];
+      const expected: [string, (number | null)[]][] = [
+        ["3pct", [0.22, 0.2, 0.01, 0]],
+        ["cbo", [0.45, 0.78, 1.79, 3.59]],
+        ["pwbm", [0.55, 1.05, 2.52, 4.79]],
+        ["house", [0.36, 0.42, null, null]],
+      ];
+      for (const [key, cells] of expected) {
+        const path = view.paths.find((p) => p.key === key);
+        if (!path?.newMoney) throw new Error(`no ${key} new money`);
+        cells.forEach((want, i) => {
+          const got = path.newMoney?.find((p) => p.month === months[i]);
+          if (want === null) {
+            expect(got, `${key} ${months[i]} is past its end`).toBeUndefined();
+          } else {
+            expect(
+              Math.abs((got?.dollars ?? 0) / 1e12 - want),
+              `${key} ${months[i]}`
+            ).toBeLessThanOrEqual(0.02);
+          }
+        });
+      }
+      // CBO as % of M2: 1.9 / 3.3 / 7.6 / 15.2, each within 0.1.
+      const cbo = view.paths.find((p) => p.key === "cbo");
+      [1.9, 3.3, 7.6, 15.2].forEach((want, i) => {
+        const got = cbo?.newMoney?.find((p) => p.month === months[i])?.m2Pct;
+        expect(
+          Math.abs((got ?? -1) - want),
+          `CBO ${months[i]} %`
+        ).toBeLessThanOrEqual(0.1);
+      });
+      // All of the interest at September 2036 is 10.3% of M2 for CBO.
+      expect(cbo?.at?.m2Pct).toBeCloseTo(10.3, 1);
+    } finally {
+      resetRatesCaches();
+    }
   });
 });
 

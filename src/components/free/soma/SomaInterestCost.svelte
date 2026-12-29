@@ -13,14 +13,21 @@
     gdpKey,
     gdpNeededSpec,
     interestMainKey,
+    newMoneyKey,
+    newMoneySpec,
     treasuryInterestSpec,
   } from "$lib/free/charts";
   import {
+    NEW_MONEY_TABLE_MONTHS,
     SOMA_INTEREST_ASSUMPTIONS,
     SOMA_INTEREST_REGION,
+    SOMA_NEW_MONEY_SUB,
+    SOMA_NEW_MONEY_TITLE,
     TREASURY_INTEREST_NOTES,
     monthLabel,
+    newMoneyAssumptions,
     shortMonthLabel,
+    somaTrillions,
     weekLabel,
     type InterestCostView,
     type Section,
@@ -33,6 +40,13 @@
   $: gdpSpec = view && view.needed ? gdpNeededSpec(view) : null;
   $: mainKey = view ? interestMainKey(view) : [];
   $: gdpKeyEntries = view ? gdpKey(view) : [];
+  $: showMoney = view !== null && view.paths.some((p) => p.newMoney);
+  $: moneySpec = view && showMoney ? newMoneySpec(view) : null;
+  $: moneyKeyEntries = view ? newMoneyKey(view) : [];
+  $: moneyAssumptions =
+    showMoney && view?.gdp && view?.inflation
+      ? newMoneyAssumptions(view.gdp.pct, view.inflation.pct)
+      : [];
   $: label =
     view != null
       ? `A year's interest on Treasury bills, notes and bonds, last 20 years and next 30: ` +
@@ -75,6 +89,17 @@
         ...(view.gdp ? [`real GDP for ${quarterLabel(view.gdp.date)}`] : []),
       ].join("; ") + "."
     : "";
+
+  /** The M2 caption, with its 12-month growth when that month was read. */
+  $: m2Caption =
+    view?.m2 && view.dates.m2
+      ? `M2 was ${somaTrillions(String(view.m2.dollars))} in ${monthLabel(
+          view.dates.m2
+        )}` +
+        (view.m2.growth12mPct === null
+          ? "."
+          : `, up ${view.m2.growth12mPct.toFixed(1)}% over the last 12 months.`)
+      : null;
 </script>
 
 <section aria-labelledby="interest-title" class="interest">
@@ -143,7 +168,13 @@
               <td>
                 {path.at ? `${path.at.debtGrowthPct.toFixed(1)}%` : "—"}
               </td>
-              <td>{path.at ? trillions(path.at.dollars) : "—"}</td>
+              <td
+                >{path.at
+                  ? trillions(path.at.dollars)
+                  : "—"}{#if path.at?.m2Pct != null}<span class="pub"
+                    >{path.at.m2Pct.toFixed(1)}% of M2</span
+                  >{/if}</td
+              >
               <td>
                 {path.at?.neededPct != null
                   ? `${path.at.neededPct.toFixed(1)}%`
@@ -186,10 +217,68 @@
         <PlotlyChart spec={gdpSpec} label={gdpLabel} testid="gdp-plot" />
       </div>
     {/if}
+    {#if showMoney && moneySpec}
+      <div class="chart-block">
+        <h3 class="chart-title">{SOMA_NEW_MONEY_TITLE}</h3>
+        <p class="chart-sub">{SOMA_NEW_MONEY_SUB}</p>
+        <ul class="legend" data-testid="new-money-key">
+          {#each moneyKeyEntries as entry}
+            <li>
+              <span
+                class="key-line {entry.dash}"
+                style="--key-color: {entry.color}"
+              />{entry.name}
+            </li>
+          {/each}
+        </ul>
+        <PlotlyChart
+          spec={moneySpec}
+          label="{SOMA_NEW_MONEY_TITLE}: {SOMA_NEW_MONEY_SUB}"
+          testid="new-money-plot"
+        />
+        <div class="table-scroll" style="overflow-x:auto">
+          <!-- The min-width keeps "$0.00 trillion" on one line: on a
+               narrow screen the box scrolls instead of crushing words. -->
+          <table
+            data-testid="new-money-table"
+            class="paths"
+            style="min-width:640px"
+          >
+            <thead>
+              <tr>
+                <th scope="col">Source</th>
+                {#each NEW_MONEY_TABLE_MONTHS as month}
+                  <th scope="col">{shortMonthLabel(month)}</th>
+                {/each}
+              </tr>
+            </thead>
+            <tbody>
+              {#each view.paths as path}
+                <tr>
+                  <th scope="row">{path.name}</th>
+                  {#each path.newMoneyAt ?? NEW_MONEY_TABLE_MONTHS.map(() => null) as cell}
+                    <td
+                      >{cell
+                        ? trillions(cell.dollars)
+                        : "–"}{#if cell?.m2Pct != null}<span class="pub"
+                          >{cell.m2Pct.toFixed(1)}% of M2</span
+                        >{/if}</td
+                    >
+                  {/each}
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {/if}
     <div class="chart-block">
       <h3 id="interest-assumptions-title" class="chart-title">Assumptions</h3>
       <ul class="assumptions" aria-labelledby="interest-assumptions-title">
         {#each SOMA_INTEREST_ASSUMPTIONS as assumption}
+          <li>{assumption}</li>
+        {/each}
+        {#each moneyAssumptions as assumption}
           <li>{assumption}</li>
         {/each}
       </ul>
@@ -203,6 +292,9 @@
           view.inflation.date
         )}`}); it is taken off because interest is in ordinary dollars.
       </p>
+    {/if}
+    {#if m2Caption}
+      <p class="caption">{m2Caption}</p>
     {/if}
     <p class="caption">{TREASURY_INTEREST_NOTES.budget}</p>
     <p class="caption">{TREASURY_INTEREST_NOTES.rate}</p>

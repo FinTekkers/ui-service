@@ -55,6 +55,7 @@ import {
   treasuryInterestUnavailable,
   TREASURY_INTEREST_NO_GDP,
   TREASURY_INTEREST_NO_INFLATION,
+  TREASURY_INTEREST_NO_M2,
 } from "$lib/free/soma";
 import {
   fetchSomaBookYieldWeeks,
@@ -167,6 +168,12 @@ const STUB_GDPC1 = [
   "2026-07-01,24663.360",
 ].join("\n");
 
+const STUB_M2SL = [
+  "observation_date,M2SL",
+  "2025-11-01,22253.2",
+  "2026-11-01,23623.4",
+].join("\n");
+
 /** The recorded public series, answered by URL, recording its calls.
  * `drop` holds URL substrings that answer 500 instead; `curve`, `t3`
  * and `t1` replace those bodies. */
@@ -202,6 +209,8 @@ function stubRates(
       ? STUB_T10YIE
       : url.includes("id=GDPC1")
       ? STUB_GDPC1
+      : url.includes("id=M2SL")
+      ? STUB_M2SL
       : JSON.stringify(nyfedRates);
     return {
       ok: true,
@@ -273,7 +282,7 @@ afterEach(() => {
 });
 
 describe("guardrail 2: the book-yield load's two searches", () => {
-  test("a cold load makes the BUY and SELL searches and reads the seven public series; a second load in the week makes no new search", async () => {
+  test("a cold load makes the BUY and SELL searches and reads the eight public series; a second load in the week makes no new search", async () => {
     mockStreamWith(CONTROL_TRADES);
     const { calls, fetchImpl } = stubRates();
 
@@ -299,7 +308,7 @@ describe("guardrail 2: the book-yield load's two searches", () => {
       );
       expect(request.getLimit()).toBe(SOMA_TRANSACTIONS_LIMIT);
     }
-    expect(calls).toHaveLength(7);
+    expect(calls).toHaveLength(8);
     for (const path of [
       "/effr/",
       "avg_interest_rates",
@@ -308,6 +317,7 @@ describe("guardrail 2: the book-yield load's two searches", () => {
       "daily-treasury-rates.csv",
       "id=T10YIE",
       "id=GDPC1",
+      "id=M2SL",
     ]) {
       expect(calls.join(" "), `reads ${path}`).toContain(path);
     }
@@ -320,7 +330,7 @@ describe("guardrail 2: the book-yield load's two searches", () => {
     expect(held.ok).toBe(true);
     expect(mocks.streamTransactions).toHaveBeenCalledTimes(2);
     expect(mocks.fetchSomaLatestTrade).not.toHaveBeenCalled();
-    expect(calls).toHaveLength(7);
+    expect(calls).toHaveLength(8);
   });
 
   test("in a new week the probe's newer trade date makes two more searches", async () => {
@@ -737,6 +747,11 @@ describe("metric 3 (loader level): the new cards fail on their own", () => {
     expect(streams.interest.data.missing).toEqual([
       TREASURY_INTEREST_NO_INFLATION,
     ]);
+    // US-515: with no inflation there is no new money either.
+    for (const path of streams.interest.data.paths) {
+      expect(path.newMoney).toBeNull();
+      expect(path.newMoneyAt).toBeNull();
+    }
   });
 
   test("when only GDPC1 is missing the level and its figure are left out, with a sentence", async () => {
@@ -749,6 +764,33 @@ describe("metric 3 (loader level): the new cards fail on their own", () => {
     expect(streams.interest.data.needed).toHaveLength(30);
     expect(streams.interest.data.gdp).toBeNull();
     expect(streams.interest.data.missing).toEqual([TREASURY_INTEREST_NO_GDP]);
+    // US-515: with no GDP there is no new money, but M2 loaded, so the
+    // missing list carries no M2 line.
+    for (const path of streams.interest.data.paths) {
+      expect(path.newMoney).toBeNull();
+      expect(path.newMoneyAt).toBeNull();
+    }
+    expect(streams.interest.data.m2?.dollars).toBeGreaterThan(0);
+  });
+
+  test("US-515: when only M2SL is missing the new-money dollars still show, with no share of M2", async () => {
+    const streams = await streamsOf(stubRates({ drop: ["id=M2SL"] }).fetchImpl);
+    expect(streams.bookYield.ok).toBe(true);
+    expect(streams.projection.ok).toBe(true);
+    if (!streams.interest.ok) throw new Error(streams.interest.message);
+    expect(streams.interest.data.m2).toBeNull();
+    expect(streams.interest.data.dates.m2).toBeNull();
+    expect(streams.interest.data.missing).toEqual([TREASURY_INTEREST_NO_M2]);
+    for (const path of streams.interest.data.paths) {
+      expect(path.newMoney?.length).toBeGreaterThan(0);
+      for (const point of path.newMoney ?? []) {
+        expect(point.m2Pct).toBeNull();
+      }
+      for (const cell of path.newMoneyAt ?? []) {
+        if (cell) expect(cell.m2Pct).toBeNull();
+      }
+      if (path.at) expect(path.at.m2Pct).toBeNull();
+    }
   });
 
   test("now is the latest month face and rate share at or before the table_3 month", async () => {
@@ -793,6 +835,14 @@ describe("US-513: the interest card's debt paths", () => {
     expect(paths.map((p) => p.key)).toEqual(["3pct", "cbo", "pwbm", "house"]);
     expect(paths.map((p) => p.projection.length)).toEqual([361, 359, 359, 119]);
     expect(paths.map((p) => p.needed?.length ?? null)).toEqual([30, 29, 29, 9]);
+    // US-515: one new-money point per projection month, and the M2 date.
+    expect(paths.map((p) => p.newMoney?.length ?? null)).toEqual([
+      361, 359, 359, 119,
+    ]);
+    expect(paths.map((p) => p.newMoneyAt?.length ?? null)).toEqual([
+      5, 5, 5, 5,
+    ]);
+    expect(interest.data.dates.m2).toBe("2026-11-01");
     // The 3% row is the existing projection, and no view point carries
     // the server-side face.
     expect(paths[0].projection).toEqual(interest.data.projection);
