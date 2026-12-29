@@ -237,11 +237,11 @@
           testid="new-money-plot"
         />
         <div class="table-scroll" style="overflow-x:auto">
-          <!-- The min-width keeps "$0.00 trillion" on one line: on a
+          <!-- The nowrap keeps "$0.00 trillion" on one line: on a
                narrow screen the box scrolls instead of crushing words. -->
           <table
             data-testid="new-money-table"
-            class="paths"
+            class="paths money"
             style="min-width:640px"
           >
             <thead>
@@ -468,6 +468,12 @@
     display: block;
     color: var(--muted);
     font-size: 12px;
+  }
+  /* US-515: the new-money table's own box scrolls, so its cells
+     never wrap: only this table gets the nowrap. */
+  .money th,
+  .money td {
+    white-space: nowrap;
   }
   .assumptions {
     margin: 0;

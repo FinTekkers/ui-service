@@ -2247,9 +2247,11 @@ export function newMoneySpec(view: InterestCostView): PlotSpec {
         width: 2,
         ...(style.dash ? { dash: style.dash } : {}),
       },
+      // The short name keeps the unified hover box narrow; the month
+      // is the box's heading already, so it is not repeated here.
       hovertemplate: withM2
-        ? `${name}, %{x}: $%{y:,.2f} trillion (%{customdata:.1f}% of M2)<extra></extra>`
-        : `${name}, %{x}: $%{y:,.2f} trillion<extra></extra>`,
+        ? `${path.name}: $%{y:,.2f}T, %{customdata:.1f}% of M2<extra></extra>`
+        : `${path.name}: $%{y:,.2f}T<extra></extra>`,
     };
   });
   if (withM2 && lines.length > 0) {
@@ -2269,13 +2271,13 @@ export function newMoneySpec(view: InterestCostView): PlotSpec {
   }
   // No range buttons: 1Y and 5Y back from 2056 is not a useful zoom.
   const layout = layoutFor("", MONTH_FORMAT, {
-    yaxis: yAxis("", axes.left.range, {
+    yaxis: yAxis("$ trillions a year", axes.left.range, {
       tickvals: axes.left.tickvals,
       ticktext: axes.left.ticktext,
     }),
     ...(axes.right
       ? {
-          yaxis2: yAxis("", axes.right.range, {
+          yaxis2: yAxis("% of today's M2", axes.right.range, {
             overlaying: "y",
             side: "right",
             showgrid: false,

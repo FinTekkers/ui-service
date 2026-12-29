@@ -988,17 +988,21 @@ describe("US-515 new money needed a year", () => {
     const view = interestOf();
     const spec = newMoneySpec(view);
     const yaxis = spec.layout.yaxis as {
+      title: { text: string };
       range: [number, number];
       tickvals: number[];
       ticktext: string[];
     };
     const yaxis2 = spec.layout.yaxis2 as {
+      title: { text: string };
       overlaying: string;
       side: string;
       range: [number, number];
       tickvals: number[];
       ticktext: string[];
     };
+    expect(yaxis.title.text).toBe("$ trillions a year");
+    expect(yaxis2.title.text).toBe("% of today's M2");
     expect(yaxis2.overlaying).toBe("y");
     expect(yaxis2.side).toBe("right");
     const m2 = view.m2?.dollars as number;
@@ -1078,11 +1082,16 @@ describe("US-515 new money needed a year", () => {
 
   test("the hover gives dollars and % of M2; without M2 it gives dollars only", () => {
     const spec = newMoneySpec(interestOf());
+    // The short path name keeps the box narrow; the month is the
+    // box's heading already, so the template never repeats it.
+    expect(spec.data.slice(0, 4).map((t) => t.hovertemplate)).toEqual([
+      "3% a year: $%{y:,.2f}T, %{customdata:.1f}% of M2<extra></extra>",
+      "CBO: $%{y:,.2f}T, %{customdata:.1f}% of M2<extra></extra>",
+      "Penn Wharton: $%{y:,.2f}T, %{customdata:.1f}% of M2<extra></extra>",
+      "House plan: $%{y:,.2f}T, %{customdata:.1f}% of M2<extra></extra>",
+    ]);
     for (const trace of spec.data.slice(0, 4)) {
-      const template = String(trace.hovertemplate);
-      expect(template).toContain("$");
-      expect(template).toContain("% of M2");
-      expect(template).toContain("%{customdata:.1f}");
+      expect(String(trace.hovertemplate)).not.toContain("%{x}");
     }
     expect(spec.data[0].customdata).toEqual([0, 0.4, 0.8, 1.2, 1.6, 2.0]);
     const noM2 = interestOf({
@@ -1100,16 +1109,23 @@ describe("US-515 new money needed a year", () => {
     });
     const bare = newMoneySpec(noM2);
     expect(bare.layout.yaxis2).toBeUndefined();
+    expect((bare.layout.yaxis as { title: { text: string } }).title.text).toBe(
+      "$ trillions a year"
+    );
     expect(bare.data.map((t) => t.name)).toEqual([
       "Debt up 3% a year",
       "CBO, Feb 2026",
       "Penn Wharton, Dec 2026",
       "House plan, Jul 2026",
     ]);
+    expect(bare.data.map((t) => t.hovertemplate)).toEqual([
+      "3% a year: $%{y:,.2f}T<extra></extra>",
+      "CBO: $%{y:,.2f}T<extra></extra>",
+      "Penn Wharton: $%{y:,.2f}T<extra></extra>",
+      "House plan: $%{y:,.2f}T<extra></extra>",
+    ]);
     for (const trace of bare.data) {
       expect(trace.customdata).toBeUndefined();
-      expect(String(trace.hovertemplate)).toContain("$");
-      expect(String(trace.hovertemplate)).not.toContain("% of M2");
     }
   });
 

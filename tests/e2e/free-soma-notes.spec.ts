@@ -2790,6 +2790,43 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
                 getComputedStyle(el.parentElement as HTMLElement).overflowX
             );
           expect(overflow).toBe("auto");
+          // US-515: the new-money cells never wrap: the box scrolls instead.
+          const wrapping = await page
+            .getByTestId("new-money-table")
+            .evaluate((el) =>
+              [...el.querySelectorAll("th, td")].map(
+                (cell) => getComputedStyle(cell).whiteSpace
+              )
+            );
+          expect(wrapping.length).toBeGreaterThan(0);
+          expect(new Set(wrapping)).toEqual(new Set(["nowrap"]));
+          // US-515: the hover box fits inside the chart: hovered at 60%
+          // of its width, it starts and ends within the plot's edges.
+          // Re-measured on each try, as in US-337: Plotly throttles
+          // hover, so the label can follow the move.
+          const moneyPlot = page.getByTestId("new-money-plot");
+          await moneyPlot.scrollIntoViewIfNeeded();
+          await expect(async () => {
+            const plotBox = await moneyPlot.boundingBox();
+            if (!plotBox) throw new Error("no box for the new-money chart");
+            await page.mouse.move(
+              plotBox.x + plotBox.width * 0.6,
+              plotBox.y + plotBox.height * 0.5
+            );
+            const label = await moneyPlot
+              .locator(".hoverlayer .legend")
+              .boundingBox();
+            if (!label) throw new Error("no hover box on the new-money chart");
+            expect(
+              label.x,
+              "hover box starts at or right of the plot's left edge"
+            ).toBeGreaterThanOrEqual(plotBox.x - 1);
+            expect(
+              label.x + label.width,
+              "hover box ends at or left of the plot's right edge"
+            ).toBeLessThanOrEqual(plotBox.x + plotBox.width + 1);
+          }).toPass({ timeout: 20_000 });
+          await page.mouse.move(0, 0);
         }
       } finally {
         await close();
