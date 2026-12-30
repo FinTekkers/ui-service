@@ -848,7 +848,35 @@ export const NEW_MONEY_TABLE_MONTHS = [
 /** US-515: the new-money chart's heading and subheading. */
 export const SOMA_NEW_MONEY_TITLE = "New money needed a year";
 export const SOMA_NEW_MONEY_SUB =
-  "The part of a year's interest that growth does not cover, if it were paid with newly created money.";
+  "The part of a year's interest that growth does not cover, if it were paid with newly created money. Each point is the amount for one year, not a running total.";
+
+/** US-517: the new-money chart's right axis title: a yearly share of M2. */
+export const SOMA_NEW_MONEY_RIGHT_AXIS = "% of today's M2, a year";
+
+/** US-517: whether the new-money chart and table line show a share of
+ * M2: the same test `newMoneyAxes` uses to draw the right axis, so the
+ * two can never disagree. */
+export function hasNewMoneyM2(
+  view: InterestCostView | null | undefined
+): boolean {
+  return (view?.m2?.dollars ?? 0) > 0;
+}
+
+/** US-517: the line above the new-money table: one year's amount at
+ * each date, with or without its share of today's M2. */
+export function newMoneyTableLead(withM2: boolean): string {
+  return withM2
+    ? "One year's new money at each date, in dollars and as a share of today's M2."
+    : "One year's new money at each date, in dollars.";
+}
+
+/** US-517: one new-money trace's hover line: the short name keeps the
+ * box narrow at 375 px, so the yearly form stays short (`/yr`). */
+export function newMoneyHoverTemplate(name: string, withM2: boolean): string {
+  return withM2
+    ? `${name}: $%{y:,.2f}T/yr, %{customdata:.1f}% M2<extra></extra>`
+    : `${name}: $%{y:,.2f}T/yr<extra></extra>`;
+}
 
 /**
  * US-515: what the new-money chart assumes, in plain words, with the
