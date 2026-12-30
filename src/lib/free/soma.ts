@@ -848,7 +848,7 @@ export const NEW_MONEY_TABLE_MONTHS = [
 /** US-515: the new-money chart's heading and subheading. */
 export const SOMA_NEW_MONEY_TITLE = "New money needed a year";
 export const SOMA_NEW_MONEY_SUB =
-  "The part of a year's interest that growth does not cover, if it were paid with newly created money. Each point is the amount for one year, not a running total.";
+  "Amount of interest expense that GDP does not cover, annualized. This chart shows how much money would need to be printed yearly to make up the shortfall, if the government decided to monetize debt rather than cut services or increase taxes.";
 
 /** US-517: the new-money chart's right axis title: a yearly share of M2. */
 export const SOMA_NEW_MONEY_RIGHT_AXIS = "% of today's M2, a year";

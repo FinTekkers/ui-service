@@ -1084,7 +1084,7 @@ describe("US-515 new money needed a year", () => {
 
   test("US-517: the subtitle and the right axis say the amounts are for one year", () => {
     expect(SOMA_NEW_MONEY_SUB).toBe(
-      "The part of a year's interest that growth does not cover, if it were paid with newly created money. Each point is the amount for one year, not a running total."
+      "Amount of interest expense that GDP does not cover, annualized. This chart shows how much money would need to be printed yearly to make up the shortfall, if the government decided to monetize debt rather than cut services or increase taxes."
     );
     expect(SOMA_NEW_MONEY_RIGHT_AXIS).toBe("% of today's M2, a year");
     const spec = newMoneySpec(interestOf());
