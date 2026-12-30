@@ -35,6 +35,7 @@ import {
   NEW_MONEY_TABLE_MONTHS,
   SOMA_INTEREST_ASSUMPTIONS,
   SOMA_INTEREST_REGION,
+  SOMA_NEW_MONEY_RIGHT_AXIS,
   SOMA_NEW_MONEY_SUB,
   SOMA_NEW_MONEY_TITLE,
   SOMA_PROJECTION_ASSUMPTIONS,
@@ -44,6 +45,7 @@ import {
   TREASURY_INTEREST_NO_INFLATION,
   TREASURY_INTEREST_NO_M2,
   newMoneyAssumptions,
+  newMoneyTableLead,
   somaProjectionUnavailable,
   treasuryInterestUnavailable,
   type BookYieldProjectionView,
@@ -1002,7 +1004,7 @@ describe("US-515 new money needed a year", () => {
       ticktext: string[];
     };
     expect(yaxis.title.text).toBe("$ trillions a year");
-    expect(yaxis2.title.text).toBe("% of today's M2");
+    expect(yaxis2.title.text).toBe("% of today's M2, a year");
     expect(yaxis2.overlaying).toBe("y");
     expect(yaxis2.side).toBe("right");
     const m2 = view.m2?.dollars as number;
@@ -1080,15 +1082,30 @@ describe("US-515 new money needed a year", () => {
     }
   });
 
-  test("the hover gives dollars and % of M2; without M2 it gives dollars only", () => {
+  test("US-517: the subtitle and the right axis say the amounts are for one year", () => {
+    expect(SOMA_NEW_MONEY_SUB).toBe(
+      "The part of a year's interest that growth does not cover, if it were paid with newly created money. Each point is the amount for one year, not a running total."
+    );
+    expect(SOMA_NEW_MONEY_RIGHT_AXIS).toBe("% of today's M2, a year");
+    const spec = newMoneySpec(interestOf());
+    expect((spec.layout.yaxis2 as { title: { text: string } }).title.text).toBe(
+      "% of today's M2, a year"
+    );
+    // Guardrail: the left axis keeps its wording.
+    expect((spec.layout.yaxis as { title: { text: string } }).title.text).toBe(
+      "$ trillions a year"
+    );
+  });
+
+  test("the hover gives dollars a year and % of M2; without M2 it gives dollars a year only", () => {
     const spec = newMoneySpec(interestOf());
     // The short path name keeps the box narrow; the month is the
     // box's heading already, so the template never repeats it.
     expect(spec.data.slice(0, 4).map((t) => t.hovertemplate)).toEqual([
-      "3% a year: $%{y:,.2f}T, %{customdata:.1f}% of M2<extra></extra>",
-      "CBO: $%{y:,.2f}T, %{customdata:.1f}% of M2<extra></extra>",
-      "Penn Wharton: $%{y:,.2f}T, %{customdata:.1f}% of M2<extra></extra>",
-      "House plan: $%{y:,.2f}T, %{customdata:.1f}% of M2<extra></extra>",
+      "3% a year: $%{y:,.2f}T/yr, %{customdata:.1f}% M2<extra></extra>",
+      "CBO: $%{y:,.2f}T/yr, %{customdata:.1f}% M2<extra></extra>",
+      "Penn Wharton: $%{y:,.2f}T/yr, %{customdata:.1f}% M2<extra></extra>",
+      "House plan: $%{y:,.2f}T/yr, %{customdata:.1f}% M2<extra></extra>",
     ]);
     for (const trace of spec.data.slice(0, 4)) {
       expect(String(trace.hovertemplate)).not.toContain("%{x}");
@@ -1119,14 +1136,45 @@ describe("US-515 new money needed a year", () => {
       "House plan, Jul 2026",
     ]);
     expect(bare.data.map((t) => t.hovertemplate)).toEqual([
-      "3% a year: $%{y:,.2f}T<extra></extra>",
-      "CBO: $%{y:,.2f}T<extra></extra>",
-      "Penn Wharton: $%{y:,.2f}T<extra></extra>",
-      "House plan: $%{y:,.2f}T<extra></extra>",
+      "3% a year: $%{y:,.2f}T/yr<extra></extra>",
+      "CBO: $%{y:,.2f}T/yr<extra></extra>",
+      "Penn Wharton: $%{y:,.2f}T/yr<extra></extra>",
+      "House plan: $%{y:,.2f}T/yr<extra></extra>",
     ]);
     for (const trace of bare.data) {
       expect(trace.customdata).toBeUndefined();
     }
+  });
+
+  test("US-517: a filled hover line reads like 'CBO: $0.78T/yr, 3.3% M2'", () => {
+    // A test-only stand-in for Plotly's template fill: the real box
+    // is checked in the browser (US-509 metric 4).
+    const fill = (template: string, y: number, pct: number): string =>
+      template
+        .replace("%{y:,.2f}", y.toFixed(2))
+        .replace("%{customdata:.1f}", pct.toFixed(1))
+        .replace("<extra></extra>", "");
+    const spec = newMoneySpec(interestOf());
+    expect(fill(String(spec.data[1].hovertemplate), 0.78, 3.3)).toBe(
+      "CBO: $0.78T/yr, 3.3% M2"
+    );
+    const noM2 = interestOf({
+      m2: null,
+      dates: {
+        face: "2026-11",
+        avgRate: "2026-11-30",
+        curve: "2026-12-28",
+        mspd: "2026-11-30",
+        inflation: "2026-12-28",
+        gdp: "2026-07-01",
+        m2: null,
+      },
+      paths: noM2Paths(),
+    });
+    const bare = newMoneySpec(noM2);
+    const without = fill(String(bare.data[1].hovertemplate), 0.78, 3.3);
+    expect(without).toBe("CBO: $0.78T/yr");
+    expect(without).not.toContain("M2");
   });
 
   test("newMoneyAxes with a maximum of 0 still gives a valid range, with no NaN", () => {
@@ -1163,6 +1211,18 @@ describe("US-515 new money needed a year", () => {
       expect(container.textContent).toContain(SOMA_NEW_MONEY_TITLE);
       expect(container.textContent).toContain(SOMA_NEW_MONEY_SUB);
       expect(screen.getByTestId("new-money-plot")).toBeTruthy();
+      // US-517: the line above the table says one year, and sits
+      // directly above the table's scroll box.
+      const lead = screen.getByTestId("new-money-table-lead");
+      expect(lead.textContent?.trim()).toBe(
+        "One year's new money at each date, in dollars and as a share of today's M2."
+      );
+      expect(lead.textContent?.trim()).toBe(newMoneyTableLead(true));
+      const next = lead.nextElementSibling;
+      expect(next?.classList.contains("table-scroll")).toBe(true);
+      expect(
+        next?.querySelector('[data-testid="new-money-table"]')
+      ).not.toBeNull();
       const key = [
         ...screen.getByTestId("new-money-key").querySelectorAll("li"),
       ].map((el) => (el.textContent ?? "").trim());
@@ -1261,6 +1321,18 @@ describe("US-515 new money needed a year", () => {
     });
     try {
       expect(screen.getByTestId("new-money-plot")).toBeTruthy();
+      // US-517: without M2 the table line drops the M2 part but still
+      // sits directly above the table's scroll box.
+      const lead = screen.getByTestId("new-money-table-lead");
+      expect(lead.textContent?.trim()).toBe(
+        "One year's new money at each date, in dollars."
+      );
+      expect(lead.textContent?.trim()).toBe(newMoneyTableLead(false));
+      const next = lead.nextElementSibling;
+      expect(next?.classList.contains("table-scroll")).toBe(true);
+      expect(
+        next?.querySelector('[data-testid="new-money-table"]')
+      ).not.toBeNull();
       const table = screen.getByTestId("new-money-table");
       expect(table.textContent?.replace(/\s+/g, " ")).toContain(
         "$0.10 trillion"

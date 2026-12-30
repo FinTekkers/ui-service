@@ -2137,6 +2137,19 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
         section.getByRole("heading", { name: SOMA_NEW_MONEY_TITLE })
       ).toBeVisible();
       await expect(section).toContainText(SOMA_NEW_MONEY_SUB);
+      // US-517: the lead above the table and the right axis say the
+      // amounts are for one year; the left axis keeps its wording.
+      await expect(section.getByTestId("new-money-table-lead")).toHaveText(
+        "One year's new money at each date, in dollars and as a share of today's M2."
+      );
+      const axisTitles = await page
+        .getByTestId("new-money-plot")
+        .evaluate((el: any) => ({
+          y: el._fullLayout.yaxis.title.text as string,
+          y2: el._fullLayout.yaxis2.title.text as string,
+        }));
+      expect(axisTitles.y).toBe("$ trillions a year");
+      expect(axisTitles.y2).toBe("% of today's M2, a year");
 
       // The chart's four lines, each stopping where its path stops.
       const traces = await plotOf(page, "new-money-plot");
@@ -2615,6 +2628,10 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
         await expect(table.locator("tbody tr")).toHaveCount(4);
         await expect(table).toContainText("trillion");
         await expect(table).not.toContainText("% of M2");
+        // US-517: without M2 the table line drops the M2 part.
+        await expect(page.getByTestId("new-money-table-lead")).toHaveText(
+          "One year's new money at each date, in dollars."
+        );
         const debts = page.getByTestId("debt-paths-table");
         await expect(debts).not.toContainText("% of M2");
         await expect(interest).not.toContainText("M2 was $");
@@ -2818,34 +2835,110 @@ test.describe("US-507 /free/treasury-book-yield, mock broker", () => {
               `"${cell.text}" fits inside its column`
             ).toBeLessThanOrEqual(cell.clientWidth);
           }
-          // US-515: the hover box fits inside the chart: hovered at 60%
-          // of its width, it starts and ends within the plot's edges.
-          // Re-measured on each try, as in US-337: Plotly throttles
-          // hover, so the label can follow the move.
-          const moneyPlot = page.getByTestId("new-money-plot");
-          await moneyPlot.scrollIntoViewIfNeeded();
-          await expect(async () => {
-            const plotBox = await moneyPlot.boundingBox();
-            if (!plotBox) throw new Error("no box for the new-money chart");
-            await page.mouse.move(
-              plotBox.x + plotBox.width * 0.6,
-              plotBox.y + plotBox.height * 0.5
-            );
-            const label = await moneyPlot
-              .locator(".hoverlayer .legend")
-              .boundingBox();
-            if (!label) throw new Error("no hover box on the new-money chart");
-            expect(
-              label.x,
-              "hover box starts at or right of the plot's left edge"
-            ).toBeGreaterThanOrEqual(plotBox.x - 1);
-            expect(
-              label.x + label.width,
-              "hover box ends at or left of the plot's right edge"
-            ).toBeLessThanOrEqual(plotBox.x + plotBox.width + 1);
-          }).toPass({ timeout: 20_000 });
-          await page.mouse.move(0, 0);
         }
+
+        // US-517: the hover box fits inside the chart near 2035 and
+        // near 2055, at both widths: the x comes from the plot's own
+        // axis, not a hard-coded fraction. Re-measured on each try, as
+        // in US-337: Plotly throttles hover, so the label can follow
+        // the move.
+        const moneyPlot = page.getByTestId("new-money-plot");
+        await moneyPlot.scrollIntoViewIfNeeded();
+        // Mid-year dates: at 375 px a month is about a pixel, so a
+        // January target could snap to the December before it.
+        for (const [iso, year] of [
+          ["2035-06-01", "2035"],
+          ["2055-06-01", "2055"],
+        ] as const) {
+          await expect(async () => {
+            const at = await moneyPlot.evaluate((el: any, date: string) => {
+              const plot = el.getBoundingClientRect();
+              const xa = el._fullLayout.xaxis;
+              const ya = el._fullLayout.yaxis;
+              return {
+                plot: {
+                  x: plot.x,
+                  y: plot.y,
+                  width: plot.width,
+                  height: plot.height,
+                },
+                x: plot.x + xa._offset + xa.d2p(date),
+                y: plot.y + ya._offset + ya._length * 0.5,
+              };
+            }, iso);
+            await page.mouse.move(at.x, at.y);
+            const label = moneyPlot.locator(".hoverlayer .legend");
+            const box = await label.boundingBox();
+            if (!box) throw new Error(`no hover box near ${year} on the chart`);
+            expect(
+              box.x,
+              `hover box near ${year} starts at or right of the plot's left edge`
+            ).toBeGreaterThanOrEqual(at.plot.x - 1);
+            expect(
+              box.x + box.width,
+              `hover box near ${year} ends at or left of the plot's right edge`
+            ).toBeLessThanOrEqual(at.plot.x + at.plot.width + 1);
+            // The box shows the year hovered and the yearly wording.
+            const text = (await label.textContent()) ?? "";
+            expect(text, `hover box near ${year} shows that year`).toContain(
+              year
+            );
+            expect(
+              text,
+              `hover box near ${year} names a dollar line`
+            ).toContain("CBO: $");
+            expect(text, `hover box near ${year} says a year`).toContain(
+              "T/yr, "
+            );
+            expect(text, `hover box near ${year} shares M2`).toMatch(/% M2/);
+            expect(
+              text,
+              `hover box near ${year} has none of the old wording`
+            ).not.toContain("% of M2");
+          }).toPass({ timeout: 20_000 });
+        }
+        await page.mouse.move(0, 0);
+
+        // US-517: the longer right axis title still fits inside the chart.
+        const y2fit = await moneyPlot.evaluate((el: any) => {
+          const plot = el.getBoundingClientRect();
+          const title = el.querySelector(".g-y2title text");
+          const box = title?.getBoundingClientRect();
+          return {
+            plot: { x: plot.x, width: plot.width },
+            title: box ? { x: box.x, width: box.width } : null,
+          };
+        });
+        expect(y2fit.title, "the right axis title draws").not.toBeNull();
+        const y2box = y2fit.title as { x: number; width: number };
+        expect(
+          y2box.x,
+          "right axis title starts inside the chart"
+        ).toBeGreaterThanOrEqual(y2fit.plot.x - 1);
+        expect(
+          y2box.x + y2box.width,
+          "right axis title ends inside the chart"
+        ).toBeLessThanOrEqual(y2fit.plot.x + y2fit.plot.width + 1);
+
+        // US-517: the table line is visible, inside the viewport and
+        // above the table. The scroll check above covers sideways scroll.
+        const lead = page.getByTestId("new-money-table-lead");
+        await expect(lead).toBeVisible();
+        const leadBox = await lead.boundingBox();
+        const tableBox = await page
+          .getByTestId("new-money-table")
+          .boundingBox();
+        if (!leadBox) throw new Error("no box for the new-money table lead");
+        if (!tableBox) throw new Error("no box for the new-money table");
+        const viewportWidth = await page.evaluate(() => window.innerWidth);
+        expect(
+          leadBox.x + leadBox.width,
+          "table lead ends inside the viewport"
+        ).toBeLessThanOrEqual(viewportWidth);
+        expect(
+          leadBox.y + leadBox.height,
+          "table lead sits above the table"
+        ).toBeLessThanOrEqual(tableBox.y + 1);
       } finally {
         await close();
       }

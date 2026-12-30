@@ -19,10 +19,13 @@ import {
   SOMA_MIX_COLORS,
   SOMA_MIX_YEARS_RANGE,
   SOMA_BOOK_YIELD_LINE_NAMES,
+  SOMA_NEW_MONEY_RIGHT_AXIS,
   SOMA_STACKS,
   SOMA_STACK_COLORS,
   SOMA_STACK_LABELS,
+  hasNewMoneyM2,
   mixTooltip,
+  newMoneyHoverTemplate,
   shortMonthLabel,
   weekLabel,
   weekTooltip,
@@ -2222,8 +2225,13 @@ export function newMoneySpec(view: InterestCostView): PlotSpec {
     0,
     ...lines.flatMap((p) => p.newMoney.map((point) => point.dollars))
   );
-  const axes = newMoneyAxes(maxDollars, view.m2?.dollars ?? null);
-  const withM2 = axes.right !== null;
+  // US-517: one shared test decides the right axis, the hover and
+  // the table line, so they can never disagree about M2.
+  const withM2 = hasNewMoneyM2(view);
+  const axes = newMoneyAxes(
+    maxDollars,
+    withM2 && view.m2 ? view.m2.dollars : null
+  );
   const data: Record<string, unknown>[] = lines.map((path) => {
     const name =
       path.key === "3pct" ? SOMA_GDP_KEY[0].name : debtPathLabel(path);
@@ -2249,9 +2257,7 @@ export function newMoneySpec(view: InterestCostView): PlotSpec {
       },
       // The short name keeps the unified hover box narrow; the month
       // is the box's heading already, so it is not repeated here.
-      hovertemplate: withM2
-        ? `${path.name}: $%{y:,.2f}T, %{customdata:.1f}% of M2<extra></extra>`
-        : `${path.name}: $%{y:,.2f}T<extra></extra>`,
+      hovertemplate: newMoneyHoverTemplate(path.name, withM2),
     };
   });
   if (withM2 && lines.length > 0) {
@@ -2277,7 +2283,7 @@ export function newMoneySpec(view: InterestCostView): PlotSpec {
     }),
     ...(axes.right
       ? {
-          yaxis2: yAxis("% of today's M2", axes.right.range, {
+          yaxis2: yAxis(SOMA_NEW_MONEY_RIGHT_AXIS, axes.right.range, {
             overlaying: "y",
             side: "right",
             showgrid: false,

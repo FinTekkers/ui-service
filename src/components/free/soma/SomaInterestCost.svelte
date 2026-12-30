@@ -24,8 +24,10 @@
     SOMA_NEW_MONEY_SUB,
     SOMA_NEW_MONEY_TITLE,
     TREASURY_INTEREST_NOTES,
+    hasNewMoneyM2,
     monthLabel,
     newMoneyAssumptions,
+    newMoneyTableLead,
     shortMonthLabel,
     somaTrillions,
     weekLabel,
@@ -42,6 +44,9 @@
   $: gdpKeyEntries = view ? gdpKey(view) : [];
   $: showMoney = view !== null && view.paths.some((p) => p.newMoney);
   $: moneySpec = view && showMoney ? newMoneySpec(view) : null;
+  // US-517: the chart's own test, so the table line never mentions
+  // M2 when the chart has no right axis.
+  $: moneyWithM2 = hasNewMoneyM2(view);
   $: moneyKeyEntries = view ? newMoneyKey(view) : [];
   $: moneyAssumptions =
     showMoney && view?.gdp && view?.inflation
@@ -236,6 +241,10 @@
           label="{SOMA_NEW_MONEY_TITLE}: {SOMA_NEW_MONEY_SUB}"
           testid="new-money-plot"
         />
+        <!-- US-517: outside the scroll box, so it wraps at 375 px. -->
+        <p class="chart-sub" data-testid="new-money-table-lead">
+          {newMoneyTableLead(moneyWithM2)}
+        </p>
         <div class="table-scroll" style="overflow-x:auto">
           <!-- The nowrap keeps "$0.00 trillion" on one line: on a
                narrow screen the box scrolls instead of crushing words. -->
