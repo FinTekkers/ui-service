@@ -301,7 +301,7 @@ describe("CPI Index page – CSS contrast", () => {
   test("Plotly trace uses the accent color", () => {
     // Pre-rewrite the SVG used `stroke="#7cd2ba"` on the polyline.
     // Plotly receives the shared Pro line color via the trace's
-    // `line.color` option (US-521: $lib/plotTheme, value #1d4ed8).
+    // `line.color` option (US-521: $lib/styles/plotTheme, value #1d4ed8).
     expect(pageSvelte).toContain("PRO_PLOT.line");
     expect(pageSvelte).toMatch(/line:\s*\{\s*color:\s*PRO_PLOT\.line/);
   });

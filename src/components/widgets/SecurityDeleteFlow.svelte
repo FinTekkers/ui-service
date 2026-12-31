@@ -184,7 +184,9 @@
       {/if}
 
       <div class="modal-actions">
-        <button class="btn-cancel ft-btn--secondary" on:click={closeModal}>Cancel</button>
+        <button class="btn-cancel ft-btn--secondary" on:click={closeModal}
+          >Cancel</button
+        >
         <form
           method="POST"
           action="?/confirmDelete"

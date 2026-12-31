@@ -7,7 +7,7 @@
 <script lang="ts">
   import FreeFooter from "./FreeFooter.svelte";
   import FreeNav from "./FreeNav.svelte";
-  import PlexHead from "../PlexHead.svelte";
+  import PlexHead from "$lib/styles/PlexHead.svelte";
   import "$lib/styles/ft-theme.css";
 
   export let current: "free" | "contact" | "benchmark" = "free";

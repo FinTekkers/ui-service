@@ -546,7 +546,9 @@
         </div>
       {/if}
 
-      <button class="calc-button ft-btn mt-4" on:click={calculate}> Calculate </button>
+      <button class="calc-button ft-btn mt-4" on:click={calculate}>
+        Calculate
+      </button>
     </div>
 
     <!-- Results -->

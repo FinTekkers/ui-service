@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { PRO_PLOT, proPlotLayout } from "$lib/plotTheme";
+  import { PRO_PLOT, proPlotLayout } from "$lib/styles/plotTheme";
 
   export let data: {
     curveData: Array<{

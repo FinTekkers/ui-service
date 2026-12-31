@@ -80,7 +80,10 @@
         >
           {showApiKey ? "Hide" : "Show"}
         </button>
-        <button class="btn-secondary ft-btn--secondary" on:click={copyToClipboard}>
+        <button
+          class="btn-secondary ft-btn--secondary"
+          on:click={copyToClipboard}
+        >
           {copied ? "Copied!" : "Copy"}
         </button>
       </div>

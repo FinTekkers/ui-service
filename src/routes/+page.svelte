@@ -7,7 +7,7 @@
   import Pillars from "../components/home/Pillars.svelte";
   import SupportCta from "../components/home/SupportCta.svelte";
   import FreeNav from "../components/free/FreeNav.svelte";
-  import PlexHead from "../components/PlexHead.svelte";
+  import PlexHead from "$lib/styles/PlexHead.svelte";
   import "$lib/styles/ft-theme.css";
 
   export let data: import("./$types").PageData;

@@ -80,7 +80,7 @@ import {
   PLOT_MUTED as MUTED,
   PLOT_RANGE_ACTIVE as RANGE_ACTIVE,
   PLOT_RANGE_BG as RANGE_BG,
-} from "../plotTheme";
+} from "../styles/plotTheme";
 
 /** One date's extent on a fitted axis. `x` is an ISO date. */
 export interface FitRow {
@@ -118,7 +118,7 @@ export const RANGE_BUTTONS = [
 
 // The free pages' tokens (src/lib/styles/ft-theme.css), as literals: a
 // Plotly layout can't read CSS variables. US-521: shared with the Pro
-// chart pages through src/lib/plotTheme.ts (imported above); values
+// chart pages through src/lib/styles/plotTheme.ts (imported above); values
 // unchanged, so /free output is identical.
 
 export const ETF_SHARES_COLOR = "#2f5bb7";

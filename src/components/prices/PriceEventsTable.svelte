@@ -68,6 +68,15 @@
     }
   }
 
+  // US-521: keep the tight 6px side padding (px-1.5) the 390 px layout
+  // needs — _pro.scss's 12px would push this table past its card. The
+  // :global prefix outranks .auth-shell .content-area th/td there.
+  :global(.auth-shell .content-area) .events-table th,
+  :global(.auth-shell .content-area) .events-table td {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
   // Narrow screens: dates and amounts wrap rather than widen the page.
   .amount {
     font-variant-numeric: tabular-nums;

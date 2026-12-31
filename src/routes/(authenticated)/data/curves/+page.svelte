@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { PRO_PLOT, proPlotLayout } from "$lib/plotTheme";
+  import { PRO_PLOT, proPlotLayout } from "$lib/styles/plotTheme";
   export let data: import("./$types").PageData;
 
   type CurvePoint = { tenor: string; years: number; yield: number };
@@ -217,7 +217,7 @@
       <thead class="border-b border-slate-400">
         <tr>
           <th class="text-semibold px-4 py-2">Starting Year</th>
-          <th class="text-semibold px-4 py-2 fwd-col"
+          <th class="text-semibold px-4 py-2 fwd-col num"
             >{termYears}Y Fwd Rate (%)</th
           >
         </tr>
@@ -228,7 +228,7 @@
             <td class="table-cell px-4 py-2"
               ><strong>{row.startYear}</strong></td
             >
-            <td class="table-cell px-4 py-2 fwd-col"
+            <td class="table-cell px-4 py-2 fwd-col num"
               >{row.forwardRate.toFixed(3)}</td
             >
           </tr>

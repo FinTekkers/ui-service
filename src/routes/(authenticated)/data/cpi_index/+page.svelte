@@ -4,7 +4,7 @@
     PRO_PLOT,
     PRO_RANGE_SELECTOR,
     proPlotLayout,
-  } from "$lib/plotTheme";
+  } from "$lib/styles/plotTheme";
 
   type CpiSeries = {
     identifier: string;

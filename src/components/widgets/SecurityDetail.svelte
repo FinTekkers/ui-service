@@ -119,7 +119,9 @@
     </div>
     <div class="header-right">
       {#if security.uuidHex}
-        <button class="btn-delete ft-btn--quiet" on:click={handleDelete}>Delete</button>
+        <button class="btn-delete ft-btn--quiet" on:click={handleDelete}
+          >Delete</button
+        >
       {/if}
     </div>
   </div>

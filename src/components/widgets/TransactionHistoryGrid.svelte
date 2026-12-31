@@ -31,7 +31,7 @@
           <tr>
             <th class="text-semibold px-4 py-2">Date</th>
             <th class="text-semibold px-4 py-2">Security</th>
-            <th class="text-semibold px-4 py-2">Quantity</th>
+            <th class="text-semibold px-4 py-2 num">Quantity</th>
             <th class="text-semibold px-4 py-2 num">Price</th>
             <th class="text-semibold px-4 py-2">Type</th>
           </tr>
@@ -45,7 +45,7 @@
               <td class="table-cell px-4 py-2" data-label="Security"
                 >{txn.transactionId || "—"}</td
               >
-              <td class="table-cell px-4 py-2" data-label="Quantity"
+              <td class="table-cell px-4 py-2 num" data-label="Quantity"
                 >{txn.transactionQuantity
                   ? formatQuantity(txn.transactionQuantity)
                   : "—"}</td

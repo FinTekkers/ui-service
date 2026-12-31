@@ -7,7 +7,7 @@
     PRO_PLOT,
     PRO_RANGE_SELECTOR,
     proPlotLayout,
-  } from "$lib/plotTheme";
+  } from "$lib/styles/plotTheme";
   import type { PriceEvent, PriceEvents } from "$lib/priceEvents";
   export let data: import("./$types").PageData;
 
@@ -409,7 +409,9 @@
       </IdentifierFilter>
     {/await}
 
-    <button class="search-btn ft-btn" on:click={handleSearch}>View Prices</button>
+    <button class="search-btn ft-btn" on:click={handleSearch}
+      >View Prices</button
+    >
 
     {#if data.viewSwitch}
       <!-- Full page loads, as navigateTo does: the loader reads the view
@@ -488,7 +490,9 @@
         <thead class="border-b border-slate-400">
           <tr>
             <th class="text-semibold px-4 py-2">Date</th>
-            <th class="text-semibold px-4 py-2 num">{view ? "Close" : "Price"}</th>
+            <th class="text-semibold px-4 py-2 num"
+              >{view ? "Close" : "Price"}</th
+            >
           </tr>
         </thead>
         <tbody>

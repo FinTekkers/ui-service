@@ -196,8 +196,9 @@ async function contrastWalk(page: Page): Promise<WalkResult> {
         continue;
       }
 
-      // The background: composite every translucent layer from the box up
-      // to the first solid one (the page, never transparent here).
+      // The background: layer the box's background over each ancestor's
+      // going up, to the first solid one (the page, never transparent
+      // here) — the accumulated inner paint stays the foreground.
       let bg = { r: 255, g: 255, b: 255, a: 0 };
       let layer: Element | null = boxEl;
       let gradient = false;
@@ -205,7 +206,7 @@ async function contrastWalk(page: Page): Promise<WalkResult> {
         const cs = getComputedStyle(layer);
         if (cs.backgroundImage !== "none") gradient = true;
         const c = parse(cs.backgroundColor);
-        if (c && c.a > 0) bg = composite(c, bg);
+        if (c && c.a > 0) bg = composite(bg, c);
         if (c && c.a >= 1) break;
         layer = layer.parentElement;
       }
@@ -213,7 +214,7 @@ async function contrastWalk(page: Page): Promise<WalkResult> {
         skippedGradient++;
         continue;
       }
-      bg = composite({ r: 255, g: 255, b: 255, a: 1 }, bg);
+      bg = composite(bg, { r: 255, g: 255, b: 255, a: 1 });
       const front = composite(fg, bg);
       const r = ratio(front, bg);
       checked++;
@@ -323,12 +324,13 @@ test.describe("Pro look, metric 1", () => {
     const portfolioId = await portfolioIdFromRow(firstRow);
     await page.goto(
       `/data/positions?portfolioId=${portfolioId}` +
-        "&fields=SECURITY_DESCRIPTION&measures=DIRECTED_QUANTITY"
+        "&fields=SECURITY_DESCRIPTION&measures=DIRECTED_QUANTITY" +
+        "&positionView=DEFAULT_VIEW&positionType=TRANSACTION"
     );
     await expect(
       page.locator("table, .empty-state, .error-banner").first()
     ).toBeVisible({ timeout: 15_000 });
-    await waitForGrid(page).catch(() => {});
+    await waitForGrid(page);
     await expectProLook(page, "/data/positions");
     await expectReadable(page, "/data/positions");
   });
@@ -350,7 +352,9 @@ test.describe("Pro look, metric 1", () => {
       (await page.locator(".table-wrapper tbody tr").count()) > 0 &&
       (await page.locator(".price-chart svg.main-svg").count()) === 0
     ) {
-      await expect(page.locator(".price-chart svg.main-svg")).toBeVisible({
+      await expect(
+        page.locator(".price-chart svg.main-svg").first()
+      ).toBeVisible({
         timeout: 15_000,
       });
     }
@@ -528,7 +532,8 @@ test.describe("Pro look, metric 2", () => {
     const portfolioId = await portfolioIdFromRow(firstRow);
     await page.goto(
       `/data/positions?portfolioId=${portfolioId}` +
-        "&fields=SECURITY_DESCRIPTION&measures=DIRECTED_QUANTITY"
+        "&fields=SECURITY_DESCRIPTION&measures=DIRECTED_QUANTITY" +
+        "&positionView=DEFAULT_VIEW&positionType=TRANSACTION"
     );
     await expect(
       page.locator("table, .empty-state, .error-banner").first()
@@ -809,27 +814,48 @@ test.describe("Pro look, guardrail 2 after client-side navigation (R6)", () => {
   test("/free still matches after moving there from /data/prices in-app", async ({
     page,
   }) => {
-    await page.goto("/free");
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Free data explorer" })
-    ).toBeVisible({ timeout: 15_000 });
     await page.goto("/data/prices");
     await expect(page.locator(".auth-shell")).toBeVisible({
       timeout: 15_000,
     });
-    // A marker that survives only without a reload: proves the way back
-    // is client-side, when the Pro sheets stay loaded.
+    // A marker that survives only without a reload: proves every step
+    // below is client-side, when the Pro sheets stay loaded.
     await page.evaluate(() => {
       (window as unknown as { __us521: number }).__us521 = 1;
     });
-    await page.goBack();
+    async function expectNoReload(step: string): Promise<void> {
+      expect(
+        await page.evaluate(
+          () => (window as unknown as { __us521?: number }).__us521
+        ),
+        `${step} (else the leak check proves nothing)`
+      ).toBe(1);
+    }
+    // In-app links only: page.goto always reloads, which would unload the
+    // Pro sheets and prove nothing. The top-bar logo goes home, FreeNav
+    // goes on to /free.
+    await page.locator('.navigation_bar .logo a[href="/"]').click();
+    await expect(page).toHaveURL(/\/$/);
+    await expectNoReload("clicking home must not reload");
+    await page
+      .locator(".free-nav")
+      .getByRole("link", { name: "Free data explorer" })
+      .click();
     await expect(page).toHaveURL(/\/free$/);
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { __us521?: number }).__us521
-      ),
-      "going back must not reload (else the leak check proves nothing)"
-    ).toBe(1);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Free data explorer" })
+    ).toBeVisible({ timeout: 15_000 });
+    await expectNoReload("clicking to /free must not reload");
+    // And going back stays client-side too, then forward to /free again.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await expectNoReload("going back must not reload");
+    await page.goForward();
+    await expect(page).toHaveURL(/\/free$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Free data explorer" })
+    ).toBeVisible({ timeout: 15_000 });
+    await expectNoReload("going forward must not reload");
     expect(await computed(page, ".ft-free", "backgroundColor")).toBe(
       "rgb(245, 246, 248)"
     );

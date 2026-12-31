@@ -37,7 +37,7 @@
    * ancestor, which is now `<html>`.
    */
   import DashboardSideBar from "../../components/DashboardSideBar.svelte";
-  import PlexHead from "../../components/PlexHead.svelte";
+  import PlexHead from "$lib/styles/PlexHead.svelte";
   // US-521: the Free tokens, the shared form controls and the Pro sheet.
   import "$lib/styles/ft-theme.css";
   import "$lib/styles/ft-form.css";
