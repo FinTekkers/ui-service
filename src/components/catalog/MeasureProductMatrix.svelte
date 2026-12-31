@@ -213,8 +213,14 @@
     background-color: $border-color;
   }
 
+  // US-521: ink text on the selected grey — the old success green on
+  // $border-color (#dde1e7 now, was dark teal) fails 4.5:1.
+  tbody tr.selected .measure-btn,
+  tbody tr.selected .cell.defined {
+    color: $white;
+  }
+
   tbody tr.selected .measure-btn {
-    color: $success;
     font-weight: 700;
   }
 

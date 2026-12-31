@@ -80,14 +80,14 @@
 
 <div class="portfolio_container mx-auto shadow px-10 py-7">
   <h2 class="text-3xl font-extrabold my-3">Portfolios</h2>
-  <div class="table-wrapper">
+  <div class="table-wrapper ft-table-scroll">
     <table class="text-left">
       <thead class="border-b border-slate-400">
         <tr>
-          <th class="text-semibold text-lg px-4 py-2 action-col">Actions</th>
+          <th class="text-semibold px-4 py-2 action-col">Actions</th>
           {#each columns as column}
             <th
-              class="text-semibold text-lg px-4 py-2 sortable-header"
+              class="text-semibold px-4 py-2 sortable-header"
               role="button"
               tabindex="0"
               on:click={() => handleHeaderClick(column.key)}
@@ -116,7 +116,7 @@
                 >Elections</a
               >
               <button
-                class="delete-btn"
+                class="delete-btn ft-btn--quiet"
                 title="Delete {row.portfolioName}"
                 on:click|stopPropagation={() => handleDeleteClick(row)}
                 >Delete</button
@@ -152,9 +152,8 @@
 <style lang="scss">
   @import "../../styles/grid-table";
 
-  // No overflow-x here: we let the page-level wrapper own horizontal
-  // scrolling so the user sees one global scrollbar instead of one per
-  // grid (second-brain#223).
+  // US-521: .ft-table-scroll (src/styles/_pro.scss) owns sideways scroll
+  // inside this card; the page never scrolls sideways.
   .table-wrapper {
     width: 100%;
   }
@@ -209,27 +208,23 @@
     background-color: inherit;
   }
 
-  thead .action-col {
-    background-color: #0c3a46;
-  }
-
+  // US-521: row actions are quiet text links in the accent blue (were
+  // teal pills). Same hrefs, same targets.
   .txn-btn {
     display: inline-block;
-    background-color: #1d6a80;
+    background: none;
     border: none;
-    color: white;
+    color: var(--accent);
     font-size: 0.8rem;
-    font-weight: 700;
+    font-weight: 600;
     padding: 4px 8px;
-    border-radius: 4px;
     cursor: pointer;
     white-space: nowrap;
     text-decoration: none;
     margin-right: 4px;
-    transition: all 0.15s;
 
     &:hover {
-      background-color: #155a6e;
+      text-decoration: underline;
     }
   }
 
@@ -281,20 +276,9 @@
     }
   }
 
+  // US-521: the quiet look comes from .ft-btn--quiet (ft-form.css); the
+  // handler and the requestDelete event are unchanged.
   .delete-btn {
-    background-color: #c43d5a;
-    border: none;
-    color: white;
-    font-size: 0.8rem;
-    font-weight: 700;
-    padding: 4px 8px;
-    border-radius: 4px;
-    cursor: pointer;
     white-space: nowrap;
-    transition: all 0.15s;
-
-    &:hover {
-      background-color: #a33049;
-    }
   }
 </style>

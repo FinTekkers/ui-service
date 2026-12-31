@@ -184,22 +184,22 @@
         position: absolute;
         left: 5%;
         top: -25%;
-        background-color: $brightwhite;
+        background-color: $legacy-brightwhite;
         padding: 0 0.5em;
         border-radius: $bd-radius;
-        color: $grey;
+        color: $legacy-grey;
         font-size: 0.8rem;
       }
 
       :is(input) {
         width: 100%;
         height: 2.5em;
-        color: $grey;
+        color: $legacy-grey;
         padding-left: 1em;
       }
 
       .error_message {
-        color: $error;
+        color: $legacy-error;
         position: absolute;
         right: 0;
         font-size: 0.8rem;
@@ -222,7 +222,7 @@
     }
 
     .form_btn {
-      background-color: $primary-color;
+      background-color: $legacy-primary-color;
       height: 6vh;
     }
 
@@ -232,7 +232,7 @@
       right: 5%;
       transition: all 0.5s ease-in-out;
       cursor: pointer;
-      color: $grey;
+      color: $legacy-grey;
     }
 
     .divider {
@@ -243,7 +243,7 @@
       position: relative;
       justify-content: center;
       align-items: center;
-      color: $grey;
+      color: $legacy-grey;
 
       .one {
         grid-column: 1/1;
@@ -266,9 +266,9 @@
       grid-area: 7/1/7/-1;
 
       :is(a) {
-        border: solid 2px $primary-color;
-        background-color: $white;
-        color: $primary-color;
+        border: solid 2px $legacy-primary-color;
+        background-color: $legacy-white;
+        color: $legacy-primary-color;
         text-decoration: none;
         display: flex;
         flex-direction: row;
@@ -282,9 +282,9 @@
         font-weight: bold;
 
         &:hover {
-          color: $white;
-          background-color: $primary-color;
-          border: solid 1px $white;
+          color: $legacy-white;
+          background-color: $legacy-primary-color;
+          border: solid 1px $legacy-white;
         }
       }
     }

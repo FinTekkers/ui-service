@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { PRO_PLOT, proPlotLayout } from "$lib/styles/plotTheme";
   export let data: import("./$types").PageData;
 
   type CurvePoint = { tenor: string; years: number; yield: number };
@@ -50,8 +51,8 @@
         x: par.map((p) => p.years),
         y: par.map((p) => p.yield),
         mode: "lines+markers",
-        line: { color: "#60a5fa", width: 2.5 },
-        marker: { color: "#60a5fa", size: 6 },
+        line: { color: PRO_PLOT.line, width: 2.5 },
+        marker: { color: PRO_PLOT.line, size: 6 },
         hovertemplate: "%{x:.2f}Y<br>Par: %{y:.3f}%<extra></extra>",
         name: "Par",
       },
@@ -59,8 +60,8 @@
         x: spot.map((p) => p.years),
         y: spot.map((p) => p.yield),
         mode: "lines+markers",
-        line: { color: "#7cd2ba", width: 2.5, dash: "dash" },
-        marker: { color: "#7cd2ba", size: 6 },
+        line: { color: PRO_PLOT.gain, width: 2.5, dash: "dash" },
+        marker: { color: PRO_PLOT.gain, size: 6 },
         hovertemplate: "%{x:.2f}Y<br>Spot: %{y:.3f}%<extra></extra>",
         name: "Spot",
       },
@@ -75,29 +76,25 @@
         name: forwardTraceName,
       },
     ];
-    const layout = {
-      paper_bgcolor: "#0c3a46",
-      plot_bgcolor: "#0c3a46",
-      font: { color: "#a0adb7", size: 11 },
+    const layout = proPlotLayout({
       margin: { t: 40, r: 30, b: 50, l: 60 },
       hovermode: "x unified",
       legend: {
         orientation: "h",
         x: 0,
         y: 1.12,
-        font: { color: "#a0adb7" },
         bgcolor: "rgba(0,0,0,0)",
       },
       xaxis: {
-        gridcolor: "#164e63",
-        title: { text: "Years", font: { color: "#a0adb7" } },
+        gridcolor: PRO_PLOT.grid,
+        title: "Years",
       },
       yaxis: {
-        gridcolor: "#164e63",
-        title: { text: "Yield (%)", font: { color: "#a0adb7" } },
+        gridcolor: PRO_PLOT.grid,
+        title: "Yield (%)",
         ticksuffix: "%",
       },
-    };
+    });
     Plotly.newPlot(chartEl, traces, layout, {
       responsive: true,
       displayModeBar: false,
@@ -189,18 +186,18 @@
       <thead class="border-b border-slate-400">
         <tr>
           <th class="text-semibold px-4 py-2">Tenor</th>
-          <th class="text-semibold px-4 py-2 par-col">Par Yield (%)</th>
-          <th class="text-semibold px-4 py-2 spot-col">Spot Rate (%)</th>
+          <th class="text-semibold px-4 py-2 par-col num">Par Yield (%)</th>
+          <th class="text-semibold px-4 py-2 spot-col num">Spot Rate (%)</th>
         </tr>
       </thead>
       <tbody>
         {#each parSpotTable as row}
           <tr class="table-row border-b border-slate-400">
             <td class="table-cell px-4 py-2"><strong>{row.tenor}</strong></td>
-            <td class="table-cell px-4 py-2 par-col"
+            <td class="table-cell px-4 py-2 par-col num"
               >{row.parYield.toFixed(3)}</td
             >
-            <td class="table-cell px-4 py-2 spot-col"
+            <td class="table-cell px-4 py-2 spot-col num"
               >{row.spotRate?.toFixed(3) ?? "—"}</td
             >
           </tr>
@@ -220,7 +217,7 @@
       <thead class="border-b border-slate-400">
         <tr>
           <th class="text-semibold px-4 py-2">Starting Year</th>
-          <th class="text-semibold px-4 py-2 fwd-col"
+          <th class="text-semibold px-4 py-2 fwd-col num"
             >{termYears}Y Fwd Rate (%)</th
           >
         </tr>
@@ -231,7 +228,7 @@
             <td class="table-cell px-4 py-2"
               ><strong>{row.startYear}</strong></td
             >
-            <td class="table-cell px-4 py-2 fwd-col"
+            <td class="table-cell px-4 py-2 fwd-col num"
               >{row.forwardRate.toFixed(3)}</td
             >
           </tr>
@@ -253,7 +250,7 @@
 
   .page-subtitle {
     font-size: 0.9rem;
-    color: #a0adb7;
+    color: var(--muted);
     margin-bottom: 16px;
   }
 
@@ -268,46 +265,38 @@
       font-weight: 600;
     }
 
-    input[type="date"],
-    select {
-      padding: 6px 12px;
-      border: 1px solid #ddd;
-      border-radius: 4px;
-      font-size: 0.85rem;
-      background-color: white;
-      color: #05192a;
-      height: 36px;
-    }
+    // US-521: control fill, border, height and text come from ft-form.css.
   }
 
   .table-heading {
     font-size: 1.05rem;
     font-weight: 700;
     margin: 18px 0 6px;
-    color: #d8e0e6;
+    color: var(--ink);
   }
 
   .table-subhead {
     font-size: 0.8rem;
-    color: #a0adb7;
+    color: var(--muted);
     margin: 0 0 10px;
   }
 
   .error-banner {
-    background-color: #7f1d1d;
-    color: #fecaca;
+    background-color: var(--error-bg);
+    color: var(--error);
     padding: 8px 16px;
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 0.85rem;
     margin-bottom: 12px;
   }
 
   .warnings {
-    background-color: #1e3a4d;
-    border-radius: 4px;
+    background-color: #fff8e6;
+    border: 1px solid #e8c46a;
+    border-radius: 8px;
     padding: 8px 16px;
     font-size: 0.8rem;
-    color: #fbbf24;
+    color: #6b4a00;
     margin-bottom: 16px;
 
     summary {
@@ -324,8 +313,9 @@
   }
 
   .chart-box {
-    background-color: $bgc-color;
-    border-radius: 6px;
+    background-color: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 20px;
     margin-bottom: 20px;
   }
@@ -342,26 +332,20 @@
 
   .latest-hint {
     font-size: 0.78rem;
-    color: #a0adb7;
+    color: var(--muted);
 
     a {
-      color: #7cd2ba;
+      color: var(--accent);
       text-decoration: underline;
     }
   }
 
-  .par-col {
-    color: #60a5fa;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .spot-col {
-    color: #7cd2ba;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
+  // US-521: series values in ink (were series-coloured; the pale series
+  // colours are unreadable on white). The chart keeps the series colours.
+  .par-col,
+  .spot-col,
   .fwd-col {
-    color: #f59e0b;
+    color: var(--ink);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }

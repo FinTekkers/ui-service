@@ -190,15 +190,17 @@ describe("Prices page – CSS contrast", () => {
     return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
   }
 
-  const chartAccent = "#7cd2ba";
-  const chartBg = "#0c3a46";
+  // US-521: the Free palette — blue line and ink price values on white.
+  const chartAccent = "#1d4ed8";
+  const priceValue = "#0d1b2a";
+  const chartBg = "#ffffff";
 
   test("chart accent on chart background meets 3:1", () => {
     expect(contrastRatio(chartAccent, chartBg)).toBeGreaterThanOrEqual(3.0);
   });
 
   test("price value color on chart background meets 3:1", () => {
-    expect(contrastRatio(chartAccent, chartBg)).toBeGreaterThanOrEqual(3.0);
+    expect(contrastRatio(priceValue, chartBg)).toBeGreaterThanOrEqual(3.0);
   });
 });
 

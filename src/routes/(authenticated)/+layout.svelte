@@ -37,8 +37,17 @@
    * ancestor, which is now `<html>`.
    */
   import DashboardSideBar from "../../components/DashboardSideBar.svelte";
+  import PlexHead from "$lib/styles/PlexHead.svelte";
+  // US-521: the Free tokens, the shared form controls and the Pro sheet.
+  import "$lib/styles/ft-theme.css";
+  import "$lib/styles/ft-form.css";
+  import "../../styles/_pro.scss";
   export let data;
 </script>
+
+<svelte:head>
+  <PlexHead />
+</svelte:head>
 
 <div class="auth-shell">
   <DashboardSideBar {data} />
@@ -48,8 +57,6 @@
 </div>
 
 <style lang="scss">
-  @import "../../styles/_shared.scss";
-
   // The root layout (src/routes/+layout.svelte) wraps everything in
   // Skeleton's <AppShell>, which hardcodes overflow:hidden + h-full on
   // its container chain (#appShell, the flex-auto content area, #page).
@@ -65,10 +72,17 @@
   :global(#appShell > div.flex-auto) {
     height: auto;
     overflow: visible;
+    // US-521: let the content shrink below its min-content width, so a
+    // wide grid scrolls inside its own card instead of widening the page.
+    // No effect where content fits (1440 px and up look as before).
+    min-width: 0;
   }
   :global(#page) {
     overflow: visible;
     flex: 1 1 auto;
+    // US-521: same — the flex chain must not carry table min-content up
+    // to the page.
+    min-width: 0;
   }
   :global(#page > main#page-content) {
     overflow: visible;
@@ -100,6 +114,7 @@
   .content-area {
     flex: 1 1 auto;
     min-width: 0;
-    background-color: $primary-color;
+    // US-521: the Free page grey (was $primary-color teal).
+    background-color: var(--bg);
   }
 </style>

@@ -333,8 +333,8 @@
   }
 
   .error-banner {
-    background-color: #7f1d1d;
-    color: #fecaca;
+    background-color: var(--error-bg);
+    color: var(--error);
     padding: 10px 16px;
     border-radius: 3px;
     font-size: 0.85rem;
@@ -346,7 +346,7 @@
     }
 
     .reason-code {
-      color: #fecaca;
+      color: var(--error);
     }
   }
 

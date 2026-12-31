@@ -49,13 +49,13 @@
   .events-title {
     font-size: 0.9rem;
     font-weight: 700;
-    color: whitesmoke;
+    color: var(--ink);
     margin-bottom: 8px;
   }
 
   .events-table {
     font-size: 0.8rem;
-    color: #a0adb7;
+    color: var(--body);
 
     th,
     td {
@@ -68,10 +68,19 @@
     }
   }
 
+  // US-521: keep the tight 6px side padding (px-1.5) the 390 px layout
+  // needs — _pro.scss's 12px would push this table past its card. The
+  // :global prefix outranks .auth-shell .content-area th/td there.
+  :global(.auth-shell .content-area) .events-table th,
+  :global(.auth-shell .content-area) .events-table td {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
   // Narrow screens: dates and amounts wrap rather than widen the page.
   .amount {
     font-variant-numeric: tabular-nums;
-    color: #7cd2ba;
+    color: var(--ink);
     overflow-wrap: anywhere;
   }
 </style>

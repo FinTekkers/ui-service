@@ -546,7 +546,9 @@
         </div>
       {/if}
 
-      <button class="calc-button mt-4" on:click={calculate}> Calculate </button>
+      <button class="calc-button ft-btn mt-4" on:click={calculate}>
+        Calculate
+      </button>
     </div>
 
     <!-- Results -->
@@ -692,6 +694,7 @@
     flex: 1;
     min-width: 260px;
     background-color: $bgc-color;
+    border: 1px solid var(--line);
     border-radius: $bd-radius;
     padding: 1.5rem;
     color: $white;
@@ -723,12 +726,12 @@
     }
 
     &.active {
-      background: $success;
-      color: $bgc-color;
+      background: var(--accent);
+      color: #ffffff;
       font-weight: bold;
     }
     &:not(.active):hover {
-      background: rgba(255, 255, 255, 0.1);
+      background: #f8f9fb;
     }
   }
 
@@ -743,16 +746,10 @@
       color: $white;
     }
 
+    // US-521: control fill, border, height and text come from ft-form.css.
     input,
     select {
-      padding: 4px 10px;
-      border: 1px solid $border-color;
-      border-radius: 4px;
-      font-size: 0.875rem;
-      height: 38px;
       box-sizing: border-box;
-      background-color: white;
-      color: $black;
 
       &::placeholder {
         color: $grey;
@@ -799,7 +796,7 @@
 
       &:hover,
       &.selected {
-        background-color: lighten($primary-color, 40%);
+        background-color: #e0f2fe;
       }
     }
 
@@ -813,29 +810,10 @@
     }
   }
 
+  // US-521: the blue primary look comes from .ft-btn (ft-form.css).
   .calc-button {
-    background-color: $success;
-    color: $bgc-color;
-    font-weight: bold;
-    padding: 8px 24px;
-    border: none;
-    border-radius: 4px;
-    font-size: 0.875rem;
-    cursor: pointer;
     width: fit-content;
     white-space: nowrap;
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-
-    &:hover {
-      background-color: lighten($success, 5%);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
-    }
-    &:active {
-      transform: translateY(0);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-    }
   }
 
   .results-table {
@@ -875,6 +853,7 @@
 
   .cashflow-section {
     background-color: $bgc-color;
+    border: 1px solid var(--line);
     border-radius: $bd-radius;
     padding: 1.5rem;
     color: $white;

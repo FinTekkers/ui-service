@@ -1,5 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import {
+    PRO_PLOT,
+    PRO_RANGE_SELECTOR,
+    proPlotLayout,
+  } from "$lib/styles/plotTheme";
 
   type CpiSeries = {
     identifier: string;
@@ -64,23 +69,22 @@
       x: data.cpiData.map((d) => d.date),
       y: data.cpiData.map((d) => d.value),
       mode: "lines",
-      // Source text asserted by src/tests/cpi-index-display.test.ts.
-      // prettier-ignore
-      line: { color: '#7cd2ba', width: 1.5 },
+      line: { color: PRO_PLOT.line, width: 1.5 },
       hovertemplate: "%{x}<br>%{y:.3f}<extra></extra>",
       name: data.selectedSeries?.identifier ?? "",
     };
-    const layout = {
-      paper_bgcolor: "#0c3a46",
-      plot_bgcolor: "#0c3a46",
-      font: { color: "#a0adb7", size: 11 },
+    const layout = proPlotLayout({
       margin: { t: 30, r: 20, b: 50, l: 60 },
       // Source text asserted by src/tests/cpi-index-display.test.ts.
       // prettier-ignore
       hovermode: 'x unified',
       xaxis: {
-        gridcolor: "#164e63",
-        rangeslider: { visible: true, bgcolor: "#0a2e38", thickness: 0.05 },
+        gridcolor: PRO_PLOT.grid,
+        rangeslider: {
+          visible: true,
+          bgcolor: PRO_PLOT.grid,
+          thickness: 0.05,
+        },
         rangeselector: {
           buttons: [
             { count: 1, label: "1Y", step: "year", stepmode: "backward" },
@@ -89,18 +93,16 @@
             { count: 25, label: "25Y", step: "year", stepmode: "backward" },
             { step: "all", label: "All" },
           ],
-          bgcolor: "#0c3a46",
-          activecolor: "#7cd2ba",
-          font: { color: "#a0adb7" },
+          ...PRO_RANGE_SELECTOR,
           x: 0,
           y: 1.15,
         },
       },
       yaxis: {
-        gridcolor: "#164e63",
-        title: { text: yAxisLabel, font: { color: "#a0adb7" } },
+        gridcolor: PRO_PLOT.grid,
+        title: { text: yAxisLabel },
       },
-    };
+    });
     Plotly.newPlot(chartEl, [trace], layout, {
       responsive: true,
       displayModeBar: false,
@@ -156,17 +158,17 @@
           <thead>
             <tr>
               <th>Date</th>
-              <th>{yAxisLabel}</th>
-              <th>Month-over-Month (%)</th>
+              <th class="num">{yAxisLabel}</th>
+              <th class="num">Month-over-Month (%)</th>
             </tr>
           </thead>
           <tbody>
             {#each reversedPoints as point}
               <tr>
                 <td>{point.date}</td>
-                <td class="value-cell">{point.value.toFixed(3)}</td>
+                <td class="value-cell num">{point.value.toFixed(3)}</td>
                 <td
-                  class="change-cell"
+                  class="change-cell num"
                   class:positive={point.mom !== null && point.mom > 0}
                   class:negative={point.mom !== null && point.mom < 0}
                 >
@@ -212,16 +214,11 @@
     }
   }
 
+  // US-521: fill, border, height and text come from ft-form.css; only
+  // page-local layout stays here.
   .series-select {
     flex: 1;
     max-width: 600px;
-    height: 38px;
-    padding: 6px 10px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    font-size: 0.85rem;
-    background-color: white;
-    color: #05192a;
     cursor: pointer;
 
     &:disabled {
@@ -231,11 +228,12 @@
   }
 
   .notice {
-    background-color: #1b4d63;
-    border-radius: 4px;
+    background-color: #fff8e6;
+    border: 1px solid #e8c46a;
+    color: #6b4a00;
+    border-radius: 8px;
     padding: 8px 16px;
     font-size: 0.8rem;
-    color: #fbbf24;
     margin-bottom: 16px;
   }
 
@@ -246,8 +244,9 @@
   }
 
   .chart-box {
-    background-color: $bgc-color;
-    border-radius: 6px;
+    background-color: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 20px;
     margin-bottom: 24px;
   }
@@ -274,27 +273,20 @@
     min-width: 400px;
   }
 
+  // US-521: the table look comes from _pro.scss; only page-local extras
+  // stay here.
   th {
-    background-color: $bgc-color;
-    color: $white;
-    font-weight: bold;
-    padding: 10px 16px;
-    text-align: left;
-    border: 1px solid #ddd;
     position: sticky;
     top: 0;
     z-index: 1;
   }
 
   td {
-    padding: 8px 16px;
-    border: 1px solid #ddd;
     font-size: 0.85rem;
     color: $white;
   }
 
   tr:hover {
-    background-color: $bgc-color;
     cursor: default;
   }
 
@@ -307,10 +299,10 @@
     font-variant-numeric: tabular-nums;
 
     &.positive {
-      color: #7cd2ba;
+      color: var(--gain);
     }
     &.negative {
-      color: #c43d5a;
+      color: var(--error);
     }
   }
 </style>

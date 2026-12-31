@@ -5,35 +5,28 @@
 // which made it a third nested scroll surface (sidebar / .content-area /
 // here) — second-brain#223 follow-up. The page-level .content-area in
 // (authenticated)/+layout.svelte owns scrolling now; this just provides
-// padding + background.
+// padding.
+//
+// US-521: this file holds the wrapper's layout and the small utility
+// classes the grid templates use. The table look itself — headers, row
+// lines, hover, number columns — lives only in _pro.scss, which covers
+// every signed-in table; nothing here may restyle tables.
 .portfolio_container {
   width: 100%;
-  background-color: $primary-color;
   padding: 28px 40px;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
 }
 
-table {
-  border-collapse: collapse;
-  width: 100%;
-}
-
-th,
-td {
-  border: 1px solid #ddd;
-  padding: 10px;
-  text-align: left;
-}
-
-th {
-  font-weight: bold;
-  background-color: $bgc-color;
-  color: $white;
-}
-
-tr:hover {
-  background-color: $bgc-color;
-  cursor: pointer;
+// US-521: at phone widths the 40px sides leave a wide table ~132px, so
+// amounts wrap one letter per line (prices-events stock at 390px). 16px
+// sides match the approved phone design. The doubled class beats the
+// Tailwind px-10 on the same divs and the base rule above once scoped;
+// only the sides change, so PortfolioGrid's own 640px rule keeps its
+// 14px vertical.
+@media screen and (max-width: 899px) {
+  .portfolio_container.portfolio_container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
 }
 
 .text-3xl {
@@ -52,10 +45,6 @@ tr:hover {
   font-weight: 600;
 }
 
-.text-lg {
-  font-size: 18px;
-}
-
 .px-4 {
   padding-left: 16px;
   padding-right: 16px;
@@ -70,12 +59,8 @@ tr:hover {
   width: 25%;
 }
 
-.capitalize {
-  text-transform: capitalize;
-}
-
 .table-row {
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--line);
 }
 
 .table-cell {

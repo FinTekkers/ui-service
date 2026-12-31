@@ -71,6 +71,16 @@ import {
   type SomaPnlYearBar,
   type SomaPnlYearEndGain,
 } from "./somaPnl";
+// US-521: the chart tokens, shared with the Pro chart pages.
+import {
+  PLOT_GRID as GRID,
+  PLOT_INK as INK,
+  PLOT_LINE as LINE,
+  PLOT_MONO as MONO,
+  PLOT_MUTED as MUTED,
+  PLOT_RANGE_ACTIVE as RANGE_ACTIVE,
+  PLOT_RANGE_BG as RANGE_BG,
+} from "../styles/plotTheme";
 
 /** One date's extent on a fitted axis. `x` is an ISO date. */
 export interface FitRow {
@@ -107,12 +117,9 @@ export const RANGE_BUTTONS = [
 ];
 
 // The free pages' tokens (src/lib/styles/ft-theme.css), as literals: a
-// Plotly layout can't read CSS variables.
-const INK = "#0d1b2a";
-const MUTED = "#4a5565";
-const LINE = "#dde1e7";
-const GRID = "#eef0f3";
-const MONO = '"IBM Plex Mono", monospace';
+// Plotly layout can't read CSS variables. US-521: shared with the Pro
+// chart pages through src/lib/styles/plotTheme.ts (imported above); values
+// unchanged, so /free output is identical.
 
 export const ETF_SHARES_COLOR = "#2f5bb7";
 export const ETF_NET_COLOR = "#2f5bb7";
@@ -249,8 +256,8 @@ function layoutFor(
         xanchor: "left",
         y: 1.02,
         yanchor: "bottom",
-        bgcolor: "#f0f2f5",
-        activecolor: "#ffffff",
+        bgcolor: RANGE_BG,
+        activecolor: RANGE_ACTIVE,
         bordercolor: LINE,
         font: { family: MONO, size: 12, color: INK },
       },

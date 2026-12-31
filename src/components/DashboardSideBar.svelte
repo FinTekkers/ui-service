@@ -106,9 +106,10 @@
 
 <style lang="scss">
   @import "../styles/_shared.scss";
+  // US-521: the menu keeps the old teal until item 2 (legacy values).
 
   .dashboard-sidebar {
-    background-color: $tealwhite;
+    background-color: $legacy-tealwhite;
     width: 25vw;
     display: flex;
     justify-content: flex-start;
@@ -128,14 +129,14 @@
     }
 
     .user-menu {
-      color: $primary-color;
+      color: $legacy-primary-color;
       @include flex(row, flex-start, center, 1em);
       width: 50%;
       margin: 0;
       transition: color 0.5s ease;
 
       &:hover {
-        color: $primary-button;
+        color: $legacy-primary-button;
       }
     }
 

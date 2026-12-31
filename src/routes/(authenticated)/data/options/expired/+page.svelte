@@ -244,7 +244,7 @@
                   {#each allowedKinds(row.side) as kind (kind)}
                     <button
                       type="button"
-                      class="btn-secondary"
+                      class="btn-secondary ft-btn--secondary"
                       aria-label="{BUTTON[kind]}: {optionLabel(row)}"
                       aria-expanded={isOpen && open?.kind === kind}
                       disabled={!canBook(state)}
@@ -324,7 +324,7 @@
                         />
                         <button
                           type="submit"
-                          class="btn-primary"
+                          class="btn-primary ft-btn"
                           disabled={!canBook(state) ||
                             review.status !== "ready"}
                         >
@@ -332,7 +332,7 @@
                         </button>
                         <button
                           type="button"
-                          class="btn-secondary"
+                          class="btn-secondary ft-btn--secondary"
                           disabled={state.booking}
                           on:click={closeReview}>Cancel</button
                         >
@@ -451,7 +451,9 @@
 
   .open-row,
   .review-row {
-    background-color: rgba(255, 255, 255, 0.04);
+    // US-521: the page-grey wash marks the row with an open review (was a
+    // white tint, invisible on the white card).
+    background-color: var(--bg);
   }
 
   .refused-row {
@@ -492,7 +494,7 @@
 
     &.error {
       border-color: $error;
-      background-color: rgba($error, 0.15);
+      background-color: var(--error-bg);
     }
 
     &.notice,
@@ -539,37 +541,14 @@
     margin-bottom: 0.25rem;
   }
 
+  // US-521: the blue primary and white secondary looks come from .ft-btn
+  // and .ft-btn--secondary (ft-form.css); only the disabled state stays.
+  // (The old primary hover turned the button page-grey under white text.)
   .btn-primary,
   .btn-secondary {
-    padding: 6px 14px;
-    border-radius: 4px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-
     &:disabled {
       opacity: 0.5;
       cursor: not-allowed;
-    }
-  }
-
-  .btn-primary {
-    border: none;
-    background-color: $primary-button;
-    color: white;
-
-    &:hover:not(:disabled) {
-      background-color: $primary-color;
-    }
-  }
-
-  .btn-secondary {
-    border: 1px solid $ltgrey;
-    background: transparent;
-    color: $white;
-
-    &:hover:not(:disabled) {
-      background-color: rgba(255, 255, 255, 0.1);
     }
   }
 

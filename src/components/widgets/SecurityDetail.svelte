@@ -119,7 +119,9 @@
     </div>
     <div class="header-right">
       {#if security.uuidHex}
-        <button class="btn-delete" on:click={handleDelete}>Delete</button>
+        <button class="btn-delete ft-btn--quiet" on:click={handleDelete}
+          >Delete</button
+        >
       {/if}
     </div>
   </div>
@@ -301,7 +303,7 @@
     font-size: 0.7rem;
     font-weight: 700;
     color: $grey;
-    background-color: rgba(255, 255, 255, 0.06);
+    background-color: #f2f4f7;
     border: 1px solid $border-color;
     border-radius: 3px;
     padding: 2px 7px;
@@ -447,21 +449,10 @@
     color: $grey;
   }
 
-  /* ── Delete button ── */
+  // US-521: the quiet look comes from .ft-btn--quiet (ft-form.css); the
+  // handler and the delete flow are unchanged.
   .btn-delete {
-    background-color: $error;
-    border: none;
-    color: white;
-    font-size: 0.8rem;
-    font-weight: 700;
-    padding: 6px 14px;
-    border-radius: $bd-radius;
-    cursor: pointer;
-    transition: background-color 0.15s;
-
-    &:hover {
-      background-color: #a33049;
-    }
+    white-space: nowrap;
   }
 
   /* ── Phone (US-487) ── */

@@ -5,7 +5,12 @@
    they still beat the app's global .button (src/style.scss) and the
    Tailwind forms plugin's :focus rules, and the pages' own scoped rules
    (one class plus Svelte's) still override them. Tokens (--ink, --accent,
-   ...) come from ft-theme.css under .ft-free. */
+   ...) come from ft-theme.css under .ft-free.
+   US-521: the control and button rules below are shared with the signed-in
+   pages (the .auth-shell .content-area selectors) instead of being copied
+   into _pro.scss. The two-class Pro prefix beats components' scoped rules
+   (one class plus Svelte's hash) and the Tailwind forms plugin; Free pages
+   never match it and Pro pages never match .ft-form, so neither leaks. */
 .ft-form .card {
   background: #ffffff;
   border: 1px solid var(--line);
@@ -86,9 +91,18 @@
 .ft-form input[type="url"],
 .ft-form input[type="email"],
 .ft-form textarea,
-.ft-form select {
+.ft-form select,
+.auth-shell .content-area input:not([type]),
+.auth-shell .content-area input[type="text"],
+.auth-shell .content-area input[type="url"],
+.auth-shell .content-area input[type="email"],
+.auth-shell .content-area input[type="number"],
+.auth-shell .content-area input[type="date"],
+.auth-shell .content-area input[type="search"],
+.auth-shell .content-area input[type="password"],
+.auth-shell .content-area textarea,
+.auth-shell .content-area select {
   box-sizing: border-box;
-  width: 100%;
   min-height: 44px;
   padding: 10px 12px;
   border: 1px solid #c9cfd8;
@@ -99,19 +113,47 @@
   color: var(--ink);
 }
 
-.ft-form textarea {
+.ft-form textarea,
+.auth-shell .content-area textarea {
   resize: vertical;
   line-height: 1.5;
 }
 
+/* US-521: the search box inside a svelte-multiselect is part of its own
+   bordered box — it must not draw a second bordered 44px input inside it.
+   The package styles it with :where() (zero weight), so this reset ties
+   the shared rule above and sits after it to win. */
+.auth-shell .content-area .multiselect input {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font-size: inherit;
+}
+
+/* Free forms stack full-width; Pro controls keep their own width (many sit
+   inline in filter rows), so width stays a .ft-form-only rule. */
+.ft-form input[type="text"],
+.ft-form input[type="url"],
+.ft-form input[type="email"],
+.ft-form textarea,
+.ft-form select {
+  width: 100%;
+}
+
 .ft-form input:focus-visible,
 .ft-form textarea:focus-visible,
-.ft-form select:focus-visible {
+.ft-form select:focus-visible,
+.auth-shell .content-area input:focus-visible,
+.auth-shell .content-area textarea:focus-visible,
+.auth-shell .content-area select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-.ft-form [aria-invalid="true"] {
+.ft-form [aria-invalid="true"],
+.auth-shell .content-area [aria-invalid="true"] {
   border-color: #b42318;
 }
 
@@ -143,7 +185,10 @@
   margin-top: 8px;
 }
 
-.ft-form .button {
+.ft-form .button,
+.auth-shell .content-area .ft-btn,
+.auth-shell .content-area .ft-btn--secondary,
+.auth-shell .content-area .ft-btn--quiet {
   min-height: 44px;
   padding: 0 20px;
   border-radius: 8px;
@@ -157,29 +202,51 @@
   cursor: pointer;
 }
 
-.ft-form .primary {
+.ft-form .primary,
+.auth-shell .content-area .ft-btn {
   align-self: flex-start;
   border: 1px solid var(--accent);
   background: var(--accent);
   color: #ffffff;
 }
 
-.ft-form .primary:hover {
+.ft-form .primary:hover,
+.auth-shell .content-area .ft-btn:hover {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
 }
 
-.ft-form .primary:disabled {
+.ft-form .primary:disabled,
+.auth-shell .content-area .ft-btn:disabled {
   opacity: 0.6;
   cursor: default;
 }
 
-.ft-form .secondary {
+.ft-form .secondary,
+.auth-shell .content-area .ft-btn--secondary {
   border: 1px solid #c9cfd8;
   background: #ffffff;
   color: var(--ink);
 }
 
-.ft-form .secondary:hover {
+.ft-form .secondary:hover,
+.auth-shell .content-area .ft-btn--secondary:hover {
   border-color: var(--ink);
+}
+
+/* Pro-only: the quiet row Delete — red text, no fill. Same action and
+   confirmation as before; only the look changes (US-521). */
+.auth-shell .content-area .ft-btn--quiet {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--error);
+  font-weight: 600;
+  /* A row action, not a form button: inline-sized like the old pill. */
+  min-height: 0;
+  padding: 4px 8px;
+  font-size: 0.8rem;
+}
+
+.auth-shell .content-area .ft-btn--quiet:hover {
+  text-decoration: underline;
 }

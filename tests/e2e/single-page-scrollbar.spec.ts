@@ -13,72 +13,94 @@
  *            sidebar is no longer sticky; calculator-layout is no
  *            longer sticky. Trade-off: sidebar/inputs scroll with the
  *            page. Acceptance: works in Safari + Chrome (manual).
+ *   US-521   Relaxed to up-and-down only: wide tables scroll sideways
+ *            inside their own card (.ft-table-scroll), as the owner
+ *            asked for "a single global scrollbar". Only the page may
+ *            scroll vertically; nothing may scroll sideways at the page
+ *            level (asserted in pro-look.spec.ts).
  *
  * Assertions:
  *   1. <html>.overflowY is 'scroll' (always-visible track).
  *   2. <body>.overflowY is 'visible' (body delegates scroll to html).
- *   3. No descendant of .auth-shell is an active scroll container
- *      (scrollHeight > clientHeight WITH overflow auto|scroll set),
- *      apart from autocomplete-suggestion popups (.suggestions etc.
- *      which are absolutely-positioned overlays, not layout scrollers).
+ *   3. No descendant of .auth-shell is an active VERTICAL scroll
+ *      container (scrollHeight > clientHeight WITH overflow-y
+ *      auto|scroll set), apart from autocomplete-suggestion popups
+ *      (.suggestions etc. which are absolutely-positioned overlays,
+ *      not layout scrollers). .ft-table-scroll sets overflow-x: auto
+ *      (which computes overflow-y: auto too) but passes while its
+ *      table fits vertically — by design, with no exclusion.
  */
 
 import { test, expect } from "@playwright/test";
 
-const PAGES = ["/data/securities", "/data/positions", "/data/calculators"];
+const PAGES = [
+  "/data/securities",
+  "/data/transactions",
+  "/data/positions",
+  "/data/calculators",
+];
+
+// US-521: the metric pins 1440 px; keep the original 1920 px pass too.
+const VIEWPORTS = [
+  { width: 1920, height: 1080 },
+  { width: 1440, height: 900 },
+];
 
 // storageState is provided by the chromium project (auth.setup.ts dependency).
-test.use({
-  viewport: { width: 1920, height: 1080 },
-});
 
-for (const path of PAGES) {
-  test(`${path} — single body scrollbar (brute-force)`, async ({ page }) => {
-    await page.goto(path);
-    await expect(page.locator(".auth-shell")).toBeVisible({ timeout: 10_000 });
+for (const viewport of VIEWPORTS) {
+  for (const path of PAGES) {
+    test(`${path} @${viewport.width}px — single body scrollbar (brute-force)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(path);
+      await expect(page.locator(".auth-shell")).toBeVisible({
+        timeout: 10_000,
+      });
 
-    const rootScroll = await page.evaluate(() => ({
-      htmlOverflowY: getComputedStyle(document.documentElement).overflowY,
-      bodyOverflowY: getComputedStyle(document.body).overflowY,
-    }));
-    expect(
-      rootScroll.htmlOverflowY,
-      `${path}: html.overflow-y must be 'scroll'`
-    ).toBe("scroll");
-    expect(
-      rootScroll.bodyOverflowY,
-      `${path}: body.overflow-y must be 'visible'`
-    ).toBe("visible");
+      const rootScroll = await page.evaluate(() => ({
+        htmlOverflowY: getComputedStyle(document.documentElement).overflowY,
+        bodyOverflowY: getComputedStyle(document.body).overflowY,
+      }));
+      expect(
+        rootScroll.htmlOverflowY,
+        `${path}: html.overflow-y must be 'scroll'`
+      ).toBe("scroll");
+      expect(
+        rootScroll.bodyOverflowY,
+        `${path}: body.overflow-y must be 'visible'`
+      ).toBe("visible");
 
-    const rogueScrollers = await page.evaluate(() => {
-      const shell = document.querySelector(".auth-shell");
-      if (!shell) return [".auth-shell missing"];
-      const offenders: string[] = [];
-      const all = shell.querySelectorAll<HTMLElement>("*");
-      for (const el of all) {
-        if (el.closest('.suggestions, [class*="suggestion"]')) continue;
-        const cs = getComputedStyle(el);
-        const hasOverflow =
-          cs.overflowY === "auto" ||
-          cs.overflowY === "scroll" ||
-          cs.overflowX === "auto" ||
-          cs.overflowX === "scroll" ||
-          cs.overflow === "auto" ||
-          cs.overflow === "scroll";
-        if (!hasOverflow) continue;
-        const overflowsY = el.scrollHeight - el.clientHeight > 1;
-        const overflowsX = el.scrollWidth - el.clientWidth > 1;
-        if (overflowsY || overflowsX) {
-          offenders.push(
-            `${el.tagName}.${el.className}: scrollH=${el.scrollHeight} clientH=${el.clientHeight}`
-          );
+      const rogueScrollers = await page.evaluate(() => {
+        const shell = document.querySelector(".auth-shell");
+        if (!shell) return [".auth-shell missing"];
+        const offenders: string[] = [];
+        const all = shell.querySelectorAll<HTMLElement>("*");
+        for (const el of all) {
+          if (el.closest('.suggestions, [class*="suggestion"]')) continue;
+          const cs = getComputedStyle(el);
+          // US-521: vertical scrollers only — sideways in-card scroll
+          // (.ft-table-scroll) is allowed now.
+          const hasOverflowY =
+            cs.overflowY === "auto" ||
+            cs.overflowY === "scroll" ||
+            cs.overflow === "auto" ||
+            cs.overflow === "scroll";
+          if (!hasOverflowY) continue;
+          const overflowsY = el.scrollHeight - el.clientHeight > 1;
+          if (overflowsY) {
+            offenders.push(
+              `${el.tagName}.${el.className}: scrollH=${el.scrollHeight} clientH=${el.clientHeight}`
+            );
+          }
         }
-      }
-      return offenders;
+        return offenders;
+      });
+      expect(
+        rogueScrollers,
+        `${path}: only <html> may scroll vertically; found rogue scrollers`
+      ).toEqual([]);
     });
-    expect(
-      rogueScrollers,
-      `${path}: only <html> may scroll; found rogue scrollers`
-    ).toEqual([]);
-  });
+  }
 }

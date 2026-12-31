@@ -317,7 +317,8 @@
   }
 
   .back-link {
-    color: #3b82f6;
+    // US-521: accent blue (the old #3b82f6 fails 4.5:1 on the page grey).
+    color: var(--accent);
     text-decoration: none;
     font-size: 0.95rem;
     display: inline-block;
@@ -333,7 +334,8 @@
     align-items: center;
     justify-content: center;
     padding: 4rem 1rem;
-    color: #94a3b8;
+    // US-521: muted ink (the old #94a3b8 fails 4.5:1 on the page grey).
+    color: var(--muted);
   }
 
   .spinner {
@@ -357,7 +359,8 @@
     align-items: center;
     justify-content: center;
     padding: 4rem 1rem;
-    color: #94a3b8;
+    // US-521: muted ink (the old #94a3b8 fails 4.5:1 on the page grey).
+    color: var(--muted);
     font-size: 1.1rem;
   }
 
@@ -552,8 +555,8 @@
   .error-banner {
     margin: 1rem;
     padding: 0.75rem 1rem;
-    background-color: #7f1d1d;
-    color: #fecaca;
+    background-color: var(--error-bg);
+    color: var(--error);
     border-radius: 4px;
     font-size: 0.9rem;
   }

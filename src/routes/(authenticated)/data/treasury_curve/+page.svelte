@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { PRO_PLOT, proPlotLayout } from "$lib/styles/plotTheme";
 
   export let data: {
     curveData: Array<{
@@ -58,27 +59,24 @@
       x: plotted.map((d) => d.tenor),
       y: plotted.map((d) => d.parYield as number),
       mode: "lines+markers",
-      line: { color: "#7cd2ba", width: 2.5, shape: "linear" },
-      marker: { color: "#7cd2ba", size: 8 },
+      line: { color: PRO_PLOT.line, width: 2.5, shape: "linear" },
+      marker: { color: PRO_PLOT.line, size: 8 },
       hovertemplate: "%{x}: %{y:.3f}%<extra></extra>",
       name: "Par yield",
     };
-    const layout = {
-      paper_bgcolor: "#0c3a46",
-      plot_bgcolor: "#0c3a46",
-      font: { color: "#a0adb7", size: 11 },
+    const layout = proPlotLayout({
       margin: { t: 30, r: 30, b: 50, l: 60 },
       xaxis: {
         type: "category",
-        gridcolor: "#164e63",
-        title: { text: "Tenor", font: { color: "#a0adb7" } },
+        gridcolor: PRO_PLOT.grid,
+        title: "Tenor",
       },
       yaxis: {
-        gridcolor: "#164e63",
-        title: { text: "Yield (%)", font: { color: "#a0adb7" } },
+        gridcolor: PRO_PLOT.grid,
+        title: "Yield (%)",
         ticksuffix: "%",
       },
-    };
+    });
     Plotly.newPlot(chartEl, [trace], layout, {
       responsive: true,
       displayModeBar: false,
@@ -130,9 +128,9 @@
           <th>Description</th>
           <th>Issue Date</th>
           <th>Maturity Date</th>
-          <th>Coupon Rate (%)</th>
-          <th>Par Yield (%)</th>
-          <th>Clean Price</th>
+          <th class="num">Coupon Rate (%)</th>
+          <th class="num">Par Yield (%)</th>
+          <th class="num">Clean Price</th>
         </tr>
       </thead>
       <tbody>
@@ -147,13 +145,13 @@
             <td>{point.description}</td>
             <td>{point.issueDate || "—"}</td>
             <td>{point.maturityDate || "—"}</td>
-            <td class="yield-cell">{point.couponRate.toFixed(3)}%</td>
-            <td class="par-yield-cell"
+            <td class="yield-cell num">{point.couponRate.toFixed(3)}%</td>
+            <td class="par-yield-cell num"
               >{point.parYield !== null && point.parYield !== undefined
                 ? `${point.parYield.toFixed(3)}%`
                 : "—"}</td
             >
-            <td class="price-cell"
+            <td class="price-cell num"
               >{point.cleanPrice !== null && point.cleanPrice !== undefined
                 ? point.cleanPrice.toFixed(4)
                 : "—"}</td
@@ -205,16 +203,7 @@
       color: $white;
     }
 
-    input[type="date"] {
-      padding: 6px 12px;
-      border: 1px solid #ddd;
-      border-radius: 4px;
-      font-size: 0.85rem;
-      background-color: white;
-      color: #05192a;
-      height: 36px;
-      box-sizing: border-box;
-    }
+    // US-521: control fill, border, height and text come from ft-form.css.
   }
 
   .latest-hint {
@@ -222,17 +211,18 @@
     color: $ltgrey;
 
     a {
-      color: #7cd2ba;
+      color: var(--accent);
       text-decoration: underline;
     }
   }
 
   .no-data-msg {
-    background-color: #1b4d63;
-    border-radius: 4px;
+    background-color: #fff8e6;
+    border: 1px solid #e8c46a;
+    color: #6b4a00;
+    border-radius: 8px;
     padding: 12px 16px;
     font-size: 0.85rem;
-    color: #fbbf24;
     margin-bottom: 16px;
   }
 
@@ -246,31 +236,25 @@
     border-collapse: collapse;
   }
 
-  th {
-    background-color: $bgc-color;
-    color: $white;
-    font-weight: bold;
-    padding: 10px 16px;
-    text-align: left;
-    border: 1px solid #ddd;
-  }
-
+  // US-521: the table look comes from _pro.scss; only page-local extras
+  // stay here.
   td {
-    padding: 8px 16px;
-    border: 1px solid #ddd;
     font-size: 0.85rem;
-    color: $white;
   }
 
-  tr:hover,
+  tr:hover {
+    cursor: default;
+  }
+
+  // The row under the chart cursor: a touch darker than the hover grey.
   .highlight {
-    background-color: $bgc-color;
+    background-color: #eef0f3;
     cursor: default;
   }
 
   .yield-cell {
     font-weight: 700;
-    color: #7cd2ba;
+    color: var(--ink);
   }
 
   .price-cell {
@@ -279,8 +263,9 @@
   }
 
   .chart-box {
-    background-color: $bgc-color;
-    border-radius: 6px;
+    background-color: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 20px;
   }
 

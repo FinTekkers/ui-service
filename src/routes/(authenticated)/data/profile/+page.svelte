@@ -75,12 +75,15 @@
           {showApiKey ? apiKey : maskedKey}
         </code>
         <button
-          class="btn-secondary"
+          class="btn-secondary ft-btn--secondary"
           on:click={() => (showApiKey = !showApiKey)}
         >
           {showApiKey ? "Hide" : "Show"}
         </button>
-        <button class="btn-secondary" on:click={copyToClipboard}>
+        <button
+          class="btn-secondary ft-btn--secondary"
+          on:click={copyToClipboard}
+        >
           {copied ? "Copied!" : "Copy"}
         </button>
       </div>
@@ -121,7 +124,7 @@
                 >
                 <button
                   type="button"
-                  class="btn-secondary"
+                  class="btn-secondary ft-btn--secondary"
                   on:click={() => (regenerateConfirm = false)}>Cancel</button
                 >
               </div>
@@ -143,8 +146,9 @@
   @import "../../../../styles/grid-table";
 
   .success-banner {
-    background-color: #065f46;
-    color: #d1fae5;
+    background-color: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    color: var(--gain);
     padding: 10px 16px;
     border-radius: 4px;
     font-size: 0.85rem;
@@ -153,18 +157,19 @@
   }
 
   .error-banner {
-    background-color: #7f1d1d;
-    color: #fecaca;
+    background-color: var(--error-bg);
+    color: var(--error);
     padding: 10px 16px;
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 0.85rem;
     font-weight: 600;
     margin-bottom: 16px;
   }
 
   .profile-card {
-    background-color: $bgc-color;
-    border-radius: 6px;
+    background-color: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 20px;
     margin-bottom: 20px;
   }
@@ -180,7 +185,7 @@
     display: flex;
     gap: 16px;
     padding: 10px 0;
-    border-bottom: 1px solid #164e63;
+    border-bottom: 1px solid var(--line);
 
     &:last-child {
       border-bottom: none;
@@ -215,28 +220,19 @@
 
   .api-key-display {
     flex: 1;
-    background: #071f29;
+    background: #ffffff;
+    border: 1px solid var(--line);
     padding: 10px 14px;
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 0.85rem;
     color: $success;
     font-family: monospace;
     word-break: break-all;
   }
 
+  // US-521: the white secondary look comes from .ft-btn--secondary.
   .btn-secondary {
-    padding: 8px 14px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    background: transparent;
-    color: $white;
-    font-size: 0.8rem;
-    cursor: pointer;
     white-space: nowrap;
-
-    &:hover {
-      background-color: rgba(255, 255, 255, 0.1);
-    }
   }
 
   .btn-danger-outline {
@@ -281,7 +277,7 @@
 
   .confirm-text {
     font-size: 0.8rem;
-    color: #fbbf24;
+    color: var(--error);
   }
 
   .regen-form {
@@ -292,23 +288,17 @@
     max-width: 320px;
   }
 
+  // US-521: control fill, border, height and text come from ft-form.css.
   .regen-input {
-    padding: 8px 12px;
-    border: 1px solid #164e63;
-    border-radius: 4px;
-    background: #071f29;
-    color: $white;
-    font-size: 0.85rem;
-
     &::placeholder {
       color: $ltgrey;
     }
   }
 
   .no-key-notice {
-    background: #071f29;
-    border: 1px solid #164e63;
-    border-radius: 4px;
+    background: #f8f9fb;
+    border: 1px solid var(--line);
+    border-radius: 8px;
     padding: 16px;
     font-size: 0.85rem;
     color: $ltgrey;

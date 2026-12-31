@@ -105,7 +105,9 @@
       {/if}
 
       <div class="modal-actions">
-        <button class="btn-cancel" on:click={close}>Cancel</button>
+        <button class="btn-cancel ft-btn--secondary" on:click={close}
+          >Cancel</button
+        >
         <form
           method="POST"
           action="?/confirmDelete"
@@ -168,6 +170,7 @@
 
   .modal-content {
     background-color: $bgc-color;
+    border: 1px solid var(--line);
     border-radius: 8px;
     padding: 24px;
     max-width: 520px;
@@ -190,12 +193,13 @@
   }
 
   .affected-summary {
-    background-color: #1b4d63;
-    border-radius: 4px;
+    background-color: #fff8e6;
+    border: 1px solid #e8c46a;
+    border-radius: 8px;
     padding: 8px 12px;
     font-size: 0.85rem;
     margin-bottom: 12px;
-    color: #fbbf24;
+    color: #6b4a00;
   }
 
   .affected-list,
@@ -217,11 +221,11 @@
   }
 
   .warnings-box {
-    background-color: #7f1d1d33;
+    background-color: var(--error-bg);
     border: 1px solid $error;
-    border-radius: 4px;
+    border-radius: 8px;
     padding: 8px 12px;
-    color: #fecaca;
+    color: var(--error);
   }
 
   .force-confirm {
@@ -234,22 +238,19 @@
         color: $error;
       }
     }
-    input {
+    // US-521: the attribute selector keeps the error border winning over
+    // the shared ft-form.css input rule; fill and text come from it.
+    input[type="text"] {
       width: 100%;
-      padding: 6px 10px;
       border: 1px solid $error;
-      border-radius: 4px;
-      font-size: 0.85rem;
-      background-color: white;
-      color: #05192a;
       box-sizing: border-box;
     }
   }
 
   .modal-error {
-    background-color: #7f1d1d;
-    color: #fecaca;
-    border-radius: 4px;
+    background-color: var(--error-bg);
+    color: var(--error);
+    border-radius: 8px;
     padding: 8px 12px;
     font-size: 0.8rem;
     margin-bottom: 12px;
@@ -262,17 +263,10 @@
     margin-top: 16px;
   }
 
+  // US-521: Cancel is the white secondary button (ft-form.css); the modal
+  // stays open-or-closed exactly as before.
   .btn-cancel {
-    padding: 8px 20px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    background: transparent;
-    color: $white;
-    font-size: 0.85rem;
-    cursor: pointer;
-    &:hover {
-      background-color: rgba(255, 255, 255, 0.1);
-    }
+    white-space: nowrap;
   }
 
   .btn-delete {

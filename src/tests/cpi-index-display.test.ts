@@ -111,7 +111,7 @@ describe("CPI Index page – component structure", () => {
     // table renders `{yAxisLabel}` so the column adapts to the
     // selected series (e.g. "CORE-CPI Level" when CORE_CPI selected).
     expect(pageSvelte).toContain("<th>Date</th>");
-    expect(pageSvelte).toContain("<th>{yAxisLabel}</th>");
+    expect(pageSvelte).toContain('<th class="num">{yAxisLabel}</th>');
     expect(pageSvelte).toContain("Month-over-Month");
   });
 
@@ -276,36 +276,34 @@ describe("CPI Index page – CSS contrast", () => {
     return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
   }
 
-  // CPI chart accent color
-  const chartGreen = "#7cd2ba";
-  const bgcColor = "#0c3a46";
-  const primaryColor = "#1b6f85";
+  // US-521: the Free palette — blue line on the white chart card, gain
+  // green / error red table text on white.
+  const chartLine = "#1d4ed8";
+  const chartBg = "#ffffff";
 
-  test("chart line color (#7cd2ba) is visible on chart bg (#0c3a46)", () => {
-    const ratio = contrastRatio(chartGreen, bgcColor);
-    expect(ratio).toBeGreaterThanOrEqual(3.0);
+  test("chart line color (#1d4ed8) is visible on chart bg (#ffffff)", () => {
+    const ratio = contrastRatio(chartLine, chartBg);
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 
-  test("positive change color (#7cd2ba) is visible on page bg", () => {
-    const ratio = contrastRatio(chartGreen, primaryColor);
-    expect(ratio).toBeGreaterThanOrEqual(3.0);
+  test("positive change color (#15803d) is visible on table bg", () => {
+    const ratio = contrastRatio("#15803d", chartBg);
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 
-  test("negative change color (#c43d5a) has minimum visibility on table bg", () => {
-    // KNOWN ISSUE: #c43d5a on #0c3a46 has contrast ratio ~2.4 — below WCAG AA (4.5)
-    // and below AA-large (3.0). This red should be brightened (e.g. #e8788e at 4.5+).
-    // Filed as accessibility improvement. Threshold set to 2.0 to document current state.
-    const negativeRed = "#c43d5a";
-    const ratio = contrastRatio(negativeRed, bgcColor);
-    expect(ratio).toBeGreaterThanOrEqual(2.0);
+  test("negative change color (#b42318) is visible on table bg", () => {
+    // US-521 fixed the old known issue (#c43d5a on #0c3a46 was ~2.4):
+    // error red on white passes WCAG AA.
+    const ratio = contrastRatio("#b42318", chartBg);
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 
   test("Plotly trace uses the accent color", () => {
     // Pre-rewrite the SVG used `stroke="#7cd2ba"` on the polyline.
-    // Plotly receives the same color via the trace's `line.color`
-    // option. The literal hex still appears in the page source.
-    expect(pageSvelte).toContain("#7cd2ba");
-    expect(pageSvelte).toMatch(/line:\s*\{\s*color:\s*'#7cd2ba'/);
+    // Plotly receives the shared Pro line color via the trace's
+    // `line.color` option (US-521: $lib/styles/plotTheme, value #1d4ed8).
+    expect(pageSvelte).toContain("PRO_PLOT.line");
+    expect(pageSvelte).toMatch(/line:\s*\{\s*color:\s*PRO_PLOT\.line/);
   });
 
   test("text colors use theme variables (not hardcoded)", () => {

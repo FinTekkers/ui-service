@@ -60,9 +60,11 @@
           color: "#fff",
         },
       },
-      // Setting the dark theme
+      // US-521: transparent like the plot behind it (was the teal fill).
+      // On / LiveData.svelte already forced this transparent, so / is
+      // unchanged.
       plot_bgcolor: "rgba(0,0,0,0)",
-      paper_bgcolor: "#258ea8",
+      paper_bgcolor: "rgba(0,0,0,0)",
     };
 
     Plotly.newPlot("plot", [trace], layout);
@@ -87,8 +89,8 @@
   @import "../styles/_shared.scss";
   .graph {
     padding: 20px;
-    background-color: $bgc-color;
-    border-top: solid 1px $bordercoltransp;
+    background-color: $legacy-bgc-color;
+    border-top: solid 1px $legacy-bordercoltransp;
   }
   .intro-chart {
     text-align: center;

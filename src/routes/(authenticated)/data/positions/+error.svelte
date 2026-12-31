@@ -31,21 +31,23 @@
     max-width: 28rem;
   }
 
+  // US-521: the Free error look — the container is the page grey now, so
+  // the old near-white text would vanish on it.
   h1 {
     font-size: 1.5rem;
     font-weight: 600;
-    color: #f1f5f9;
+    color: var(--ink);
     margin-bottom: 0.75rem;
   }
 
   .error-message {
-    color: #94a3b8;
+    color: var(--muted);
     margin-bottom: 1.5rem;
     line-height: 1.5;
   }
 
   .retry-button {
-    background-color: #3b82f6;
+    background-color: var(--accent);
     color: #fff;
     border: none;
     padding: 0.6rem 1.5rem;
@@ -55,7 +57,7 @@
     transition: background-color 0.15s;
 
     &:hover {
-      background-color: #2563eb;
+      background-color: var(--accent-hover);
     }
   }
 </style>

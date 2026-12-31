@@ -1,9 +1,12 @@
 /* Design tokens for the public site: the homepage (.ft-home, src/routes/
    +page.svelte) and the Free data explorer (.ft-free, src/routes/free/
-   +layout.svelte). Scoped to those roots so the app's own pages keep their
-   theme. */
+   +layout.svelte). US-521 widens the same block to the signed-in shell
+   (.auth-shell, src/routes/(authenticated)/+layout.svelte) so Pro matches
+   Free; the new tokens below it (--body, --error, --gain, ...) are only
+   read under .auth-shell, so /free and / render as before. */
 .ft-home,
-.ft-free {
+.ft-free,
+.auth-shell {
   --ink: #0d1b2a;
   --bg: #f5f6f8;
   --accent: #1d4ed8;
@@ -12,4 +15,10 @@
   --line: #dde1e7;
   --sans: "IBM Plex Sans", system-ui, sans-serif;
   --mono: "IBM Plex Mono", monospace;
+  --body: #33404f;
+  --error: #b42318;
+  --error-bg: #fef3f2;
+  --gain: #15803d;
+  --control-line: #c9cfd8;
+  --radius: 12px;
 }

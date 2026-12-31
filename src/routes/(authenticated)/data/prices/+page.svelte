@@ -3,6 +3,11 @@
   import IdentifierFilter from "../../../../components/filters/IdentifierFilter.svelte";
   import PriceEventsLegend from "../../../../components/prices/PriceEventsLegend.svelte";
   import PriceEventsTable from "../../../../components/prices/PriceEventsTable.svelte";
+  import {
+    PRO_PLOT,
+    PRO_RANGE_SELECTOR,
+    proPlotLayout,
+  } from "$lib/styles/plotTheme";
   import type { PriceEvent, PriceEvents } from "$lib/priceEvents";
   export let data: import("./$types").PageData;
 
@@ -188,19 +193,20 @@
       x: chartPrices.map((p) => p.date),
       y: chartPrices.map((p) => p.price),
       mode: "lines",
-      line: { color: "#7cd2ba", width: 1.5 },
+      line: { color: PRO_PLOT.line, width: 1.5 },
       hovertemplate: "%{x}<br>%{y:.4f}<extra></extra>",
       name: selectedIdentifier,
     };
-    const layout = {
-      paper_bgcolor: "#0c3a46",
-      plot_bgcolor: "#0c3a46",
-      font: { color: "#a0adb7", size: 11 },
+    const layout = proPlotLayout({
       margin: { t: 30, r: 20, b: 50, l: 60 },
       hovermode: "x unified",
       xaxis: {
-        gridcolor: "#164e63",
-        rangeslider: { visible: true, bgcolor: "#0a2e38", thickness: 0.05 },
+        gridcolor: PRO_PLOT.grid,
+        rangeslider: {
+          visible: true,
+          bgcolor: PRO_PLOT.grid,
+          thickness: 0.05,
+        },
         rangeselector: {
           // Source text asserted by src/tests/prices-default-10y.test.ts.
           // prettier-ignore
@@ -212,18 +218,16 @@
             { count: 5, label: '5Y', step: 'year', stepmode: 'backward' },
             { step: 'all', label: 'All' },
           ],
-          bgcolor: "#0c3a46",
-          activecolor: "#7cd2ba",
-          font: { color: "#a0adb7" },
+          ...PRO_RANGE_SELECTOR,
           x: 0,
           y: 1.15,
         },
       },
       yaxis: {
-        gridcolor: "#164e63",
-        title: { text: "Price", font: { color: "#a0adb7" } },
+        gridcolor: PRO_PLOT.grid,
+        title: "Price",
       },
-    };
+    });
     Plotly.newPlot(chartEl, [trace], layout, {
       responsive: true,
       displayModeBar: false,
@@ -257,7 +261,7 @@
     if (!shown || !chartEl) return;
     const list: PriceEvent[] = shown.events;
     const colour = (e: PriceEvent) =>
-      e.kind === "S" ? "whitesmoke" : "#7cd2ba";
+      e.kind === "S" ? PRO_PLOT.lineAlt : PRO_PLOT.gain;
     splitLines = list
       .filter((e) => e.kind === "S")
       .map((e) => ({
@@ -269,7 +273,7 @@
         y0: 0,
         y1: 1,
         opacity: 0.55,
-        line: { color: "whitesmoke", width: 1, dash: "dot" },
+        line: { color: PRO_PLOT.lineAlt, width: 1, dash: "dot" },
         visible: showEvents,
       }));
     // Markers pad the x autorange; clip it to the prices' own dates so the
@@ -301,7 +305,7 @@
       marker: {
         symbol: "circle",
         size: 13,
-        color: "#0c3a46",
+        color: PRO_PLOT.paper,
         line: { color: list.map(colour), width: 1.5 },
       },
       customdata: list.map((e) => e.hover),
@@ -405,7 +409,9 @@
       </IdentifierFilter>
     {/await}
 
-    <button class="search-btn" on:click={handleSearch}>View Prices</button>
+    <button class="search-btn ft-btn" on:click={handleSearch}
+      >View Prices</button
+    >
 
     {#if data.viewSwitch}
       <!-- Full page loads, as navigateTo does: the loader reads the view
@@ -484,14 +490,16 @@
         <thead class="border-b border-slate-400">
           <tr>
             <th class="text-semibold px-4 py-2">Date</th>
-            <th class="text-semibold px-4 py-2">{view ? "Close" : "Price"}</th>
+            <th class="text-semibold px-4 py-2 num"
+              >{view ? "Close" : "Price"}</th
+            >
           </tr>
         </thead>
         <tbody>
           {#each prices as p}
             <tr class="table-row border-b border-slate-400">
               <td class="table-cell px-4 py-2">{p.date}</td>
-              <td class="table-cell px-4 py-2 price-val"
+              <td class="table-cell px-4 py-2 price-val num"
                 >{view ? p.price.toFixed(2) : p.price.toFixed(6)}</td
               >
             </tr>
@@ -519,36 +527,22 @@
   // props down into IdentifierFilter, so they end up on nodes in a child
   // component's scope. Svelte's scoped CSS would otherwise drop them as
   // unused; :global keeps them applying. Limited blast radius: these are
-  // page-local class names not used elsewhere.
+  // page-local class names not used elsewhere. US-521: the shared control
+  // rules in ft-form.css now own their fill, border, height and text; only
+  // page-local extras stay here.
   :global(.type-select) {
-    padding: 6px 10px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    font-size: 0.85rem;
-    background-color: white;
-    color: #05192a;
-    height: 38px;
-    box-sizing: border-box;
     cursor: pointer;
   }
 
   :global(.cusip-input) {
     width: 100%;
-    padding: 6px 12px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    font-size: 0.85rem;
-    background-color: white;
-    color: #05192a;
-    height: 38px;
-    box-sizing: border-box;
   }
   :global(.cusip-input::placeholder) {
-    color: #86929c;
+    color: var(--muted);
   }
   :global(.cusip-input:disabled) {
     background-color: #f3f4f6;
-    color: #86929c;
+    color: var(--muted);
     cursor: not-allowed;
   }
 
@@ -558,11 +552,11 @@
     left: 0;
     margin-top: 4px;
     font-size: 0.7rem;
-    color: #a0adb7;
+    color: var(--muted);
     font-style: italic;
 
     &.error {
-      color: #fecaca;
+      color: var(--error);
     }
   }
 
@@ -589,7 +583,7 @@
       justify-content: space-between;
       align-items: center;
       font-size: 0.8rem;
-      color: #05192a;
+      color: var(--ink);
 
       &:hover,
       &.selected {
@@ -601,7 +595,7 @@
       font-weight: 600;
     }
     .suggestion-desc {
-      color: #86929c;
+      color: var(--muted);
       font-size: 0.75rem;
       max-width: 250px;
       overflow: hidden;
@@ -610,79 +604,69 @@
     }
   }
 
+  // US-521: the blue primary look comes from .ft-btn (ft-form.css).
   .search-btn {
-    padding: 8px 20px;
-    background-color: #7cd2ba;
-    color: #0c3a46;
-    border: none;
-    border-radius: 4px;
-    font-size: 0.85rem;
-    font-weight: 700;
-    cursor: pointer;
-    height: 38px;
     white-space: nowrap;
-
-    &:hover {
-      background-color: #6bc0a8;
-    }
   }
 
-  // US-450: two links, the current view filled like .search-btn.
+  // US-450: two links, the current view filled.
   .view-switch {
     display: inline-flex;
-    height: 38px;
-    border: 1px solid #7cd2ba;
-    border-radius: 4px;
+    height: 44px;
+    border: 1px solid var(--control-line);
+    border-radius: 8px;
     overflow: hidden;
+    background-color: #ffffff;
 
     a {
       display: flex;
       align-items: center;
       padding: 0 14px;
       font-size: 0.85rem;
-      color: #7cd2ba;
+      color: var(--body);
       white-space: nowrap;
       text-decoration: none;
 
       & + a {
-        border-left: 1px solid #7cd2ba;
+        border-left: 1px solid var(--control-line);
       }
 
       &:hover {
-        background-color: #0c3a46;
+        background-color: #f8f9fb;
       }
 
       &:focus-visible {
-        outline: 2px solid whitesmoke;
+        outline: 2px solid var(--accent);
         outline-offset: -2px;
       }
 
       &[aria-current="true"] {
-        background-color: #7cd2ba;
-        color: #0c3a46;
+        background-color: var(--accent);
+        color: #ffffff;
         font-weight: 700;
       }
     }
   }
 
   .error-banner {
-    background-color: #7f1d1d;
-    color: #fecaca;
+    background-color: var(--error-bg);
+    color: var(--error);
     padding: 8px 16px;
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 0.8rem;
     margin-bottom: 12px;
   }
 
   .security-desc {
     font-size: 0.85rem;
-    color: #a0adb7;
+    color: var(--muted);
     margin-bottom: 16px;
   }
 
   .chart-box {
-    background-color: #0c3a46;
-    border-radius: 6px;
+    background-color: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 20px;
     margin-bottom: 16px;
   }
@@ -690,17 +674,17 @@
   .chart-title {
     font-size: 1rem;
     font-weight: 700;
-    color: whitesmoke;
+    color: var(--ink);
     margin-bottom: 12px;
   }
 
   .as-of {
     font-size: 0.8rem;
-    color: #a0adb7;
+    color: var(--muted);
     margin: -8px 0 12px;
 
     b {
-      color: whitesmoke;
+      color: var(--ink);
       font-weight: 600;
     }
   }
@@ -708,18 +692,18 @@
   .table-title {
     font-size: 1rem;
     font-weight: 700;
-    color: whitesmoke;
+    color: var(--ink);
     margin-bottom: 8px;
   }
 
   // US-460: the next-coupon line, or the events error, above the chart.
   .events-note {
     font-size: 0.8rem;
-    color: whitesmoke;
+    color: var(--body);
     margin: 0 0 8px;
 
     &.events-error {
-      color: #a0adb7;
+      color: var(--muted);
     }
   }
 
@@ -736,11 +720,11 @@
   .price-val {
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-    color: #7cd2ba;
+    color: var(--ink);
   }
 
   .empty-msg {
-    color: #a0adb7;
+    color: var(--muted);
     font-size: 0.875rem;
     padding: 2rem 0;
     text-align: center;

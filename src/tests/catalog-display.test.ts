@@ -161,16 +161,16 @@ describe("fields.json – data integrity", () => {
 // =============================================================================
 // 3. CSS Contrast Safety — guard against invisible text
 //
-// The catalog page uses a dark theme. The recurring bug is text color matching
-// the background, making content invisible. These tests encode the expected
-// color contracts from the SCSS variables.
+// The catalog page uses the light Free theme (US-521). The recurring bug is
+// text color matching the background, making content invisible. These tests
+// encode the expected color contracts from the SCSS variables.
 //
 // SCSS variables (from src/styles/_variables.scss):
-//   $bgc-color: #0c3a46   (dark teal — table background)
-//   $primary-color: #1b6f85 (medium teal — page background)
-//   $white: whitesmoke      (#f5f5f5 — primary text)
-//   $ltgrey: #a0adb7        (secondary text, enum names)
-//   $black: #05192a         (dark, used for input text on white bg)
+//   $bgc-color: #ffffff    (card white — table background)
+//   $primary-color: #f5f6f8 (page grey — page background)
+//   $white: #0d1b2a         (ink — primary text)
+//   $ltgrey: #4a5565        (muted — secondary text, enum names)
+//   $black: #0d1b2a         (ink — input text on white bg)
 // =============================================================================
 describe("CSS contrast safety — catalog color contracts", () => {
   // Parse hex color to {r, g, b}
@@ -204,11 +204,11 @@ describe("CSS contrast safety — catalog color contracts", () => {
 
   // The SCSS variable values (source of truth)
   const COLORS = {
-    bgc: "#0c3a46",
-    primary: "#1b6f85",
-    white: "#f5f5f5", // whitesmoke
-    ltgrey: "#a0adb7",
-    black: "#05192a",
+    bgc: "#ffffff",
+    primary: "#f5f6f8",
+    white: "#0d1b2a",
+    ltgrey: "#4a5565",
+    black: "#0d1b2a",
   };
 
   test("primary text ($white) on table bg ($bgc-color) has WCAG AA contrast (≥4.5)", () => {
@@ -221,17 +221,16 @@ describe("CSS contrast safety — catalog color contracts", () => {
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 
-  test("secondary text ($ltgrey) on table bg ($bgc-color) has sufficient contrast (≥3.0)", () => {
+  test("secondary text ($ltgrey) on table bg ($bgc-color) has WCAG AA contrast (≥4.5)", () => {
     const ratio = contrastRatio(COLORS.ltgrey, COLORS.bgc);
-    expect(ratio).toBeGreaterThanOrEqual(3.0);
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 
-  test("secondary text ($ltgrey) on page bg ($primary-color) has minimum contrast (≥2.0)", () => {
-    // KNOWN ISSUE: contrast ratio is ~2.5, below WCAG AA (4.5) and even AA-large (3.0).
-    // The catalog page mostly uses $bgc-color for table backgrounds, so this pairing
-    // is rare in practice. Filed as a low-priority accessibility improvement.
+  test("secondary text ($ltgrey) on page bg ($primary-color) has WCAG AA contrast (≥4.5)", () => {
+    // US-521 fixed the old known issue (muted-on-teal was ~2.5):
+    // muted ink on the page grey passes WCAG AA.
     const ratio = contrastRatio(COLORS.ltgrey, COLORS.primary);
-    expect(ratio).toBeGreaterThanOrEqual(2.0);
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 
   test("$white !== $bgc-color (text not invisible on table)", () => {

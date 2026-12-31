@@ -35,19 +35,19 @@
     gap: 8px 16px;
     margin-bottom: 8px;
     font-size: 0.8rem;
-    color: #a0adb7;
+    color: var(--muted);
   }
 
   .show-events {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: whitesmoke;
+    color: var(--body);
     cursor: pointer;
 
     input {
       margin: 0;
-      accent-color: #7cd2ba;
+      accent-color: var(--accent);
     }
   }
 
@@ -72,16 +72,16 @@
     justify-content: center;
     width: 16px;
     height: 16px;
-    border: 1.5px solid #7cd2ba;
+    border: 1.5px solid var(--gain);
     border-radius: 50%;
-    color: #7cd2ba;
+    color: var(--gain);
     font-size: 0.6rem;
     font-weight: 700;
     line-height: 1;
 
     &.split {
-      border-color: whitesmoke;
-      color: whitesmoke;
+      border-color: var(--ink);
+      color: var(--ink);
     }
   }
 </style>

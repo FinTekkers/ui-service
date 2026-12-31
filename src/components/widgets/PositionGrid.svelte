@@ -265,7 +265,7 @@
 
   function signClass(value: number | null): string {
     if (value === null) return "";
-    return value > 0 ? "text-green-600" : value < 0 ? "text-red-600" : "";
+    return value > 0 ? "pnl-gain" : value < 0 ? "pnl-loss" : "";
   }
 
   function getPnlClass(measureName: string, value: any): string {
@@ -278,8 +278,8 @@
     if (value == null || value === undefined || value === "") return "";
     const num = parseFloat(value);
     if (isNaN(num)) return "";
-    if (num > 0) return "text-green-600";
-    if (num < 0) return "text-red-600";
+    if (num > 0) return "pnl-gain";
+    if (num < 0) return "pnl-loss";
     return "";
   }
 </script>
@@ -289,13 +289,13 @@
   <slot name="heading"
     ><h2 class="text-3xl font-extrabold my-3">Positions</h2></slot
   >
-  <div class="table-wrapper">
+  <div class="table-wrapper ft-table-scroll">
     <table class="text-left">
       <thead class="border-b border-slate-400">
         <tr>
           {#each fields as field, fieldIndex}
             <th
-              class="text-semibold text-lg px-4 py-2 table-width capitalize sortable-header"
+              class="text-semibold px-4 py-2 table-width sortable-header"
               role="button"
               tabindex="0"
               on:click={() => handleHeaderClick(fieldIndex, true)}
@@ -307,19 +307,19 @@
             </th>
           {/each}
           {#if hasOptions}
-            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+            <th class="text-semibold px-4 py-2 table-width" scope="col"
               >Strike</th
             >
-            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+            <th class="text-semibold px-4 py-2 table-width" scope="col"
               >Expiry</th
             >
-            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+            <th class="text-semibold px-4 py-2 table-width" scope="col"
               >Call / put</th
             >
           {/if}
           {#each measures as measure, measureIndex}
             <th
-              class="text-semibold text-lg px-4 py-2 table-width sortable-header"
+              class="text-semibold px-4 py-2 table-width sortable-header num"
               role="button"
               tabindex="0"
               on:click={() => handleHeaderClick(measureIndex, false)}
@@ -334,22 +334,22 @@
             </th>
           {/each}
           {#if hasOptions && showPrice}
-            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+            <th class="text-semibold px-4 py-2 table-width" scope="col"
               >Price date</th
             >
           {/if}
           {#if hasOptions}
-            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+            <th class="text-semibold px-4 py-2 table-width" scope="col"
               >Status</th
             >
           {/if}
           {#if showPrice}
-            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+            <th class="text-semibold px-4 py-2 table-width" scope="col"
               >Price used</th
             >
           {/if}
           {#if warningsByPosition}
-            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+            <th class="text-semibold px-4 py-2 table-width" scope="col"
               >Warnings</th
             >
           {/if}
@@ -393,7 +393,7 @@
             {/if}
             {#each requestData.measures as measure, i}
               <td
-                class="table-cell px-4 py-2 {getPnlClass(
+                class="table-cell px-4 py-2 num {getPnlClass(
                   measures[i],
                   position[measure]
                 )}"
@@ -513,7 +513,7 @@
               <td class="table-cell px-4 py-2" />
             {/if}
             {#each requestData.measures as measure, i}
-              <td class="table-cell px-4 py-2">
+              <td class="table-cell px-4 py-2 num">
                 {#if pnlTotals}
                   {#if measures[i] === "MARKET_VALUE" && pnlTotals.marketValueRows === 0}
                     —
@@ -545,9 +545,9 @@
                 {:else if measures[i] === "PROFIT_LOSS" && summary.totalPL !== null}
                   <strong
                     class={summary.totalPL > 0
-                      ? "text-green-600"
+                      ? "pnl-gain"
                       : summary.totalPL < 0
-                      ? "text-red-600"
+                      ? "pnl-loss"
                       : ""}>{formatAmount(summary.totalPL)}</strong
                   >
                 {:else if measures[i] === "MODIFIED_DURATION" && summary.weightedMD !== null}
@@ -579,9 +579,8 @@
 <style lang="scss">
   @import "../../styles/grid-table";
 
-  // No overflow-x here: we let the page-level wrapper own horizontal
-  // scrolling so the user sees one global scrollbar instead of one per
-  // grid (second-brain#223).
+  // US-521: .ft-table-scroll (src/styles/_pro.scss) owns sideways scroll
+  // inside this card; the page never scrolls sideways.
   .table-wrapper {
     width: 100%;
   }
@@ -599,7 +598,8 @@
 
   .summary-row {
     font-weight: bold;
-    background-color: rgba(12, 58, 70, 0.08);
+    // US-521: neutral tint (was a teal tint).
+    background-color: rgba(13, 27, 42, 0.05);
   }
 
   .sortable-header {
@@ -728,14 +728,25 @@
     }
   }
 
+  // US-521: muted ink (was #94a3b8, unreadable on white).
   .no-reason {
     font-size: 0.8rem;
     font-style: italic;
-    color: #94a3b8;
+    color: var(--muted);
   }
 
   .not-supported {
-    color: #94a3b8;
+    color: var(--muted);
     font-style: italic;
+  }
+
+  // US-521: gain/loss ink at 4.5:1 or better on white (text-green-600
+  // read 3.3:1).
+  .pnl-gain {
+    color: var(--gain);
+  }
+
+  .pnl-loss {
+    color: var(--error);
   }
 </style>

@@ -370,7 +370,8 @@
     }
 
     .hint {
-      color: lighten($error, 25%);
+      // US-521: full error red — the old lightened red fails 4.5:1 on white.
+      color: $error;
     }
   }
 
@@ -399,7 +400,7 @@
     padding: 12px 14px;
     border: 1px solid $error;
     border-radius: $bd-radius;
-    background-color: rgba(196, 61, 90, 0.12);
+    background-color: var(--error-bg);
     overflow-wrap: anywhere;
 
     h3 {
@@ -420,8 +421,9 @@
   }
 
   .btn {
-    background-color: $success;
-    color: $bgc-color;
+    // US-521: the one blue primary per form (was green).
+    background-color: $primary-button;
+    color: #ffffff;
     font-weight: bold;
     padding: 8px 24px;
     border: none;
@@ -429,6 +431,10 @@
     font-size: 0.875rem;
     cursor: pointer;
     text-decoration: none;
+
+    &:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+    }
 
     &:disabled {
       opacity: 0.6;
