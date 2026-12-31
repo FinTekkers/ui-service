@@ -734,7 +734,7 @@ test.describe("Pro look, metric 2 over a mock broker (R4)", () => {
       await expect(
         page.getByRole("heading", { name: /Price History/i })
       ).toBeVisible({ timeout: 15_000 });
-      const chart = page.locator(".price-chart svg.main-svg");
+      const chart = page.locator(".price-chart svg.main-svg").first();
       await expect(chart).toBeVisible({ timeout: 30_000 });
       const buttons = page.locator(".price-chart .rangeselector g.button");
       const labels = await buttons.evaluateAll((els) =>
@@ -768,7 +768,9 @@ test.describe("Pro look, metric 2 over a mock broker (R4)", () => {
         function lum([r, g, b]: [number, number, number]): number {
           const f = (v: number): number => {
             const s = v / 255;
-            return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+            return s <= 0.03928
+              ? s / 12.92
+              : Math.pow((s + 0.055) / 1.055, 2.4);
           };
           return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
         }
@@ -952,9 +954,9 @@ test.describe("Pro look, guardrail 2 /free pins over a mock broker (R6)", () => 
       await expect(
         page.getByRole("heading", { level: 1, name: "Free data explorer" })
       ).toBeVisible({ timeout: 15_000 });
-      await expect(
-        page.locator(".snapshot tbody td").first()
-      ).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator(".snapshot tbody td").first()).toBeVisible({
+        timeout: 30_000,
+      });
       expect(await computed(page, ".snapshot thead th", "color")).toBe(
         "rgb(154, 166, 184)"
       );
