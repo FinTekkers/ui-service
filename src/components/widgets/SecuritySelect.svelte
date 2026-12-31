@@ -119,9 +119,11 @@
   });
 </script>
 
-<div class="mt-14 mx-10 w-full gap-2">
+<!-- US-521: no w-full: width 100% plus the mx-10 margins overflowed the
+     page sideways by 40 px. A block's auto width fits between them. -->
+<div class="mt-14 mx-10 gap-2">
   <div class="security-select-container flex flex-col sm:flex-row gap-2">
-    <div class="text-white identifier-filter-cell">
+    <div class="identifier-filter-cell">
       <h4>Identifier:</h4>
       <IdentifierFilter
         bind:identifierType
@@ -131,7 +133,7 @@
         inputId="identifier-input"
       />
     </div>
-    <div class="text-white">
+    <div>
       <h4>Asset Class:</h4>
       <AssetClassFilter
         bind:value={assetClassInput}
@@ -139,7 +141,7 @@
         selectId="asset-class-input"
       />
     </div>
-    <div class="text-white">
+    <div>
       <h4>Issuer Name:</h4>
       <input
         type="text"
@@ -149,7 +151,7 @@
         class="filter-input text-black"
       />
     </div>
-    <div class="text-white">
+    <div>
       <h4>Product Type:</h4>
       <ProductTypeFilter
         bind:value={productTypeInput}
@@ -159,7 +161,7 @@
     </div>
   </div>
   <div class="security-select-container flex flex-col sm:flex-row gap-2 mt-2">
-    <div class="text-white">
+    <div>
       <h4>Instrument Type:</h4>
       <InstrumentTypeFilter
         bind:value={instrumentTypeInput}
@@ -167,7 +169,7 @@
         selectId="instrument-type-select"
       />
     </div>
-    <div class="text-white issue-date-filter-cell">
+    <div class="issue-date-filter-cell">
       <h4>Issue Date Filter:</h4>
       <DateFilter
         bind:date={issueDateInput}

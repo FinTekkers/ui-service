@@ -72,10 +72,17 @@
   :global(#appShell > div.flex-auto) {
     height: auto;
     overflow: visible;
+    // US-521: let the content shrink below its min-content width, so a
+    // wide grid scrolls inside its own card instead of widening the page.
+    // No effect where content fits (1440 px and up look as before).
+    min-width: 0;
   }
   :global(#page) {
     overflow: visible;
     flex: 1 1 auto;
+    // US-521: same — the flex chain must not carry table min-content up
+    // to the page.
+    min-width: 0;
   }
   :global(#page > main#page-content) {
     overflow: visible;

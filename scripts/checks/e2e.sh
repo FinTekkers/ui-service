@@ -173,6 +173,15 @@ REGRESSION_SPECS=(
   # US-389: /benchmark → /benchmark/methodology → back, full-width text at
   # 1280 px, and no sideways scroll at 375 px with tables scrolling in cards.
   tests/e2e/benchmark-methodology.spec.ts
+  # US-521: the signed-in look matches /free — background, Plex, 4.5:1
+  # contrast, range buttons, no sideways page scroll at 1440 px, the
+  # in-card overflow case over a mock broker, and the /free, / and shell
+  # fingerprints. Its own mock broker and server for the overflow case,
+  # never 8085.
+  tests/e2e/pro-look.spec.ts
+  # US-521: the relaxed single-page scrollbar — only the page scrolls
+  # up and down; sideways in-card scroll is allowed now.
+  tests/e2e/single-page-scrollbar.spec.ts
 )
 # Tests that fail on the host for lack of data, logged as "known" without
 # failing the check. Any other failure fails it, and so does a listed test
