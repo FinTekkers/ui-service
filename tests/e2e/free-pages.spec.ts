@@ -115,8 +115,7 @@ const BUCKET_LABELS = [
   "5–10 yrs",
   "Over 10 yrs",
 ];
-const SCOPE_NOTE =
-  "Agency MBS and CMBS holdings are on /treasuries2, tied out against the H.4.1 MBS line.";
+const SCOPE_NOTE = "Agency MBS and CMBS holdings are not included.";
 const TOTAL_LABEL = "Total Treasury securities held outright";
 // Bracketed so the pattern does not match its own source line.
 const EXCLUDED_WORDS = /m[b]s|mor[t]gage|a[g]ency/i;
