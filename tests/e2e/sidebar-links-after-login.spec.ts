@@ -97,3 +97,22 @@ test("logged in at /data/portfolios/, every sidebar link goes to its fixed path"
     .click();
   await expect.poll(() => pathname(page), NAV_TIMEOUT).toBe("/data/portfolios");
 });
+
+// US-527: the removed pages show the not-found page, signed in. The session
+// comes from beforeAll, like the journey above; without the cookies this
+// would be a second signed-out test.
+for (const route of ["/treasuries", "/treasuries2", "/treasuries3"]) {
+  test(`${route} returns 404 with the not-found page when signed in`, async ({
+    page,
+  }) => {
+    await page.context().addCookies(session.cookies);
+    const response = await page.goto(route);
+    expect(response?.status(), route).toBe(404);
+    await expect(page, route).toHaveURL(new RegExp(`${route}$`));
+    await expect(
+      page.getByRole("heading", { name: "404 - Page Not Found" }),
+      route
+    ).toBeVisible();
+    await expect(page.getByRole("table"), route).toHaveCount(0);
+  });
+}

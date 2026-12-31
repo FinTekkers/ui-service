@@ -251,6 +251,6 @@ describe("guardrail 2: the MBS inputs live in the existing calculator", () => {
     expect(routes).toContain(
       path.join("(authenticated)", "data", "calculators", "+page.svelte")
     );
-    expect(routes).toContain(path.join("treasuries2", "+page.svelte"));
+    expect(routes).toContain(path.join("free", "soma", "+page.svelte"));
   });
 });

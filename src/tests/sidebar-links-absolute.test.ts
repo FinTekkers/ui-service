@@ -19,7 +19,7 @@ const PAGES = [
   "/data/portfolios/",
   "/data/portfolios/abc",
   "/data/positions",
-  "/treasuries",
+  "/data/treasury_curve",
   "/login",
 ];
 

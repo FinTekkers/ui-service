@@ -25,7 +25,7 @@ const { FieldProto } = field_pkg;
 const { MeasureProto } = measure_pkg;
 const { PositionTypeProto, PositionViewProto } = position_pkg;
 
-/** The ledger portfolio, as src/lib/treasury_positions.ts names it. */
+/** The ledger portfolio SOMA's holdings are booked under. */
 export const SOMA_PORTFOLIO_NAME = "Federal Reserve SOMA Holdings";
 export const SOMA_POSITION_TYPE = PositionTypeProto.TRANSACTION;
 export const SOMA_VIEW = PositionViewProto.DEFAULT_VIEW;
