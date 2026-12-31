@@ -818,6 +818,17 @@ test.describe("Pro look, guardrail 2 after client-side navigation (R6)", () => {
     await expect(page.locator(".auth-shell")).toBeVisible({
       timeout: 15_000,
     });
+    // Only the running page draws these: the Plotly chart SVG (onMount)
+    // and the resolved streamed universe (its pending hint vanishes when
+    // client scripts apply it). Clicking the logo before scripts start
+    // does a full load instead of in-app navigation.
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".price-chart svg.main-svg") !== null ||
+        document.querySelector(".selector-row .loading-hint") === null,
+      null,
+      { timeout: 15_000 }
+    );
     // A marker that survives only without a reload: proves every step
     // below is client-side, when the Pro sheets stay loaded.
     await page.evaluate(() => {

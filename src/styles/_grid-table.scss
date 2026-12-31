@@ -16,6 +16,19 @@
   padding: 28px 40px;
 }
 
+// US-521: at phone widths the 40px sides leave a wide table ~132px, so
+// amounts wrap one letter per line (prices-events stock at 390px). 16px
+// sides match the approved phone design. The doubled class beats the
+// Tailwind px-10 on the same divs and the base rule above once scoped;
+// only the sides change, so PortfolioGrid's own 640px rule keeps its
+// 14px vertical.
+@media screen and (max-width: 899px) {
+  .portfolio_container.portfolio_container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
 .text-3xl {
   font-size: 36px;
 }
