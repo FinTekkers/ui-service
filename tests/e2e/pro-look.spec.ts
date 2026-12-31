@@ -813,22 +813,22 @@ test.describe("Pro look, guardrail 2 (R6)", () => {
 test.describe("Pro look, guardrail 2 after client-side navigation (R6)", () => {
   test("/free still matches after moving there from /data/prices in-app", async ({
     page,
+    baseURL,
   }) => {
+    // A click before hydration is a full page load, not client-side
+    // navigation, so wait for "networkidle". Abort third-party requests
+    // (gtag, fonts) first: a stalled one can hold "networkidle" off past
+    // the timeout (tests/e2e/home-links.spec.ts does the same).
+    const origin = new URL(baseURL ?? "http://127.0.0.1").origin;
+    await page.route(
+      (url) => url.origin !== origin,
+      (route) => route.abort()
+    );
     await page.goto("/data/prices");
     await expect(page.locator(".auth-shell")).toBeVisible({
       timeout: 15_000,
     });
-    // Only the running page draws these: the Plotly chart SVG (onMount)
-    // and the resolved streamed universe (its pending hint vanishes when
-    // client scripts apply it). Clicking the logo before scripts start
-    // does a full load instead of in-app navigation.
-    await page.waitForFunction(
-      () =>
-        document.querySelector(".price-chart svg.main-svg") !== null ||
-        document.querySelector(".selector-row .loading-hint") === null,
-      null,
-      { timeout: 15_000 }
-    );
+    await page.waitForLoadState("networkidle");
     // A marker that survives only without a reload: proves every step
     // below is client-side, when the Pro sheets stay loaded.
     await page.evaluate(() => {
