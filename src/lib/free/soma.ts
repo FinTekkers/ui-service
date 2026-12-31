@@ -6,10 +6,8 @@ import type { Section } from "./tips";
 
 export type { Section } from "./tips";
 
-/** Shown next to the headline whether or not the figures loaded. US-394:
- * it points to /treasuries2's tie-out. */
-export const SOMA_SCOPE_NOTE =
-  "Agency MBS and CMBS holdings are on /treasuries2, tied out against the H.4.1 MBS line.";
+/** Shown next to the headline whether or not the figures loaded. */
+export const SOMA_SCOPE_NOTE = "Agency MBS and CMBS holdings are not included.";
 
 /** The snapshot table's last row. */
 export const SOMA_TOTAL_LABEL = "Total Treasury securities held outright";

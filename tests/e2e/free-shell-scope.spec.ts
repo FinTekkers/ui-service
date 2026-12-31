@@ -9,13 +9,25 @@ import { test, expect } from "@playwright/test";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-for (const route of ["/treasuries", "/login"]) {
+for (const route of ["/register", "/login"]) {
   test(`${route} keeps the app Navbar and has no .ft-free shell`, async ({
     page,
   }) => {
     await page.goto(route);
     await expect(page.locator(".navigation_bar")).toBeVisible();
     await expect(page.locator(".ft-free")).toHaveCount(0);
+  });
+}
+
+// US-527: the removed pages show the not-found page, signed out.
+for (const route of ["/treasuries", "/treasuries2", "/treasuries3"]) {
+  test(`${route} returns 404 with the not-found page`, async ({ page }) => {
+    const response = await page.goto(route);
+    expect(response?.status()).toBe(404);
+    await expect(
+      page.getByRole("heading", { name: "404 - Page Not Found" })
+    ).toBeVisible();
+    await expect(page.getByRole("table")).toHaveCount(0);
   });
 }
 
