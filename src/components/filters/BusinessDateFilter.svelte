@@ -194,19 +194,25 @@
 
   // US-521: Today stays the blue primary; All dates and Close take the
   // shared white secondary look via .ft-btn--secondary (one blue button).
+  // The blue must not match them at all: this scoped rule ties with
+  // .ft-btn--secondary and used to win by order, painting All dates solid
+  // blue like Today.
   .business-date-button {
-    background-color: $primary-button;
-    color: #ffffff;
     font-weight: bold;
     padding: 0 16px;
     min-height: 38px;
-    border: 1px solid $primary-button;
     border-radius: 4px;
     font-size: 0.875rem;
     white-space: nowrap;
     cursor: pointer;
 
-    &:hover:not(:disabled) {
+    &:not(.ft-btn--secondary) {
+      background-color: $primary-button;
+      color: #ffffff;
+      border: 1px solid $primary-button;
+    }
+
+    &:not(.ft-btn--secondary):hover:not(:disabled) {
       background-color: lighten($primary-button, 5%);
     }
 

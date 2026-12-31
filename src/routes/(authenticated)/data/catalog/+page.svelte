@@ -301,20 +301,15 @@
     margin-bottom: -2px;
     font-size: 0.9rem;
     font-weight: 500;
-    color: var(--body);
+    // US-521: muted ink, no opacity wash (opacity 0.7 read 4.23:1).
+    color: var(--muted);
     cursor: pointer;
     transition: all 0.15s;
-    opacity: 0.7;
-
-    &:hover {
-      opacity: 1;
-    }
 
     &.active {
       color: var(--accent);
       border-bottom-color: var(--accent);
       font-weight: 700;
-      opacity: 1;
     }
   }
 
@@ -360,7 +355,7 @@
     margin-bottom: 8px;
   }
 
-  /* Use grid-table's th/td styles as-is. Only add minor overrides: */
+  /* Use _pro.scss's th/td styles as-is. Only add minor overrides: */
   td {
     vertical-align: top;
     white-space: normal;

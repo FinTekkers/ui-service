@@ -109,10 +109,10 @@
     <table class="text-left">
       <thead class="border-b border-slate-400">
         <tr>
-          <th class="text-semibold text-lg px-4 py-2 action-col">Actions</th>
+          <th class="text-semibold px-4 py-2 action-col">Actions</th>
           {#each columns as column}
             <th
-              class="text-semibold text-lg px-4 py-2 sortable-header"
+              class="text-semibold px-4 py-2 sortable-header"
               role="button"
               tabindex="0"
               on:click={() => handleHeaderClick(column.key)}
@@ -174,6 +174,12 @@
   table {
     width: max-content;
     min-width: 100%;
+  }
+
+  // US-521: rows open the security's page, so they keep the pointer cursor
+  // _grid-table.scss used to give every row on hover.
+  tbody tr {
+    cursor: pointer;
   }
 
   th,

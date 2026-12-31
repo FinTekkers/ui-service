@@ -265,7 +265,7 @@
 
   function signClass(value: number | null): string {
     if (value === null) return "";
-    return value > 0 ? "text-green-600" : value < 0 ? "text-red-600" : "";
+    return value > 0 ? "pnl-gain" : value < 0 ? "pnl-loss" : "";
   }
 
   function getPnlClass(measureName: string, value: any): string {
@@ -278,8 +278,8 @@
     if (value == null || value === undefined || value === "") return "";
     const num = parseFloat(value);
     if (isNaN(num)) return "";
-    if (num > 0) return "text-green-600";
-    if (num < 0) return "text-red-600";
+    if (num > 0) return "pnl-gain";
+    if (num < 0) return "pnl-loss";
     return "";
   }
 </script>
@@ -295,7 +295,7 @@
         <tr>
           {#each fields as field, fieldIndex}
             <th
-              class="text-semibold text-lg px-4 py-2 table-width capitalize sortable-header"
+              class="text-semibold px-4 py-2 table-width sortable-header"
               role="button"
               tabindex="0"
               on:click={() => handleHeaderClick(fieldIndex, true)}
@@ -307,19 +307,19 @@
             </th>
           {/each}
           {#if hasOptions}
-            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+            <th class="text-semibold px-4 py-2 table-width" scope="col"
               >Strike</th
             >
-            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+            <th class="text-semibold px-4 py-2 table-width" scope="col"
               >Expiry</th
             >
-            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+            <th class="text-semibold px-4 py-2 table-width" scope="col"
               >Call / put</th
             >
           {/if}
           {#each measures as measure, measureIndex}
             <th
-              class="text-semibold text-lg px-4 py-2 table-width sortable-header num"
+              class="text-semibold px-4 py-2 table-width sortable-header num"
               role="button"
               tabindex="0"
               on:click={() => handleHeaderClick(measureIndex, false)}
@@ -334,22 +334,22 @@
             </th>
           {/each}
           {#if hasOptions && showPrice}
-            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+            <th class="text-semibold px-4 py-2 table-width" scope="col"
               >Price date</th
             >
           {/if}
           {#if hasOptions}
-            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+            <th class="text-semibold px-4 py-2 table-width" scope="col"
               >Status</th
             >
           {/if}
           {#if showPrice}
-            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+            <th class="text-semibold px-4 py-2 table-width" scope="col"
               >Price used</th
             >
           {/if}
           {#if warningsByPosition}
-            <th class="text-semibold text-lg px-4 py-2 table-width" scope="col"
+            <th class="text-semibold px-4 py-2 table-width" scope="col"
               >Warnings</th
             >
           {/if}
@@ -545,9 +545,9 @@
                 {:else if measures[i] === "PROFIT_LOSS" && summary.totalPL !== null}
                   <strong
                     class={summary.totalPL > 0
-                      ? "text-green-600"
+                      ? "pnl-gain"
                       : summary.totalPL < 0
-                      ? "text-red-600"
+                      ? "pnl-loss"
                       : ""}>{formatAmount(summary.totalPL)}</strong
                   >
                 {:else if measures[i] === "MODIFIED_DURATION" && summary.weightedMD !== null}
@@ -738,5 +738,15 @@
   .not-supported {
     color: var(--muted);
     font-style: italic;
+  }
+
+  // US-521: gain/loss ink at 4.5:1 or better on white (text-green-600
+  // read 3.3:1).
+  .pnl-gain {
+    color: var(--gain);
+  }
+
+  .pnl-loss {
+    color: var(--error);
   }
 </style>

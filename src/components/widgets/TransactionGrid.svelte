@@ -85,13 +85,14 @@
     <table class="text-left">
       <thead class="border-b border-slate-400">
         <tr>
-          {#if showDelete}<th class="text-semibold text-lg px-4 py-2 action-col"
+          {#if showDelete}<th class="text-semibold px-4 py-2 action-col"
               >Actions</th
             >{/if}
           {#each columns as column}
             <th
-              class="text-semibold text-lg px-4 py-2 sortable-header"
-              class:num={column.key === "transactionQuantity"}
+              class="text-semibold px-4 py-2 sortable-header"
+              class:num={column.key === "transactionQuantity" ||
+                column.key === "transactionCouponRate"}
               role="button"
               tabindex="0"
               on:click={() => handleHeaderClick(column.key)}
@@ -118,7 +119,8 @@
             {#each columns as column}
               <td
                 class="table-cell px-4 py-2"
-                class:num={column.key === "transactionQuantity"}
+                class:num={column.key === "transactionQuantity" ||
+                  column.key === "transactionCouponRate"}
               >
                 {#if column.key === "transactionQuantity"}
                   {formatQuantity(row[column.key])}
@@ -154,7 +156,8 @@
           {#each columns as column}
             <td
               class="table-cell px-4 py-2 font-bold"
-              class:num={column.key === "transactionQuantity"}
+              class:num={column.key === "transactionQuantity" ||
+                column.key === "transactionCouponRate"}
             >
               {#if column.key === "transactionId"}
                 Total

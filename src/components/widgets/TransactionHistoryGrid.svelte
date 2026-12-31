@@ -29,11 +29,11 @@
       <table class="text-left">
         <thead class="border-b border-slate-400">
           <tr>
-            <th class="text-semibold text-lg px-4 py-2">Date</th>
-            <th class="text-semibold text-lg px-4 py-2">Security</th>
-            <th class="text-semibold text-lg px-4 py-2">Quantity</th>
-            <th class="text-semibold text-lg px-4 py-2">Price</th>
-            <th class="text-semibold text-lg px-4 py-2">Type</th>
+            <th class="text-semibold px-4 py-2">Date</th>
+            <th class="text-semibold px-4 py-2">Security</th>
+            <th class="text-semibold px-4 py-2">Quantity</th>
+            <th class="text-semibold px-4 py-2 num">Price</th>
+            <th class="text-semibold px-4 py-2">Type</th>
           </tr>
         </thead>
         <tbody>
@@ -50,7 +50,7 @@
                   ? formatQuantity(txn.transactionQuantity)
                   : "—"}</td
               >
-              <td class="table-cell px-4 py-2" data-label="Price"
+              <td class="table-cell px-4 py-2 num" data-label="Price"
                 >{txn.transactionPrice
                   ? Number(txn.transactionPrice).toFixed(4)
                   : "—"}</td

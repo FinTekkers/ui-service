@@ -186,18 +186,18 @@
       <thead class="border-b border-slate-400">
         <tr>
           <th class="text-semibold px-4 py-2">Tenor</th>
-          <th class="text-semibold px-4 py-2 par-col">Par Yield (%)</th>
-          <th class="text-semibold px-4 py-2 spot-col">Spot Rate (%)</th>
+          <th class="text-semibold px-4 py-2 par-col num">Par Yield (%)</th>
+          <th class="text-semibold px-4 py-2 spot-col num">Spot Rate (%)</th>
         </tr>
       </thead>
       <tbody>
         {#each parSpotTable as row}
           <tr class="table-row border-b border-slate-400">
             <td class="table-cell px-4 py-2"><strong>{row.tenor}</strong></td>
-            <td class="table-cell px-4 py-2 par-col"
+            <td class="table-cell px-4 py-2 par-col num"
               >{row.parYield.toFixed(3)}</td
             >
-            <td class="table-cell px-4 py-2 spot-col"
+            <td class="table-cell px-4 py-2 spot-col num"
               >{row.spotRate?.toFixed(3) ?? "—"}</td
             >
           </tr>

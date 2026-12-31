@@ -87,7 +87,7 @@
 <div
   class="transaction-select-container mt-6 mx-10 flex flex-col sm:flex-row gap-2"
 >
-  <div class="text-white business-date-cell">
+  <div class="business-date-cell">
     <BusinessDateFilter
       state={businessDate}
       inputClass="transaction-select-input text-black"
@@ -95,7 +95,7 @@
       on:change={onBusinessDateChange}
     />
   </div>
-  <div class="text-white portfolio-filter-cell">
+  <div class="portfolio-filter-cell">
     <h4>Portfolio:</h4>
     <PortfolioFilter
       bind:portfolioId={portfolioIdInput}
@@ -105,7 +105,7 @@
       inputId="transaction-portfolio-input"
     />
   </div>
-  <div class="text-white flex items-end">
+  <div class="flex items-end">
     <button class="transaction-button ft-btn" on:click={fetchTransactions}>
       Filter
     </button>

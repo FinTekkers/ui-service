@@ -119,6 +119,19 @@
   line-height: 1.5;
 }
 
+/* US-521: the search box inside a svelte-multiselect is part of its own
+   bordered box — it must not draw a second bordered 44px input inside it.
+   The package styles it with :where() (zero weight), so this reset ties
+   the shared rule above and sits after it to win. */
+.auth-shell .content-area .multiselect input {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font-size: inherit;
+}
+
 /* Free forms stack full-width; Pro controls keep their own width (many sit
    inline in filter rows), so width stays a .ft-form-only rule. */
 .ft-form input[type="text"],

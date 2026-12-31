@@ -369,6 +369,43 @@ test.describe("Pro look, metric 1", () => {
     await expectReadable(page, "/data/calculators");
   });
 
+  test("/data/catalog uses the Free background, Plex and readable text", async ({
+    page,
+  }) => {
+    await page.goto("/data/catalog");
+    await expect(
+      page.getByRole("heading", { name: "Data Catalog" })
+    ).toBeVisible({ timeout: 15_000 });
+    await waitForGrid(page);
+    await expectProLook(page, "/data/catalog");
+    await expectReadable(page, "/data/catalog");
+  });
+
+  test("/preview/positions-pnl uses the Free background, Plex and readable text", async ({
+    page,
+  }) => {
+    // Fixture data, no ledger call: the grid renders on load.
+    await page.goto("/preview/positions-pnl");
+    await expect(
+      page.getByRole("heading", { name: /Positions with P&L/ }).first()
+    ).toBeVisible({ timeout: 15_000 });
+    await waitForGrid(page);
+    await expectProLook(page, "/preview/positions-pnl");
+    await expectReadable(page, "/preview/positions-pnl");
+  });
+
+  test("securities table headers render at 12px", async ({ page }) => {
+    await page.goto("/data/securities");
+    await waitForGrid(page);
+    const sizes = await page
+      .locator(".content-area table thead th")
+      .evaluateAll((els) => els.map((el) => getComputedStyle(el).fontSize));
+    expect(sizes.length).toBeGreaterThan(0);
+    for (const size of sizes) {
+      expect(size, "table header font size").toBe("12px");
+    }
+  });
+
   test("every prices range button stays readable, selected or not (R3)", async ({
     page,
   }) => {
@@ -391,7 +428,8 @@ test.describe("Pro look, metric 1", () => {
     expect(labels).toContain("1M");
     expect(labels).toContain("All");
     // Click one by its visible text, then wait until exactly one button
-    // shows the selected fill — the relayout is client-side and quick.
+    // shows the selected fill (#e8eefc, PRO_RANGE_ACTIVE) — the relayout is
+    // client-side and quick.
     await buttons.filter({ hasText: /^3M$/ }).click();
     await page.waitForFunction(
       () => {
@@ -401,7 +439,7 @@ test.describe("Pro look, metric 1", () => {
         const fills = rects.map(
           (g) => getComputedStyle(g.querySelector("rect")!).fill
         );
-        const selected = fills.filter((f) => f === "rgb(255, 255, 255)").length;
+        const selected = fills.filter((f) => f === "rgb(232, 238, 252)").length;
         return rects.length > 0 && selected === 1;
       },
       null,

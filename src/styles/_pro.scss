@@ -1,10 +1,9 @@
 // US-521: the signed-in look, matching /free. Imported once, as global CSS,
 // by src/routes/(authenticated)/+layout.svelte. EVERY rule sits under
 // .auth-shell .content-area: layout CSS stays loaded after client-side
-// navigation, so anything less scoped would leak onto /free and /. The
-// table look here doubles the one in _grid-table.scss for page tables that
-// don't import it; keep the two in sync. Form controls and .ft-btn buttons
-// live in src/lib/styles/ft-form.css, shared with the Free forms.
+// navigation, so anything less scoped would leak onto /free and /. This is
+// the only place the signed-in table look lives. Form controls and .ft-btn
+// buttons live in src/lib/styles/ft-form.css, shared with the Free forms.
 .auth-shell .content-area {
   font-family: var(--sans);
   color: var(--body);

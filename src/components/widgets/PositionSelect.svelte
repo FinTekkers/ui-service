@@ -221,9 +221,13 @@
   loadSelectedValues();
 </script>
 
-<div class="mt-14 mx-10 w-full gap-2">
-  <div class="position-select-container flex flex-col sm:flex-row gap-2 mb-2">
-    <div class="text-white business-date-cell">
+<!-- US-521: no w-full: width 100% plus the mx-10 margins overflowed the
+     page sideways by 40 px. A block's auto width fits between them. -->
+<div class="mt-14 mx-10 gap-2">
+  <div
+    class="position-select-container flex flex-col sm:flex-row flex-wrap gap-2 mb-2"
+  >
+    <div class="business-date-cell">
       <BusinessDateFilter
         state={businessDate}
         forceAll={taxLot}
@@ -233,8 +237,10 @@
       />
     </div>
   </div>
-  <div class="position-select-container flex flex-col sm:flex-row gap-2">
-    <div class="text-white">
+  <div
+    class="position-select-container flex flex-col sm:flex-row flex-wrap gap-2"
+  >
+    <div>
       <h4>Fields:</h4>
       <div class="multiselect-wrapper text-black">
         <MultiSelect
@@ -245,7 +251,7 @@
         />
       </div>
     </div>
-    <div class="text-white">
+    <div>
       <h4>Measures:</h4>
       <MeasureMultiselectFilter
         id="measures-multiselect"
@@ -258,7 +264,7 @@
         on:click={addOptionMeasures}>Option measures</button
       >
     </div>
-    <div class="text-white">
+    <div>
       <h4>Position Type:</h4>
       <div class="multiselect-wrapper text-black">
         <MultiSelect
@@ -273,7 +279,7 @@
       </div>
     </div>
 
-    <div class="text-white">
+    <div>
       <h4>Position View:</h4>
       <div class="multiselect-wrapper text-black">
         <MultiSelect
@@ -288,8 +294,10 @@
       </div>
     </div>
   </div>
-  <div class="position-select-container flex flex-col sm:flex-row gap-2 mt-2">
-    <div class="text-white portfolio-filter-cell">
+  <div
+    class="position-select-container flex flex-col sm:flex-row flex-wrap gap-2 mt-2"
+  >
+    <div class="portfolio-filter-cell">
       <h4>Portfolio:</h4>
       <PortfolioFilter
         bind:portfolioId={portfolioIdInput}
@@ -299,7 +307,7 @@
         inputId="position-portfolio-input"
       />
     </div>
-    <div class="text-white identifier-filter-cell">
+    <div class="identifier-filter-cell">
       <h4>Identifier:</h4>
       <IdentifierFilter
         bind:identifierType
@@ -309,7 +317,7 @@
         inputId="position-identifier-input"
       />
     </div>
-    <div class="text-white">
+    <div>
       <h4>Asset Class:</h4>
       <input
         type="text"
@@ -319,13 +327,17 @@
         class="asset-class-input text-black"
       />
     </div>
-    <div class="text-white flex items-end">
-      <button class="position-button ft-btn" on:click={fetchPositions} disabled={null}>
+    <div class="flex items-end">
+      <button
+        class="position-button ft-btn"
+        on:click={fetchPositions}
+        disabled={null}
+      >
         Fetch position
       </button>
     </div>
   </div>
-  <div class="px-10 mt-2 text-white">
+  <div class="px-10 mt-2">
     <HideZerosToggle bind:value={hideZeros} label="Hide zeros" />
     <span class="ml-6">
       <HideZerosToggle

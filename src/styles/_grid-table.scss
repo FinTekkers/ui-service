@@ -5,55 +5,15 @@
 // which made it a third nested scroll surface (sidebar / .content-area /
 // here) — second-brain#223 follow-up. The page-level .content-area in
 // (authenticated)/+layout.svelte owns scrolling now; this just provides
-// padding + background.
+// padding.
 //
-// US-521: the Free table look, in one place for the 8 widgets and 4 pages
-// that import this file. No grid lines, only a thin line between rows;
-// 12px mono uppercase muted headers on white; number columns right-aligned
-// mono via .num; row hover very light grey. _pro.scss repeats this look
-// for page tables that don't import this file; keep the two in sync.
+// US-521: this file holds the wrapper's layout and the small utility
+// classes the grid templates use. The table look itself — headers, row
+// lines, hover, number columns — lives only in _pro.scss, which covers
+// every signed-in table; nothing here may restyle tables.
 .portfolio_container {
   width: 100%;
-  background-color: $primary-color;
   padding: 28px 40px;
-}
-
-table {
-  border-collapse: collapse;
-  width: 100%;
-}
-
-th,
-td {
-  padding: 10px 12px;
-  text-align: left;
-}
-
-th {
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  background-color: #ffffff;
-}
-
-tbody tr,
-tfoot tr {
-  border-bottom: 1px solid var(--line);
-}
-
-tr:hover {
-  background-color: #f8f9fb;
-  cursor: pointer;
-}
-
-// Number columns: right-aligned mono.
-.num {
-  text-align: right;
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
 }
 
 .text-3xl {
@@ -72,10 +32,6 @@ tr:hover {
   font-weight: 600;
 }
 
-.text-lg {
-  font-size: 18px;
-}
-
 .px-4 {
   padding-left: 16px;
   padding-right: 16px;
@@ -88,10 +44,6 @@ tr:hover {
 
 .table-width {
   width: 25%;
-}
-
-.capitalize {
-  text-transform: capitalize;
 }
 
 .table-row {

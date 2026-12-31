@@ -179,7 +179,7 @@
         inputId="issue-date-input"
       />
     </div>
-    <div class="text-white flex items-end">
+    <div class="flex items-end">
       <button class="security-button ft-btn" on:click={fetchSecurities}>
         Fetch Securities
       </button>

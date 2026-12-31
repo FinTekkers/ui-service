@@ -15,6 +15,14 @@ export const PLOT_PAPER = "#ffffff";
 export const PLOT_RANGE_BG = "#f0f2f5";
 export const PLOT_RANGE_ACTIVE = "#ffffff";
 
+/**
+ * US-521: the Pro range-selector's selected button. Free's white reads as
+ * *un*selected next to the grey rest on the Pro charts, so Pro tints the
+ * selected one pale blue; ink text on it still reads past 4.5:1. Free keeps
+ * PLOT_RANGE_ACTIVE and renders as before.
+ */
+export const PRO_RANGE_ACTIVE = "#e8eefc";
+
 /** The Pro chart palette: light card, blue line, ink alt, gain/loss. */
 export const PRO_PLOT: {
   paper: string;
@@ -53,10 +61,10 @@ export function proPlotLayout<T extends Record<string, any>>(
   };
 }
 
-/** Free's range-selector styling for the Pro chart pages (US-521 action 1). */
+/** Free's range-selector styling for the Pro chart pages, except the selected button (PRO_RANGE_ACTIVE). */
 export const PRO_RANGE_SELECTOR = {
   bgcolor: PLOT_RANGE_BG,
-  activecolor: PLOT_RANGE_ACTIVE,
+  activecolor: PRO_RANGE_ACTIVE,
   bordercolor: PLOT_LINE,
   borderwidth: 1,
   font: { family: PLOT_MONO, size: 12, color: PLOT_INK },
