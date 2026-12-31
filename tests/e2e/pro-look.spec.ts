@@ -30,6 +30,14 @@ import {
   startMockSecurityBroker,
   type MockSecurityBroker,
 } from "./fixtures/mock-security-broker";
+import {
+  startMockSomaBroker,
+  type MockSomaBroker,
+} from "./fixtures/mock-soma-broker";
+import {
+  startMockUiServer,
+  type MockUiServer,
+} from "./fixtures/mock-ui-server";
 import { US417_SECURITIES } from "../../src/tests/fixtures/securities-us417";
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -545,6 +553,21 @@ test.describe("Pro look, metric 2", () => {
   });
 });
 
+/** Weekdays from `from` to `to`, both included, as YYYY-MM-DD. */
+function mockWeekdays(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (
+    let t = Date.parse(`${from}T00:00:00Z`);
+    t <= Date.parse(`${to}T00:00:00Z`);
+    t += 86_400_000
+  ) {
+    const day = new Date(t).getUTCDay();
+    if (day !== 0 && day !== 6)
+      out.push(new Date(t).toISOString().slice(0, 10));
+  }
+  return out;
+}
+
 test.describe("Pro look, metric 2 over a mock broker (R4)", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
   test.describe.configure({ mode: "serial" });
@@ -576,7 +599,18 @@ test.describe("Pro look, metric 2 over a mock broker (R4)", () => {
         "build/index.js is missing: run `npm run build` before this spec"
       );
     }
-    broker = await startMockSecurityBroker();
+    // R3 shares this server: AAPL closes so /data/prices always draws a
+    // chart with range buttons, whatever the host holds.
+    const aapl = US417_SECURITIES.equity.uuid;
+    const dates = mockWeekdays("2020-01-02", "2026-12-21");
+    broker = await startMockSecurityBroker(Object.values(US417_SECURITIES), {
+      priceSeries: {
+        [aapl]: dates.map((date, i) => ({
+          date,
+          value: (70 + i * 0.1).toFixed(4),
+        })),
+      },
+    });
     const port = await freePort();
     mockBaseURL = `http://127.0.0.1:${port}`;
     server = spawn(process.execPath, ["build/index.js"], {
@@ -683,6 +717,82 @@ test.describe("Pro look, metric 2 over a mock broker (R4)", () => {
       ).toBeLessThanOrEqual(after.wrapRight + 2);
       expect(after.pageX, "the page never scrolls sideways").toBe(0);
       expect(after.pageOverflow).toBeLessThanOrEqual(0);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("every prices range button stays readable over the mock broker (R3)", async ({
+    browser,
+  }) => {
+    const context = await mockContext(browser);
+    const page = await context.newPage();
+    try {
+      // No skip: the mock always serves AAPL closes, so the chart draws.
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto("/data/prices?type=ticker&id=AAPL");
+      await expect(
+        page.getByRole("heading", { name: /Price History/i })
+      ).toBeVisible({ timeout: 15_000 });
+      const chart = page.locator(".price-chart svg.main-svg");
+      await expect(chart).toBeVisible({ timeout: 30_000 });
+      const buttons = page.locator(".price-chart .rangeselector g.button");
+      const labels = await buttons.evaluateAll((els) =>
+        els.map((el) => el.textContent?.trim() ?? "")
+      );
+      expect(labels.length).toBeGreaterThan(0);
+      expect(labels).toContain("1M");
+      expect(labels).toContain("All");
+      await buttons.filter({ hasText: /^3M$/ }).click();
+      await page.waitForFunction(
+        () => {
+          const rects = Array.from(
+            document.querySelectorAll(".price-chart .rangeselector g.button")
+          );
+          const fills = rects.map(
+            (g) => getComputedStyle(g.querySelector("rect")!).fill
+          );
+          const selected = fills.filter(
+            (f) => f === "rgb(232, 238, 252)"
+          ).length;
+          return rects.length > 0 && selected === 1;
+        },
+        null,
+        { timeout: 10_000 }
+      );
+      const ratios = await page.evaluate(() => {
+        function parse(s: string): [number, number, number] {
+          const m = s.match(/^rgba?\(([^)]+)\)$/)![1].split(",");
+          return [parseFloat(m[0]), parseFloat(m[1]), parseFloat(m[2])];
+        }
+        function lum([r, g, b]: [number, number, number]): number {
+          const f = (v: number): number => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+          };
+          return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+        }
+        return Array.from(
+          document.querySelectorAll(".price-chart .rangeselector g.button")
+        ).map((g) => {
+          const rect = parse(getComputedStyle(g.querySelector("rect")!).fill);
+          const ink = parse(getComputedStyle(g.querySelector("text")!).fill);
+          const l1 = lum(rect);
+          const l2 = lum(ink);
+          const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+          return {
+            label: g.textContent?.trim() ?? "",
+            ratio: Math.round(ratio * 100) / 100,
+          };
+        });
+      });
+      expect(ratios.length).toBeGreaterThan(0);
+      for (const { label, ratio } of ratios) {
+        expect(
+          ratio,
+          `range button "${label}" contrast`
+        ).toBeGreaterThanOrEqual(4.5);
+      }
     } finally {
       await context.close();
     }
@@ -807,6 +917,65 @@ test.describe("Pro look, guardrail 2 (R6)", () => {
     expect(await computed(page, ".ft-home h1", "fontFamily")).toContain(
       "IBM Plex Sans"
     );
+  });
+});
+
+test.describe("Pro look, guardrail 2 /free pins over a mock broker (R6)", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  test.describe.configure({ mode: "serial" });
+
+  let broker: MockSomaBroker;
+  let ui: MockUiServer;
+
+  test.beforeAll(async () => {
+    test.setTimeout(120_000);
+    broker = await startMockSomaBroker();
+    // /free reads the homepage key, never the e2e key.
+    process.env.FT_HOMEPAGE_API_KEY = "e2e-fixture-key";
+    ui = await startMockUiServer(broker.address);
+  });
+
+  test.afterAll(async () => {
+    ui?.close();
+    await broker?.close();
+    delete process.env.FT_HOMEPAGE_API_KEY;
+  });
+
+  test("/free snapshot table and chart pins hold on recorded SOMA data", async ({
+    browser,
+  }) => {
+    const context = await ui.context(browser);
+    const page = await context.newPage();
+    try {
+      // No skip: the mock always serves the snapshot table and charts.
+      await page.goto("/free");
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Free data explorer" })
+      ).toBeVisible({ timeout: 15_000 });
+      await expect(
+        page.locator(".snapshot tbody td").first()
+      ).toBeVisible({ timeout: 30_000 });
+      expect(await computed(page, ".snapshot thead th", "color")).toBe(
+        "rgb(154, 166, 184)"
+      );
+      expect(
+        await computed(page, ".snapshot thead th", "fontFamily")
+      ).toContain("IBM Plex Mono");
+      expect(
+        await computed(
+          page,
+          ".snapshot tbody tr:not(.total-row) td:first-child",
+          "color"
+        )
+      ).toBe("rgb(230, 234, 240)");
+      const chart = page.locator(".ft-free svg.main-svg").first();
+      await expect(chart).toBeVisible({ timeout: 30_000 });
+      expect(
+        await computed(page, ".ft-free svg.main-svg", "backgroundColor")
+      ).toBe("rgb(255, 255, 255)");
+    } finally {
+      await context.close();
+    }
   });
 });
 
