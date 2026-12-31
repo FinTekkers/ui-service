@@ -6,7 +6,7 @@
   <div class="video_description">
     <Icon
       icon="ph:video-duotone"
-      style="width: 120px; height: 120px; color:#258ea8; opacity:50%"
+      style="width: 120px; height: 120px; color:#1d4ed8; opacity:50%"
       class="icon"
     />
     <p>Learn more about our Platform</p>

@@ -166,7 +166,7 @@
     height: 420px;
     margin: 0;
   }
-  /* Plotly paints paper_bgcolor (#258ea8) as inline styles on its SVGs. */
+  /* Plotly paints paper_bgcolor as inline styles on its SVGs. */
   .chart :global(#plot .main-svg) {
     background: transparent !important;
   }

@@ -106,7 +106,7 @@
     />
   </div>
   <div class="text-white flex items-end">
-    <button class="transaction-button" on:click={fetchTransactions}>
+    <button class="transaction-button ft-btn" on:click={fetchTransactions}>
       Filter
     </button>
   </div>
@@ -120,27 +120,9 @@
     font-size: 0.875rem;
   }
 
+  // US-521: the blue primary look comes from .ft-btn (ft-form.css).
   .transaction-button {
-    background-color: $success;
-    color: $bgc-color;
-    font-weight: bold;
-    padding: 8px 24px;
-    border: none;
-    border-radius: 4px;
-    font-size: 0.875rem;
     white-space: nowrap;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-
-    &:hover {
-      background-color: lighten($success, 5%);
-      transform: translateY(-1px);
-    }
-
-    &:active {
-      transform: translateY(0);
-    }
   }
 
   // .transaction-select-input is passed via inputClass into

@@ -9,11 +9,12 @@
 @mixin button-style {
   padding: 0.5rem 1rem;
   border-radius: 5px;
-  background-color: $primary-button;
+  // US-521: the global .button stays teal (item 2 owns the shell).
+  background-color: $legacy-primary-button;
 }
 
 @mixin glass-background {
-  border: solid 1px $grey;
+  border: solid 1px $legacy-grey;
   backdrop-filter: blur(13px) saturate(180%);
   -webkit-backdrop-filter: blur(13px) saturate(180%);
   background-color: #0b2e367e;

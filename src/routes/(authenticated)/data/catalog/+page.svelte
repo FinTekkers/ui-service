@@ -289,7 +289,7 @@
   .tab-bar {
     display: flex;
     gap: 0.25rem;
-    border-bottom: 2px solid #164e63;
+    border-bottom: 2px solid var(--line);
     margin-bottom: 16px;
   }
 
@@ -301,7 +301,7 @@
     margin-bottom: -2px;
     font-size: 0.9rem;
     font-weight: 500;
-    color: #edfbfd;
+    color: var(--body);
     cursor: pointer;
     transition: all 0.15s;
     opacity: 0.7;
@@ -311,8 +311,8 @@
     }
 
     &.active {
-      color: #7cd2ba;
-      border-bottom-color: #7cd2ba;
+      color: var(--accent);
+      border-bottom-color: var(--accent);
       font-weight: 700;
       opacity: 1;
     }
@@ -325,18 +325,12 @@
     margin-bottom: 16px;
   }
 
+  // US-521: control fill, border, height and text come from ft-form.css.
   .filter-input {
-    padding: 6px 12px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    font-size: 0.85rem;
-    background-color: white;
-    color: #05192a;
-    height: 36px;
     box-sizing: border-box;
 
     &::placeholder {
-      color: #86929c;
+      color: var(--muted);
     }
   }
 
@@ -353,7 +347,7 @@
   .group-label {
     font-size: 0.85rem;
     font-weight: 700;
-    color: #7cd2ba;
+    color: var(--accent);
     text-transform: uppercase;
     letter-spacing: 0.05em;
     margin: 20px 0 4px 0;
@@ -379,12 +373,12 @@
 
   .units-cell {
     font-size: 0.8rem;
-    color: #a0adb7;
+    color: var(--muted);
   }
 
   .mono-sub {
     font-size: 0.7rem;
-    color: #a0adb7;
+    color: var(--muted);
     font-family: monospace;
   }
 
@@ -393,8 +387,8 @@
     font-size: 0.65rem;
     padding: 1px 6px;
     border-radius: 3px;
-    background-color: #c43d5a33;
-    color: #e8788e;
+    background-color: var(--error-bg);
+    color: var(--error);
     margin-left: 6px;
     vertical-align: middle;
   }
@@ -405,8 +399,8 @@
 
   /* Expanded detail row */
   .detail-row td {
-    background-color: #0a2f3a;
-    border-bottom: 1px solid #ddd;
+    background-color: #f8f9fb;
+    border-bottom: 1px solid var(--line);
   }
 
   .detail-block {
@@ -419,7 +413,7 @@
   .detail-label {
     font-size: 0.75rem;
     font-weight: 700;
-    color: #a0adb7;
+    color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.03em;
   }
@@ -427,8 +421,9 @@
   .detail-code {
     display: block;
     font-size: 0.8rem;
-    color: whitesmoke;
-    background: #071f29;
+    color: var(--ink);
+    background: #ffffff;
+    border: 1px solid var(--line);
     padding: 6px 10px;
     border-radius: 3px;
     margin-top: 4px;
@@ -440,7 +435,6 @@
     margin: 4px 0 0 0;
     padding-left: 1.2em;
     list-style: disc;
-    color: whitesmoke;
 
     li {
       font-size: 0.8rem;
@@ -451,10 +445,11 @@
   /* US-297: List / By product type toggle */
   .view-toggle {
     display: inline-flex;
-    border: 1px solid #164e63;
-    border-radius: 4px;
+    border: 1px solid var(--control-line);
+    border-radius: 8px;
     overflow: hidden;
     margin-bottom: 12px;
+    background-color: #ffffff;
   }
 
   .view-btn {
@@ -462,17 +457,17 @@
     background: none;
     border: none;
     font-size: 0.85rem;
-    color: #edfbfd;
+    color: var(--body);
     cursor: pointer;
 
     &[aria-pressed="true"] {
-      background-color: #0c3a46;
-      color: #7cd2ba;
+      background-color: var(--accent);
+      color: #ffffff;
       font-weight: 700;
     }
 
     &:focus-visible {
-      outline: 2px solid #7cd2ba;
+      outline: 2px solid var(--accent);
       outline-offset: -2px;
     }
   }
@@ -495,7 +490,7 @@
   }
 
   .empty-msg {
-    color: #a0adb7;
+    color: var(--muted);
     font-size: 0.875rem;
     padding: 2rem 0;
     text-align: center;

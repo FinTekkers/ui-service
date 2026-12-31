@@ -1,5 +1,10 @@
 @import "styles/variables";
+@import "styles/legacy-shell";
 @import "styles/mixins";
+
+// US-521: every global below stays on the legacy teal values (item 2 owns
+// the shell; item 6 owns /login + /register). Only .notSupported takes the
+// new $grey (#4a5565 instead of #86929c) — darker, so still readable.
 
 .glass_background {
   @include glass-background;
@@ -18,7 +23,7 @@
 }
 
 .body-cover {
-  background-color: $bgc-color;
+  background-color: $legacy-bgc-color;
   position: absolute;
 }
 
@@ -29,7 +34,7 @@
 .navigation_bar {
   height: 10vh;
   padding: 1em;
-  background-color: $bgc-color;
+  background-color: $legacy-bgc-color;
   @include flex(row, space-between, center, 1em);
 
   .logo {
@@ -55,7 +60,7 @@
           content: "";
           width: 0;
           height: 2px;
-          background-color: $primary-color;
+          background-color: $legacy-primary-color;
           position: absolute;
           bottom: -1%;
           border-radius: $bd-radius;
@@ -76,14 +81,14 @@
 
       li:first-child {
         border-radius: 50px;
-        background-color: $success;
+        background-color: $legacy-success;
         transition: all 0.5s ease-in-out;
-        color: $bgc-color;
+        color: $legacy-bgc-color;
         font-weight: bold;
 
         &:hover {
-          background-color: $primary-color;
-          color: $white;
+          background-color: $legacy-primary-color;
+          color: $legacy-white;
         }
       }
 
@@ -113,7 +118,7 @@
 
     .form_headline {
       font-size: 1.5rem;
-      color: $primary-color;
+      color: $legacy-primary-color;
       grid-area: 1/1/1/1;
     }
   }

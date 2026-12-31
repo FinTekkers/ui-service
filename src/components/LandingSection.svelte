@@ -33,21 +33,21 @@
       <div class="landing-image-icon first-icon">
         <Icon
           icon="solar:graph-up-outline"
-          style="width: 150px; height: 150px;color:#258ea8;opacity:50%"
+          style="width: 150px; height: 150px;color:#1d4ed8;opacity:50%"
           class="icon"
         />
       </div>
       <div class="landing-image-icon second-icon">
         <Icon
           icon="cil:graph"
-          style="width: 150px; height: 150px; color:#258ea8; opacity:50%"
+          style="width: 150px; height: 150px; color:#1d4ed8; opacity:50%"
           class="icon"
         />
       </div>
       <div class="landing-image-icon third-icon">
         <Icon
           icon="pepicons-print:coins"
-          style="width: 120px; height: 120px; color:#258ea8; opacity:50%"
+          style="width: 120px; height: 120px; color:#1d4ed8; opacity:50%"
           class="icon"
         />
       </div>

@@ -89,13 +89,13 @@
   }
 
   .empty-state {
-    color: rgba(255, 255, 255, 0.6);
+    color: var(--muted);
     font-style: italic;
     padding: 1rem 0;
   }
 
   .unavailable {
-    color: #c43d5a;
+    color: var(--error);
     font-weight: 600;
     padding: 1rem 0;
   }

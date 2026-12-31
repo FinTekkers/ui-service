@@ -98,8 +98,8 @@
     font-weight: 500;
     padding: 1px 6px;
     border-radius: 3px;
-    background-color: #c43d5a33;
-    color: #e8788e;
+    background-color: var(--error-bg);
+    color: var(--error);
     margin-left: 6px;
     vertical-align: middle;
   }
@@ -144,7 +144,8 @@
     display: block;
     font-size: 0.8rem;
     color: $white;
-    background: #071f29;
+    background: #ffffff;
+    border: 1px solid var(--line);
     padding: 6px 10px;
     border-radius: 3px;
     white-space: pre-wrap;
@@ -179,7 +180,7 @@
     border-radius: 10px;
     border: 1px solid $border-color;
     color: $ltgrey;
-    background: #071f29;
+    background: #ffffff;
   }
 
   .chip-link {

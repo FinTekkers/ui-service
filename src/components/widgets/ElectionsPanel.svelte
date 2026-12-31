@@ -116,7 +116,7 @@
     <div class="panel-actions">
       <button
         type="button"
-        class="btn-primary"
+        class="btn-primary ft-btn"
         disabled={changes.length === 0 || saving}
         on:click={openConfirm}>Save</button
       >
@@ -156,7 +156,7 @@
       <div class="modal-actions">
         <button
           type="button"
-          class="btn-cancel"
+          class="btn-cancel ft-btn--secondary"
           disabled={saving}
           on:click={closeConfirm}>Cancel</button
         >
@@ -177,7 +177,7 @@
           {#each changes as change (change.key)}
             <input type="hidden" name={change.key} value={change.to} />
           {/each}
-          <button type="submit" class="btn-primary" disabled={saving}>
+          <button type="submit" class="btn-primary ft-btn" disabled={saving}>
             {saving ? "Saving…" : "Confirm"}
           </button>
         </form>
@@ -243,13 +243,9 @@
     margin: 0.25rem 0;
   }
 
+  // US-521: control fill, border, height and text come from ft-form.css.
   select {
     width: 100%;
-    padding: 4px 6px;
-    border-radius: 4px;
-    background-color: $black;
-    color: $white;
-    border: 1px solid $border-color;
   }
 
   .explanation {
@@ -266,40 +262,19 @@
     margin-top: 16px;
   }
 
-  .btn-primary {
-    padding: 8px 20px;
-    border: none;
-    border-radius: 4px;
-    background-color: $primary-button;
-    color: white;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-    &:hover:not(:disabled) {
-      background-color: $primary-color;
-    }
+  // US-521: the blue primary and white secondary looks come from .ft-btn
+  // and .ft-btn--secondary (ft-form.css); only the disabled state stays.
+  .btn-primary,
+  .btn-cancel {
     &:disabled {
       opacity: 0.5;
       cursor: not-allowed;
     }
   }
 
-  .btn-cancel {
-    padding: 8px 20px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    background: transparent;
-    color: $white;
-    font-size: 0.85rem;
-    cursor: pointer;
-    &:hover {
-      background-color: rgba(255, 255, 255, 0.1);
-    }
-  }
-
   .panel-error {
-    background-color: #7f1d1d;
-    color: #fecaca;
+    background-color: var(--error-bg);
+    color: var(--error);
     padding: 8px 12px;
     border-radius: 4px;
     font-size: 0.85rem;
@@ -307,8 +282,9 @@
   }
 
   .panel-success {
-    background-color: #065f46;
-    color: #d1fae5;
+    background-color: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    color: var(--gain);
     padding: 8px 12px;
     border-radius: 4px;
     font-size: 0.85rem;
@@ -327,6 +303,7 @@
 
   .modal-content {
     background-color: $bgc-color;
+    border: 1px solid var(--line);
     border-radius: 8px;
     padding: 24px;
     max-width: 520px;

@@ -1,0 +1,76 @@
+// US-521: the signed-in look, matching /free. Imported once, as global CSS,
+// by src/routes/(authenticated)/+layout.svelte. EVERY rule sits under
+// .auth-shell .content-area: layout CSS stays loaded after client-side
+// navigation, so anything less scoped would leak onto /free and /. The
+// table look here doubles the one in _grid-table.scss for page tables that
+// don't import it; keep the two in sync. Form controls and .ft-btn buttons
+// live in src/lib/styles/ft-form.css, shared with the Free forms.
+.auth-shell .content-area {
+  font-family: var(--sans);
+  color: var(--body);
+  background-color: var(--bg);
+}
+
+.auth-shell .content-area h1,
+.auth-shell .content-area h2,
+.auth-shell .content-area h3,
+.auth-shell .content-area h4 {
+  color: var(--ink);
+}
+
+// The inner content wrapper: page grey, never a shadowed card.
+.auth-shell .content-area .portfolio_container {
+  background-color: var(--bg);
+  box-shadow: none;
+}
+
+// Tables: no grid lines, only a thin line between rows; 12px mono
+// uppercase muted headers on white; row hover very light grey.
+.auth-shell .content-area table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.auth-shell .content-area th,
+.auth-shell .content-area td {
+  padding: 10px 12px;
+  text-align: left;
+  border: none;
+}
+
+.auth-shell .content-area th {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background-color: #ffffff;
+}
+
+.auth-shell .content-area tbody tr,
+.auth-shell .content-area tfoot tr {
+  border-bottom: 1px solid var(--line);
+}
+
+.auth-shell .content-area tbody tr:hover {
+  background-color: #f8f9fb;
+}
+
+// Number columns: right-aligned mono.
+.auth-shell .content-area .num {
+  text-align: right;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+// The shared wrapper for wide tables: the table scrolls sideways inside
+// its own card, never the page. Used by SecurityGrid, TransactionGrid,
+// PositionGrid and the positions page tables.
+.auth-shell .content-area .ft-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  background-color: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}

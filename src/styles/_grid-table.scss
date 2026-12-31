@@ -6,11 +6,16 @@
 // here) — second-brain#223 follow-up. The page-level .content-area in
 // (authenticated)/+layout.svelte owns scrolling now; this just provides
 // padding + background.
+//
+// US-521: the Free table look, in one place for the 8 widgets and 4 pages
+// that import this file. No grid lines, only a thin line between rows;
+// 12px mono uppercase muted headers on white; number columns right-aligned
+// mono via .num; row hover very light grey. _pro.scss repeats this look
+// for page tables that don't import this file; keep the two in sync.
 .portfolio_container {
   width: 100%;
   background-color: $primary-color;
   padding: 28px 40px;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
 }
 
 table {
@@ -20,20 +25,35 @@ table {
 
 th,
 td {
-  border: 1px solid #ddd;
-  padding: 10px;
+  padding: 10px 12px;
   text-align: left;
 }
 
 th {
-  font-weight: bold;
-  background-color: $bgc-color;
-  color: $white;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background-color: #ffffff;
+}
+
+tbody tr,
+tfoot tr {
+  border-bottom: 1px solid var(--line);
 }
 
 tr:hover {
-  background-color: $bgc-color;
+  background-color: #f8f9fb;
   cursor: pointer;
+}
+
+// Number columns: right-aligned mono.
+.num {
+  text-align: right;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .text-3xl {
@@ -75,7 +95,7 @@ tr:hover {
 }
 
 .table-row {
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--line);
 }
 
 .table-cell {

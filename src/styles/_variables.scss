@@ -1,20 +1,27 @@
-$bgc-color: #0c3a46;
-$primary-color: #1b6f85;
-$primary-button: #258ea8;
-$border-color: #164e63;
+// US-521: the variable NAMES are kept for item 6, but every value is now
+// the Free palette (src/lib/styles/ft-theme.css), so the signed-in pages
+// match /free. Readers: $bgc-color is the card white, $primary-color the
+// page grey, $white/$tealwhite/$tealblack dark body text (they were light
+// text on dark panels), $primary-button the blue accent. Surfaces this item
+// must not restyle (menu, top bar, /login, /register) read the old values
+// from _legacy-shell.scss instead.
+$bgc-color: #ffffff;
+$primary-color: #f5f6f8;
+$primary-button: #1d4ed8;
+$border-color: #dde1e7;
 
-$success: #7cd2ba;
-$error: #c43d5a;
-$brightwhite: white;
-$white: whitesmoke;
-$tealwhite: #edfbfd;
-$tealblack: #edfbfd;
-$tealdarker: #7a969a;
-$black: #05192a;
-$grey: #86929c;
-$ltgrey: #a0adb7;
-$transpblack: #05192a59;
-$bordercoltransp: #164e63;
+$success: #15803d;
+$error: #b42318;
+$brightwhite: #0d1b2a;
+$white: #0d1b2a;
+$tealwhite: #0d1b2a;
+$tealblack: #0d1b2a;
+$tealdarker: #4a5565;
+$black: #0d1b2a;
+$grey: #4a5565;
+$ltgrey: #4a5565;
+$transpblack: rgba(13, 27, 42, 0.35);
+$bordercoltransp: #dde1e7;
 
 $bd-radius: 6px;
 

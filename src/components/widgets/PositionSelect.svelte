@@ -320,7 +320,7 @@
       />
     </div>
     <div class="text-white flex items-end">
-      <button class="position-button" on:click={fetchPositions} disabled={null}>
+      <button class="position-button ft-btn" on:click={fetchPositions} disabled={null}>
         Fetch position
       </button>
     </div>
@@ -345,37 +345,9 @@
     font-size: 0.875rem; /* 14px - smaller size */
   }
 
+  // US-521: the blue primary look comes from .ft-btn (ft-form.css).
   .position-button {
-    background-color: $success;
-    color: $bgc-color; /* Dark text for contrast against light green */
-    font-weight: bold;
-    padding: 8px 24px;
-    border: none;
-    border-radius: 4px;
-    font-size: 0.875rem;
     white-space: nowrap;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-
-    &:hover {
-      background-color: lighten($success, 5%);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
-    }
-
-    &:active {
-      transform: translateY(0);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-    }
-
-    &:disabled {
-      background-color: #ccc;
-      color: #666;
-      cursor: not-allowed;
-      transform: none;
-      box-shadow: none;
-    }
   }
 
   .option-measures-button {

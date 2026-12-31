@@ -81,7 +81,7 @@
   <h2 class="text-3xl font-extrabold my-3">
     {titleOverride ?? "Transactions"}
   </h2>
-  <div class="table-wrapper">
+  <div class="table-wrapper ft-table-scroll">
     <table class="text-left">
       <thead class="border-b border-slate-400">
         <tr>
@@ -91,6 +91,7 @@
           {#each columns as column}
             <th
               class="text-semibold text-lg px-4 py-2 sortable-header"
+              class:num={column.key === "transactionQuantity"}
               role="button"
               tabindex="0"
               on:click={() => handleHeaderClick(column.key)}
@@ -108,14 +109,17 @@
           <tr class="table-row border-b border-slate-400">
             {#if showDelete}<td class="table-cell px-4 py-2 action-col">
                 <button
-                  class="delete-btn"
+                  class="delete-btn ft-btn--quiet"
                   title="Delete {row.transactionId}"
                   on:click|stopPropagation={() => handleDeleteClick(row)}
                   >Delete</button
                 >
               </td>{/if}
             {#each columns as column}
-              <td class="table-cell px-4 py-2">
+              <td
+                class="table-cell px-4 py-2"
+                class:num={column.key === "transactionQuantity"}
+              >
                 {#if column.key === "transactionQuantity"}
                   {formatQuantity(row[column.key])}
                 {:else if column.key === "transactionPortfolioId"}
@@ -148,7 +152,10 @@
           {#if showDelete}<td class="table-cell px-4 py-2 action-col">&nbsp;</td
             >{/if}
           {#each columns as column}
-            <td class="table-cell px-4 py-2 font-bold">
+            <td
+              class="table-cell px-4 py-2 font-bold"
+              class:num={column.key === "transactionQuantity"}
+            >
               {#if column.key === "transactionId"}
                 Total
               {:else if column.key === "transactionQuantity"}
@@ -167,9 +174,8 @@
 <style lang="scss">
   @import "../../styles/grid-table";
 
-  // No overflow-x here: we let the page-level wrapper own horizontal
-  // scrolling so the user sees one global scrollbar instead of one per
-  // grid (second-brain#223).
+  // US-521: .ft-table-scroll (src/styles/_pro.scss) owns sideways scroll
+  // inside this card; the page never scrolls sideways.
   .table-wrapper {
     width: 100%;
   }
@@ -209,10 +215,6 @@
     width: 70px;
   }
 
-  thead .action-col {
-    background-color: #0c3a46;
-  }
-
   .portfolio-id-toggle {
     background: none;
     border: none;
@@ -232,20 +234,9 @@
     }
   }
 
+  // US-521: the quiet look comes from .ft-btn--quiet (ft-form.css); the
+  // handler and the requestDelete event are unchanged.
   .delete-btn {
-    background-color: #c43d5a;
-    border: none;
-    color: white;
-    font-size: 0.8rem;
-    font-weight: 700;
-    padding: 4px 8px;
-    border-radius: 4px;
-    cursor: pointer;
     white-space: nowrap;
-    transition: all 0.15s;
-
-    &:hover {
-      background-color: #a33049;
-    }
   }
 </style>

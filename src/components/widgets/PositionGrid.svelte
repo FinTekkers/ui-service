@@ -289,7 +289,7 @@
   <slot name="heading"
     ><h2 class="text-3xl font-extrabold my-3">Positions</h2></slot
   >
-  <div class="table-wrapper">
+  <div class="table-wrapper ft-table-scroll">
     <table class="text-left">
       <thead class="border-b border-slate-400">
         <tr>
@@ -319,7 +319,7 @@
           {/if}
           {#each measures as measure, measureIndex}
             <th
-              class="text-semibold text-lg px-4 py-2 table-width sortable-header"
+              class="text-semibold text-lg px-4 py-2 table-width sortable-header num"
               role="button"
               tabindex="0"
               on:click={() => handleHeaderClick(measureIndex, false)}
@@ -393,7 +393,7 @@
             {/if}
             {#each requestData.measures as measure, i}
               <td
-                class="table-cell px-4 py-2 {getPnlClass(
+                class="table-cell px-4 py-2 num {getPnlClass(
                   measures[i],
                   position[measure]
                 )}"
@@ -513,7 +513,7 @@
               <td class="table-cell px-4 py-2" />
             {/if}
             {#each requestData.measures as measure, i}
-              <td class="table-cell px-4 py-2">
+              <td class="table-cell px-4 py-2 num">
                 {#if pnlTotals}
                   {#if measures[i] === "MARKET_VALUE" && pnlTotals.marketValueRows === 0}
                     —
@@ -579,9 +579,8 @@
 <style lang="scss">
   @import "../../styles/grid-table";
 
-  // No overflow-x here: we let the page-level wrapper own horizontal
-  // scrolling so the user sees one global scrollbar instead of one per
-  // grid (second-brain#223).
+  // US-521: .ft-table-scroll (src/styles/_pro.scss) owns sideways scroll
+  // inside this card; the page never scrolls sideways.
   .table-wrapper {
     width: 100%;
   }
@@ -599,7 +598,8 @@
 
   .summary-row {
     font-weight: bold;
-    background-color: rgba(12, 58, 70, 0.08);
+    // US-521: neutral tint (was a teal tint).
+    background-color: rgba(13, 27, 42, 0.05);
   }
 
   .sortable-header {
@@ -728,14 +728,15 @@
     }
   }
 
+  // US-521: muted ink (was #94a3b8, unreadable on white).
   .no-reason {
     font-size: 0.8rem;
     font-style: italic;
-    color: #94a3b8;
+    color: var(--muted);
   }
 
   .not-supported {
-    color: #94a3b8;
+    color: var(--muted);
     font-style: italic;
   }
 </style>

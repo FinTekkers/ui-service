@@ -184,7 +184,7 @@
       {/if}
 
       <div class="modal-actions">
-        <button class="btn-cancel" on:click={closeModal}>Cancel</button>
+        <button class="btn-cancel ft-btn--secondary" on:click={closeModal}>Cancel</button>
         <form
           method="POST"
           action="?/confirmDelete"
@@ -229,16 +229,18 @@
   }
 
   .success-banner {
-    background-color: #065f46;
-    color: #d1fae5;
+    background-color: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    color: var(--gain);
     padding: 10px 40px;
     font-size: 0.85rem;
     font-weight: 600;
   }
 
   .error-banner {
-    background-color: #7f1d1d;
-    color: #fecaca;
+    background-color: var(--error-bg);
+    border: 1px solid var(--error);
+    color: var(--error);
     padding: 10px 40px;
     font-size: 0.85rem;
     font-weight: 600;
@@ -259,12 +261,13 @@
   }
 
   .modal-content {
-    background-color: #0c3a46;
+    background-color: #ffffff;
+    border: 1px solid var(--line);
     border-radius: 8px;
     padding: 24px;
     max-width: 520px;
     width: 90%;
-    color: whitesmoke;
+    color: var(--body);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
   }
 
@@ -279,17 +282,18 @@
     margin-bottom: 16px;
 
     strong {
-      color: #7cd2ba;
+      color: var(--gain);
     }
   }
 
   .affected-summary {
-    background-color: #1b4d63;
-    border-radius: 4px;
+    background-color: #fff8e6;
+    border: 1px solid #e8c46a;
+    border-radius: 8px;
     padding: 8px 12px;
     font-size: 0.85rem;
     margin-bottom: 12px;
-    color: #fbbf24;
+    color: #6b4a00;
   }
 
   .affected-list,
@@ -314,11 +318,11 @@
   }
 
   .warnings-box {
-    background-color: #7f1d1d33;
-    border: 1px solid #c43d5a;
-    border-radius: 4px;
+    background-color: var(--error-bg);
+    border: 1px solid var(--error);
+    border-radius: 8px;
     padding: 8px 12px;
-    color: #fecaca;
+    color: var(--error);
   }
 
   .force-confirm {
@@ -329,26 +333,23 @@
       font-size: 0.8rem;
       margin-bottom: 6px;
       strong {
-        color: #c43d5a;
+        color: var(--error);
       }
     }
 
-    input {
+    // US-521: the attribute selector keeps the error border winning over
+    // the shared ft-form.css input rule; fill and text come from it.
+    input[type="text"] {
       width: 100%;
-      padding: 6px 10px;
-      border: 1px solid #c43d5a;
-      border-radius: 4px;
-      font-size: 0.85rem;
-      background-color: white;
-      color: #05192a;
+      border: 1px solid var(--error);
       box-sizing: border-box;
     }
   }
 
   .modal-error {
-    background-color: #7f1d1d;
-    color: #fecaca;
-    border-radius: 4px;
+    background-color: var(--error-bg);
+    color: var(--error);
+    border-radius: 8px;
     padding: 8px 12px;
     font-size: 0.8rem;
     margin-bottom: 12px;
@@ -361,25 +362,16 @@
     margin-top: 16px;
   }
 
+  // US-521: Cancel is the white secondary button (ft-form.css).
   .btn-cancel {
-    padding: 8px 20px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    background: transparent;
-    color: whitesmoke;
-    font-size: 0.85rem;
-    cursor: pointer;
-
-    &:hover {
-      background-color: rgba(255, 255, 255, 0.1);
-    }
+    white-space: nowrap;
   }
 
   .btn-delete {
     padding: 8px 20px;
     border: none;
     border-radius: 4px;
-    background-color: #c43d5a;
+    background-color: var(--error);
     color: white;
     font-size: 0.85rem;
     font-weight: 600;

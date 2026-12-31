@@ -105,7 +105,7 @@
     <button
       type="button"
       id="{inputId}-all"
-      class="business-date-button"
+      class="business-date-button ft-btn--secondary"
       aria-pressed={shown.mode === "all"}
       on:click={() => choose("all", null)}
     >
@@ -153,7 +153,7 @@
       </p>
       <button
         type="button"
-        class="business-date-button"
+        class="business-date-button ft-btn--secondary"
         on:click={closeExplainer}
       >
         Close
@@ -192,9 +192,11 @@
     min-width: 9rem;
   }
 
+  // US-521: Today stays the blue primary; All dates and Close take the
+  // shared white secondary look via .ft-btn--secondary (one blue button).
   .business-date-button {
     background-color: $primary-button;
-    color: $brightwhite;
+    color: #ffffff;
     font-weight: bold;
     padding: 0 16px;
     min-height: 38px;
@@ -208,10 +210,12 @@
       background-color: lighten($primary-button, 5%);
     }
 
-    &[aria-pressed="true"] {
-      background-color: $success;
-      border-color: $success;
-      color: $bgc-color;
+    // The extra ancestor keeps the pressed state winning over
+    // .ft-btn--secondary when All dates is on.
+    .business-date &[aria-pressed="true"] {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: #ffffff;
     }
 
     &:disabled {
@@ -236,6 +240,7 @@
 
     &[aria-expanded="true"] {
       background-color: $primary-button;
+      color: #ffffff;
     }
   }
 
@@ -260,8 +265,8 @@
     width: min(26rem, calc(100vw - 2rem));
     margin-top: 6px;
     padding: 12px 16px;
-    background-color: $black;
-    border: 1px solid $border-color;
+    background-color: #ffffff;
+    border: 1px solid var(--line);
     border-radius: $bd-radius;
     font-size: 0.85rem;
     line-height: 1.4;

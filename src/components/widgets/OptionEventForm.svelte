@@ -451,7 +451,7 @@
                 />
                 <button
                   type="button"
-                  class="btn-secondary"
+                  class="btn-secondary ft-btn--secondary"
                   disabled={pending ||
                     !osiQuery.trim() ||
                     found.status === "loading"}
@@ -550,14 +550,14 @@
         <div class="actions">
           <button
             type="submit"
-            class="btn-secondary"
+            class="btn-secondary ft-btn--secondary"
             disabled={pending || !optionSecurityId}
           >
             {pending ? "Sending…" : "Preview"}
           </button>
           <button
             type="submit"
-            class="btn-primary"
+            class="btn-primary ft-btn"
             formaction="?/recordOptionEvent"
             disabled={pending || !previewed}>{spec.record}</button
           >
@@ -606,7 +606,7 @@
 
     &[aria-selected="true"] {
       background-color: $primary-button;
-      color: $brightwhite;
+      color: #ffffff;
     }
 
     &:hover:not(:disabled):not([aria-selected="true"]) {
@@ -699,16 +699,11 @@
     }
   }
 
+  // US-521: control fill, border, height and text come from ft-form.css.
   .field input,
   .field select {
     width: 100%;
     min-width: 0;
-    padding: 6px 8px;
-    border-radius: 4px;
-    background-color: $black;
-    color: $white;
-    border: 1px solid $border-color;
-    font-size: 0.85rem;
 
     &:disabled {
       opacity: 0.6;
@@ -785,37 +780,13 @@
     margin-top: 1rem;
   }
 
+  // US-521: the blue primary and white secondary looks come from .ft-btn
+  // and .ft-btn--secondary (ft-form.css); only the disabled state stays.
   .btn-primary,
   .btn-secondary {
-    padding: 8px 20px;
-    border-radius: 4px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-
     &:disabled {
       opacity: 0.5;
       cursor: not-allowed;
-    }
-  }
-
-  .btn-primary {
-    border: none;
-    background-color: $primary-button;
-    color: white;
-
-    &:hover:not(:disabled) {
-      background-color: $primary-color;
-    }
-  }
-
-  .btn-secondary {
-    border: 1px solid $ltgrey;
-    background: transparent;
-    color: $white;
-
-    &:hover:not(:disabled) {
-      background-color: rgba(255, 255, 255, 0.1);
     }
   }
 

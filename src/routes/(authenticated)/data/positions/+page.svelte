@@ -552,8 +552,8 @@
   .error-banner {
     margin: 1rem;
     padding: 0.75rem 1rem;
-    background-color: #7f1d1d;
-    color: #fecaca;
+    background-color: var(--error-bg);
+    color: var(--error);
     border-radius: 4px;
     font-size: 0.9rem;
   }

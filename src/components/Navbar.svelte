@@ -25,6 +25,7 @@
 
 <style lang="scss">
   @import "../styles/_shared.scss";
+  // US-521: the top bar keeps the old teal until item 2 (legacy values).
 
   .contact {
     margin-right: 2em;
@@ -42,7 +43,7 @@
       position: absolute;
       z-index: 3;
       top: 0;
-      background-color: $bgc-color;
+      background-color: $legacy-bgc-color;
 
       transition: all 0.2s ease-in-out;
 
@@ -102,7 +103,7 @@
   @media screen and (max-width: $breakingpoint_mobile) {
     .hamburger_nav {
       width: 100vw;
-      background-color: $bgc-color;
+      background-color: $legacy-bgc-color;
 
       .navigation_bar {
         position: absolute;
@@ -114,7 +115,7 @@
         width: inherit;
         @include flex(column, space-between, center, 1em);
         margin-top: 2em;
-        background-color: $bgc-color;
+        background-color: $legacy-bgc-color;
 
         .logo {
           width: 100%;

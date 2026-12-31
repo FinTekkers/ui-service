@@ -178,7 +178,7 @@
       />
     </div>
     <div class="text-white flex items-end">
-      <button class="security-button" on:click={fetchSecurities}>
+      <button class="security-button ft-btn" on:click={fetchSecurities}>
         Fetch Securities
       </button>
     </div>
@@ -193,29 +193,9 @@
     font-size: 0.875rem;
   }
 
+  // US-521: the blue primary look comes from .ft-btn (ft-form.css).
   .security-button {
-    background-color: $success;
-    color: $bgc-color;
-    font-weight: bold;
-    padding: 8px 24px;
-    border: none;
-    border-radius: 4px;
-    font-size: 0.875rem;
     white-space: nowrap;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-
-    &:hover {
-      background-color: lighten($success, 5%);
-      transform: translateY(-1px);
-      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
-    }
-
-    &:active {
-      transform: translateY(0);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-    }
   }
 
   // .filter-input / .filter-select are used both directly in this template
@@ -225,17 +205,12 @@
   // below match either case while the parent selector keeps blast radius
   // confined to /data/securities's filter UI (catalog also uses the same
   // class names with its own scoped styles).
+  // US-521: control fill, border, height, padding and text come from
+  // ft-form.css; only the full-width layout stays here.
   :global(.security-select-container .filter-input),
   :global(.security-select-container .filter-select) {
-    padding: 4px 10px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
     width: 100%;
-    font-size: 0.875rem;
-    height: 38px;
     box-sizing: border-box;
-    background-color: white;
-    color: $black;
   }
 
   // US-471: on desktop the identifier box fits a whole 21-character OSI

@@ -49,13 +49,13 @@
   .events-title {
     font-size: 0.9rem;
     font-weight: 700;
-    color: whitesmoke;
+    color: var(--ink);
     margin-bottom: 8px;
   }
 
   .events-table {
     font-size: 0.8rem;
-    color: #a0adb7;
+    color: var(--body);
 
     th,
     td {
@@ -71,7 +71,7 @@
   // Narrow screens: dates and amounts wrap rather than widen the page.
   .amount {
     font-variant-numeric: tabular-nums;
-    color: #7cd2ba;
+    color: var(--ink);
     overflow-wrap: anywhere;
   }
 </style>

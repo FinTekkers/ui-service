@@ -132,15 +132,16 @@
     display: none;
   }
   .success-banner {
-    background-color: #065f46;
-    color: #d1fae5;
+    background-color: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    color: var(--gain);
     padding: 10px 40px;
     font-size: 0.85rem;
     font-weight: 600;
   }
   .error-banner {
-    background-color: #7f1d1d;
-    color: #fecaca;
+    background-color: var(--error-bg);
+    color: var(--error);
     padding: 10px 40px;
     font-size: 0.85rem;
     font-weight: 600;
