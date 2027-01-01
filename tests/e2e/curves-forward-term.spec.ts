@@ -73,7 +73,7 @@ test.describe("/data/curves — forward-term selector (#264)", () => {
     // data-sourcing regression.
     await page.goto("/data/curves");
     await expect(
-      page.getByRole("heading", { name: /Par & Spot Curves/ })
+      page.getByRole("heading", { name: /Par and spot rates/ })
     ).toBeVisible({ timeout: 15_000 });
 
     const errorBanner = page.locator(".error-banner");

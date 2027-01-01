@@ -141,17 +141,17 @@ for (const timezoneId of ["UTC", "America/Los_Angeles"]) {
       });
 
       curveBroker.reset();
-      await pick(page, "Curve Date:", /\?date=2026-12-24$/);
+      await pick(page, "Curve date", /\?date=2026-12-24$/);
       for (const pass of ["picked", "reloaded"]) {
         if (pass === "reloaded") {
           curveBroker.reset();
           await page.reload();
         }
         await expect(page.locator(".pro-lede")).toHaveText(
-          "On-the-run Treasury yields as of December 24, 2026.",
+          "On-the-run Treasury yields as of 24 Dec 2026.",
           { timeout: 60_000 }
         );
-        await expect(page.getByLabel("Curve Date:")).toHaveValue(DATE);
+        await expect(page.getByLabel("Curve date")).toHaveValue(DATE);
         await expect(page.locator(".price-cell").first()).toContainText(
           PRICE_24_DEC
         );
@@ -172,17 +172,19 @@ for (const timezoneId of ["UTC", "America/Los_Angeles"]) {
       });
 
       curveBroker.reset();
-      await pick(page, "As of:", /asof=2026-12-24/);
+      await pick(page, "As of", /asof=2026-12-24/);
       for (const pass of ["picked", "reloaded"]) {
         if (pass === "reloaded") {
           curveBroker.reset();
           await page.reload();
         }
         await expect(page.locator(".pro-lede")).toContainText(
-          `as of ${DATE}.`,
-          { timeout: 60_000 }
+          "as of 24 Dec 2026.",
+          {
+            timeout: 60_000,
+          }
         );
-        await expect(page.getByLabel("As of:")).toHaveValue(DATE);
+        await expect(page.getByLabel("As of")).toHaveValue(DATE);
         expect(curveBroker.asOfs("GetByIds")[0]).toEqual(END_OF_24_DEC);
         expect(curveBroker.asOfs("RunCurve")).toContainEqual(END_OF_24_DEC);
         expect(curveBroker.curvePrices()[0]).toEqual(

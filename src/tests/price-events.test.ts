@@ -88,8 +88,8 @@ describe("metric 1: a stock's dividends and splits", () => {
       ["S", "2020-08-31", "31 Aug 2020", "4-for-1"],
       ["D", "2020-08-07", "7 Aug 2020", "$0.82 per share"],
     ]);
-    expect(events[0].hover).toBe("Dividend · 10 Nov 2026<br>$0.26 per share");
-    expect(events[3].hover).toBe("Split · 31 Aug 2020<br>4-for-1");
+    expect(events[0].hover).toBe("Dividend<br>10 Nov 2026<br>$0.26 per share");
+    expect(events[3].hover).toBe("Split<br>31 Aug 2020<br>4-for-1");
   });
 
   test("a missing amount shows —, never 0; a stored 0 shows $0", () => {
@@ -126,12 +126,12 @@ describe("guardrail 2: the split-adjusted view keeps the stored amount", () => {
     const before = events.find((e) => e.date === "2020-08-07")!;
     expect(before.amountText).toBe("$0.82 per share");
     expect(before.hover).toBe(
-      "Dividend · 7 Aug 2020<br>$0.82 per share<br>" +
-        "As stored. A 4-for-1 split followed on 31 Aug 2020."
+      "Dividend<br>7 Aug 2020<br>$0.82 per share<br>" +
+        "As stored.<br>A 4-for-1 split followed on 31 Aug 2020."
     );
     // No later split: no note. As traded: no note.
     const after = events.find((e) => e.date === "2026-11-10")!;
-    expect(after.hover).toBe("Dividend · 10 Nov 2026<br>$0.26 per share");
+    expect(after.hover).toBe("Dividend<br>10 Nov 2026<br>$0.26 per share");
     const asTraded = corporateActionEvents(AAPL, "as-traded", AAPL_RANGE);
     expect(asTraded.find((e) => e.date === "2020-08-07")!.hover).not.toContain(
       "As stored"
@@ -154,7 +154,7 @@ describe("metric 2: a fixed-coupon bond's coupons", () => {
       ["C", "15 Aug 2027", "$2.3125 per $100"],
       ["C", "15 Feb 2027", "$2.3125 per $100"],
     ]);
-    expect(events[0].hover).toBe("Coupon · 15 Feb 2028<br>$2.3125 per $100");
+    expect(events[0].hover).toBe("Coupon<br>15 Feb 2028<br>$2.3125 per $100");
     expect(nextCoupon).toBe("Next coupon: 15 Feb 2027, $2.3125 per $100");
   });
 

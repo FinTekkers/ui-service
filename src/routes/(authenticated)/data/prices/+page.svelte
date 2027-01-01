@@ -254,12 +254,15 @@
     const shown = shownEvents(events ?? null);
     if (!shown) return;
     splitCount = shown.events.filter((e) => e.kind === "S").length;
+    // The rebuild re-applies the range button showing, so a user who
+    // zoomed before the events landed keeps their window.
     spec = pricesSpec(chartPrices, {
       name: "Daily closes",
       unit: priceUnit,
       decimals: priceDecimals,
       events: shown.events,
       showEvents,
+      range: activeRange,
     });
     eventsApplied = true;
   });
@@ -379,19 +382,22 @@
 
   {#if data.viewSwitch}
     <!-- Full page loads, as navigateTo does: the loader reads the view
-         from request.url, and the chart draws only in onMount. -->
-    <div class="view-switch" role="group" aria-label="Price view">
-      <a
-        data-sveltekit-reload
-        href={viewHref(false)}
-        aria-current={view === "split-adjusted" ? "true" : undefined}
-        >Split-adjusted</a
-      >
-      <a
-        data-sveltekit-reload
-        href={viewHref(true)}
-        aria-current={view === "as-traded" ? "true" : undefined}>As traded</a
-      >
+         from request.url, and the chart draws only in onMount. The shared
+         segmented control; links, not buttons, with aria-current. -->
+    <div class="pro-seg-row">
+      <div class="pro-seg" role="group" aria-label="Price view">
+        <a
+          data-sveltekit-reload
+          href={viewHref(false)}
+          aria-current={view === "split-adjusted" ? "true" : undefined}
+          >Split-adjusted</a
+        >
+        <a
+          data-sveltekit-reload
+          href={viewHref(true)}
+          aria-current={view === "as-traded" ? "true" : undefined}>As traded</a
+        >
+      </div>
     </div>
   {/if}
 </section>
@@ -451,15 +457,23 @@
         bind:this={chart}
       />
     </div>
-    {#if data.streamed?.events}
-      {#await data.streamed.events then ev}
-        {@const shown = shownEvents(ev)}
-        {#if shown}
-          <PriceEventsTable family={shown.family} events={shown.events} />
-        {/if}
-      {/await}
-    {/if}
   </ProCard>
+
+  {#if data.streamed?.events}
+    {#await data.streamed.events then ev}
+      {@const shown = shownEvents(ev)}
+      {#if shown}
+        <ProCard
+          title={shown.family === "coupons"
+            ? "Coupon payments"
+            : "Dividends and splits"}
+          headingId="prices-events-title"
+        >
+          <PriceEventsTable family={shown.family} events={shown.events} />
+        </ProCard>
+      {/if}
+    {/await}
+  {/if}
 
   <ProCard
     title={view
@@ -599,45 +613,6 @@
   // US-521: the blue primary look comes from .ft-btn (ft-form.css).
   .search-btn {
     white-space: nowrap;
-  }
-
-  // US-450: two links, the current view filled.
-  .view-switch {
-    display: inline-flex;
-    height: 44px;
-    border: 1px solid var(--control-line);
-    border-radius: 8px;
-    overflow: hidden;
-    background-color: #ffffff;
-
-    a {
-      display: flex;
-      align-items: center;
-      padding: 0 14px;
-      font-size: 0.85rem;
-      color: var(--body);
-      white-space: nowrap;
-      text-decoration: none;
-
-      & + a {
-        border-left: 1px solid var(--control-line);
-      }
-
-      &:hover {
-        background-color: #f8f9fb;
-      }
-
-      &:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: -2px;
-      }
-
-      &[aria-current="true"] {
-        background-color: var(--accent);
-        color: #ffffff;
-        font-weight: 700;
-      }
-    }
   }
 
   .error-banner {

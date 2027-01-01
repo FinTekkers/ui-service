@@ -4,7 +4,13 @@
   import ProPageHeader from "../../../../components/pro/ProPageHeader.svelte";
   import ShowMore from "../../../../components/pro/ShowMore.svelte";
   import PlotlyChart from "../../../../components/free/PlotlyChart.svelte";
-  import { cpiSpec, keyFor } from "$lib/pro/charts";
+  import {
+    CPI_RANGES,
+    cpiSpec,
+    cpiWindow,
+    keyFor,
+    type CpiRangeLabel,
+  } from "$lib/pro/charts";
   import {
     ROW_STEP,
     countText,
@@ -72,6 +78,29 @@
 
   $: spec = cpiSpec(data.cpiData, yAxisLabel);
   $: key = keyFor(spec);
+
+  // HTML range buttons above the chart, replacing the Plotly
+  // rangeselector, as on the prices page. The default window is All, as
+  // before: the spec autoranges over every observation.
+  let chart: PlotlyChart;
+  let activeRange: CpiRangeLabel = "All";
+
+  async function setRange(label: CpiRangeLabel) {
+    activeRange = label;
+    if (!chart) return;
+    const window = cpiWindow(
+      data.cpiData.map((p) => p.date),
+      label
+    );
+    if (window === null) {
+      await chart.relayout({ "xaxis.autorange": true });
+    } else {
+      await chart.relayout({
+        "xaxis.range[0]": window[0],
+        "xaxis.range[1]": window[1],
+      });
+    }
+  }
 </script>
 
 <ProPageHeader group="Rates" title={pageTitle} lede={pageSubtitle} />
@@ -119,9 +148,25 @@
     headingId="cpi-chart-title"
     scroll={false}
   >
+    <div class="pro-chart-tools">
+      <div class="pro-seg" role="group" aria-label="Chart range">
+        {#each CPI_RANGES as r}
+          <button
+            type="button"
+            aria-pressed={r.label === activeRange}
+            on:click={() => setRange(r.label)}>{r.label}</button
+          >
+        {/each}
+      </div>
+    </div>
     <ChartKey items={key} />
     <div class="pro-chart cpi-chart">
-      <PlotlyChart {spec} label="{yAxisLabel}, monthly" testid="cpi-plot" />
+      <PlotlyChart
+        {spec}
+        label="{yAxisLabel}, monthly"
+        testid="cpi-plot"
+        bind:this={chart}
+      />
     </div>
   </ProCard>
 
@@ -142,9 +187,9 @@
     >
       <thead>
         <tr>
-          <th>Date</th>
-          <th class="num">{yAxisLabel}</th>
-          <th class="num">Month-over-Month (%)</th>
+          <th scope="col">Date</th>
+          <th scope="col" class="num">{yAxisLabel}</th>
+          <th scope="col" class="num">Month-over-Month (%)</th>
         </tr>
       </thead>
       <tbody>

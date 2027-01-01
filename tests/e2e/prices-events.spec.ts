@@ -126,7 +126,9 @@ type ChartState = {
 
 /** What Plotly holds for the chart, read from its graph div. */
 function chartState(page: Page): Promise<ChartState> {
-  return page.locator(".price-chart").evaluate((el: any) => ({
+  // US-525: the chart draws through PlotlyChart, so the graph div is the
+  // inner plot, not the .price-chart wrapper.
+  return page.getByTestId("prices-plot").evaluate((el: any) => ({
     traces: el.data?.length ?? 0,
     priceX: el.data?.[0]?.x?.length ?? 0,
     priceY: el.data?.[0]?.y?.length ?? 0,
@@ -291,9 +293,11 @@ for (const width of [1280, 390]) {
         expect(widths.scroll).toBeLessThanOrEqual(
           Math.max(widths.viewport, pricesOnlyWidth)
         );
+        // US-525: the events table has its own card; it fits that card.
         expect(
           await page
-            .locator(".events-table-wrapper")
+            .locator(".pro-card", { has: page.locator("#prices-events-title") })
+            .locator(".scroll")
             .evaluate((el) => el.scrollWidth <= el.clientWidth)
         ).toBe(true);
         if (width < 500) {

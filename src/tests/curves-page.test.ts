@@ -75,8 +75,9 @@ describe("/data/curves component", () => {
   });
 
   test("subtitle includes the as-of date", () => {
+    // US-525: the lede's date reads "19 Mar 2026", as the design has it.
     render(CurvesPage, { props: { data: FIXTURE_2026_03_19 } });
-    expect(screen.getByText(/2026-03-19/)).toBeInTheDocument();
+    expect(screen.getByText(/19 Mar 2026/)).toBeInTheDocument();
   });
 
   test("forward-term buttons expose 1Y/2Y/5Y/10Y and press data.termYears", () => {
@@ -106,7 +107,7 @@ describe("/data/curves component", () => {
     render(CurvesPage, { props: { data: FIXTURE_2026_03_19 } });
 
     // The par/spot table heading + at least one decimal-year row.
-    expect(screen.getByText("Par & Spot Curves")).toBeInTheDocument();
+    expect(screen.getByText("Par and spot rates")).toBeInTheDocument();
     const decimalCell = screen
       .getAllByText("9.95Y")
       .find((el) => el.tagName === "TD");

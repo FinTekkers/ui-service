@@ -25,6 +25,7 @@ import {
   startMockUiServer,
   type MockUiServer,
 } from "./fixtures/mock-ui-server";
+import { expectNoVerticalScrollers } from "./fixtures/no-vertical-scrollers";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: "serial" });
@@ -115,7 +116,7 @@ async function expectChartsFitCards(page: Page) {
 /** Metric 1: a table wider than its card scrolls inside that card. */
 async function expectTableScrollers(page: Page, label: string) {
   const scrollers = await page.evaluate(() =>
-    Array.from(document.querySelectorAll(".pro-table-scroll")).map((el) => ({
+    Array.from(document.querySelectorAll(".pro-card .scroll")).map((el) => ({
       scroll: el.scrollWidth,
       client: el.clientWidth,
     }))
@@ -174,22 +175,89 @@ async function expectCardOrder(
   }
 }
 
-/** Metric 3: hover the chart and read what Plotly shows. No fixed sleeps. */
+/**
+ * Moves the mouse onto one of a trace's points: `trace` selects the trace
+ * and `frac` the point along it. Between sparse points there is nothing
+ * to show, so the point is targeted by data (the US-337 recipe): its
+ * pixel position from the axis, re-measured on each try, as a late
+ * resize (Plotly is responsive) can move the plot.
+ */
+async function hoverPoint(
+  page: Page,
+  testid: string,
+  trace: number,
+  frac: number
+) {
+  const plot = page.getByTestId(testid);
+  await plot.scrollIntoViewIfNeeded();
+  const box = await plot.boundingBox();
+  if (!box) throw new Error(`${testid}: no plot box`);
+  const [px, py] = await plot.evaluate(
+    (el: any, [t, f]: [number, number]) => {
+      const points = el.data[t];
+      const i = Math.min(
+        points.x.length - 1,
+        Math.floor((points.x.length - 1) * f)
+      );
+      const xa = el._fullLayout.xaxis;
+      const ya = el._fullLayout.yaxis;
+      return [
+        xa._offset + xa.d2p(points.x[i]),
+        ya._offset + ya.d2p(points.y[i]),
+      ];
+    },
+    [trace, frac]
+  );
+  // Plotly throttles hover: the label can follow the move.
+  await page.mouse.move(box.x + px - 2, box.y + py);
+  await page.mouse.move(box.x + px, box.y + py);
+}
+
+/** Metric 3: hover a trace's point and read what Plotly shows. */
 async function hoverText(
   page: Page,
-  chartClass: string,
-  fracX: number
+  testid: string,
+  trace: number,
+  frac: number
 ): Promise<string> {
-  const chart = page.locator(chartClass);
-  const box = (await chart.boundingBox())!;
-  await page.mouse.move(box.x + box.width * fracX, box.y + box.height * 0.4);
-  const layer = chart.locator(".hoverlayer");
-  await expect
-    .poll(async () => ((await layer.textContent()) ?? "").trim(), {
-      timeout: 10_000,
-    })
-    .not.toEqual("");
-  return (await layer.textContent()) ?? "";
+  const hover = page.getByTestId(testid).locator(".hoverlayer");
+  await expect(async () => {
+    await hoverPoint(page, testid, trace, frac);
+    const text = ((await hover.textContent()) ?? "").trim();
+    expect(text).not.toEqual("");
+  }).toPass({ timeout: 20_000 });
+  return (await hover.textContent()) ?? "";
+}
+
+/**
+ * Metric 5 proxy: a hover on a trace's point stays inside the chart card.
+ * Hover labels are one fact per line so a wide box is never cut at an
+ * edge.
+ */
+async function expectHoverInsideCard(
+  page: Page,
+  testid: string,
+  trace: number,
+  frac: number
+) {
+  const plot = page.getByTestId(testid);
+  const hover = plot.locator(".hoverlayer");
+  const card = page.locator(".pro-card", { has: plot }).first();
+  await expect(async () => {
+    await hoverPoint(page, testid, trace, frac);
+    const text = ((await hover.textContent()) ?? "").trim();
+    expect(text).not.toEqual("");
+    const hoverBox = (await hover.boundingBox())!;
+    const cardBox = (await card.boundingBox())!;
+    expect(
+      hoverBox.x,
+      `the hover at ${frac} starts inside the card`
+    ).toBeGreaterThanOrEqual(cardBox.x - 1);
+    expect(
+      hoverBox.x + hoverBox.width,
+      `the hover at ${frac} ends inside the card`
+    ).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1);
+  }).toPass({ timeout: 20_000 });
 }
 
 /** Metric 3: the key sits above the chart and names every line. */
@@ -214,28 +282,6 @@ async function expectKeyAbove(page: Page, chartClass: string, names: string[]) {
 async function expectTableUnits(page: Page, titleId: string, units: string) {
   const card = page.locator(".pro-card", { has: page.locator(`#${titleId}`) });
   await expect(card.locator(".pro-card-count")).toContainText(units);
-}
-
-/** Guardrail 3: inside the page content, nothing scrolls vertically. */
-async function expectNoVerticalScrollers(page: Page, label: string) {
-  const bad = await page.evaluate(() => {
-    const root = document.querySelector(".content-area");
-    if (!root) return ["content-area missing"];
-    const out: string[] = [];
-    for (const el of Array.from(root.querySelectorAll("*"))) {
-      const h = el as HTMLElement;
-      if (h.closest(".suggestions")) continue;
-      if (h.scrollHeight - h.clientHeight > 1) {
-        out.push(
-          `${h.tagName}.${String(h.className).toString().slice(0, 40)} sh=${
-            h.scrollHeight
-          } ch=${h.clientHeight}`
-        );
-      }
-    }
-    return out.slice(0, 10);
-  });
-  expect(bad, `${label}: only the page scrolls vertically`).toEqual([]);
 }
 
 const day = (v: unknown): string =>
@@ -334,7 +380,7 @@ test.describe("wide tables scroll inside their card at 375 px", () => {
       await chartReady(page, "treasury-plot");
       const scroller = page
         .locator(".pro-card", { has: page.locator("#treasury-table-title") })
-        .locator(".pro-table-scroll");
+        .locator(".scroll");
       await expect
         .poll(
           async () =>
@@ -450,15 +496,16 @@ test.describe("units, key and dashes", () => {
         "Spot rate",
         "10-year forward rate",
       ]);
-      // Each line's hover states units and period: the unified hover shows
-      // all three lines wherever it lands.
-      for (const fracX of [0.25, 0.5, 0.75]) {
-        const text = await hoverText(page, ".curves-chart", fracX);
-        expect(text).toContain("Par yield");
-        expect(text).toContain("Spot rate");
-        expect(text).toContain("10-year forward rate");
-        expect(text).toContain("% a year");
-      }
+      // Each line's hover states units and period: hovering a par point
+      // shows par and spot, and hovering a forward point shows the
+      // forward line.
+      const mid = await hoverText(page, "curves-plot", 0, 0.5);
+      expect(mid).toContain("Par yield");
+      expect(mid).toContain("Spot rate");
+      expect(mid).toContain("% a year");
+      const forward = await hoverText(page, "curves-plot", 2, 0);
+      expect(forward).toContain("10-year forward from year");
+      expect(forward).toContain("% a year");
       await expectTableUnits(page, "par-spot-title", "% a year");
       await expectTableUnits(page, "forward-title", "% a year");
     } finally {
@@ -472,7 +519,7 @@ test.describe("units, key and dashes", () => {
       await page.goto(TREASURY);
       await chartReady(page, "treasury-plot");
       await expectKeyAbove(page, ".curve-chart", ["Par yield"]);
-      const text = await hoverText(page, ".curve-chart", 0.5);
+      const text = await hoverText(page, "treasury-plot", 0, 0.5);
       expect(text).toContain("Par yield");
       expect(text).toContain("% a year");
       await expectTableUnits(page, "treasury-table-title", "% a year");
@@ -487,7 +534,7 @@ test.describe("units, key and dashes", () => {
       await page.goto(CPI);
       await chartReady(page, "cpi-plot");
       await expectKeyAbove(page, ".cpi-chart", ["CPI-U Level"]);
-      const text = await hoverText(page, ".cpi-chart", 0.5);
+      const text = await hoverText(page, "cpi-plot", 0, 0.5);
       expect(text).toContain("CPI-U Level, monthly");
       await expectTableUnits(page, "cpi-table-title", "monthly");
     } finally {
@@ -501,7 +548,7 @@ test.describe("units, key and dashes", () => {
       await page.goto(AAPL);
       await chartReady(page, "prices-plot");
       await expectKeyAbove(page, ".price-chart", ["Daily closes"]);
-      const text = await hoverText(page, ".price-chart", 0.5);
+      const text = await hoverText(page, "prices-plot", 0, 0.5);
       expect(text).toContain("Daily close");
       expect(text).toContain("USD a share");
       await expectTableUnits(page, "prices-table-title", "USD a share");
@@ -521,6 +568,11 @@ test.describe("paging: 100 rows, the count, Show 100 more", () => {
       const table = page.getByRole("table", { name: "Daily closes" });
       const rows = table.locator("tbody tr");
       await expect(rows).toHaveCount(100, { timeout: 30_000 });
+      // The events card renders above the table once streamed; wait for it
+      // so its layout shift cannot move the pager under a click.
+      await expect(
+        page.getByRole("table", { name: "Dividends and splits" })
+      ).toBeVisible({ timeout: 30_000 });
       const dates = await rows.locator("td:first-child").allTextContents();
       const newestFirst = [...STOCK_DATES].reverse();
       expect(dates.slice(0, 3)).toEqual(newestFirst.slice(0, 3));
@@ -535,10 +587,15 @@ test.describe("paging: 100 rows, the count, Show 100 more", () => {
       await more.click();
       await expect(rows).toHaveCount(200);
       // To the end: the last click adds only the rest, then the button
-      // disappears.
+      // disappears. Each click waits for its rows, so a still-attached
+      // button is never clicked twice for one window.
       for (;;) {
         if ((await more.count()) === 0) break;
+        const before = await rows.count();
         await more.click();
+        await expect(rows).toHaveCount(Math.min(before + 100, STOCK_TOTAL), {
+          timeout: 15_000,
+        });
       }
       await expect(rows).toHaveCount(STOCK_TOTAL);
       await expect(more).toHaveCount(0);
@@ -747,19 +804,93 @@ test.describe("prices range buttons and events toggle", () => {
         .getByTestId("prices-plot")
         .evaluate((el: any) => {
           const f = el._fullLayout;
+          const box = (ax: any) => ({
+            top: ax._offset as number,
+            bottom: (ax._offset as number) + (ax._length as number),
+          });
           return {
+            overlaying: f.yaxis2.overlaying as unknown,
             domain: f.yaxis2.domain as unknown,
-            markers: f.yaxis2.c2p(0.5) as number,
-            priceBottom: f.yaxis.c2p(f.yaxis.range[0]) as number,
+            price: box(f.yaxis),
+            strip: box(f.yaxis2),
             markerCount: el.data?.[1]?.x?.length ?? 0,
           };
         });
       expect(geometry.markerCount).toBeGreaterThan(0);
-      expect(geometry.domain).toEqual([0, 0.08]);
+      // A plain second axis: Plotly ignores domain on an overlaying one.
+      expect(geometry.overlaying).toBe(false);
+      expect(geometry.domain).toEqual([0, 0.1]);
       expect(
-        geometry.markers,
-        "the event strip sits below the price plot area"
-      ).toBeGreaterThan(geometry.priceBottom);
+        geometry.strip.top,
+        "the drawn event strip sits below the drawn price axis"
+      ).toBeGreaterThanOrEqual(geometry.price.bottom - 1);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+test.describe("hovers stay inside the card at 375 px", () => {
+  test("prices: left, middle and right", async ({ browser }) => {
+    const { context, page } = await openPrices(browser, 375);
+    try {
+      await page.goto(AAPL);
+      await chartReady(page, "prices-plot");
+      await expect(
+        page.getByRole("checkbox", { name: "Show events" })
+      ).toBeChecked({ timeout: 30_000 });
+      for (const frac of [0, 0.5, 1]) {
+        await expectHoverInsideCard(page, "prices-plot", 0, frac);
+      }
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("curves: left, middle and right, and the x title draws small", async ({
+    browser,
+  }) => {
+    const { context, page } = await openAsOf(browser, 375);
+    try {
+      await page.goto(CURVES);
+      await chartReady(page, "curves-plot");
+      for (const frac of [0, 0.5, 1]) {
+        await expectHoverInsideCard(page, "curves-plot", 0, frac);
+      }
+      // The long x title draws at 10px at phone widths, so it is not cut.
+      const size = await page
+        .locator(".curves-chart svg.main-svg .xtitle")
+        .evaluate((el) => getComputedStyle(el).fontSize);
+      expect(size).toBe("10px");
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+test.describe("cpi range buttons", () => {
+  test("1Y narrows to the last year, All restores the full span", async ({
+    browser,
+  }) => {
+    const { context, page } = await openAsOf(browser, 1440);
+    try {
+      await page.goto(CPI);
+      await chartReady(page, "cpi-plot");
+      const xRange = () =>
+        page
+          .getByTestId("cpi-plot")
+          .evaluate((el: any) => el._fullLayout?.xaxis?.range as unknown);
+      const first = await xRange();
+      expect(day((first as unknown[])[0]) <= CPI_ROWS[0].date).toBe(true);
+      expect(day((first as unknown[])[1]) >= CPI_ROWS[129].date).toBe(true);
+      const buttons = page.getByRole("group", { name: "Chart range" });
+      await buttons.getByRole("button", { name: "1Y" }).click();
+      await expect.poll(xRange, { timeout: 10_000 }).not.toEqual(first);
+      const narrowed = (await xRange()) as unknown[];
+      expect(day(narrowed[0])).toBe("2025-11-15");
+      expect(day(narrowed[1])).toBe("2026-11-15");
+      await buttons.getByRole("button", { name: "All" }).click();
+      await expect.poll(xRange, { timeout: 10_000 }).toEqual(first);
     } finally {
       await context.close();
     }

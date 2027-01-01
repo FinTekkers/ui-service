@@ -266,6 +266,7 @@ beforeEach(() => {
   mocks.react = vi.fn(async (el: any, traces: unknown[]) => {
     el.data = [...traces];
     el.layout = {};
+    el.on = vi.fn();
   });
   mocks.relayout = vi.fn(async () => undefined);
   mocks.restyle = vi.fn(async () => undefined);
@@ -370,9 +371,11 @@ describe("metric 1: only stocks, ETFs and bonds get events", () => {
       visible: true,
     });
     expect((layout as any).yaxis2).toMatchObject({
-      overlaying: "y",
-      domain: [0, 0.08],
+      anchor: "x",
+      domain: [0, 0.1],
     });
+    expect((layout as any).yaxis2.overlaying).toBeUndefined();
+    expect((layout as any).yaxis.domain).toEqual([0.14, 1]);
     expect((layout as any).shapes).toHaveLength(1);
     expect((layout as any).shapes[0]).toMatchObject({
       x0: "2020-08-31",

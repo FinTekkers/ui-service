@@ -33,34 +33,14 @@
   // zoom goes back to All.
   $: if (Plotly && el) draw(spec);
 
-  // US-525: draws run one at a time, in order. The prices page rebuilds its
-  // spec when the streamed events land, which can be while the first draw
-  // is still running; concurrent Plotly.react calls could leave the older
-  // spec on screen. A draw still starts synchronously, so a spec change
-  // reaches Plotly in the same flush; only a draw that lands mid-draw
-  // waits, and then only the latest spec redraws.
-  let drawing = false;
-  let pending: PlotSpec | null = null;
-
-  function draw(s: PlotSpec) {
-    if (drawing) {
-      pending = s;
-      return;
-    }
-    drawing = true;
-    render(s)
-      .catch(() => {})
-      .finally(() => {
-        drawing = false;
-        if (pending) {
-          const next = pending;
-          pending = null;
-          draw(next);
-        }
-      });
-  }
-
-  async function render(s: PlotSpec) {
+  // US-525: one Plotly.react per spec change, fired in the same flush,
+  // exactly as before this item. Both orderings were tried and reverted:
+  // deferring a draw that lands mid-draw breaks the chop panel's
+  // immediate reads (metric 1), and a trailing redraw breaks its draw
+  // counting (metric 2). The prices page's events rebuild is one such
+  // spec change; the events e2e pins that the rebuilt chart keeps the
+  // price trace and axes (guardrail 2 there).
+  async function draw(s: PlotSpec) {
     // On a touch screen a drag would zoom instead of scrolling the page:
     // there the range buttons and taps are the controls.
     const touch = window.matchMedia?.("(pointer: coarse)").matches;
@@ -88,10 +68,11 @@
     if (Object.keys(update).length) Plotly.relayout(el, update);
   }
 
-  // US-525: the prices page's HTML range buttons and "Show events" toggle
-  // drive the chart through these without rebuilding the spec, so the zoom
-  // stays. A relayout that moves x fires plotly_relayout, and onRelayout
-  // above refits y. Free pages never call them.
+  // US-525: the prices and CPI pages' HTML range buttons and the prices
+  // "Show events" toggle drive the chart through these without rebuilding
+  // the spec, so the zoom stays. A relayout that moves x fires
+  // plotly_relayout, and onRelayout above refits y. Free pages never call
+  // them.
   export function relayout(update: Record<string, unknown>): Promise<void> {
     if (!Plotly || !el) return Promise.resolve();
     return Plotly.relayout(el, update);

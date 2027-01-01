@@ -1,5 +1,7 @@
 <!-- US-460: the chart's events as a table, newest first, so nothing
-     depends on hovering. A missing amount reads "—". -->
+     depends on hovering. A missing amount reads "—". US-525: the page
+     shows it in its own ProCard after the chart card, which owns the
+     card, the title and the sideways scroller. -->
 <script lang="ts">
   import {
     EVENT_NAMES,
@@ -14,45 +16,28 @@
   $: title = family === "coupons" ? "Coupon payments" : "Dividends and splits";
 </script>
 
-<div class="events-table-wrapper pro-table-scroll">
-  <h3 class="events-title">{title}</h3>
-  <table class="events-table text-left" aria-label={title}>
-    <thead class="border-b border-slate-400">
-      <tr>
-        <th class="text-semibold px-1.5 py-2">Date</th>
-        <th class="text-semibold px-1.5 py-2">Event</th>
-        <th class="text-semibold px-1.5 py-2"
-          >{family === "coupons" ? "Amount" : "Amount or ratio"}</th
-        >
+<table class="events-table text-left" aria-label={title}>
+  <thead class="border-b border-slate-400">
+    <tr>
+      <th class="text-semibold px-1.5 py-2">Date</th>
+      <th class="text-semibold px-1.5 py-2">Event</th>
+      <th class="text-semibold px-1.5 py-2"
+        >{family === "coupons" ? "Amount" : "Amount or ratio"}</th
+      >
+    </tr>
+  </thead>
+  <tbody>
+    {#each events as e}
+      <tr class="border-b border-slate-400">
+        <td class="px-1.5 py-2">{e.dateText}</td>
+        <td class="px-1.5 py-2">{EVENT_NAMES[e.kind]}</td>
+        <td class="px-1.5 py-2 amount">{e.amountText}</td>
       </tr>
-    </thead>
-    <tbody>
-      {#each events as e}
-        <tr class="border-b border-slate-400">
-          <td class="px-1.5 py-2">{e.dateText}</td>
-          <td class="px-1.5 py-2">{EVENT_NAMES[e.kind]}</td>
-          <td class="px-1.5 py-2 amount">{e.amountText}</td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
-</div>
+    {/each}
+  </tbody>
+</table>
 
 <style lang="scss">
-  .events-table-wrapper {
-    width: 100%;
-    max-width: 100%;
-    overflow-x: auto;
-    margin-top: 16px;
-  }
-
-  .events-title {
-    font-size: 0.9rem;
-    font-weight: 700;
-    color: var(--ink);
-    margin-bottom: 8px;
-  }
-
   .events-table {
     font-size: 0.8rem;
     color: var(--body);

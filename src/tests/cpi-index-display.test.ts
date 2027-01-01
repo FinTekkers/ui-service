@@ -119,8 +119,10 @@ describe("CPI Index page – component structure", () => {
     // "CPI-U Level" used to be a hardcoded column header. Now the
     // table renders `{yAxisLabel}` so the column adapts to the
     // selected series (e.g. "CORE-CPI Level" when CORE_CPI selected).
-    expect(pageSvelte).toContain("<th>Date</th>");
-    expect(pageSvelte).toContain('<th class="num">{yAxisLabel}</th>');
+    expect(pageSvelte).toContain('<th scope="col">Date</th>');
+    expect(pageSvelte).toContain(
+      '<th scope="col" class="num">{yAxisLabel}</th>'
+    );
     expect(pageSvelte).toContain("Month-over-Month");
   });
 

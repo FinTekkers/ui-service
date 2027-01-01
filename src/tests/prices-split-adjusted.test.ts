@@ -182,7 +182,10 @@ beforeEach(() => {
     row(Date.parse("2026-12-18T20:00:00Z") / 1000, "99.42", 1),
   ]);
   mocks.createPriceSearch.mockReset().mockImplementation(() => fake.search);
-  mocks.newPlot.mockReset();
+  // A drawn graph div carries .on, as the real Plotly sets it.
+  mocks.newPlot.mockReset().mockImplementation(async (el: any) => {
+    el.on = vi.fn();
+  });
 });
 
 afterEach(() => {

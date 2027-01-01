@@ -29,7 +29,7 @@ test.describe("#268 — latest-buildable-date hint on /data/curves", () => {
 
     // Wait for the page to settle. The asof input must render before the
     // hint check, regardless of whether the backend returned curve data.
-    await expect(page.getByLabel("As of:")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByLabel("As of")).toBeVisible({ timeout: 30_000 });
 
     // The hint is only rendered when the loader's scan returned a date.
     // In environments with sufficient data, that's expected. Skip if the
@@ -50,7 +50,7 @@ test.describe("#268 — latest-buildable-date hint on /data/curves", () => {
     // Far-past date guaranteed to differ from the latest scanned date.
     await page.goto("/data/curves?asof=2024-01-02&term=10");
 
-    await expect(page.getByLabel("As of:")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByLabel("As of")).toBeVisible({ timeout: 30_000 });
 
     const hint = page.getByTestId("latest-hint");
     if ((await hint.count()) === 0) {
@@ -71,7 +71,7 @@ test.describe("#268 — latest-buildable-date hint on /data/treasury_curve", () 
   }) => {
     await page.goto("/data/treasury_curve");
 
-    await expect(page.getByLabel("Curve Date:")).toBeVisible({
+    await expect(page.getByLabel("Curve date")).toBeVisible({
       timeout: 30_000,
     });
 

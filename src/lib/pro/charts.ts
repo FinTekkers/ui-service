@@ -29,7 +29,6 @@ import {
   PLOT_MUTED,
   PLOT_PAPER,
   PRO_PLOT,
-  PRO_RANGE_SELECTOR,
   proPlotLayout,
 } from "$lib/styles/plotTheme";
 
@@ -79,7 +78,7 @@ function yAxis(
 
 function baseLayout(extra: Record<string, unknown> = {}): Record<string, any> {
   return proPlotLayout({
-    height: 320,
+    height: 400,
     margin: { l: 8, r: 8, t: 16, b: 8 },
     font: { family: PLOT_MONO, size: 12, color: PLOT_MUTED },
     showlegend: false,
@@ -145,14 +144,16 @@ export function curvesSpec(
           width: WIDE,
           dash: PRO_LINES[2].dash,
         },
+        // Two lines: one long line is cut at the left edge at 375 px.
         hovertemplate:
-          `${termYears}-year forward from year %{x:.2f}: ` +
+          `${termYears}-year forward from year %{x:.2f}:<br>` +
           "%{y:.3f}% a year<extra></extra>",
       },
     ],
     layout: baseLayout({
       xaxis: axis("Years to maturity (forward: starting year)", {
         type: "linear",
+        hoverformat: ".2f",
       }),
       yaxis: yAxis("Yield, % a year", null, { ticksuffix: "%" }),
     }),
@@ -186,7 +187,8 @@ export function treasuryCurveSpec(
           dash: PRO_LINES[0].dash,
         },
         marker: { color: PRO_LINES[0].color, size: 6 },
-        hovertemplate: "%{x}<br>Par yield: %{y:.3f}% a year<extra></extra>",
+        // No %{x}: the unified hover already heads the label with the tenor.
+        hovertemplate: "Par yield: %{y:.3f}% a year<extra></extra>",
       },
     ],
     layout: baseLayout({
@@ -200,9 +202,9 @@ export function treasuryCurveSpec(
 }
 
 /**
- * /data/cpi_index: one monthly series. Keeps the range slider and the 1Y,
- * 5Y, 10Y, 25Y and All Plotly buttons; `levelLabel` is the series' level
- * name (e.g. "CPI-U Level").
+ * /data/cpi_index: one monthly series. Keeps the range slider; the 1Y, 5Y,
+ * 10Y, 25Y and All buttons are HTML above the chart (CPI_RANGES), like the
+ * prices page's. `levelLabel` is the series' level name (e.g. "CPI-U Level").
  */
 export function cpiSpec(
   points: { date: string; value: number }[],
@@ -235,7 +237,6 @@ export function cpiSpec(
       },
     ],
     layout: baseLayout({
-      margin: { l: 8, r: 8, t: 44, b: 8 },
       xaxis: axis("Date", {
         type: "date",
         autorange: true,
@@ -244,20 +245,6 @@ export function cpiSpec(
           visible: true,
           bgcolor: PRO_PLOT.grid,
           thickness: 0.05,
-        },
-        rangeselector: {
-          buttons: [
-            { count: 1, label: "1Y", step: "year", stepmode: "backward" },
-            { count: 5, label: "5Y", step: "year", stepmode: "backward" },
-            { count: 10, label: "10Y", step: "year", stepmode: "backward" },
-            { count: 25, label: "25Y", step: "year", stepmode: "backward" },
-            { step: "all", label: "All" },
-          ],
-          ...PRO_RANGE_SELECTOR,
-          x: 0,
-          xanchor: "left",
-          y: 1.02,
-          yanchor: "bottom",
         },
       }),
       yaxis: yAxis(`${levelLabel}, monthly`, range),
@@ -281,6 +268,19 @@ export type PriceRangeLabel = (typeof PRICE_RANGES)[number]["label"];
 
 const pad2 = (n: number): string => String(n).padStart(2, "0");
 
+/** Back `months` whole calendar months from the latest date, clamping the
+ * day to the shorter month. `dates` is ascending and non-empty. */
+function windowBack(dates: string[], months: number): [string, string] {
+  const end = dates[dates.length - 1];
+  const [y, m, d] = end.split("-").map(Number);
+  const total = y * 12 + (m - 1) - months;
+  const startYear = Math.floor(total / 12);
+  const startMonth = (total % 12) + 1;
+  const dim = new Date(Date.UTC(startYear, startMonth, 0)).getUTCDate();
+  const startDay = Math.min(d, dim);
+  return [`${startYear}-${pad2(startMonth)}-${pad2(startDay)}`, end];
+}
+
 /**
  * The x window for a range button: back from the latest date by whole
  * calendar months, or null for All (autorange). `dates` is ascending.
@@ -292,14 +292,29 @@ export function priceWindow(
   const found = PRICE_RANGES.find((r) => r.label === label);
   const months = found?.months ?? null;
   if (months === null || dates.length === 0) return null;
-  const end = dates[dates.length - 1];
-  const [y, m, d] = end.split("-").map(Number);
-  const total = y * 12 + (m - 1) - months;
-  const startYear = Math.floor(total / 12);
-  const startMonth = (total % 12) + 1;
-  const dim = new Date(Date.UTC(startYear, startMonth, 0)).getUTCDate();
-  const startDay = Math.min(d, dim);
-  return [`${startYear}-${pad2(startMonth)}-${pad2(startDay)}`, end];
+  return windowBack(dates, months);
+}
+
+/** The CPI chart's HTML range buttons, as today's rangeselector labels. */
+export const CPI_RANGES = [
+  { label: "1Y", months: 12 },
+  { label: "5Y", months: 60 },
+  { label: "10Y", months: 120 },
+  { label: "25Y", months: 300 },
+  { label: "All", months: null },
+] as const;
+
+export type CpiRangeLabel = (typeof CPI_RANGES)[number]["label"];
+
+/** The x window for a CPI range button, or null for All (autorange). */
+export function cpiWindow(
+  dates: string[],
+  label: CpiRangeLabel
+): [string, string] | null {
+  const found = CPI_RANGES.find((r) => r.label === label);
+  const months = found?.months ?? null;
+  if (months === null || dates.length === 0) return null;
+  return windowBack(dates, months);
 }
 
 export interface PricesSpecOpts {
@@ -313,6 +328,9 @@ export interface PricesSpecOpts {
   events: PriceEvent[] | null;
   /** The "Show events" toggle: carried in the spec so a rebuild keeps it. */
   showEvents: boolean;
+  /** The range button showing, so a rebuild re-applies it instead of
+   * resetting the zoom to All. Omitted means All (autorange). */
+  range?: PriceRangeLabel;
 }
 
 /**
@@ -334,7 +352,16 @@ export function pricesSpec(
       ),
     },
   ];
-  const range = fitY(fit[0], ...ALL_DATES);
+  const dates = closes.map((p) => p.date);
+  const window =
+    opts.range === undefined || opts.range === "All"
+      ? null
+      : priceWindow(dates, opts.range);
+  // A rebuilt spec with a window fits y to that window, as the zoom refit
+  // would; without one the whole span fits, as before.
+  const range = window
+    ? fitY(fit[0], window[0], window[1])
+    : fitY(fit[0], ...ALL_DATES);
   const events = opts.events ?? [];
   const colour = (e: PriceEvent): string =>
     e.kind === "S" ? PRO_PLOT.lineAlt : PRO_PLOT.gain;
@@ -384,7 +411,8 @@ export function pricesSpec(
       margin: { l: 8, r: 8, t: 16, b: 8 },
       xaxis: axis("Date", {
         type: "date",
-        autorange: true,
+        autorange: window === null,
+        ...(window ? { range: window } : {}),
         hoverformat: "%b %-d, %Y",
         autorangeoptions: {
           clipmin: closes.length > 0 ? closes[0].date : undefined,
@@ -399,10 +427,12 @@ export function pricesSpec(
       }),
       // The price line owns the top of the chart; the event markers sit in
       // their own strip under it, so they never cover the line at 375 px.
-      yaxis: yAxis(`${opts.unit}, daily closes`, range, { domain: [0.12, 1] }),
+      // yaxis2 is a plain second axis (Plotly ignores domain on an
+      // overlaying axis, which left the markers crossing the line).
+      yaxis: yAxis(`${opts.unit}, daily closes`, range, { domain: [0.14, 1] }),
       yaxis2: {
-        overlaying: "y",
-        domain: [0, 0.08],
+        anchor: "x",
+        domain: [0, 0.1],
         range: [0, 1],
         visible: false,
         fixedrange: true,

@@ -11,6 +11,7 @@
   import { goto } from "$app/navigation";
   import { createEventDispatcher } from "svelte";
   import ProCard from "./ProCard.svelte";
+  import ShowMore from "./ShowMore.svelte";
   import {
     ROW_STEP,
     countText,
@@ -178,12 +179,11 @@
   {/if}
   <svelte:fragment slot="footer">
     {#if shown < rows.length}
-      <button
-        type="button"
-        class="ft-btn--secondary"
-        on:click={() => (shown = showMore(shown, rows.length))}
-        >Show 100 more</button
-      >
+      <ShowMore
+        {shown}
+        total={rows.length}
+        on:more={() => (shown = showMore(shown, rows.length))}
+      />
     {/if}
   </svelte:fragment>
 </ProCard>

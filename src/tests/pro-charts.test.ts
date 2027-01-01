@@ -7,9 +7,11 @@
  */
 import { describe, expect, test } from "vitest";
 import {
+  CPI_RANGES,
   PRICE_RANGES,
   PRO_LINES,
   cpiSpec,
+  cpiWindow,
   curvesSpec,
   keyFor,
   priceWindow,
@@ -38,14 +40,14 @@ const EVENTS: PriceEvent[] = [
     date: "2026-08-10",
     dateText: "10 Aug 2026",
     amountText: "$0.26 per share",
-    hover: "Dividend · 10 Aug 2026<br>$0.26 per share",
+    hover: "Dividend<br>10 Aug 2026<br>$0.26 per share",
   },
   {
     kind: "S",
     date: "2020-08-31",
     dateText: "31 Aug 2020",
     amountText: "4-for-1",
-    hover: "Split · 31 Aug 2020<br>4-for-1",
+    hover: "Split<br>31 Aug 2020<br>4-for-1",
   },
 ];
 
@@ -138,9 +140,20 @@ describe("US-525: curvesSpec", () => {
   test("the forward line's name and hover carry the chosen term", () => {
     const spec = curvesSpec(PAR, SPOT, FORWARD, 1);
     expect(keyFor(spec).map((e) => e.name)).toContain("1-year forward rate");
-    expect(traceOf(spec, "1-year forward rate")["hovertemplate"]).toContain(
-      "1-year forward from year"
+    const hover = traceOf(spec, "1-year forward rate")[
+      "hovertemplate"
+    ] as string;
+    expect(hover).toContain("1-year forward from year");
+    // Two lines: one long line is cut at the left edge at 375 px.
+    expect(hover).toBe(
+      "1-year forward from year %{x:.2f}:<br>%{y:.3f}% a year<extra></extra>"
     );
+  });
+
+  test("the x axis hovers at two decimals", () => {
+    expect(
+      curvesSpec(PAR, SPOT, FORWARD, 10).layout["xaxis"]["hoverformat"]
+    ).toBe(".2f");
   });
 
   test("every hover states units and period", () => {
@@ -161,7 +174,10 @@ describe("US-525: treasuryCurveSpec", () => {
   test("the value axis and hover state units and period", () => {
     const spec = treasuryCurveSpec([{ tenor: "10Y", parYield: 4.3 }]);
     expect(spec.layout["yaxis"]["title"]["text"]).toBe("Par yield, % a year");
-    expect(traceOf(spec, "Par yield")["hovertemplate"]).toContain("% a year");
+    const hover = traceOf(spec, "Par yield")["hovertemplate"] as string;
+    expect(hover).toContain("% a year");
+    // No %{x}: the unified hover already heads the label with the tenor.
+    expect(hover).not.toContain("%{x}");
     expect(keyFor(spec).map((e) => e.name)).toEqual(["Par yield"]);
   });
 
@@ -193,14 +209,12 @@ describe("US-525: cpiSpec", () => {
     expect(keyFor(s).map((e) => e.name)).toEqual(["CPI-U Level"]);
   });
 
-  test("the range slider and the 1Y to All buttons stay", () => {
+  test("the range slider stays and the Plotly rangeselector is gone", () => {
+    // The 1Y to All buttons are HTML above the chart (CPI_RANGES), like
+    // the prices page's.
     const s = spec();
     expect(s.layout["xaxis"]["rangeslider"]["visible"]).toBe(true);
-    expect(
-      s.layout["xaxis"]["rangeselector"]["buttons"].map(
-        (b: { label: string }) => b.label
-      )
-    ).toEqual(["1Y", "5Y", "10Y", "25Y", "All"]);
+    expect(s.layout["xaxis"]["rangeselector"]).toBeUndefined();
   });
 
   test("the price axis refits on zoom", () => {
@@ -241,8 +255,12 @@ describe("US-525: pricesSpec", () => {
 
   test("the markers sit on their own strip axis, which never refits", () => {
     const s = spec();
-    expect(s.layout["yaxis"]["domain"]).toEqual([0.12, 1]);
-    expect(s.layout["yaxis2"]["domain"]).toEqual([0, 0.08]);
+    expect(s.layout["yaxis"]["domain"]).toEqual([0.14, 1]);
+    // A plain second axis: Plotly ignores domain on an overlaying axis,
+    // which left the markers crossing the line.
+    expect(s.layout["yaxis2"]["overlaying"]).toBeUndefined();
+    expect(s.layout["yaxis2"]["anchor"]).toBe("x");
+    expect(s.layout["yaxis2"]["domain"]).toEqual([0, 0.1]);
     expect(s.fit.map((t) => t.axis)).toEqual(["yaxis"]);
   });
 
@@ -276,6 +294,34 @@ describe("US-525: pricesSpec", () => {
     expect(s.layout["xaxis"]["rangeslider"]["visible"]).toBe(true);
     expect(s.layout["xaxis"]["rangeselector"]).toBeUndefined();
   });
+
+  test("a rebuild with a range re-applies its window and fits y to it", () => {
+    const closes = [
+      { date: "2020-01-02", price: 10 },
+      { date: "2026-11-15", price: 20 },
+      { date: "2026-12-21", price: 30 },
+    ];
+    const s = pricesSpec(closes, {
+      name: "Daily closes",
+      unit: "USD a share",
+      decimals: 2,
+      events: EVENTS,
+      showEvents: true,
+      range: "1M",
+    });
+    expect(s.layout["xaxis"]["autorange"]).toBe(false);
+    expect(s.layout["xaxis"]["range"]).toEqual(["2026-11-21", "2026-12-21"]);
+    // y fits the window's closes (20, 30), not the whole span's (10, 30).
+    const [lo, hi] = s.layout["yaxis"]["range"] as [number, number];
+    expect(lo).toBeGreaterThan(10);
+    expect(hi).toBeGreaterThanOrEqual(30);
+  });
+
+  test("without a range the spec autoranges over every close, as before", () => {
+    const s = spec();
+    expect(s.layout["xaxis"]["autorange"]).toBe(true);
+    expect(s.layout["xaxis"]["range"]).toBeUndefined();
+  });
 });
 
 describe("US-525: PRICE_RANGES and priceWindow", () => {
@@ -307,5 +353,29 @@ describe("US-525: PRICE_RANGES and priceWindow", () => {
   test("All and an empty series autorange", () => {
     expect(priceWindow(["2026-12-21"], "All")).toBeNull();
     expect(priceWindow([], "1M")).toBeNull();
+  });
+});
+
+describe("US-525: CPI_RANGES and cpiWindow", () => {
+  test("the buttons keep the rangeselector's labels", () => {
+    expect(CPI_RANGES.map((r) => r.label)).toEqual([
+      "1Y",
+      "5Y",
+      "10Y",
+      "25Y",
+      "All",
+    ]);
+  });
+
+  test("each window runs back from the latest month", () => {
+    const dates = ["2001-11-15", "2025-11-15", "2026-11-15"];
+    expect(cpiWindow(dates, "1Y")).toEqual(["2025-11-15", "2026-11-15"]);
+    expect(cpiWindow(dates, "10Y")).toEqual(["2016-11-15", "2026-11-15"]);
+    expect(cpiWindow(dates, "25Y")).toEqual(["2001-11-15", "2026-11-15"]);
+  });
+
+  test("All and an empty series autorange", () => {
+    expect(cpiWindow(["2026-11-15"], "All")).toBeNull();
+    expect(cpiWindow([], "1Y")).toBeNull();
   });
 });

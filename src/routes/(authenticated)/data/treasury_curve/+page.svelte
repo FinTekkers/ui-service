@@ -4,6 +4,7 @@
   import ProPageHeader from "../../../../components/pro/ProPageHeader.svelte";
   import PlotlyChart from "../../../../components/free/PlotlyChart.svelte";
   import { keyFor, treasuryCurveSpec } from "$lib/pro/charts";
+  import { eventDateText } from "$lib/priceEvents";
 
   export let data: {
     curveData: Array<{
@@ -27,15 +28,8 @@
   $: selectedDate = data.selectedDate ?? new Date().toISOString().slice(0, 10);
   $: hasData = curveData.some((d) => d.cusip !== "");
 
-  // Format date for display: "March 20, 2026"
-  $: displayDate = new Date(selectedDate + "T12:00:00").toLocaleDateString(
-    "en-US",
-    {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    }
-  );
+  // The display date reads "30 Dec 2026", as the settled design has it.
+  $: displayDate = eventDateText(selectedDate);
 
   let dateInput = data.selectedDate ?? new Date().toISOString().slice(0, 10);
 
@@ -63,7 +57,7 @@
   data-testid="choices-card"
 >
   <div class="pro-field">
-    <label for="curveDate">Curve Date:</label>
+    <label for="curveDate">Curve date</label>
     <input
       id="curveDate"
       type="date"
@@ -125,9 +119,9 @@
         <th scope="col">Description</th>
         <th scope="col">Issue Date</th>
         <th scope="col">Maturity Date</th>
-        <th scope="col" class="num">Coupon Rate (%)</th>
-        <th scope="col" class="num">Par Yield (%)</th>
-        <th scope="col" class="num">Clean Price</th>
+        <th scope="col" class="num">Coupon</th>
+        <th scope="col" class="num">Par yield</th>
+        <th scope="col" class="num">Clean price</th>
       </tr>
     </thead>
     <tbody>
@@ -177,12 +171,10 @@
   }
 
   .yield-cell {
-    font-weight: 700;
     color: var(--ink);
   }
 
   .price-cell {
     font-variant-numeric: tabular-nums;
-    font-weight: 600;
   }
 </style>

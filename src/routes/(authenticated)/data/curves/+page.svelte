@@ -8,6 +8,7 @@
     type ForwardTermYears,
   } from "$lib/curveForwardTerm";
   import { curvesSpec, keyFor } from "$lib/pro/charts";
+  import { eventDateText } from "$lib/priceEvents";
   export let data: import("./$types").PageData;
 
   type CurvePoint = { tenor: string; years: number; yield: number };
@@ -19,6 +20,8 @@
   // CurveRequestProto.forward_term_years = data.termYears.
   $: forward = (data.forward ?? []) as CurvePoint[];
   $: curveDate = (data.curveDate ?? "") as string;
+  // The lede's date reads "30 Dec 2026", as the settled design has it.
+  $: curveDateText = eventDateText(curveDate);
   $: termYears = ((data as any).termYears ?? 10) as ForwardTermYears;
 
   let asofInput: string =
@@ -63,7 +66,7 @@
 <ProPageHeader
   group="Rates"
   title="Treasury yield curves"
-  lede="Par, spot and forward curves fitted from the most recently issued Treasuries, as of {curveDate}."
+  lede="Par, spot and forward curves fitted from the most recently issued Treasuries, as of {curveDateText}."
 />
 
 <section
@@ -72,7 +75,7 @@
   data-testid="choices-card"
 >
   <div class="pro-field">
-    <label for="asofDate">As of:</label>
+    <label for="asofDate">As of</label>
     <input
       id="asofDate"
       type="date"
@@ -143,7 +146,7 @@
   </div>
 </ProCard>
 
-<ProCard title="Par & Spot Curves" count="% a year" headingId="par-spot-title">
+<ProCard title="Par and spot rates" count="% a year" headingId="par-spot-title">
   <table class="pro-table" aria-label="Par and spot rates">
     <thead>
       <tr>
