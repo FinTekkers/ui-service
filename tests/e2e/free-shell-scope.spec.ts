@@ -142,9 +142,12 @@ test("one failed /login attempt with a made-up address shows the error and stays
   await page.locator('input[name="password"]').fill("wrong-password-1");
   await page.getByRole("button", { name: "Sign In" }).click();
   await expect(page).toHaveURL(/\/login/);
-  await expect(page.getByRole("alert")).toHaveText("Invalid email or password", {
-    timeout: 15_000,
-  });
+  await expect(page.getByRole("alert")).toHaveText(
+    "Invalid email or password",
+    {
+      timeout: 15_000,
+    }
+  );
   const google = page.getByRole("link", { name: "Continue with Google" });
   await expect(google).toBeVisible();
   await expect(google).toHaveAttribute("href", "/login/google");
