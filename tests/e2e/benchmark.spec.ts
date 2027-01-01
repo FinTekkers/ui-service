@@ -152,7 +152,7 @@ test("one table per tab, unique rows, no version text, at 1440 and 375 px", asyn
         );
         expect(new Set(names).size).toBe(names.length);
       }
-      const main = await page.locator("main").innerText();
+      const main = await page.locator("#page-content").innerText();
       expect(main).not.toMatch(/v\d+\.\d+/);
       expect(main).not.toMatch(/test set v/i);
     }

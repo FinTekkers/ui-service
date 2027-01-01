@@ -80,7 +80,7 @@ test("1280 px: every paragraph on the page spans its container (max-width none)"
 
 test("US-532: no removed wording and no version text", async ({ page }) => {
   await openMethodology(page);
-  const text = await page.locator("main").innerText();
+  const text = await page.locator("#page-content").innerText();
   expect(text).not.toContain("Earlier results called this track tool-use");
   expect(text).not.toContain("latest version's");
   expect(text).toContain("The practice set is public");

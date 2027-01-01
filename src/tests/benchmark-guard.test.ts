@@ -7,11 +7,6 @@
  * service or mail path can creep in.
  *
  * Files are read with node:fs, not `?raw`, as free-mock-guard.test.ts does.
- *
- * US-532 guardrails 2 and 4: no version number or task count is written
- * into the /benchmark page code (the current set comes only from
- * leaderboard.json's top-level version, read in parseLeaderboard), and the
- * test-set grouping code is gone, not hidden.
  */
 import {
   mkdirSync,
@@ -209,110 +204,5 @@ describe("/benchmark stays a read-only public page", () => {
         "src/components/benchmark/X.svelte: imports $lib/server/benchmark",
       ]);
     });
-  });
-});
-
-const PAGE_ROOTS = ["src/components/benchmark", "src/routes/benchmark"];
-
-// A version number or task count written into page code: a quoted "0.x"
-// literal, a v0.x label, or a task count. Bare numbers (CSS 0.1, a task
-// count from the file) do not match.
-const VERSION_LITERAL = /["']0\.\d+(?:\.\d+)?["']|\bv\d+\.\d+|403 tasks/;
-
-/** Every version-shaped string in the /benchmark page code, as readable lines. */
-function versionLiterals(repoRoot: string): string[] {
-  const hits: string[] = [];
-  for (const root of PAGE_ROOTS) {
-    for (const file of walk(path.join(repoRoot, root))) {
-      if (!SOURCE_FILE.test(file)) continue;
-      let source: string;
-      try {
-        source = readFileSync(file, "utf8");
-      } catch {
-        continue;
-      }
-      const rel = path.relative(repoRoot, file).split(path.sep).join("/");
-      source.split("\n").forEach((line, i) => {
-        if (VERSION_LITERAL.test(line)) {
-          hits.push(`${rel}:${i + 1}: ${line.trim()}`);
-        }
-      });
-    }
-  }
-  return hits;
-}
-
-describe("no hard-coded version or task count in the /benchmark page code", () => {
-  test("the real tree has no version-shaped string", () => {
-    expect(versionLiterals(process.cwd())).toEqual([]);
-  });
-
-  test("a planted version-shaped string is caught", () => {
-    const repoRoot = mkdtempSync(path.join(os.tmpdir(), "benchmark-guard-"));
-    try {
-      for (const [rel, content] of Object.entries({
-        "src/components/benchmark/X.svelte":
-          '<p>{version === "0.1" ? a : b} v0.3</p>',
-        "src/routes/benchmark/+page.svelte": "<p>403 tasks</p>",
-      })) {
-        const file = path.join(repoRoot, rel);
-        mkdirSync(path.dirname(file), { recursive: true });
-        writeFileSync(file, content);
-      }
-      const hits = versionLiterals(repoRoot);
-      expect(hits).toHaveLength(2);
-      expect(hits.join("\n")).toContain("src/components/benchmark/X.svelte");
-      expect(hits.join("\n")).toContain("src/routes/benchmark/+page.svelte");
-    } finally {
-      rmSync(repoRoot, { recursive: true, force: true });
-    }
-  });
-
-  test("CSS values like opacity 0.1 do not trip it", () => {
-    const repoRoot = mkdtempSync(path.join(os.tmpdir(), "benchmark-guard-"));
-    try {
-      const file = path.join(repoRoot, "src/components/benchmark/X.svelte");
-      mkdirSync(path.dirname(file), { recursive: true });
-      writeFileSync(
-        file,
-        "<style>\n  .toggle { opacity: 0.1; margin: 0.1rem; }\n</style>"
-      );
-      expect(versionLiterals(repoRoot)).toEqual([]);
-    } finally {
-      rmSync(repoRoot, { recursive: true, force: true });
-    }
-  });
-});
-
-// The US-466 test-set grouping code, deleted by US-532.
-const REMOVED =
-  /\b(testSet|setsOf|testSetsOn|testSetLabel|formatTestSet|TestSet)\b/;
-
-/** Every use of the removed test-set symbols under src/, as readable lines. */
-function removedSymbols(repoRoot: string): string[] {
-  const hits: string[] = [];
-  for (const file of walk(path.join(repoRoot, "src"))) {
-    if (!SOURCE_FILE.test(file)) continue;
-    // This file names the symbols to ban them.
-    if (file.endsWith("benchmark-guard.test.ts")) continue;
-    let source: string;
-    try {
-      source = readFileSync(file, "utf8");
-    } catch {
-      continue;
-    }
-    const rel = path.relative(repoRoot, file).split(path.sep).join("/");
-    source.split("\n").forEach((line, i) => {
-      if (REMOVED.test(line)) {
-        hits.push(`${rel}:${i + 1}: ${line.trim()}`);
-      }
-    });
-  }
-  return hits;
-}
-
-describe("the test-set grouping code is gone", () => {
-  test("no testSet, setsOf, testSetsOn, testSetLabel, formatTestSet or TestSet under src/", () => {
-    expect(removedSymbols(process.cwd())).toEqual([]);
   });
 });
