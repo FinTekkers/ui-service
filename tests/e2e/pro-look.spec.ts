@@ -359,7 +359,10 @@ test.describe("Pro look, metric 1", () => {
       page.locator(".price-chart svg.main-svg, tbody tr, .empty-msg").first()
     ).toBeVisible({ timeout: 15_000 });
     if (
-      (await page.locator(".table-wrapper tbody tr").count()) > 0 &&
+      (await page
+        .getByRole("table", { name: "Daily closes" })
+        .locator("tbody tr")
+        .count()) > 0 &&
       (await page.locator(".price-chart svg.main-svg").count()) === 0
     ) {
       await expect(
@@ -434,32 +437,24 @@ test.describe("Pro look, metric 1", () => {
     if ((await chart.count()) === 0) {
       test.skip(true, "no price history on the host, so no chart to check");
     }
-    const buttons = page.locator(".price-chart .rangeselector g.button");
+    // US-525: the buttons are HTML above the chart (the Plotly
+    // rangeselector is gone); the pressed one carries aria-pressed.
+    const group = page.getByRole("group", { name: "Chart range" });
+    const buttons = group.getByRole("button");
     const labels = await buttons.evaluateAll((els) =>
       els.map((el) => el.textContent?.trim() ?? "")
     );
     expect(labels.length).toBeGreaterThan(0);
     expect(labels).toContain("1M");
     expect(labels).toContain("All");
-    // Click one by its visible text, then wait until exactly one button
-    // shows the selected fill (#e8eefc, PRO_RANGE_ACTIVE) — the relayout is
-    // client-side and quick.
-    await buttons.filter({ hasText: /^3M$/ }).click();
-    await page.waitForFunction(
-      () => {
-        const rects = Array.from(
-          document.querySelectorAll(".price-chart .rangeselector g.button")
-        );
-        const fills = rects.map(
-          (g) => getComputedStyle(g.querySelector("rect")!).fill
-        );
-        const selected = fills.filter((f) => f === "rgb(232, 238, 252)").length;
-        return rects.length > 0 && selected === 1;
-      },
-      null,
-      { timeout: 10_000 }
+    // Click one by its visible text, then wait until it shows pressed —
+    // the relayout is client-side and quick.
+    await group.getByRole("button", { name: "3M" }).click();
+    await expect(group.getByRole("button", { name: "3M" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
     );
-    // Every button, selected and unselected, from the drawn fills.
+    // Every button, pressed and unpressed, from the drawn colors.
     const ratios = await page.evaluate(() => {
       function parse(s: string): [number, number, number] {
         const m = s.match(/^rgba?\(([^)]+)\)$/)![1].split(",");
@@ -473,15 +468,15 @@ test.describe("Pro look, metric 1", () => {
         return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
       }
       return Array.from(
-        document.querySelectorAll(".price-chart .rangeselector g.button")
-      ).map((g) => {
-        const rect = parse(getComputedStyle(g.querySelector("rect")!).fill);
-        const ink = parse(getComputedStyle(g.querySelector("text")!).fill);
-        const l1 = lum(rect);
-        const l2 = lum(ink);
+        document.querySelectorAll('[aria-label="Chart range"] button')
+      ).map((b) => {
+        const bg = parse(getComputedStyle(b).backgroundColor);
+        const fg = parse(getComputedStyle(b).color);
+        const l1 = lum(bg);
+        const l2 = lum(fg);
         const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
         return {
-          label: g.textContent?.trim() ?? "",
+          label: b.textContent?.trim() ?? "",
           ratio: Math.round(ratio * 100) / 100,
         };
       });
@@ -741,29 +736,20 @@ test.describe("Pro look, metric 2 over a mock broker (R4)", () => {
       ).toBeVisible({ timeout: 15_000 });
       const chart = page.locator(".price-chart svg.main-svg").first();
       await expect(chart).toBeVisible({ timeout: 30_000 });
-      const buttons = page.locator(".price-chart .rangeselector g.button");
+      // US-525: the buttons are HTML above the chart (the Plotly
+      // rangeselector is gone); the pressed one carries aria-pressed.
+      const group = page.getByRole("group", { name: "Chart range" });
+      const buttons = group.getByRole("button");
       const labels = await buttons.evaluateAll((els) =>
         els.map((el) => el.textContent?.trim() ?? "")
       );
       expect(labels.length).toBeGreaterThan(0);
       expect(labels).toContain("1M");
       expect(labels).toContain("All");
-      await buttons.filter({ hasText: /^3M$/ }).click();
-      await page.waitForFunction(
-        () => {
-          const rects = Array.from(
-            document.querySelectorAll(".price-chart .rangeselector g.button")
-          );
-          const fills = rects.map(
-            (g) => getComputedStyle(g.querySelector("rect")!).fill
-          );
-          const selected = fills.filter(
-            (f) => f === "rgb(232, 238, 252)"
-          ).length;
-          return rects.length > 0 && selected === 1;
-        },
-        null,
-        { timeout: 10_000 }
+      await group.getByRole("button", { name: "3M" }).click();
+      await expect(group.getByRole("button", { name: "3M" })).toHaveAttribute(
+        "aria-pressed",
+        "true"
       );
       const ratios = await page.evaluate(() => {
         function parse(s: string): [number, number, number] {
@@ -780,15 +766,15 @@ test.describe("Pro look, metric 2 over a mock broker (R4)", () => {
           return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
         }
         return Array.from(
-          document.querySelectorAll(".price-chart .rangeselector g.button")
-        ).map((g) => {
-          const rect = parse(getComputedStyle(g.querySelector("rect")!).fill);
-          const ink = parse(getComputedStyle(g.querySelector("text")!).fill);
-          const l1 = lum(rect);
-          const l2 = lum(ink);
+          document.querySelectorAll('[aria-label="Chart range"] button')
+        ).map((b) => {
+          const bg = parse(getComputedStyle(b).backgroundColor);
+          const fg = parse(getComputedStyle(b).color);
+          const l1 = lum(bg);
+          const l2 = lum(fg);
           const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
           return {
-            label: g.textContent?.trim() ?? "",
+            label: b.textContent?.trim() ?? "",
             ratio: Math.round(ratio * 100) / 100,
           };
         });

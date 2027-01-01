@@ -29,7 +29,7 @@
     {/if}
   </div>
   {#if scroll}
-    <div class="scroll">
+    <div class="scroll pro-table-scroll">
       <slot />
     </div>
   {:else}

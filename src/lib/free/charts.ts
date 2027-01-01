@@ -1746,7 +1746,16 @@ export const SOMA_PROJECTION_LINE_NAMES = {
 export interface ChartKeyEntry {
   name: string;
   color: string;
-  dash: "solid" | "dash" | "dot" | "dashdot" | "longdash" | "longdashdot";
+  // US-525: the pro keys also use Plotly custom dash strings ("7px,5px").
+  // The named values keep their literal type; anything else is a string.
+  dash:
+    | "solid"
+    | "dash"
+    | "dot"
+    | "dashdot"
+    | "longdash"
+    | "longdashdot"
+    | (string & {});
 }
 
 /** US-509: the yield card's figure-group headings, as the canvas has them. */

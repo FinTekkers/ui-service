@@ -21,9 +21,13 @@ test.describe("/data/curves — forward-term selector (#264)", () => {
   test("selector defaults to 10Y and is wired to ?term=", async ({ page }) => {
     await page.goto("/data/curves");
 
-    const selector = page.getByLabel("Forward term");
-    await expect(selector).toBeVisible({ timeout: 15_000 });
-    await expect(selector).toHaveValue("10");
+    // US-525: the select became segmented buttons with the same values.
+    const group = page.getByRole("group", { name: "Forward term" });
+    await expect(group).toBeVisible({ timeout: 15_000 });
+    await expect(group.getByRole("button", { name: "10Y" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
 
     // Forward table heading proves termYears flowed from server to page.
     await expect(
@@ -35,19 +39,23 @@ test.describe("/data/curves — forward-term selector (#264)", () => {
     page,
   }) => {
     await page.goto("/data/curves");
-    // The selector's change handler only exists once the page has hydrated.
+    // The buttons only exist once the page has hydrated.
     await page.waitForLoadState("networkidle");
 
-    const selector = page.getByLabel("Forward term");
-    await expect(selector).toBeVisible({ timeout: 15_000 });
+    const group = page.getByRole("group", { name: "Forward term" });
+    await expect(group).toBeVisible({ timeout: 15_000 });
 
     await Promise.all([
       page.waitForURL(/term=1(?:&|$)/, { timeout: 15_000 }),
-      selector.selectOption("1"),
+      group.getByRole("button", { name: "1Y" }).click(),
     ]);
 
-    // Post-navigation: selector remembers, heading reflects 1Y.
-    await expect(page.getByLabel("Forward term")).toHaveValue("1");
+    // Post-navigation: the pressed button remembers, heading reflects 1Y.
+    await expect(
+      page
+        .getByRole("group", { name: "Forward term" })
+        .getByRole("button", { name: "1Y" })
+    ).toHaveAttribute("aria-pressed", "true");
     await expect(
       page.getByRole("heading", { name: /1Y Forward Rate by Start Year/ })
     ).toBeVisible({ timeout: 15_000 });
@@ -79,9 +87,8 @@ test.describe("/data/curves — forward-term selector (#264)", () => {
     }
 
     const tenorCells = await page
-      .locator(".table-wrapper")
-      .first()
-      .locator("tbody td strong")
+      .getByRole("table", { name: "Par and spot rates" })
+      .locator("tbody td:first-child")
       .allTextContents();
 
     const decimalish = tenorCells.find((s) => /^\d+\.\d+Y$/.test(s));

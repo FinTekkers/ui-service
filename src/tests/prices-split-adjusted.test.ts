@@ -49,8 +49,10 @@ vi.mock("svelte", async (importOriginal) => {
   };
 });
 vi.mock("plotly.js-dist", () => ({
-  newPlot: mocks.newPlot,
-  default: { newPlot: mocks.newPlot },
+  // US-525: the page draws through the shared PlotlyChart (Plotly.react).
+  react: mocks.newPlot,
+  purge: () => {},
+  default: { react: mocks.newPlot, purge: () => {} },
 }));
 
 import { UUIDProto } from "@fintekkers/ledger-models/node/fintekkers/models/util/uuid_pb.js";
@@ -246,9 +248,10 @@ describe("metric 1: a stock's default view is split-adjusted, one row per date",
     expect(container.querySelector(".as-of")?.textContent).toMatch(
       /Showing\s+split-adjusted closes\s+·\s+4\s+days/
     );
-    expect(container.querySelector(".table-title")?.textContent).toMatch(
-      /Daily closes · split-adjusted/
-    );
+    // US-525: the table title is the card's heading.
+    expect(
+      screen.getByRole("heading", { name: "Daily closes · split-adjusted" })
+    ).toBeTruthy();
     const group = screen.getByRole("group", { name: "Price view" });
     const adjusted = within(group).getByRole("link", {
       name: "Split-adjusted",
@@ -292,9 +295,9 @@ describe("metric 2: ?view=as-traded shows the as-traded closes", () => {
     expect(container.querySelector(".as-of")?.textContent).toMatch(
       /Showing\s+as-traded closes/
     );
-    expect(container.querySelector(".table-title")?.textContent).toMatch(
-      /Daily closes · as traded/
-    );
+    expect(
+      screen.getByRole("heading", { name: "Daily closes · as traded" })
+    ).toBeTruthy();
     expect(container.textContent).not.toMatch(/split-adjusted closes/);
     const group = screen.getByRole("group", { name: "Price view" });
     expect(
@@ -338,7 +341,13 @@ describe("metric 3: a bond still reads Price.Search, with no switch", () => {
       const { container } = renderPage(data);
       expect(screen.queryByRole("group", { name: "Price view" })).toBeNull();
       expect(container.querySelector(".as-of")).toBeNull();
-      expect(container.querySelector(".table-title")).toBeNull();
+      // US-525: the card always has a heading; with no switch it names no
+      // view.
+      expect(
+        screen.getByRole("heading", { name: "Daily closes" })
+      ).toBeTruthy();
+      expect(container.textContent).not.toMatch(/split-adjusted/);
+      expect(container.textContent).not.toMatch(/as traded/);
       expect(tableRows(container)).toEqual([["2026-12-18", "99.420000"]]);
     }
   );

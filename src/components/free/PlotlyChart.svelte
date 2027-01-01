@@ -33,7 +33,17 @@
   // zoom goes back to All.
   $: if (Plotly && el) draw(spec);
 
-  async function draw(s: PlotSpec) {
+  // US-525: draws run one at a time, in order. The prices page rebuilds its
+  // spec when the streamed events land, which can be while the first draw
+  // is still running; concurrent Plotly.react calls could leave the older
+  // spec on screen.
+  let queued: Promise<void> = Promise.resolve();
+
+  function draw(s: PlotSpec) {
+    queued = queued.then(() => render(s)).catch(() => {});
+  }
+
+  async function render(s: PlotSpec) {
     // On a touch screen a drag would zoom instead of scrolling the page:
     // there the range buttons and taps are the controls.
     const touch = window.matchMedia?.("(pointer: coarse)").matches;
@@ -59,6 +69,23 @@
     if (!visible || !el) return;
     const update = refit(spec, visible[0], visible[1]);
     if (Object.keys(update).length) Plotly.relayout(el, update);
+  }
+
+  // US-525: the prices page's HTML range buttons and "Show events" toggle
+  // drive the chart through these without rebuilding the spec, so the zoom
+  // stays. A relayout that moves x fires plotly_relayout, and onRelayout
+  // above refits y. Free pages never call them.
+  export function relayout(update: Record<string, unknown>): Promise<void> {
+    if (!Plotly || !el) return Promise.resolve();
+    return Plotly.relayout(el, update);
+  }
+
+  export function restyle(
+    update: Record<string, unknown>,
+    traces: number[]
+  ): Promise<void> {
+    if (!Plotly || !el) return Promise.resolve();
+    return Plotly.restyle(el, update, traces);
   }
 
   onDestroy(() => {

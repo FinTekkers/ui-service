@@ -14,7 +14,7 @@
   $: title = family === "coupons" ? "Coupon payments" : "Dividends and splits";
 </script>
 
-<div class="events-table-wrapper">
+<div class="events-table-wrapper pro-table-scroll">
   <h3 class="events-title">{title}</h3>
   <table class="events-table text-left" aria-label={title}>
     <thead class="border-b border-slate-400">

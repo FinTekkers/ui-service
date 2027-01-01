@@ -24,9 +24,10 @@ const mocks = vi.hoisted(() => ({
   cashflowGate: null as Promise<void> | null,
   priceSearch: null as unknown,
   getPriceSeries: null as unknown,
-  newPlot: null as any,
+  // US-525: the page draws through the shared PlotlyChart (Plotly.react),
+  // rebuilding the spec when the events land — no newPlot/addTraces.
+  react: null as any,
   relayout: null as any,
-  addTraces: null as any,
   restyle: null as any,
 }));
 
@@ -93,10 +94,10 @@ vi.mock("svelte", async (importOriginal) => {
 });
 vi.mock("plotly.js-dist", () => {
   const plotly = {
-    newPlot: (...args: unknown[]) => mocks.newPlot(...args),
+    react: (...args: unknown[]) => mocks.react(...args),
     relayout: (...args: unknown[]) => mocks.relayout(...args),
-    addTraces: (...args: unknown[]) => mocks.addTraces(...args),
     restyle: (...args: unknown[]) => mocks.restyle(...args),
+    purge: () => {},
   };
   return { ...plotly, default: plotly };
 });
@@ -238,7 +239,9 @@ function renderPage(data: Awaited<ReturnType<typeof load>>) {
 
 function priceRows(container: HTMLElement): string[] {
   return Array.from(
-    container.querySelectorAll(".table-wrapper tbody tr td:first-child")
+    container.querySelectorAll(
+      '[aria-label="Daily closes"] tbody tr td:first-child'
+    )
   ).map((td) => td.textContent?.trim() ?? "");
 }
 
@@ -260,14 +263,11 @@ beforeEach(() => {
     row(Date.parse("2026-12-21T20:00:00Z") / 1000, "97.7890625", 2),
     row(OLDEST_S, "99.1875000", 1),
   ]).search;
-  mocks.newPlot = vi.fn(async (el: any, traces: unknown[]) => {
+  mocks.react = vi.fn(async (el: any, traces: unknown[]) => {
     el.data = [...traces];
     el.layout = {};
   });
   mocks.relayout = vi.fn(async () => undefined);
-  mocks.addTraces = vi.fn(async (el: any, trace: unknown) => {
-    el.data.push(trace);
-  });
   mocks.restyle = vi.fn(async () => undefined);
 });
 
@@ -294,13 +294,15 @@ describe("metric 1: only stocks, ETFs and bonds get events", () => {
     mocks.securities = [BTC];
     const { container } = renderPage(await loadPage("type=ticker&id=BTC"));
 
-    await waitFor(() => expect(mocks.newPlot).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.react).toHaveBeenCalledTimes(1));
     expect(priceRows(container)).toEqual(["2026-12-21", "2025-03-03"]);
     expect(screen.queryByRole("checkbox", { name: "Show events" })).toBeNull();
     expect(screen.queryByRole("list", { name: "Chart markers" })).toBeNull();
     expect(container.querySelector(".events-table")).toBeNull();
     expect(container.textContent).not.toMatch(/Dividend|Coupon/);
-    expect(mocks.addTraces).not.toHaveBeenCalled();
+    // No events, so the spec never rebuilds: still one draw.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mocks.react).toHaveBeenCalledTimes(1);
   });
 
   test("a stock's dividends and splits show as markers, legend and table, newest first", async () => {
@@ -341,23 +343,38 @@ describe("metric 1: only stocks, ETFs and bonds get events", () => {
       "2020-08-03",
     ]);
 
-    // The markers: one trace on the overlay axis; the price trace as drawn.
-    await waitFor(() => expect(mocks.addTraces).toHaveBeenCalledTimes(1));
-    const [, traces] = mocks.newPlot.mock.calls[0];
-    expect(traces).toHaveLength(1);
-    expect(traces[0].x).toEqual(["2020-08-03", "2020-08-31", "2026-12-21"]);
-    expect(traces[0].y).toEqual([108.94, 129.04, 271.42]);
-    const [, marker] = mocks.addTraces.mock.calls[0];
-    expect(marker).toMatchObject({
+    // The markers: the spec carries the events trace on the strip axis;
+    // the price trace as drawn. (One draw or two depends on whether the
+    // events beat the Plotly import; the events draw is the one with two
+    // traces either way.)
+    await waitFor(() => {
+      const draws = mocks.react.mock.calls.filter(
+        ([, data]) => (data as unknown[]).length === 2
+      );
+      expect(draws.length).toBeGreaterThan(0);
+    });
+    const [, withEvents, layout] = mocks.react.mock.calls.find(
+      ([, data]) => (data as unknown[]).length === 2
+    ) as unknown[];
+    expect(withEvents).toHaveLength(2);
+    expect((withEvents as any[])[0].x).toEqual([
+      "2020-08-03",
+      "2020-08-31",
+      "2026-12-21",
+    ]);
+    expect((withEvents as any[])[0].y).toEqual([108.94, 129.04, 271.42]);
+    expect((withEvents as any[])[1]).toMatchObject({
       yaxis: "y2",
       text: ["D", "S", "D"],
       x: ["2026-11-10", "2020-08-31", "2020-08-07"],
       visible: true,
     });
-    const [, axes] = mocks.relayout.mock.calls[0];
-    expect(axes.yaxis2).toMatchObject({ overlaying: "y", range: [0, 1] });
-    expect(axes.shapes).toHaveLength(1);
-    expect(axes.shapes[0]).toMatchObject({
+    expect((layout as any).yaxis2).toMatchObject({
+      overlaying: "y",
+      domain: [0, 0.08],
+    });
+    expect((layout as any).shapes).toHaveLength(1);
+    expect((layout as any).shapes[0]).toMatchObject({
       x0: "2020-08-31",
       yref: "paper",
       visible: true,
@@ -458,14 +475,16 @@ describe("metric 3: a failed events read leaves the prices and chart", () => {
     expect(
       await screen.findByText("Couldn't load dividends and splits")
     ).toBeTruthy();
-    await waitFor(() => expect(mocks.newPlot).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.react).toHaveBeenCalledTimes(1));
     expect(priceRows(container)).toHaveLength(3);
     expect(screen.queryByRole("checkbox", { name: "Show events" })).toBeNull();
     expect(container.querySelector(".events-table")).toBeNull();
     expect(container.textContent).not.toMatch(
       /no (dividends|splits|coupons|events)/i
     );
-    expect(mocks.addTraces).not.toHaveBeenCalled();
+    // A failed read draws nothing more: still one draw.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mocks.react).toHaveBeenCalledTimes(1);
   });
 
   test("no stored events: no checkbox, legend, table or no-events text", async () => {
@@ -477,7 +496,7 @@ describe("metric 3: a failed events read leaves the prices and chart", () => {
     });
     const { container } = renderPage(data);
 
-    await waitFor(() => expect(mocks.newPlot).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.react).toHaveBeenCalledTimes(1));
     await new Promise((r) => setTimeout(r, 0));
     expect(priceRows(container)).toHaveLength(3);
     expect(screen.queryByRole("checkbox", { name: "Show events" })).toBeNull();
@@ -486,7 +505,7 @@ describe("metric 3: a failed events read leaves the prices and chart", () => {
     expect(container.textContent).not.toMatch(
       /no (dividends|splits|coupons|events)/i
     );
-    expect(mocks.addTraces).not.toHaveBeenCalled();
+    expect(mocks.react).toHaveBeenCalledTimes(1);
   });
 });
 

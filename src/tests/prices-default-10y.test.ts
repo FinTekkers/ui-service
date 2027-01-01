@@ -119,26 +119,41 @@ describe("Prices page – chart and table", () => {
   );
 
   test("renders a Plotly chart container when prices exist", () => {
-    // Chart is rendered client-side via plotly.js-dist; the container div
-    // is bound and Plotly.newPlot is called in onMount.
-    expect(pageSvelte).toContain("bind:this={chartEl}");
-    expect(pageSvelte).toContain("import('plotly.js-dist'");
-    expect(pageSvelte).toContain("Plotly.newPlot");
+    // US-525: the chart is drawn through the shared PlotlyChart with the
+    // pricesSpec spec builder; the page keeps the .price-chart wrapper and
+    // drives the chart through its component handle.
+    expect(pageSvelte).toContain("PlotlyChart");
+    expect(pageSvelte).toContain("pricesSpec(chartPrices,");
+    expect(pageSvelte).toContain("bind:this={chart}");
+    expect(pageSvelte).toContain('testid="prices-plot"');
   });
 
   test("chart title shows the selected identifier", () => {
     expect(pageSvelte).toContain("Price Chart — {selectedIdentifier}");
   });
 
-  test("chart has a range selector with standard period buttons", () => {
-    expect(pageSvelte).toContain("rangeselector");
-    expect(pageSvelte).toContain("label: '1M'");
-    expect(pageSvelte).toContain("label: '1Y'");
-    expect(pageSvelte).toContain("label: 'All'");
+  test("chart has HTML range buttons with the standard period labels", () => {
+    // US-525: the Plotly rangeselector is replaced by HTML buttons above
+    // the chart; the labels live in PRICE_RANGES in $lib/pro/charts.
+    const chartsLib = fs.readFileSync(
+      path.resolve("src/lib/pro/charts.ts"),
+      "utf-8"
+    );
+    expect(chartsLib).toContain("PRICE_RANGES");
+    expect(chartsLib).toContain('"1M"');
+    expect(chartsLib).toContain('"1Y"');
+    expect(chartsLib).toContain('"All"');
+    expect(pageSvelte).toContain('aria-label="Chart range"');
+    expect(pageSvelte).toContain("priceWindow(");
   });
 
   test("chart has a range slider for navigation", () => {
-    expect(pageSvelte).toContain("rangeslider");
+    // US-525: the slider lives in the shared pricesSpec.
+    const chartsLib = fs.readFileSync(
+      path.resolve("src/lib/pro/charts.ts"),
+      "utf-8"
+    );
+    expect(chartsLib).toContain("rangeslider");
   });
 
   test("renders a data table with Date and Price columns", () => {

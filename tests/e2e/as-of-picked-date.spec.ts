@@ -136,7 +136,7 @@ for (const timezoneId of ["UTC", "America/Los_Angeles"]) {
           () => Intl.DateTimeFormat().resolvedOptions().timeZone
         )
       ).toBe(timezoneId);
-      await expect(page.locator(".date-subtitle")).toBeVisible({
+      await expect(page.locator(".pro-lede")).toBeVisible({
         timeout: 60_000,
       });
 
@@ -147,8 +147,8 @@ for (const timezoneId of ["UTC", "America/Los_Angeles"]) {
           curveBroker.reset();
           await page.reload();
         }
-        await expect(page.locator(".date-subtitle")).toHaveText(
-          "as of December 24, 2026",
+        await expect(page.locator(".pro-lede")).toHaveText(
+          "On-the-run Treasury yields as of December 24, 2026.",
           { timeout: 60_000 }
         );
         await expect(page.getByLabel("Curve Date:")).toHaveValue(DATE);
@@ -167,7 +167,7 @@ for (const timezoneId of ["UTC", "America/Los_Angeles"]) {
     test("/data/curves: pick 24 Dec, see the 24 Dec curve", async () => {
       const page = await curves.newPage();
       await page.goto("/data/curves");
-      await expect(page.locator(".page-subtitle")).toBeVisible({
+      await expect(page.locator(".pro-lede")).toBeVisible({
         timeout: 60_000,
       });
 
@@ -178,7 +178,7 @@ for (const timezoneId of ["UTC", "America/Los_Angeles"]) {
           curveBroker.reset();
           await page.reload();
         }
-        await expect(page.locator(".page-subtitle")).toContainText(
+        await expect(page.locator(".pro-lede")).toContainText(
           `as of ${DATE}.`,
           { timeout: 60_000 }
         );
