@@ -153,13 +153,22 @@ const transactionRpcs = () =>
     .map((r) => r.rpc)
     .filter((rpc) => rpc === "Validate" || rpc === "CreateOrUpdate");
 
-/** Opens the Option event tab once hydrated (tabs are enabled on mount). */
+/**
+ * Opens the option event form behind the header button. US-524: the form
+ * starts closed and the Trade tab is gone, so the helper asserts the
+ * closed state (no panel, no Trade text) before opening it.
+ */
 async function openOptionEvent(page: Page, kind: string) {
   await page.goto(`/data/transactions?portfolioId=${PORTFOLIO_ID}`);
-  const tab = page.getByRole("tab", { name: "Option event" });
-  await expect(tab).toBeEnabled({ timeout: 30_000 });
-  await tab.click();
-  await expect(tab).toHaveAttribute("aria-selected", "true");
+  const opener = page.getByRole("button", { name: "Record an option event" });
+  await expect(opener).toBeVisible({ timeout: 30_000 });
+  await expect(opener).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#option-event-panel")).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Trade" })).toHaveCount(0);
+  await expect(page.getByText("Trade", { exact: true })).toHaveCount(0);
+  await opener.click();
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#option-event-panel")).toBeVisible();
   await page.getByRole("radio", { name: kind, exact: true }).check();
   await expect(page.getByLabel("Portfolio")).toHaveValue(PORTFOLIO_ID);
   await expect(

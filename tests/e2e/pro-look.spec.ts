@@ -514,8 +514,10 @@ async function expectNoSidewaysPageScroll(
 }
 
 async function expectCardScrollWrappers(page: Page): Promise<void> {
+  // US-524: the redesigned lists scroll in .pro-card .scroll; pages whose
+  // item has not shipped yet still use .ft-table-scroll.
   const overflows = await page
-    .locator(".content-area .ft-table-scroll")
+    .locator(".content-area .ft-table-scroll, .content-area .pro-card .scroll")
     .evaluateAll((els) => els.map((el) => getComputedStyle(el).overflowX));
   expect(overflows.length).toBeGreaterThan(0);
   for (const overflowX of overflows) {
@@ -668,15 +670,16 @@ test.describe("Pro look, metric 2 over a mock broker (R4)", () => {
     const context = await mockContext(browser);
     const page = await context.newPage();
     try {
-      // At 1440 px the 13-column mock grid (~1230 px of columns) is
-      // wider than its card (~1000 px), so it must scroll inside it.
-      await page.setViewportSize({ width: 1440, height: 900 });
+      // US-524: the redesigned 6-column grid (860 px at its narrowest)
+      // fits its card at 1440 px, so the overflow case runs at 375 px,
+      // where it must scroll inside the card.
+      await page.setViewportSize({ width: 375, height: 900 });
       await page.goto("/data/securities");
       await expect(
         page.getByRole("link", { name: US417_SECURITIES.bond.identifier })
       ).toBeVisible({ timeout: 30_000 });
 
-      const wrapper = page.locator(".content-area .ft-table-scroll").first();
+      const wrapper = page.locator(".content-area .pro-card .scroll").first();
       await expect(wrapper).toBeVisible();
       await expectCardScrollWrappers(page);
 
@@ -697,7 +700,7 @@ test.describe("Pro look, metric 2 over a mock broker (R4)", () => {
       });
       const after = await page.evaluate(() => {
         const wrap = document.querySelector(
-          ".content-area .ft-table-scroll"
+          ".content-area .pro-card .scroll"
         ) as HTMLElement;
         const last = wrap.querySelector("thead th:last-child") as HTMLElement;
         const wrapRect = wrap.getBoundingClientRect();

@@ -279,7 +279,8 @@
     justify-content: space-between;
     padding: 20px 24px;
     background-color: $bgc-color;
-    border-radius: $bd-radius $bd-radius 0 0;
+    // US-524: the shared card shell (12px, like .pro-card).
+    border-radius: 12px 12px 0 0;
     border: 1px solid $border-color;
     border-bottom: none;
   }
@@ -385,7 +386,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     border: 1px solid $border-color;
-    border-radius: 0 0 $bd-radius $bd-radius;
+    border-radius: 0 0 12px 12px;
     overflow: hidden;
   }
 

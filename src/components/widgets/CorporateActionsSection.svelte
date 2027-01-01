@@ -165,7 +165,8 @@
     padding: 18px 20px;
     background-color: $bgc-color;
     border: 1px solid $border-color;
-    border-radius: $bd-radius;
+    // US-524: the shared card shell (12px, like .pro-card).
+    border-radius: 12px;
     color: $white;
   }
 

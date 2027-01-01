@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
+  import ProPageHeader from "../../../../../components/pro/ProPageHeader.svelte";
   import {
     EXERCISE_STYLES,
     OPTION_PRODUCT_TYPES,
@@ -87,11 +88,14 @@
   <title>New security</title>
 </svelte:head>
 
-<a class="back-link" href="/data/securities">← Securities</a>
+<ProPageHeader
+  group="Securities"
+  title="New security"
+  backHref="/data/securities"
+  backLabel="Securities"
+/>
 
 <div class="new-security">
-  <h2 class="page-title">New security</h2>
-
   <form
     method="POST"
     action="?/create"
@@ -267,40 +271,30 @@
     </div>
 
     <div class="actions">
-      <button class="btn" type="submit" disabled={submitting}>Create</button>
-      <a class="btn secondary" href="/data/securities">Cancel</a>
+      <button class="ft-btn" type="submit" disabled={submitting}>Create</button>
+      <a class="ft-btn--secondary" href="/data/securities">Cancel</a>
     </div>
   </form>
 </div>
 
 <style lang="scss">
-  @import "../../../../../styles/variables";
-
-  .back-link {
-    display: inline-block;
-    // US-522: the frame owns the side spacing; only the vertical gaps stay.
-    margin: 24px 0 0;
-    color: $tealwhite;
-    text-decoration: underline;
-  }
-
+  // US-524: item 3's header above; the form in the shared white card.
+  // Control fill, border, height and text come from ft-form.css; buttons
+  // are .ft-btn / .ft-btn--secondary. Field names, the Create action and
+  // the ledger messages are unchanged.
   .new-security {
-    margin: 16px 0 24px;
-    color: $white;
+    color: var(--body);
     max-width: 960px;
-  }
-
-  .page-title {
-    font-size: 1.5rem;
-    font-weight: 800;
-    margin-bottom: 12px;
+    min-width: 0;
   }
 
   .card {
-    padding: 20px 24px;
-    background-color: $bgc-color;
-    border: 1px solid $border-color;
-    border-radius: $bd-radius;
+    padding: 20px;
+    background-color: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    margin: 0 0 24px;
+    min-width: 0;
   }
 
   .fields {
@@ -323,18 +317,13 @@
   legend {
     font-size: 0.875rem;
     font-weight: 600;
+    color: var(--ink);
   }
 
   input:not([type="radio"]),
   select {
-    padding: 4px 10px;
-    height: 38px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    background-color: white;
-    color: $black;
-    font-size: 0.875rem;
     width: 100%;
+    min-width: 0;
     box-sizing: border-box;
   }
 
@@ -347,7 +336,7 @@
   .radio-row {
     display: flex;
     gap: 16px;
-    min-height: 38px;
+    min-height: 44px;
     align-items: center;
 
     label {
@@ -360,32 +349,32 @@
 
   .hint {
     font-size: 0.8rem;
-    color: $ltgrey;
+    color: var(--muted);
     overflow-wrap: anywhere;
   }
 
   .bad {
     input:not([type="radio"]),
     select {
-      border: 2px solid $error;
+      border: 2px solid var(--error);
     }
 
     .hint {
       // US-521: full error red — the old lightened red fails 4.5:1 on white.
-      color: $error;
+      color: var(--error);
     }
   }
 
   .osi {
     margin-top: 18px;
     padding: 12px 14px;
-    border: 1px dashed $border-color;
-    border-radius: $bd-radius;
+    border: 1px dashed var(--line);
+    border-radius: 8px;
   }
 
   .osi-label {
     font-size: 0.8rem;
-    color: $ltgrey;
+    color: var(--muted);
   }
 
   .osi-value {
@@ -397,70 +386,29 @@
   }
 
   .refusal {
-    margin-bottom: 14px;
+    margin: 0 0 14px;
     padding: 12px 14px;
-    border: 1px solid $error;
-    border-radius: $bd-radius;
+    border: 1px solid var(--error);
+    border-radius: 8px;
     background-color: var(--error-bg);
     overflow-wrap: anywhere;
 
     h3 {
       font-weight: 700;
-      margin-bottom: 6px;
+      margin: 0 0 6px;
     }
 
     ul {
       list-style: disc;
       padding-left: 20px;
+      margin: 0;
     }
   }
 
   .actions {
     margin-top: 18px;
     display: flex;
-    gap: 10px;
-  }
-
-  .btn {
-    // US-521: the one blue primary per form (was green).
-    background-color: $primary-button;
-    color: #ffffff;
-    font-weight: bold;
-    padding: 8px 24px;
-    border: none;
-    border-radius: 4px;
-    font-size: 0.875rem;
-    cursor: pointer;
-    text-decoration: none;
-
-    &:hover:not(:disabled) {
-      background-color: var(--accent-hover);
-    }
-
-    &:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    &.secondary {
-      background-color: transparent;
-      color: $tealwhite;
-      border: 1px solid $border-color;
-    }
-
-    &:focus-visible {
-      outline: 2px solid $tealwhite;
-      outline-offset: 2px;
-    }
-  }
-
-  @media (max-width: $breakingpoint_mobile) {
-    .back-link {
-      margin: 16px 0 0;
-    }
-
-    .new-security {
-      margin: 12px 0 24px;
-    }
+    flex-wrap: wrap;
+    gap: 12px;
   }
 </style>

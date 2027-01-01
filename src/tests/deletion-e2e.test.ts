@@ -320,6 +320,41 @@ describe("TransactionGrid — delete button", () => {
   });
 });
 
+// US-524: the rebuilt pro lists. The TransactionGrid check above stays —
+// the file was rebuilt in place (US-527 removed /treasuries, so no old
+// copy stays) and still dispatches requestDelete for its Delete cells.
+describe("ProList — shared quiet Delete", () => {
+  const list = fs.readFileSync(
+    path.resolve("src/components/pro/ProList.svelte"),
+    "utf-8"
+  );
+
+  test("has a quiet Delete button per row", () => {
+    expect(list).toContain("ft-btn--quiet");
+    expect(list).toMatch(/>Delete</);
+  });
+
+  test("dispatches requestDelete event with the row", () => {
+    expect(list).toContain('dispatch("requestDelete", row)');
+  });
+});
+
+describe("TransactionGrid — rebuilt pro grid (US-524)", () => {
+  const grid = fs.readFileSync(
+    path.resolve("src/components/widgets/TransactionGrid.svelte"),
+    "utf-8"
+  );
+
+  test("is built on the shared ProList", () => {
+    expect(grid).toContain("ProList");
+  });
+
+  test("still maps requestDelete to the row's id and uuidHex", () => {
+    expect(grid).toContain("id: row.transactionId");
+    expect(grid).toContain("uuidHex: row.uuidHex");
+  });
+});
+
 // =============================================================================
 // 5. DeleteConfirmModal — features
 // =============================================================================

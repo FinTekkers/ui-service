@@ -26,6 +26,10 @@ import {
   type MockSecurityBroker,
 } from "./fixtures/mock-security-broker";
 import {
+  startMockUiServer,
+  type MockUiServer,
+} from "./fixtures/mock-ui-server";
+import {
   US417_SECURITIES,
   type Us417Fixture,
 } from "../../src/tests/fixtures/securities-us417";
@@ -166,8 +170,10 @@ test.describe("/data/securities/<uuid> (US-417)", () => {
     for (const [name, f, fixedIncome, typeField] of cases) {
       await openGrid(page);
       // A non-link cell: the row's own click handler must navigate.
+      // US-524: the grid shows the friendly product label now, so the
+      // click lands on the Name cell instead of the raw product type.
       await gridRow(page, f)
-        .getByRole("cell", { name: f.productType, exact: true })
+        .getByRole("cell", { name: f.issuerName, exact: true })
         .click();
       await page.waitForURL(detailUrl(f));
       expect(page.url()).toBe(detailUrl(f));
@@ -293,5 +299,172 @@ test.describe("/data/securities/<uuid> (US-417)", () => {
 
   test("the mock broker never received a Delete", () => {
     expect(broker.deleteCalls()).toBe(0);
+  });
+});
+
+/**
+ * US-524: the redesigned /data/securities list, against 250 stored
+ * COMMON_STOCK rows from one issuer (one landing search, kept in order).
+ */
+function us524Securities(count: number): Us417Fixture[] {
+  return Array.from({ length: count }, (_, i) => ({
+    uuid: `52400000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+    productType: "COMMON_STOCK",
+    assetClass: "EQUITY",
+    issuerName: "Load Test Issuer",
+    identifierType: "EXCH_TICKER",
+    identifier: `T${String(i + 1).padStart(4, "0")}`,
+    firstTradeDate: `2020-${String((i % 12) + 1).padStart(2, "0")}-${String(
+      (i % 28) + 1
+    ).padStart(2, "0")}`,
+    settlementCurrency: "USD",
+  }));
+}
+
+test.describe("/data/securities pro list (US-524)", () => {
+  const FIXTURES = us524Securities(250);
+  let listBroker: MockSecurityBroker;
+  let listUi: MockUiServer;
+  let listContext: BrowserContext;
+
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(120_000);
+    listBroker = await startMockSecurityBroker(FIXTURES);
+    listUi = await startMockUiServer(listBroker.address);
+    listContext = await listUi.context(browser);
+  });
+
+  test.afterAll(async () => {
+    await listContext?.close();
+    listUi?.close();
+    await listBroker?.close();
+  });
+
+  const listRows = (page: Page) => page.locator("table tbody tr");
+
+  async function openList(page: Page, url: string, width: number) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${listUi.baseURL}${url}`);
+    await expect(listRows(page)).toHaveCount(100, { timeout: 30_000 });
+    await page.waitForLoadState("networkidle");
+  }
+
+  /** Whether the server render already opens More filters. */
+  async function ssrMoreOpen(path: string): Promise<boolean> {
+    const response = await listContext.request.get(path);
+    expect(response.status()).toBeLessThan(500);
+    const tag = (await response.text()).match(
+      /<details[^>]*more-filters[^>]*>/
+    );
+    expect(tag, "More filters details in the SSR HTML").not.toBeNull();
+    return /\bopen\b/.test(tag![0]);
+  }
+
+  test("250 securities show 100 and the full count; one click shows 200 in order, with no new request", async () => {
+    const page = await listContext.newPage();
+    let requests = 0;
+    page.on("request", () => (requests += 1));
+    await openList(page, "/data/securities", 1440);
+    await expect(page.getByText("250 securities")).toBeVisible();
+    await expect(listRows(page).nth(0).locator("td").nth(0)).toHaveText(
+      FIXTURES[0].identifier
+    );
+
+    const searches = listBroker.searchCalls();
+    const requestCount = requests;
+    await page.getByRole("button", { name: "Show 100 more" }).click();
+    await expect(listRows(page)).toHaveCount(200);
+    await expect(listRows(page).nth(0).locator("td").nth(0)).toHaveText(
+      FIXTURES[0].identifier
+    );
+    await expect(listRows(page).nth(100).locator("td").nth(0)).toHaveText(
+      FIXTURES[100].identifier
+    );
+    await expect(listRows(page).nth(199).locator("td").nth(0)).toHaveText(
+      FIXTURES[199].identifier
+    );
+    await expect(page.getByText("250 securities")).toBeVisible();
+    expect(listBroker.searchCalls()).toBe(searches);
+    expect(requests).toBe(requestCount);
+    await page.close();
+  });
+
+  test("COMMON_STOCK reads Common Stock and no class name shows anywhere in main", async () => {
+    const page = await listContext.newPage();
+    await openList(page, "/data/securities", 1440);
+    // ledger-models' labelOf returns Title Case ("Common Stock"); the
+    // outcome's lowercase is prose. The raw code must be gone either way.
+    await expect(listRows(page).nth(0).locator("td").nth(3)).toHaveText(
+      /common stock/i
+    );
+    const main = await page.locator("main").textContent();
+    expect(main).not.toContain("COMMON_STOCK");
+    expect(main).not.toMatch(/\b\w+Security\b/);
+    await page.close();
+  });
+
+  test("More filters starts open when one of its filters is set, in the SSR too", async () => {
+    const page = await listContext.newPage();
+    for (const url of [
+      "/data/securities?instrumentType=CASH",
+      "/data/securities?issueDate=2024-01-15&issueDateOperator=MORE_THAN",
+    ]) {
+      expect(await ssrMoreOpen(url), `SSR opens for ${url}`).toBe(true);
+      await page.goto(`${listUi.baseURL}${url}`);
+      await expect(
+        page.locator("details.more-filters"),
+        `hydrated opens for ${url}`
+      ).toHaveAttribute("open", "");
+    }
+    expect(await ssrMoreOpen("/data/securities")).toBe(false);
+    await page.goto(`${listUi.baseURL}/data/securities`);
+    await expect(page.locator("details.more-filters")).not.toHaveAttribute(
+      "open"
+    );
+    await page.close();
+  });
+
+  test("with 100 rows at 375 px the page is under 10,000 px tall", async () => {
+    const page = await listContext.newPage();
+    await openList(page, "/data/securities", 375);
+    const scrollHeight = await page.evaluate(
+      () => document.documentElement.scrollHeight
+    );
+    expect(scrollHeight).toBeLessThan(10000);
+    await page.close();
+  });
+
+  test("only the page scrolls up and down at 1440 px and 375 px", async () => {
+    const page = await listContext.newPage();
+    for (const width of [1440, 375]) {
+      await openList(page, "/data/securities", width);
+      const rogueScrollers = await page.evaluate(() => {
+        const shell = document.querySelector(".auth-shell");
+        if (!shell) return [".auth-shell missing"];
+        const offenders: string[] = [];
+        const all = shell.querySelectorAll<HTMLElement>("*");
+        for (const el of all) {
+          if (el.closest('.suggestions, [class*="suggestion"]')) continue;
+          const cs = getComputedStyle(el);
+          const hasOverflowY =
+            cs.overflowY === "auto" ||
+            cs.overflowY === "scroll" ||
+            cs.overflow === "auto" ||
+            cs.overflow === "scroll";
+          if (!hasOverflowY) continue;
+          if (el.scrollHeight - el.clientHeight > 1) {
+            offenders.push(
+              `${el.tagName}.${el.className}: scrollH=${el.scrollHeight} clientH=${el.clientHeight}`
+            );
+          }
+        }
+        return offenders;
+      });
+      expect(
+        rogueScrollers,
+        `/data/securities @${width}px: only the page may scroll vertically`
+      ).toEqual([]);
+    }
+    await page.close();
   });
 });

@@ -247,6 +247,8 @@ export interface MockSecurityExtras {
 export interface MockSecurityBroker {
   /** host:port for BROKER_HOST. */
   address: string;
+  /** US-524: Security/Search RPCs received. */
+  searchCalls(): number;
   /** Delete RPCs received (dry run or not). Must stay 0. */
   deleteCalls(): number;
   /** US-472: the security UUID of each GetValuation received. */
@@ -267,6 +269,7 @@ export async function startMockSecurityBroker(
   extras: MockSecurityExtras = {}
 ): Promise<MockSecurityBroker> {
   let deletes = 0;
+  let searches = 0;
   const valuationIds: string[] = [];
   const valuationAsOfs: { seconds: number; nanos: number; timeZone: string }[] =
     [];
@@ -311,6 +314,7 @@ export async function startMockSecurityBroker(
   const server = new grpc.Server();
   server.addService(SecurityService, {
     search(call: any) {
+      searches += 1;
       const request = call.request;
       const uuids: string[] = request
         .getUuidsList()
@@ -543,6 +547,7 @@ export async function startMockSecurityBroker(
   );
   return {
     address: `127.0.0.1:${port}`,
+    searchCalls: () => searches,
     deleteCalls: () => deletes,
     valuationCalls: () => [...valuationIds],
     valuationAsOfs: () => valuationAsOfs.map((a) => ({ ...a })),

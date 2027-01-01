@@ -84,7 +84,8 @@
     padding: 18px 20px;
     background-color: $bgc-color;
     border: 1px solid $border-color;
-    border-radius: $bd-radius;
+    // US-524: the shared card shell (12px, like .pro-card).
+    border-radius: 12px;
   }
 
   .card-title {
@@ -107,9 +108,11 @@
     overflow-wrap: anywhere;
   }
 
+  // US-524: no capped height — the page is the only thing that scrolls
+  // up and down, so a long schedule extends the page instead of scrolling
+  // in its own box. Sideways scroll stays in the card.
   .table-scroll {
-    max-height: 420px;
-    overflow: auto;
+    overflow-x: auto;
     border: 1px solid $border-color;
     border-radius: 3px;
 

@@ -15,6 +15,10 @@
    * buildFilterUrl's inheritKeys; the page-server hydrates the form's
    * initial state from the inbound URL so re-submits preserve scope,
    * matching PositionSelect's PR #146 wiring.
+   *
+   * US-524: one card — Portfolio, the Business date control (with its
+   * Today and All dates buttons) and the primary Filter button. Ids,
+   * buildFilterUrl overrides and the URL shape are unchanged.
    */
   import { buildFilterUrl } from "$lib/filters/urlState";
   import {
@@ -84,19 +88,12 @@
   }
 </script>
 
-<div
-  class="transaction-select-container mt-6 mx-10 flex flex-col sm:flex-row gap-2"
+<section
+  class="transaction-select-container transaction-filters"
+  aria-label="Transaction filters"
 >
-  <div class="business-date-cell">
-    <BusinessDateFilter
-      state={businessDate}
-      inputClass="transaction-select-input text-black"
-      inputId="business-date-input"
-      on:change={onBusinessDateChange}
-    />
-  </div>
-  <div class="portfolio-filter-cell">
-    <h4>Portfolio:</h4>
+  <div class="filter-cell portfolio-filter-cell">
+    <h4>Portfolio</h4>
     <PortfolioFilter
       bind:portfolioId={portfolioIdInput}
       bind:portfolioName={portfolioNameInput}
@@ -105,24 +102,93 @@
       inputId="transaction-portfolio-input"
     />
   </div>
-  <div class="flex items-end">
+  <div class="filter-cell business-date-cell">
+    <BusinessDateFilter
+      state={businessDate}
+      inputClass="transaction-select-input text-black"
+      inputId="business-date-input"
+      on:change={onBusinessDateChange}
+    />
+  </div>
+  <div class="filter-actions">
     <button class="transaction-button ft-btn" on:click={fetchTransactions}>
       Filter
     </button>
   </div>
-</div>
+</section>
 
 <style lang="scss">
   @import "../../styles/_shared.scss";
 
+  // US-524: one white card: Portfolio, the Business date control, and
+  // the primary Filter button along the bottom.
+  .transaction-filters {
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    margin: 0 0 24px;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px;
+  }
+
+  .portfolio-filter-cell {
+    flex: 2 1 260px;
+  }
+
+  .business-date-cell {
+    flex: 1 1 160px;
+  }
+
+  .filter-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
   h4 {
-    margin: 4px 0;
-    font-size: 0.875rem;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .filter-actions {
+    display: flex;
+    gap: 12px;
   }
 
   // US-521: the blue primary look comes from .ft-btn (ft-form.css).
   .transaction-button {
     white-space: nowrap;
+  }
+
+  // US-524: on this page Filter is the one blue button, so the Business
+  // date control's Today button takes the white secondary look. The rule
+  // reaches into BusinessDateFilter.svelte's markup (its .business-date
+  // row and .business-date-button): a change there must keep this
+  // selector matching. All dates already carries .ft-btn--secondary, and
+  // the pressed and disabled states stay the control's own.
+  :global(
+    .transaction-select-container
+      .business-date
+      .business-date-button:not(.ft-btn--secondary):not(:disabled)
+  ) {
+    background: #ffffff;
+    border: 1px solid #c9cfd8;
+    color: var(--ink);
+  }
+
+  :global(
+    .transaction-select-container
+      .business-date
+      .business-date-button:not(.ft-btn--secondary):not(:disabled):hover
+  ) {
+    border-color: var(--ink);
   }
 
   // .transaction-select-input is passed via inputClass into

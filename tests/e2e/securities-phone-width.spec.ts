@@ -9,10 +9,12 @@
  * `node build/index.js` runs on a free port (fixtures/mock-ui-server.ts).
  * Needs a fresh `npm run build`.
  *
- * Desktop: at 1280px each page's box widths and scrollWidth equal the
- * US-522 measurements with these same fixtures (the new Pro frame gives
- * 960px content at 1280px, so the detail boxes grew from main's 880px).
- * Numbers, not screenshots.
+ * US-524: the desktop box-width table (US-522's 1280px measurements) pinned
+ * the old cards, so the desktop test is updated, not deleted: at 1440px
+ * each page has no sideways page scroll and its inner boxes fit. The 375px
+ * tests stay as they are. The securities list and the new-security page
+ * join both widths, and every page also checks that only the page scrolls
+ * up and down.
  */
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import {
@@ -62,78 +64,36 @@ const PAGES = [
   { name: "option", uuid: US472_OPTION.uuid, chart: false, dividends: false },
 ];
 
-/** The boxes compared at 1280px. US-522: the grouped Pro menu replaces
- * the old sidebar; at 1280px the frame gives the same 960px content. */
-const BOXES = [
-  'nav[aria-label="Pro sections"]',
-  ".content-area",
-  ".detail-container",
-  ".detail-header",
-  ".identifier-row",
-  ".section-grid",
-  ".card",
-  ".option-valuation",
-  "section",
-  "table",
-  ".ca-section",
-  ".ph-section",
-  "[data-testid=price-history-chart]",
-];
-
-/** US-522 at 1280px, per page: box → widths in order.
- * US-522's own measurements with the new Pro frame (208px menu, 960px
- * content) and the Cashflows / Valuation cards flush with the other
- * cards. Only .identifier-row keeps its content-driven width. */
-const US522_1280: Record<string, Record<string, number[]>> = {
-  "ETF (SPY)": {
-    scrollWidth: [1280],
-    'nav[aria-label="Pro sections"]': [208],
-    ".content-area": [960],
-    ".detail-container": [960],
-    ".detail-header": [960],
-    ".identifier-row": [233.73],
-    ".section-grid": [960],
-    ".card": [319.33, 319.33],
-    ".option-valuation": [],
-    section: [960, 960],
-    table: [447, 447],
-    ".ca-section": [960],
-    ".ph-section": [960],
-    "[data-testid=price-history-chart]": [918],
-  },
-  bond: {
-    scrollWidth: [1280],
-    'nav[aria-label="Pro sections"]': [208],
-    ".content-area": [960],
-    ".detail-container": [960],
-    ".detail-header": [960],
-    ".identifier-row": [378.27],
-    ".section-grid": [960],
-    ".card": [319.33, 319.33, 319.33, 319.33],
-    ".option-valuation": [],
-    section: [960, 960],
-    table: [],
-    ".ca-section": [],
-    ".ph-section": [960],
-    "[data-testid=price-history-chart]": [918],
-  },
-  option: {
-    scrollWidth: [1280],
-    'nav[aria-label="Pro sections"]': [208],
-    ".content-area": [960],
-    ".detail-container": [960],
-    ".detail-header": [960],
-    ".identifier-row": [671.28],
-    ".section-grid": [960],
-    ".card": [319.33, 319.33, 319.33],
-    ".option-valuation": [960],
-    section: [960, 960, 960],
-    table: [740],
-    ".ca-section": [],
-    ".ph-section": [960],
-    "[data-testid=price-history-chart]": [],
-  },
-};
+/** US-524: the rogue-vertical-scroller check from
+ * single-page-scrollbar.spec.ts: only the page may scroll up and down. */
+async function expectNoVerticalScrollers(page: Page, label: string) {
+  const rogueScrollers = await page.evaluate(() => {
+    const shell = document.querySelector(".auth-shell");
+    if (!shell) return [".auth-shell missing"];
+    const offenders: string[] = [];
+    const all = shell.querySelectorAll<HTMLElement>("*");
+    for (const el of all) {
+      if (el.closest('.suggestions, [class*="suggestion"]')) continue;
+      const cs = getComputedStyle(el);
+      const hasOverflowY =
+        cs.overflowY === "auto" ||
+        cs.overflowY === "scroll" ||
+        cs.overflow === "auto" ||
+        cs.overflow === "scroll";
+      if (!hasOverflowY) continue;
+      if (el.scrollHeight - el.clientHeight > 1) {
+        offenders.push(
+          `${el.tagName}.${el.className}: scrollH=${el.scrollHeight} clientH=${el.clientHeight}`
+        );
+      }
+    }
+    return offenders;
+  });
+  expect(
+    rogueScrollers,
+    `${label}: only the page may scroll vertically`
+  ).toEqual([]);
+}
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: "serial" });
@@ -209,6 +169,23 @@ function edges(page: Page, inner: string, outer: string) {
   );
 }
 
+/** The chart and the dividend scroll box fit inside their sections. */
+async function expectInnerBoxesFit(page: Page, p: SecurityPage) {
+  const boxes = [
+    ...(p.chart
+      ? await edges(page, "[data-testid=price-history-chart]", ".ph-section")
+      : []),
+    ...(p.dividends
+      ? await edges(page, ".ca-section .scroll", ".ca-section")
+      : []),
+  ];
+  expect(boxes).toHaveLength((p.chart ? 1 : 0) + (p.dividends ? 1 : 0));
+  for (const b of boxes) {
+    expect(b.left).toBeGreaterThanOrEqual(0);
+    expect(b.right).toBeGreaterThanOrEqual(0);
+  }
+}
+
 for (const p of PAGES) {
   const { name } = p;
   test(`${name}: no sideways page scroll at 375px`, async () => {
@@ -220,19 +197,7 @@ for (const p of PAGES) {
     expect(scrollWidth).toBeLessThanOrEqual(375);
     // US-491: the chart, and the dividend table's scroll box, fit inside
     // their sections; a wide table scrolls inside its own box.
-    const boxes = [
-      ...(p.chart
-        ? await edges(page, "[data-testid=price-history-chart]", ".ph-section")
-        : []),
-      ...(p.dividends
-        ? await edges(page, ".ca-section .scroll", ".ca-section")
-        : []),
-    ];
-    expect(boxes).toHaveLength((p.chart ? 1 : 0) + (p.dividends ? 1 : 0));
-    for (const b of boxes) {
-      expect(b.left).toBeGreaterThanOrEqual(0);
-      expect(b.right).toBeGreaterThanOrEqual(0);
-    }
+    await expectInnerBoxesFit(page, p);
     // The sections keep the details' 12px phone margins, not 40px.
     const offsets = await page.evaluate(() => {
       const details = document
@@ -272,27 +237,55 @@ for (const p of PAGES) {
     await page.close();
   });
 
-  test(`${name}: desktop box widths at 1280px`, async () => {
+  // US-524: the 1280px box-width table pinned the old cards; the desktop
+  // test now checks no sideways scroll and fitting inner boxes at 1440px.
+  test(`${name}: no sideways page scroll at 1440px`, async () => {
     const page = await context.newPage();
-    await open(page, p, 1280);
-    const widths = await page.evaluate((selectors) => {
-      const out: Record<string, number[]> = {
-        scrollWidth: [document.documentElement.scrollWidth],
-      };
-      for (const s of selectors) {
-        out[s] = Array.from(document.querySelectorAll(s)).map(
-          (e) => e.getBoundingClientRect().width
-        );
-      }
-      return out;
-    }, BOXES);
-    const expected = US522_1280[name];
-    for (const key of Object.keys(expected)) {
-      expect(widths[key], key).toHaveLength(expected[key].length);
-      expected[key].forEach((w, i) =>
-        expect(Math.abs(widths[key][i] - w), `${key}[${i}]`).toBeLessThan(1)
+    await open(page, p, 1440);
+    const scrollWidth = await page.evaluate(
+      () => document.documentElement.scrollWidth
+    );
+    expect(scrollWidth).toBeLessThanOrEqual(1440);
+    await expectInnerBoxesFit(page, p);
+    await page.close();
+  });
+
+  test(`${name}: only the page scrolls up and down at 1440px and 375px`, async () => {
+    const page = await context.newPage();
+    for (const width of [1440, 375]) {
+      await open(page, p, width);
+      await expectNoVerticalScrollers(
+        page,
+        `/data/securities/${p.uuid} @${width}px`
       );
     }
     await page.close();
   });
+}
+
+// US-524: the securities list and the new-security page at both widths.
+for (const path of ["/data/securities", "/data/securities/new"]) {
+  for (const width of [1440, 375]) {
+    test(`${path}: no sideways page scroll at ${width}px`, async () => {
+      const page = await context.newPage();
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${ui.baseURL}${path}`);
+      if (path === "/data/securities") {
+        await expect(page.locator("table tbody tr").first()).toBeVisible({
+          timeout: 30_000,
+        });
+      } else {
+        await expect(
+          page.getByRole("button", { name: "Create" })
+        ).toBeVisible({ timeout: 30_000 });
+      }
+      await page.waitForLoadState("networkidle");
+      const scrollWidth = await page.evaluate(
+        () => document.documentElement.scrollWidth
+      );
+      expect(scrollWidth).toBeLessThanOrEqual(width);
+      await expectNoVerticalScrollers(page, `${path} @${width}px`);
+      await page.close();
+    });
+  }
 }

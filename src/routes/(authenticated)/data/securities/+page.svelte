@@ -4,6 +4,7 @@
   import SecuritySelect from "../../../../components/widgets/SecuritySelect.svelte";
   import SecurityDeleteFlow from "../../../../components/widgets/SecurityDeleteFlow.svelte";
   import SecurityExtrasSections from "../../../../components/widgets/SecurityExtrasSections.svelte";
+  import ProPageHeader from "../../../../components/pro/ProPageHeader.svelte";
 
   export let data: import("./$types").PageData;
   export let form: import("./$types").ActionData;
@@ -11,12 +12,14 @@
   let deleteFlow: SecurityDeleteFlow;
 </script>
 
-<SecuritySelect />
+<ProPageHeader group="Reference" title="Securities">
+  <svelte:fragment slot="actions">
+    <!-- US-471: create an option (the ledger checks it). -->
+    <a class="ft-btn--secondary" href="/data/securities/new">New option</a>
+  </svelte:fragment>
+</ProPageHeader>
 
-<!-- US-471: create an option (the ledger checks it). -->
-<div class="new-security-row">
-  <a class="new-security-link" href="/data/securities/new">New option</a>
-</div>
+<SecuritySelect />
 
 <SecurityDeleteFlow
   bind:this={deleteFlow}
@@ -36,17 +39,3 @@
     on:requestDelete={(e) => deleteFlow.request(e.detail)}
   />
 {/if}
-
-<style lang="scss">
-  @import "../../../../styles/variables";
-
-  .new-security-row {
-    margin: 12px 0 0;
-  }
-
-  .new-security-link {
-    color: $tealwhite;
-    text-decoration: underline;
-    font-weight: 600;
-  }
-</style>
