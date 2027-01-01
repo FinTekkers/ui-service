@@ -73,3 +73,227 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
+
+// US-523: the shared Pro kit behind ProPageHeader, ProCard and FigureCard
+// (src/components/pro). Values come from the US-523 design HTML, built on
+// the tokens above. Later redesign items reuse these classes as they pick
+// up more pages; the older rules in this sheet keep covering pages whose
+// item has not shipped yet.
+
+// The only sideways scroller in a Pro card. overflow-y is clip (not the
+// auto that overflow-x implies), so the page stays the only thing that
+// scrolls up and down (single-page-scrollbar.spec.ts guards it).
+.auth-shell .content-area .scroll {
+  overflow-x: auto;
+  overflow-y: clip;
+  max-width: 100%;
+}
+
+// A page header: back link, mono blue group, 34px title (27px on a phone),
+// one lede line, and the actions on the right (wrapping below on a phone).
+.auth-shell .content-area .pro-back {
+  display: inline-block;
+  margin-bottom: 16px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.auth-shell .content-area .pro-back:hover {
+  text-decoration: underline;
+}
+
+.auth-shell .content-area .pro-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 24px;
+  min-width: 0;
+}
+
+.auth-shell .content-area .pro-head-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.auth-shell .content-area .pro-group {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.auth-shell .content-area .pro-head h1 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.auth-shell .content-area .pro-lede {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--body);
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+
+.auth-shell .content-area .pro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.auth-shell .content-area .pro-actions .ft-btn,
+.auth-shell .content-area .pro-actions .ft-btn--secondary {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .auth-shell .content-area .pro-head h1 {
+    font-size: 27px;
+  }
+}
+
+// A white card: head (title, count, link), a scrollable table body or
+// free content, and a footer.
+.auth-shell .content-area .pro-card {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+  overflow: hidden;
+  margin: 0 0 24px;
+}
+
+.auth-shell .content-area .pro-card-head {
+  padding: 20px 16px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auth-shell .content-area .pro-card-titles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.auth-shell .content-area .pro-card h2 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.auth-shell .content-area .pro-card-count {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.auth-shell .content-area .pro-card-link a {
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.auth-shell .content-area .pro-card-link a:hover {
+  text-decoration: underline;
+}
+
+.auth-shell .content-area .pro-card-foot {
+  padding: 12px 16px 20px;
+}
+
+// The card table: 12px mono uppercase heads, 13px/16px cells, a hairline
+// between rows but none after the last. Cells never wrap: a table wider
+// than the screen scrolls inside the card's .scroll div.
+.auth-shell .content-area table.pro-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.auth-shell .content-area .pro-table th {
+  text-align: left;
+  padding: 12px 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background-color: #ffffff;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.auth-shell .content-area .pro-table tbody tr {
+  border-bottom: none;
+}
+
+.auth-shell .content-area .pro-table tbody tr:not(:last-child) td {
+  border-bottom: 1px solid var(--row-line);
+}
+
+.auth-shell .content-area .pro-table td {
+  padding: 13px 16px;
+  white-space: nowrap;
+}
+
+.auth-shell .content-area .pro-table .num {
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.auth-shell .content-area .pro-table .gain {
+  color: var(--gain);
+}
+
+.auth-shell .content-area .pro-table .loss {
+  color: var(--error);
+}
+
+// A headline figure: label, 26px tabular value, and a small note line.
+.auth-shell .content-area .pro-figure {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.auth-shell .content-area .pro-figure-label,
+.auth-shell .content-area .pro-figure-note {
+  font-size: 14px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.auth-shell .content-area .pro-figure-value {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}

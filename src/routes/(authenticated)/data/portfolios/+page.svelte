@@ -1,6 +1,7 @@
 <script lang="ts">
   import Portfolio from "../../../../components/widgets/PortfolioGrid.svelte";
   import DeleteConfirmModal from "../../../../components/widgets/DeleteConfirmModal.svelte";
+  import ProPageHeader from "../../../../components/pro/ProPageHeader.svelte";
   import { enhance } from "$app/forms";
   export let data: import("./$types").PageData;
   export let form: import("./$types").ActionData;
@@ -55,11 +56,13 @@
   }
 </script>
 
+<ProPageHeader group="Portfolios" title="Portfolios" />
+
 {#if deleteSuccess}
-  <div class="success-banner">{deleteSuccess}</div>
+  <div class="success-banner" role="status">{deleteSuccess}</div>
 {/if}
 {#if deleteError && !showModal}
-  <div class="error-banner">{deleteError}</div>
+  <div class="error-banner" role="alert">{deleteError}</div>
 {/if}
 
 <Portfolio {rows} on:requestDelete={handleRequestDelete} />
@@ -100,15 +103,19 @@
     background-color: #f0fdf4;
     border: 1px solid #bbf7d0;
     color: var(--gain);
-    padding: 10px 0;
-    font-size: 0.85rem;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 0 0 24px;
+    font-size: 15px;
     font-weight: 600;
   }
   .error-banner {
     background-color: var(--error-bg);
     color: var(--error);
-    padding: 10px 0;
-    font-size: 0.85rem;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 0 0 24px;
+    font-size: 15px;
     font-weight: 600;
   }
 </style>

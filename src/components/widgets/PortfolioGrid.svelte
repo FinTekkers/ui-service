@@ -1,4 +1,9 @@
 <script lang="ts">
+  // US-523: one card, one row per portfolio: the name (which opens the
+  // portfolio), then Positions, Transactions, Elections and a quiet Delete.
+  // The ID and As Of columns are gone. The name sort and the requestDelete
+  // event stay as they were.
+  import ProCard from "../pro/ProCard.svelte";
   import {
     sortData,
     getSortIndicator,
@@ -26,33 +31,6 @@
   let sortField: keyof PortfolioData | null = null;
   let sortDirection: SortDirection = "asc";
 
-  // Column-level renderer override. PortfolioData.portfolioAsOf comes
-  // from ZonedDateTime.toString() ("YYYY/MM/DD HH:MM:SS" UTC) — too
-  // noisy for an index column. Format to plain UTC YYYY-MM-DD; em-dash
-  // for missing/malformed (the per-row guard from #221's
-  // safe()-wrapped page-server may emit '' here when getAsOf()
-  // throws).
-  function formatAsOf(raw: string | undefined): string {
-    if (!raw) return "—";
-    // Accept either "YYYY/MM/DD ..." (the wrapper's output) or
-    // "YYYY-MM-DD" (test fixtures already in target shape) or any
-    // other ISO-ish prefix. Anything we don't recognize → em-dash.
-    const m = raw.match(/^(\d{4})[-/](\d{2})[-/](\d{2})/);
-    return m ? `${m[1]}-${m[2]}-${m[3]}` : "—";
-  }
-
-  type Column = {
-    label: string;
-    key: keyof PortfolioData;
-    format?: (raw: string) => string;
-  };
-
-  const columns: Array<Column> = [
-    { label: "Portfolio", key: "portfolioName" },
-    { label: "ID", key: "portfolioId" },
-    { label: "As Of", key: "portfolioAsOf", format: formatAsOf },
-  ];
-
   $: sortedRows = sortData(rows, sortField, sortDirection);
 
   function handleHeaderClick(fieldKey: keyof PortfolioData) {
@@ -78,43 +56,74 @@
   }
 </script>
 
-<div class="portfolio_container mx-auto shadow px-10 py-7">
-  <h2 class="text-3xl font-extrabold my-3">Portfolios</h2>
-  <div class="table-wrapper ft-table-scroll">
-    <table class="text-left">
-      <thead class="border-b border-slate-400">
+<ProCard
+  title="Portfolios"
+  count="{rows.length} portfolio{rows.length === 1 ? '' : 's'}"
+  headingId="portfolios-title"
+>
+  {#if rows.length === 0}
+    <p class="empty">No portfolios yet.</p>
+  {:else}
+    <table class="pro-table" aria-label="Portfolios">
+      <thead>
         <tr>
-          <th class="text-semibold px-4 py-2 action-col">Actions</th>
-          {#each columns as column}
-            <th
-              class="text-semibold px-4 py-2 sortable-header"
-              role="button"
-              tabindex="0"
-              on:click={() => handleHeaderClick(column.key)}
-              on:keydown={(e) =>
-                e.key === "Enter" && handleHeaderClick(column.key)}
-            >
-              {column.label}
-              {getSortIndicatorForColumn(column.key)}
-            </th>
-          {/each}
+          <th
+            class="sortable-header"
+            role="button"
+            tabindex="0"
+            aria-sort={sortField === "portfolioName"
+              ? sortDirection === "asc"
+                ? "ascending"
+                : "descending"
+              : "none"}
+            on:click={() => handleHeaderClick("portfolioName")}
+            on:keydown={(e) =>
+              e.key === "Enter" && handleHeaderClick("portfolioName")}
+          >
+            Portfolio
+            {getSortIndicatorForColumn("portfolioName")}
+          </th>
+          <th>Positions</th>
+          <th>Transactions</th>
+          <th>Elections</th>
+          <th scope="col"><span class="sr-only">Delete</span></th>
         </tr>
       </thead>
       <tbody>
         {#each sortedRows as row}
-          <tr class="table-row border-b border-slate-400 clickable-row">
-            <td class="table-cell px-4 py-2 action-col">
+          <tr>
+            <td>
               <a
-                href={portfolioTransactionsHref(row.portfolioId)}
-                class="txn-btn"
-                title="View transactions for {row.portfolioName}">Txns</a
+                class="row-link"
+                href={portfolioDetailHref(row.portfolioId)}
               >
+                {row.portfolioName}
+              </a>
+            </td>
+            <td>
               <a
+                class="row-link"
+                href={portfolioPositionsHref(row.portfolioId)}
+                title="View positions for {row.portfolioName}">Positions</a
+              >
+            </td>
+            <td>
+              <a
+                class="row-link"
+                href={portfolioTransactionsHref(row.portfolioId)}
+                title="View transactions for {row.portfolioName}"
+                >Transactions</a
+              >
+            </td>
+            <td>
+              <a
+                class="row-link"
                 href={getElectionsUrl(row.portfolioId)}
-                class="txn-btn"
                 title="View amortisation elections for {row.portfolioName}"
                 >Elections</a
               >
+            </td>
+            <td>
               <button
                 class="delete-btn ft-btn--quiet"
                 title="Delete {row.portfolioName}"
@@ -122,157 +131,32 @@
                 >Delete</button
               >
             </td>
-            {#each columns as column}
-              <td
-                class="table-cell px-4 py-2"
-                class:id-col={column.key === "portfolioId"}
-                class:as-of-col={column.key === "portfolioAsOf"}
-              >
-                <!-- US-475: the name opens the portfolio's page; ID and As Of
-                     keep their positions link. -->
-                <a
-                  href={column.key === "portfolioName"
-                    ? portfolioDetailHref(row.portfolioId)
-                    : portfolioPositionsHref(row.portfolioId)}
-                  class="row-link"
-                >
-                  {column.format
-                    ? column.format(row[column.key] ?? "")
-                    : row[column.key]}
-                </a>
-              </td>
-            {/each}
           </tr>
         {/each}
       </tbody>
     </table>
-  </div>
-</div>
+  {/if}
+</ProCard>
 
 <style lang="scss">
-  @import "../../styles/grid-table";
-
-  // US-521: .ft-table-scroll (src/styles/_pro.scss) owns sideways scroll
-  // inside this card; the page never scrolls sideways.
-  .table-wrapper {
-    width: 100%;
-  }
-
-  table {
-    width: max-content;
-    min-width: 100%;
-  }
-
-  th,
-  td {
-    white-space: nowrap;
-    min-width: 120px;
+  .empty {
+    padding: 4px 16px 20px;
+    color: var(--muted);
+    font-style: italic;
   }
 
   .sortable-header {
     cursor: pointer;
     user-select: none;
-    transition: background-color 0.2s;
-
-    &:hover {
-      background-color: rgba(0, 0, 0, 0.05);
-    }
-    &:focus {
-      outline: 2px solid #3b82f6;
-      outline-offset: -2px;
-    }
-  }
-
-  .clickable-row {
-    cursor: pointer;
-    transition: background-color 0.2s;
-    &:hover {
-      background-color: rgba(0, 0, 0, 0.05);
-    }
   }
 
   .row-link {
-    color: inherit;
-    text-decoration: none;
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-
-  .action-col {
-    min-width: 190px !important;
-    width: 190px;
-    position: sticky;
-    left: 0;
-    z-index: 1;
-    background-color: inherit;
-  }
-
-  // US-521: row actions are quiet text links in the accent blue (were
-  // teal pills). Same hrefs, same targets.
-  .txn-btn {
-    display: inline-block;
-    background: none;
-    border: none;
     color: var(--accent);
-    font-size: 0.8rem;
-    font-weight: 600;
-    padding: 4px 8px;
-    cursor: pointer;
-    white-space: nowrap;
     text-decoration: none;
-    margin-right: 4px;
+    font-weight: 600;
 
     &:hover {
       text-decoration: underline;
-    }
-  }
-
-  // US-475: on phones, one block per portfolio (name, then its actions), so
-  // the list never scrolls sideways. ID and As Of are on the portfolio's
-  // page.
-  @media screen and (max-width: 640px) {
-    .portfolio_container {
-      padding: 14px 12px;
-    }
-    .portfolio_container h2 {
-      font-size: 1.5rem;
-    }
-    thead {
-      display: none;
-    }
-    table,
-    tbody,
-    td {
-      display: block;
-      width: auto;
-    }
-    tr {
-      display: flex;
-      flex-direction: column;
-      padding: 8px 0;
-      border-bottom: 1px solid #ddd;
-    }
-    td {
-      min-width: 0;
-      white-space: normal;
-      border: none;
-      padding: 4px 0;
-    }
-    // The name first, then its actions.
-    td.action-col {
-      position: static;
-      min-width: 0 !important;
-      width: auto;
-      order: 2;
-    }
-    td.id-col,
-    td.as-of-col {
-      display: none;
-    }
-    .row-link {
-      overflow-wrap: anywhere;
-      font-weight: 600;
     }
   }
 

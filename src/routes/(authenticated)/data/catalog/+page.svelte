@@ -316,6 +316,7 @@
   /* Filter row */
   .filter-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 16px;
   }
@@ -323,6 +324,7 @@
   // US-521: control fill, border, height and text come from ft-form.css.
   .filter-input {
     box-sizing: border-box;
+    min-width: 0;
 
     &::placeholder {
       color: var(--muted);
@@ -330,11 +332,11 @@
   }
 
   .filter-select {
-    width: 200px;
+    flex: 0 1 200px;
   }
 
   .filter-input:not(.filter-select) {
-    flex: 1;
+    flex: 1 1 14rem;
     max-width: 320px;
   }
 
@@ -489,5 +491,85 @@
     font-size: 0.875rem;
     padding: 2rem 0;
     text-align: center;
+  }
+
+  // US-523: below 900px each measure or field is a stacked block instead
+  // of a table row — style rules only, the markup is untouched. Order:
+  // name and code, then Applies to, units or data type, then the
+  // description at full width. Measures rows carry .clickable-row, so the
+  // fields rows (without it) swap their middle cells into the same order.
+  @media (max-width: 899px) {
+    .table-wrapper thead {
+      display: none;
+    }
+
+    .table-wrapper table,
+    .table-wrapper tbody,
+    .table-wrapper tr.detail-row,
+    .table-wrapper tr.detail-row td {
+      display: block;
+      width: auto;
+    }
+
+    .table-wrapper tr.clickable-row,
+    .table-wrapper tr.table-row:not(.clickable-row) {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .table-wrapper td {
+      display: block;
+      min-width: 0;
+      border: none;
+      padding: 2px 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .table-wrapper .name-cell {
+      white-space: normal;
+      min-width: 0;
+    }
+
+    // Fields rows list Data Type before Applies To; show Applies To first.
+    .table-wrapper tr.table-row:not(.clickable-row) > td:nth-child(2) {
+      order: 3;
+    }
+
+    .table-wrapper tr.table-row:not(.clickable-row) > td:nth-child(3) {
+      order: 2;
+    }
+
+    // Small labels for the middle cells, which lost their column heads.
+    .table-wrapper tr.clickable-row > td:nth-child(2)::before,
+    .table-wrapper tr.table-row:not(.clickable-row) > td:nth-child(3)::before {
+      content: "Applies to: ";
+      font-family: var(--mono);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .table-wrapper tr.clickable-row > td:nth-child(3)::before {
+      content: "Units: ";
+      font-family: var(--mono);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .table-wrapper tr.table-row:not(.clickable-row) > td:nth-child(2)::before {
+      content: "Data type: ";
+      font-family: var(--mono);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
   }
 </style>

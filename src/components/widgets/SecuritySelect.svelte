@@ -212,6 +212,8 @@
   :global(.security-select-container .filter-input),
   :global(.security-select-container .filter-select) {
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
     box-sizing: border-box;
   }
 

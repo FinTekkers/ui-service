@@ -49,6 +49,11 @@
   // server's rows, not the combined ones shown.
   export let lookthrough = false;
   export let totalRows: any[] | null = null;
+  // US-523: bare renders just the scrollable table, with no container and
+  // no heading, for embedding in a Pro card (which owns the title). Off
+  // by default: preview/positions-pnl and every other caller render as
+  // before, names included.
+  export let bare = false;
 
   let fields = metadata.fields;
   let measures = metadata.measures;
@@ -284,12 +289,14 @@
   }
 </script>
 
-<div class="portfolio_container mx-auto shadow px-10 py-7 my-4">
-  <!-- US-428: the strategy view titles each group's grid with its strategy. -->
-  <slot name="heading"
-    ><h2 class="text-3xl font-extrabold my-3">Positions</h2></slot
-  >
-  <div class="table-wrapper ft-table-scroll">
+<div class={bare ? undefined : "portfolio_container mx-auto shadow px-10 py-7 my-4"}>
+  {#if !bare}
+    <!-- US-428: the strategy view titles each group's grid with its strategy. -->
+    <slot name="heading"
+      ><h2 class="text-3xl font-extrabold my-3">Positions</h2></slot
+    >
+  {/if}
+  <div class="table-wrapper ft-table-scroll scroll">
     <table class="text-left">
       <thead class="border-b border-slate-400">
         <tr>

@@ -221,27 +221,36 @@
   loadSelectedValues();
 </script>
 
-<!-- US-521: no w-full: width 100% plus the mx-10 margins overflowed the
-     page sideways by 40 px. A block's auto width fits between them. -->
-<div class="mt-14 mx-10 gap-2">
+<!-- US-523: one card: the eight filters in a four-column grid (two on a
+     tablet, one on a phone), then the tick boxes and the page's toggles in
+     one row with Fetch position on the right. Every bind:, id and handler
+     is as before; only markup and styles moved. -->
+<section class="position-filters" aria-label="Position filters">
   <div
-    class="position-select-container flex flex-col sm:flex-row flex-wrap gap-2 mb-2"
+    class="position-select-container filter-grid"
   >
-    <div class="business-date-cell">
+    <div class="filter-cell portfolio-filter-cell">
+      <h4>Portfolio</h4>
+      <PortfolioFilter
+        bind:portfolioId={portfolioIdInput}
+        bind:portfolioName={portfolioNameInput}
+        universe={portfolioUniverse}
+        inputClass="position-select-input text-black"
+        inputId="position-portfolio-input"
+      />
+    </div>
+    <div class="filter-cell business-date-cell">
       <BusinessDateFilter
         state={businessDate}
         forceAll={taxLot}
+        todaySecondary
         inputClass="position-select-input text-black"
         inputId="business-date-input"
         on:change={onBusinessDateChange}
       />
     </div>
-  </div>
-  <div
-    class="position-select-container flex flex-col sm:flex-row flex-wrap gap-2"
-  >
-    <div>
-      <h4>Fields:</h4>
+    <div class="filter-cell">
+      <h4>Fields</h4>
       <div class="multiselect-wrapper text-black">
         <MultiSelect
           id="fields-multiselect"
@@ -251,8 +260,8 @@
         />
       </div>
     </div>
-    <div>
-      <h4>Measures:</h4>
+    <div class="filter-cell">
+      <h4>Measures</h4>
       <MeasureMultiselectFilter
         id="measures-multiselect"
         bind:value={selectedMeasures}
@@ -264,8 +273,8 @@
         on:click={addOptionMeasures}>Option measures</button
       >
     </div>
-    <div>
-      <h4>Position Type:</h4>
+    <div class="filter-cell">
+      <h4>Position type</h4>
       <div class="multiselect-wrapper text-black">
         <MultiSelect
           id="position-type-multiselect"
@@ -279,8 +288,8 @@
       </div>
     </div>
 
-    <div>
-      <h4>Position View:</h4>
+    <div class="filter-cell">
+      <h4>Position view</h4>
       <div class="multiselect-wrapper text-black">
         <MultiSelect
           id="position-view-multiselect"
@@ -293,22 +302,8 @@
         />
       </div>
     </div>
-  </div>
-  <div
-    class="position-select-container flex flex-col sm:flex-row flex-wrap gap-2 mt-2"
-  >
-    <div class="portfolio-filter-cell">
-      <h4>Portfolio:</h4>
-      <PortfolioFilter
-        bind:portfolioId={portfolioIdInput}
-        bind:portfolioName={portfolioNameInput}
-        universe={portfolioUniverse}
-        inputClass="position-select-input text-black"
-        inputId="position-portfolio-input"
-      />
-    </div>
-    <div class="identifier-filter-cell">
-      <h4>Identifier:</h4>
+    <div class="filter-cell identifier-filter-cell">
+      <h4>Identifier</h4>
       <IdentifierFilter
         bind:identifierType
         bind:identifier={identifierInput}
@@ -317,8 +312,8 @@
         inputId="position-identifier-input"
       />
     </div>
-    <div>
-      <h4>Asset Class:</h4>
+    <div class="filter-cell">
+      <h4>Asset class</h4>
       <input
         type="text"
         id="asset-class-input"
@@ -327,7 +322,18 @@
         class="asset-class-input text-black"
       />
     </div>
-    <div class="flex items-end">
+  </div>
+  <div class="filter-foot">
+    <div class="toggles">
+      <HideZerosToggle bind:value={hideZeros} label="Hide zeros" />
+      <HideZerosToggle
+        bind:value={priceUsed}
+        label="Price used"
+        id="price-used-toggle"
+      />
+      <slot name="toggles" />
+    </div>
+    <div class="actions">
       <button
         class="position-button ft-btn"
         on:click={fetchPositions}
@@ -337,24 +343,96 @@
       </button>
     </div>
   </div>
-  <div class="px-10 mt-2">
-    <HideZerosToggle bind:value={hideZeros} label="Hide zeros" />
-    <span class="ml-6">
-      <HideZerosToggle
-        bind:value={priceUsed}
-        label="Price used"
-        id="price-used-toggle"
-      />
-    </span>
-  </div>
-</div>
+</section>
 
 <style lang="scss">
   @import "../../styles/_shared.scss";
 
+  // US-523: one white card. The svelte-multiselect boxes theme through
+  // their --sms-* vars, which inherit from here; the selected chips take
+  // the design's pale blue.
+  .position-filters {
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    margin: 0 0 24px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    --sms-border: 1px solid #c9cfd8;
+    --sms-border-radius: 8px;
+    --sms-min-height: 44px;
+    --sms-font-size: 15px;
+    --sms-selected-bg: #e8eefc;
+    --sms-selected-text-color: #1e3a8a;
+    --sms-selected-li-padding: 3px 8px;
+    --sms-focus-border: 1px solid var(--accent);
+  }
+
+  .filter-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .filter-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
   h4 {
-    margin: 4px 0;
-    font-size: 0.875rem; /* 14px - smaller size */
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  // The Business date cell's own label doubles as the cell heading; it
+  // renders inside BusinessDateFilter, so :global reaches it. The
+  // .position-filters ancestor confines the rule to this card (the
+  // transactions page's control keeps its own look).
+  :global(.position-filters .business-date-cell .business-date-label) {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .filter-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    border-top: 1px solid var(--line);
+    padding-top: 18px;
+  }
+
+  .toggles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+    font-size: 15px;
+  }
+
+  // An 18px accent box for every tick box in the row, including the two
+  // HideZerosToggle boxes and the page's slotted toggles (their nodes live
+  // outside this scope). The .position-filters ancestor confines the rule
+  // to this card.
+  :global(.position-filters .toggles input[type="checkbox"]) {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent);
+  }
+
+  .actions {
+    display: flex;
+    gap: 12px;
   }
 
   // US-521: the blue primary look comes from .ft-btn (ft-form.css).
@@ -363,34 +441,31 @@
   }
 
   .option-measures-button {
+    align-self: flex-start;
     margin-top: 4px;
-    padding: 2px 10px;
-    font-size: 0.75rem;
-    color: $success;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
     background: transparent;
-    border: 1px solid $success;
-    border-radius: 4px;
+    border: none;
     cursor: pointer;
 
     &:hover {
-      background-color: rgba(124, 210, 186, 0.12);
+      text-decoration: underline;
     }
 
     &:focus-visible {
-      outline: 2px solid $success;
+      outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
   }
 
+  // US-521: control fill, border, height and text come from ft-form.css;
+  // only the full-width layout stays here.
   .asset-class-input {
-    padding: 4px 10px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
     width: 100%;
-    font-size: 0.875rem; /* 14px - smaller size to match */
-    height: 38px; /* Matched to typical multiselect height if possible, or adequate size */
     box-sizing: border-box;
-    background-color: white; /* Ensure white background */
   }
 
   // .position-select-input is passed via selectClass / inputClass into
@@ -401,14 +476,10 @@
   // .position-select-container ancestor confines blast radius to
   // PositionSelect's tree.
   :global(.position-select-container .position-select-input) {
-    padding: 4px 10px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
     width: 100%;
-    font-size: 0.875rem;
-    height: 38px;
+    max-width: 100%;
+    min-width: 0;
     box-sizing: border-box;
-    background-color: white;
   }
 
   :global(.position-select-container .position-select-input:disabled) {
@@ -417,10 +488,25 @@
   }
 
   /* Override styles for MultiSelect to ensure readability */
-  :global(.multiselect-wrapper .multiselect) {
+  :global(.position-filters .multiselect) {
     background-color: white !important;
     color: black !important;
-    border: 1px solid #ccc;
-    border-radius: 4px;
+    max-width: 100%;
+  }
+
+  @media (max-width: 1024px) {
+    .filter-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 640px) {
+    .filter-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .position-filters {
+      padding: 16px;
+    }
   }
 </style>

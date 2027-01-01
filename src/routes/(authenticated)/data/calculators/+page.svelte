@@ -71,6 +71,7 @@
 
   .tab-bar {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.25rem;
     border-bottom: 2px solid $border-color;
   }

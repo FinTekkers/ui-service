@@ -25,6 +25,10 @@
   export let forceAll: boolean = false;
   export let inputClass: string = "";
   export let inputId: string = "business-date-input";
+  // US-523: on /data/positions Fetch position is the one blue button, so
+  // the Today button takes the white secondary look there. /data/transactions
+  // keeps the blue Today (its own redesign item owns that page).
+  export let todaySecondary: boolean = false;
 
   const dispatch = createEventDispatcher<{
     change: { mode: BusinessDateMode; date: string | null };
@@ -97,6 +101,7 @@
       type="button"
       id="{inputId}-today"
       class="business-date-button"
+      class:ft-btn--secondary={todaySecondary}
       disabled={forceAll}
       on:click={() => choose("date", state.today)}
     >

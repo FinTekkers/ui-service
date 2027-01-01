@@ -86,9 +86,11 @@
 
   // position: relative so the consumer can absolutely-position helper
   // UI under the date input via the default slot (matches the
-  // IdentifierFilter slot anchoring convention).
+  // IdentifierFilter slot anchoring convention). min-width: 0 (US-523):
+  // the input shrinks instead of pushing the row wider than a phone.
   .value-col {
     flex: 1 1 auto;
+    min-width: 0;
     position: relative;
   }
 
