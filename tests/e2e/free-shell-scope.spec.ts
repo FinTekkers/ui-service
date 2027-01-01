@@ -12,13 +12,13 @@ import { test, expect, type Page } from "@playwright/test";
 test.use({ storageState: { cookies: [], origins: [] } });
 
 async function expectShell(page: Page, where: string): Promise<void> {
-  await expect(page.locator(".ft-free"), `${where}: one shell`).toHaveCount(
-    1
-  );
-  await expect(
-    page.getByRole("navigation", { name: "Primary" })
-  ).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByRole("contentinfo")).toBeVisible();
+  await expect(page.locator(".ft-free"), `${where}: one shell`).toHaveCount(1);
+  await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible({
+    timeout: 10_000,
+  });
+  // FreeFooter sits inside the app shell's <main>, so it is not a
+  // contentinfo landmark in the browser.
+  await expect(page.locator(".free-footer")).toBeVisible();
   await expect(page.locator(".navigation_bar")).toBeHidden();
 }
 
@@ -64,9 +64,7 @@ test("/login keeps its heading, fields and account line", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
   const switchLine = page.getByText("Don't have an account?");
   await expect(switchLine).toBeVisible();
-  await expect(
-    switchLine.locator('a[href="/register"]')
-  ).toBeVisible();
+  await expect(switchLine.locator('a[href="/register"]')).toBeVisible();
 });
 
 test("/register keeps its heading, fields and account line", async ({
@@ -92,6 +90,44 @@ test("/register keeps its heading, fields and account line", async ({
   await expect(switchLine.locator('a[href="/login"]')).toBeVisible();
 });
 
+for (const route of ["/login", "/register"]) {
+  test(`typing on ${route} before the scripts load keeps the text`, async ({
+    page,
+  }) => {
+    // Hold every _app chunk: the SSR HTML renders but Svelte can't
+    // hydrate until the scripts arrive.
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    await page.route("**/_app/immutable/**", async (req) => {
+      await gate;
+      await req.continue();
+    });
+    // "commit": module scripts are deferred, so "load" would wait on
+    // the held chunks.
+    await page.goto(route, { waitUntil: "commit" });
+    const email = page.locator('input[name="email"]');
+    await expect(email).toBeVisible({ timeout: 10_000 });
+    await email.fill("early-typed@example.com");
+    release();
+    await page.waitForLoadState("networkidle");
+    // Hydration proof: the eye toggle only works once Svelte runs.
+    // Clicks before that land on nothing, so retry until it flips.
+    const password = page.locator('input[name="password"]');
+    const toggle = page.getByRole("button", { name: "Show password" });
+    await expect
+      .poll(
+        async () => {
+          await toggle.click();
+          return await password.getAttribute("type");
+        },
+        { timeout: 15_000 }
+      )
+      .toBe("text");
+    await expect(email).toHaveValue("early-typed@example.com");
+    await page.unroute("**/_app/immutable/**");
+  });
+}
+
 test("one failed /login attempt with a made-up address shows the error and stays on /login", async ({
   page,
 }) => {
@@ -100,15 +136,15 @@ test("one failed /login attempt with a made-up address shows the error and stays
   // test asserts it shows — without pinning its wording.
   await page.goto("/login");
   await page.waitForLoadState("networkidle");
-  await page.locator('input[name="email"]').fill("us526-nobody@example.invalid");
+  await page
+    .locator('input[name="email"]')
+    .fill("us526-nobody@example.invalid");
   await page.locator('input[name="password"]').fill("wrong-password-1");
   await page.getByRole("button", { name: "Sign In" }).click();
   await expect(page).toHaveURL(/\/login/);
   const error = page.getByRole("alert");
   await expect(error).toBeVisible({ timeout: 15_000 });
-  expect(((await error.textContent()) ?? "").trim().length).toBeGreaterThan(
-    0
-  );
+  expect(((await error.textContent()) ?? "").trim().length).toBeGreaterThan(0);
   const google = page.getByRole("link", { name: "Continue with Google" });
   await expect(google).toBeVisible();
   await expect(google).toHaveAttribute("href", "/login/google");

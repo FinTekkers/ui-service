@@ -43,6 +43,7 @@ import {
   startMockOptionBroker,
   type MockOptionBroker,
 } from "./fixtures/mock-option-broker";
+import { expectNoVerticalScrollers } from "./fixtures/no-vertical-scrollers";
 
 const require = createRequire(import.meta.url);
 const LM = "@fintekkers/ledger-models/node";
@@ -328,25 +329,7 @@ test.describe("expired options width and scroll (US-526)", () => {
           { timeout: 10_000 }
         )
         .toBe(true);
-      const offenders = await page.evaluate(() => {
-        const bad: string[] = [];
-        for (const el of document.querySelectorAll<HTMLElement>("body *")) {
-          const cs = getComputedStyle(el);
-          if (cs.overflowY !== "auto" && cs.overflowY !== "scroll") continue;
-          if (el.scrollHeight - el.clientHeight > 1) {
-            const cls =
-              typeof el.className === "string"
-                ? `.${el.className.split(" ")[0]}`
-                : "";
-            bad.push(`${el.tagName.toLowerCase()}${cls}`);
-          }
-        }
-        return bad;
-      });
-      expect(
-        offenders,
-        "only the page may scroll vertically"
-      ).toEqual([]);
+      await expectNoVerticalScrollers(page, `expired options at ${width}px`);
       await context.close();
     });
   }

@@ -5,7 +5,6 @@
      squeezed beside the heading. -->
 <script lang="ts">
   import PublicShell from "../../components/free/PublicShell.svelte";
-  import PrehydrateCapture from "../../components/login/PrehydrateCapture.svelte";
   import SignInForm from "../../components/login/SignInForm.svelte";
   import { enhance } from "$app/forms";
   import { page } from "$app/stores";
@@ -44,7 +43,6 @@
 </script>
 
 <PublicShell current="home">
-  <PrehydrateCapture />
   <div class="signin ft-form">
     <section class="card form-card" aria-labelledby="signin-title">
       <h1 id="signin-title" class="section-title">Sign In</h1>

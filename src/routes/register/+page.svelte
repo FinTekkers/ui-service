@@ -4,7 +4,6 @@
      have an account?" no longer overlaps "Sign Up". -->
 <script lang="ts">
   import PublicShell from "../../components/free/PublicShell.svelte";
-  import PrehydrateCapture from "../../components/login/PrehydrateCapture.svelte";
   import SignUpForm from "../../components/login/SignUpForm.svelte";
   import { page } from "$app/stores";
   import "$lib/styles/ft-form.css";
@@ -18,7 +17,6 @@
 </script>
 
 <PublicShell current="home">
-  <PrehydrateCapture />
   <div class="signup ft-form">
     <section class="card form-card" aria-labelledby="signup-title">
       <h1 id="signup-title" class="section-title">Sign Up</h1>

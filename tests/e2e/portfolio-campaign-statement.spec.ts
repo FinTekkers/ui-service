@@ -38,6 +38,7 @@ import {
   startMockCampaignBroker,
   type MockCampaignBroker,
 } from "./fixtures/mock-campaign-broker";
+import { expectNoVerticalScrollers } from "./fixtures/no-vertical-scrollers";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: "serial" });
@@ -284,25 +285,10 @@ test.describe("campaign statement width and scroll (US-526)", () => {
             { timeout: 10_000 }
           )
           .toBe(true);
-        const offenders = await page.evaluate(() => {
-          const bad: string[] = [];
-          for (const el of document.querySelectorAll<HTMLElement>("body *")) {
-            const cs = getComputedStyle(el);
-            if (cs.overflowY !== "auto" && cs.overflowY !== "scroll") continue;
-            if (el.scrollHeight - el.clientHeight > 1) {
-              const cls =
-                typeof el.className === "string"
-                  ? `.${el.className.split(" ")[0]}`
-                  : "";
-              bad.push(`${el.tagName.toLowerCase()}${cls}`);
-            }
-          }
-          return bad;
-        });
-        expect(
-          offenders,
-          "only the page may scroll vertically"
-        ).toEqual([]);
+        await expectNoVerticalScrollers(
+          page,
+          `the ${name} statement at ${width}px`
+        );
         await context.close();
       });
     }

@@ -3,20 +3,14 @@
   // /contactus. Every name, button label, error text, the password toggle
   // and the Google button keep their meaning; only the styling moved.
   import Icon from "@iconify/svelte";
-  import { onMount } from "svelte";
   import { booleanStore, customBooleanStoreUpdater } from "../../store/store";
   import { booleanKeys } from "$lib/Util";
   import { track } from "$lib/analytics";
-  import { restorePrehydratedValues } from "$lib/prehydrate";
   import type { formError } from "$lib/types";
   export let data: App.PageData;
   export let form: formError;
   // US-531: fixed sentence for a failed Google sign-in, from the login page.
   export let googleError: string | null = null;
-
-  // Text typed before hydration is restored here (see $lib/prehydrate).
-  let root: HTMLElement;
-  onMount(() => restorePrehydratedValues(root));
 
   // Assuming formError is of type FormError
   const displayError = (fieldName: string) => {
@@ -30,7 +24,9 @@
   };
 </script>
 
-<div class="signin-fields" bind:this={root}>
+<!-- Inputs carry no value attribute unless the server returned one, so
+     hydrating never wipes text typed before the scripts load. -->
+<div class="signin-fields">
   <div class="field">
     <label for="login-email">Email address</label>
     <input
@@ -38,11 +34,9 @@
       type="text"
       name="email"
       autocomplete="email"
-      value={form?.email ?? ""}
+      {...form?.email ? { value: form.email } : {}}
       aria-invalid={displayError("email") ? "true" : undefined}
-      aria-describedby={displayError("email")
-        ? "login-email-error"
-        : undefined}
+      aria-describedby={displayError("email") ? "login-email-error" : undefined}
     />
     {#if displayError("email")}
       <p class="error" id="login-email-error">⚠️ Enter email</p>
@@ -57,7 +51,7 @@
         type={$booleanStore.IS_PASSWORD_VISIBLE ? "text" : "password"}
         name="password"
         autocomplete="current-password"
-        value={form?.password ?? ""}
+        {...form?.password ? { value: form.password } : {}}
         aria-invalid={displayError("password") ? "true" : undefined}
         aria-describedby={displayError("password")
           ? "login-password-error"
@@ -113,65 +107,8 @@
 </div>
 
 <style>
-  .signin-fields {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  .password-wrap {
-    position: relative;
-  }
-
-  /* The toggle sits inside the password box, clear of the typed text. */
-  .password-wrap input {
-    padding-right: 52px;
-  }
-
-  .toggle {
-    position: absolute;
-    right: 8px;
-    top: 50%;
-    transform: translateY(-50%);
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 6px;
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    color: var(--muted);
-  }
-
-  .toggle:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-    border-radius: 4px;
-  }
-
-  .signin-fields .button {
-    width: 100%;
-  }
-
-  .divider {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    color: var(--muted);
-    font-size: 14px;
-  }
-
-  .divider::before,
-  .divider::after {
-    content: "";
-    flex: 1;
-    border-top: 1px solid var(--line);
-  }
-
-  .google {
-    gap: 12px;
-  }
-
+  /* The fields, password box, eye toggle, buttons, OR divider and Google
+     row share ft-form.css; only the Google error keeps a local rule. */
   .google-error {
     margin: 0;
   }

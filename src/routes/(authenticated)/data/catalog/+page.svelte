@@ -172,73 +172,70 @@
   {/if}
 </section>
 
-  <!-- US-297: By product type view -->
-  {#if activeTab === "measures" && measureView === "product"}
-    <div class="product-view">
-      <div class="matrix-pane">
-        {#if filteredMeasures.length > 0}
-          <ProCard
-            title="Measures by product type"
-            headingId="catalog-matrix"
-            scroll={false}
-          >
-            <MeasureProductMatrix
-              measures={filteredMeasures}
-              selected={selectedMeasure}
-              initiallyExpanded={[DEFAULT_EXPANDED_NODE]}
-              on:select={(e) => (selectedMeasure = e.detail.name)}
-            />
-          </ProCard>
-        {:else}
-          <p class="empty-msg">No measures match your search.</p>
-        {/if}
-      </div>
-      <MeasureDetailPanel
-        measure={selectedDetail}
-        on:select={(e) => (selectedMeasure = e.detail.name)}
-      />
+<!-- US-297: By product type view -->
+{#if activeTab === "measures" && measureView === "product"}
+  <div class="product-view">
+    <div class="matrix-pane">
+      {#if filteredMeasures.length > 0}
+        <ProCard
+          title="Measures by product type"
+          headingId="catalog-matrix"
+          scroll={false}
+        >
+          <MeasureProductMatrix
+            measures={filteredMeasures}
+            selected={selectedMeasure}
+            initiallyExpanded={[DEFAULT_EXPANDED_NODE]}
+            on:select={(e) => (selectedMeasure = e.detail.name)}
+          />
+        </ProCard>
+      {:else}
+        <p class="empty-msg">No measures match your search.</p>
+      {/if}
     </div>
-  {/if}
+    <MeasureDetailPanel
+      measure={selectedDetail}
+      on:select={(e) => (selectedMeasure = e.detail.name)}
+    />
+  </div>
+{/if}
 
-  <!-- Measures view -->
-  {#if activeTab === "measures" && measureView === "list"}
-    {#each Object.entries(groupedMeasures) as [category, measures]}
-      <ProCard
-        title={formatCategory(category)}
-        headingId="catalog-measure-{category}"
-      >
-        <div class="table-wrapper">
-          <table class="text-left">
-          <thead class="border-b border-slate-400">
+<!-- Measures view -->
+{#if activeTab === "measures" && measureView === "list"}
+  {#each Object.entries(groupedMeasures) as [category, measures]}
+    <ProCard
+      title={formatCategory(category)}
+      headingId="catalog-measure-{category}"
+    >
+      <div class="table-wrapper">
+        <table class="pro-table">
+          <thead>
             <tr>
-              <th class="text-semibold px-4 py-2">Measure</th>
-              <th class="text-semibold px-4 py-2">Applies To</th>
-              <th class="text-semibold px-4 py-2">Units</th>
-              <th class="text-semibold px-4 py-2">Description</th>
+              <th>Measure</th>
+              <th>Applies To</th>
+              <th>Units</th>
+              <th>Description</th>
             </tr>
           </thead>
           <tbody>
             {#each measures as m}
               <tr
-                class="table-row border-b border-slate-400 clickable-row"
+                class="table-row clickable-row"
                 on:click={() => toggleMeasure(m.name)}
               >
-                <td class="table-cell px-4 py-2 name-cell">
+                <td class="name-cell">
                   <strong>{m.display_name}</strong>
                   {#if !m.implemented}<span class="badge-planned">Planned</span
                     >{/if}
                   <br /><span class="mono-sub">{m.name}</span>
                 </td>
-                <td class="table-cell px-4 py-2"
-                  >{formatAppliesTo(m.applies_to)}</td
-                >
-                <td class="table-cell px-4 py-2 units-cell">{m.units ?? "—"}</td
-                >
-                <td class="table-cell px-4 py-2">{m.description}</td>
+                <td>{formatAppliesTo(m.applies_to)}</td>
+                <td class="units-cell">{m.units ?? "—"}</td>
+                <td>{m.description}</td>
               </tr>
               {#if expandedMeasure === m.name}
                 <tr class="detail-row">
-                  <td class="table-cell px-4 py-2" colspan="4">
+                  <td colspan="4">
                     {#if m.formula}
                       <div class="detail-block">
                         <span class="detail-label">Formula:</span>
@@ -261,54 +258,54 @@
             {/each}
           </tbody>
         </table>
-        </div>
-      </ProCard>
-    {/each}
+      </div>
+    </ProCard>
+  {/each}
 
-    {#if filteredMeasures.length === 0}
-      <p class="empty-msg">No measures match your search.</p>
-    {/if}
+  {#if filteredMeasures.length === 0}
+    <p class="empty-msg">No measures match your search.</p>
   {/if}
+{/if}
 
-  <!-- Fields view -->
-  {#if activeTab === "fields"}
-    {#each Object.entries(groupedFields) as [category, fields]}
-      <ProCard
-        title={formatCategory(category)}
-        headingId="catalog-field-{category}"
-      >
-        <div class="table-wrapper">
-          <table class="text-left">
-          <thead class="border-b border-slate-400">
+<!-- Fields view -->
+{#if activeTab === "fields"}
+  {#each Object.entries(groupedFields) as [category, fields]}
+    <ProCard
+      title={formatCategory(category)}
+      headingId="catalog-field-{category}"
+    >
+      <div class="table-wrapper">
+        <table class="pro-table">
+          <thead>
             <tr>
-              <th class="text-semibold px-4 py-2">Field</th>
-              <th class="text-semibold px-4 py-2">Data Type</th>
-              <th class="text-semibold px-4 py-2">Applies To</th>
-              <th class="text-semibold px-4 py-2">Description</th>
+              <th>Field</th>
+              <th>Data Type</th>
+              <th>Applies To</th>
+              <th>Description</th>
             </tr>
           </thead>
           <tbody>
             {#each fields as f}
-              <tr class="table-row border-b border-slate-400">
-                <td class="table-cell px-4 py-2 name-cell">
+              <tr class="table-row">
+                <td class="name-cell">
                   <strong>{f.display_name}</strong>
                   <br /><span class="mono-sub">{f.name}</span>
                 </td>
-                <td class="table-cell px-4 py-2">{f.data_type ?? "—"}</td>
-                <td class="table-cell px-4 py-2">{f.applies_to.join(", ")}</td>
-                <td class="table-cell px-4 py-2">{f.description}</td>
+                <td>{f.data_type ?? "—"}</td>
+                <td>{f.applies_to.join(", ")}</td>
+                <td>{f.description}</td>
               </tr>
             {/each}
           </tbody>
         </table>
-        </div>
-      </ProCard>
-    {/each}
+      </div>
+    </ProCard>
+  {/each}
 
-    {#if filteredFields.length === 0}
-      <p class="empty-msg">No fields match your search.</p>
-    {/if}
+  {#if filteredFields.length === 0}
+    <p class="empty-msg">No fields match your search.</p>
   {/if}
+{/if}
 
 <style lang="scss">
   @import "../../../../styles/grid-table";
@@ -320,6 +317,12 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+  }
+
+  // The List / By product type switch keeps its own width instead of
+  // stretching across the choices card.
+  .catalog-choices .pro-seg {
+    width: fit-content;
   }
 
   /* Filter row */
@@ -354,13 +357,14 @@
     width: 100%;
   }
 
-  /* Use _pro.scss's th/td styles as-is. Only add minor overrides: */
-  td {
+  /* Padding and heads come from pro-table; unlike other Pro tables the
+     catalog text wraps, except the name column, which keeps one line. */
+  .table-wrapper table.pro-table td {
     vertical-align: top;
     white-space: normal;
   }
 
-  .name-cell {
+  .table-wrapper table.pro-table td.name-cell {
     min-width: 160px;
     white-space: nowrap;
   }
@@ -487,7 +491,7 @@
       border-bottom: 1px solid var(--line);
     }
 
-    .table-wrapper td {
+    .table-wrapper table.pro-table td {
       display: block;
       min-width: 0;
       border: none;
@@ -496,7 +500,7 @@
       overflow-wrap: anywhere;
     }
 
-    .table-wrapper .name-cell {
+    .table-wrapper table.pro-table td.name-cell {
       white-space: normal;
       min-width: 0;
     }

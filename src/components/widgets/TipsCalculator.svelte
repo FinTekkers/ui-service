@@ -266,7 +266,7 @@
       if (issueDate) params.set("tipsIssueDate", issueDate);
     }
     // Reference CPI applies to both modes — the input is rendered outside
-    // the mode-toggle block. In CUSIP mode, a form-supplied referenceCpi
+    // the mode switch. In CUSIP mode, a form-supplied referenceCpi
     // overrides the wire's base_cpi (which is missing on some pre-#263-
     // backfill TIPS records, causing valuation-service to reject the
     // request with "Missing required field: base_cpi").
@@ -315,18 +315,18 @@
 <!-- US-526: the tab names the pricer, so the widget starts at the mode
      toggle; inputs and results are Pro cards sharing .pro-calc-layout. -->
 <div>
-  <!-- Mode toggle -->
-  <div class="mode-toggle mb-6">
+  <!-- Mode toggle: the shared segmented control -->
+  <div class="pro-seg" role="group" aria-label="Entry mode">
     <button
-      class="mode-btn"
-      class:active={mode === "cusip"}
+      type="button"
+      aria-pressed={mode === "cusip"}
       on:click={() => (mode = "cusip")}
     >
       CUSIP Lookup
     </button>
     <button
-      class="mode-btn"
-      class:active={mode === "manual"}
+      type="button"
+      aria-pressed={mode === "manual"}
       on:click={() => (mode = "manual")}
     >
       Manual Entry
@@ -615,32 +615,32 @@
 
   {#if result?.cashflows && result.cashflows.length > 0}
     <ProCard title="Cashflow Schedule" headingId="tips-cashflow">
-      <table class="cashflow-table">
+      <table class="pro-table">
         <thead>
           <tr>
             <th>Date</th>
-            <th class="numeric">Future Value</th>
-            <th class="numeric">Present Value</th>
+            <th class="num">Future Value</th>
+            <th class="num">Present Value</th>
           </tr>
         </thead>
         <tbody>
           {#each result.cashflows as cf}
             <tr>
               <td>{cf.date}</td>
-              <td class="numeric">{formatPrice(cf.fvAmount)}</td>
-              <td class="numeric">{formatPrice(cf.pvAmount)}</td>
+              <td class="num">{formatPrice(cf.fvAmount)}</td>
+              <td class="num">{formatPrice(cf.pvAmount)}</td>
             </tr>
           {/each}
-          <tr class="total-row">
+          <tr>
             <td>Total</td>
-            <td class="numeric"
+            <td class="num"
               >{formatPrice(
                 result.cashflows
                   .reduce((s, cf) => s + parseFloat(cf.fvAmount), 0)
                   .toString()
               )}</td
             >
-            <td class="numeric"
+            <td class="num"
               >{formatPrice(
                 result.cashflows
                   .reduce((s, cf) => s + parseFloat(cf.pvAmount), 0)
@@ -688,42 +688,6 @@
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
-  }
-
-  .mode-toggle {
-    display: flex;
-    gap: 0;
-    border: 1px solid var(--line);
-    border-radius: $bd-radius;
-    width: fit-content;
-    margin-bottom: 1.5rem;
-    background: #ffffff;
-  }
-
-  .mode-btn {
-    padding: 6px 20px;
-    background: transparent;
-    border: none;
-    font-size: 0.875rem;
-    cursor: pointer;
-    color: var(--ink);
-    transition: background 0.15s;
-
-    &:first-child {
-      border-radius: $bd-radius 0 0 $bd-radius;
-    }
-    &:last-child {
-      border-radius: 0 $bd-radius $bd-radius 0;
-    }
-
-    &.active {
-      background: var(--accent);
-      color: #ffffff;
-      font-weight: bold;
-    }
-    &:not(.active):hover {
-      background: #f8f9fb;
-    }
   }
 
   .field-group {
@@ -840,47 +804,5 @@
   .placeholder-msg {
     color: var(--muted);
     font-size: 0.875rem;
-  }
-
-  // The schedule lives in a ProCard now; only the table keeps local rules.
-  .cashflow-table {
-    width: 100%;
-    border-collapse: collapse;
-
-    th,
-    td {
-      padding: 8px 10px;
-      font-size: 0.85rem;
-    }
-
-    th {
-      color: var(--muted);
-      font-weight: 600;
-      border-bottom: 2px solid var(--line);
-      text-align: left;
-
-      &.numeric {
-        text-align: right;
-      }
-    }
-
-    td {
-      border-bottom: 1px solid var(--line);
-      color: var(--ink);
-
-      &.numeric {
-        text-align: right;
-        font-variant-numeric: tabular-nums;
-      }
-    }
-
-    .total-row {
-      td {
-        font-weight: 700;
-        border-top: 2px solid var(--line);
-        border-bottom: none;
-        padding-top: 10px;
-      }
-    }
   }
 </style>

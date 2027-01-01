@@ -124,8 +124,7 @@
             <!-- prettier-ignore -->
             <input type="password" name="password" placeholder="Password" required class="regen-input" />
             <div class="confirm-row">
-              <button type="submit" class="btn-danger">Yes, Regenerate</button
-              >
+              <button type="submit" class="btn-danger">Yes, Regenerate</button>
               <button
                 type="button"
                 class="btn-secondary ft-btn--secondary"

@@ -9,7 +9,11 @@
   const home = homeLinkFor(true);
 </script>
 
-<ProCard title="Something went wrong" headingId="positions-error-title" scroll={false}>
+<ProCard
+  title="Something went wrong"
+  headingId="positions-error-title"
+  scroll={false}
+>
   <div class="error-body">
     <p class="error-message">
       {$page.error?.message ?? "An unexpected error occurred"}

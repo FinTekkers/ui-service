@@ -87,16 +87,6 @@
     overflow: visible;
   }
 
-  // US-522: the signed-in pages use the Free frame, so the app shell's
-  // Navbar (.navigation_bar) and SidebarNav (.mobile-nav) hide here, as
-  // they do on the public site. Copies of this rule live in
-  // PublicShell.svelte and src/routes/free/+layout.svelte; it stays in
-  // the layouts rather than ft-theme.css, which US-521 also changes.
-  :global(body:has(.ft-free) .navigation_bar),
-  :global(body:has(.ft-free) .mobile-nav) {
-    display: none;
-  }
-
   // US-522: a column at least 100vh high, so on a short page the footer
   // sits at the bottom of the window instead of leaving a strip under it.
   .auth-shell {

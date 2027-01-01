@@ -297,7 +297,7 @@
   {#if !bare}
     <!-- US-428: the strategy view titles each group's grid with its strategy. -->
     <slot name="heading"
-      ><h2 class="text-3xl font-extrabold my-3">Positions</h2></slot
+      ><h2 class="my-3 font-extrabold grid-title">Positions</h2></slot
     >
   {/if}
   <div
@@ -611,6 +611,14 @@
   .pro-results thead,
   .pro-results tr {
     border: none;
+  }
+
+  // US-526: the default grid title at the Pro card-title size (19px):
+  // the old 36px stood taller than the page title on the preview.
+  .grid-title {
+    font-size: 19px;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
   }
 
   // US-521: .ft-table-scroll (src/styles/_pro.scss) owns sideways scroll

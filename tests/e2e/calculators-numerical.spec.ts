@@ -27,6 +27,7 @@
  * par bond rather than exact 100).
  */
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { expectNoVerticalScrollers } from "./fixtures/no-vertical-scrollers";
 
 // -----------------------------------------------------------------------------
 // Helpers
@@ -179,12 +180,17 @@ test.describe("/data/calculators — Bond Pricer (numerical, real backend)", () 
     await page.locator("#price").fill("100");
     await clickCalculate(page);
 
-    const cashflowRows = page.locator("table.cashflow-table tbody tr");
+    // The schedule is a pro-table in the Cashflow Schedule card now.
+    const cashflowRows = page
+      .locator("section", {
+        has: page.getByRole("heading", { name: "Cashflow Schedule" }),
+      })
+      .locator("table.pro-table tbody tr");
     // Allow time for cashflow section to render after the results table.
     await expect(cashflowRows.first()).toBeVisible({ timeout: 10_000 });
     const rowCount = await cashflowRows.count();
     // 4-year semi-annual bond → at most 8 coupon-bearing periods + 1
-    // total-row footer; today's settlement may have eaten a coupon, so
+    // Total footer row; today's settlement may have eaten a coupon, so
     // anywhere from 6 to 9 rows is plausible.
     expect(
       rowCount,
@@ -318,8 +324,8 @@ test.describe("/data/calculators — TIPS Pricer (numerical, real backend)", () 
 // -----------------------------------------------------------------------------
 //
 // FRN manual-entry path is currently broken upstream — the
-// valuation-service rejects the request with "Missing required field:
-// curve". The CUSIP-lookup path works because the security record
+// valuation-service rejects the request with "curve required for
+// CURRENT_YIELD". The CUSIP-lookup path works because the security record
 // carries the curve config; manual entry doesn't supply one and the
 // engine has no default.
 //
@@ -342,7 +348,7 @@ test.describe("/data/calculators — TIPS Pricer (numerical, real backend)", () 
 
 test.describe("/data/calculators — FRN Pricer (smoke only)", () => {
   // Numerical FRN test deferred: manual-entry FRN currently fails on
-  // the backend with "Missing required field: curve" — see notes
+  // the backend with "curve required for CURRENT_YIELD" — see notes
   // above. This smoke check guards the rendered form structure so
   // the page-side migration to DateFilter/IdentifierFilter (or future
   // primitive rollouts) doesn't silently break the FRN inputs.
@@ -368,8 +374,8 @@ test.describe("/data/calculators — FRN Pricer (smoke only)", () => {
 // -----------------------------------------------------------------------------
 //
 // Manual entry still fails on the backend — and the redesign must show the
-// same answer as before. Recorded on main: the valuation answers "Missing
-// required field: curve", shown in the results card.
+// same answer as before. Recorded on main: the valuation answers "curve
+// required for CURRENT_YIELD", shown in the results card.
 
 test.describe("/data/calculators — FRN Pricer result (US-526)", () => {
   test("tab found by role with aria-selected; Calculate shows the recorded error", async ({
@@ -402,11 +408,12 @@ test.describe("/data/calculators — FRN Pricer result (US-526)", () => {
 
     // A full reload with ?tab=frn: the FRN tab stays active and the
     // backend's answer shows in the results card.
-    await expect(
-      page.getByRole("tab", { name: "FRN Pricer" })
-    ).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "FRN Pricer" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
     await expect(page.locator(".results-panel .error-msg")).toContainText(
-      "Missing required field: curve",
+      "curve required for CURRENT_YIELD",
       { timeout: 30_000 }
     );
   });
@@ -465,38 +472,8 @@ test.describe("/data/calculators — card layout at 1440 and 375 px (US-526)", (
           ).toBeGreaterThanOrEqual(inBox.y + inBox.height - 1);
         }
 
-        await expectNoInnerVerticalScroll(page, `${tab} at ${width}px`);
+        await expectNoVerticalScrollers(page, `${tab} at ${width}px`);
       });
     }
   }
 });
-
-/**
- * US-526: only the page scrolls up and down — no element has
- * overflow-y auto|scroll with content overflowing it. The CUSIP
- * suggestion popup is excluded while closed (it renders nothing then).
- */
-async function expectNoInnerVerticalScroll(
-  page: Page,
-  where: string
-): Promise<void> {
-  const offenders = await page.evaluate(() => {
-    const bad: string[] = [];
-    for (const el of document.querySelectorAll<HTMLElement>("body *")) {
-      if (el.closest(".suggestions")) continue;
-      const cs = getComputedStyle(el);
-      if (cs.overflowY !== "auto" && cs.overflowY !== "scroll") continue;
-      if (el.scrollHeight - el.clientHeight > 1) {
-        const cls =
-          typeof el.className === "string" ? `.${el.className.split(" ")[0]}` : "";
-        bad.push(
-          `${el.tagName.toLowerCase()}${cls}: scrollH=${el.scrollHeight} clientH=${el.clientHeight}`
-        );
-      }
-    }
-    return bad;
-  });
-  expect(offenders, `${where}: only the page may scroll vertically`).toEqual(
-    []
-  );
-}

@@ -11,6 +11,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { skipUnlessE2ECredentials } from "./fixtures/auth";
+import { expectNoVerticalScrollers } from "./fixtures/no-vertical-scrollers";
 
 skipUnlessE2ECredentials(test);
 
@@ -29,24 +30,7 @@ async function expectFitsAndSingleScroll(
       { timeout: 10_000 }
     )
     .toBe(true);
-  const offenders = await page.evaluate(() => {
-    const bad: string[] = [];
-    for (const el of document.querySelectorAll<HTMLElement>("body *")) {
-      const cs = getComputedStyle(el);
-      if (cs.overflowY !== "auto" && cs.overflowY !== "scroll") continue;
-      if (el.scrollHeight - el.clientHeight > 1) {
-        const cls =
-          typeof el.className === "string"
-            ? `.${el.className.split(" ")[0]}`
-            : "";
-        bad.push(`${el.tagName.toLowerCase()}${cls}`);
-      }
-    }
-    return bad;
-  });
-  expect(offenders, `${where}: only the page may scroll vertically`).toEqual(
-    []
-  );
+  await expectNoVerticalScrollers(page, where);
 }
 
 const PRO_PAGES: [string, (page: Page) => Promise<void>][] = [
@@ -66,9 +50,9 @@ const PRO_PAGES: [string, (page: Page) => Promise<void>][] = [
     "/data/profile",
     async (page) => {
       await page.goto("/data/profile");
-      await expect(
-        page.getByRole("heading", { name: "Profile" })
-      ).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible({
+        timeout: 15_000,
+      });
     },
   ],
   [
@@ -106,17 +90,16 @@ for (const width of [1440, 375]) {
     expect(response?.status()).toBe(404);
     // The public shell: one .ft-free, nav and footer by role.
     await expect(page.locator(".ft-free")).toHaveCount(1);
-    await expect(
-      page.getByRole("navigation", { name: "Primary" })
-    ).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByRole("contentinfo")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible(
+      { timeout: 10_000 }
+    );
+    // FreeFooter sits inside the app shell's <main>, so it is not a
+    // contentinfo landmark in the browser.
+    await expect(page.locator(".free-footer")).toBeVisible();
     await expect(page.getByText("This page doesn't exist.")).toBeVisible();
     const link = page.getByRole("link", { name: "Go to your portfolios" });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("href", "/data/portfolios");
-    await expectFitsAndSingleScroll(
-      page,
-      `signed-in 404 at ${width}px`
-    );
+    await expectFitsAndSingleScroll(page, `signed-in 404 at ${width}px`);
   });
 }

@@ -29,9 +29,10 @@ import {
 
 skipUnlessE2ECredentials(test);
 
-// Non-GET requests a journey may send. Keep it empty: every journey here
-// only navigates, and Calculate is a goto() with query params.
-const ALLOWED_POSTS: string[] = [];
+// Non-GET requests a journey may send. Only the analytics beacon:
+// every journey here only navigates, and Calculate is a goto() with
+// query params.
+const ALLOWED_POSTS: string[] = ["/g/collect"];
 
 const CPI_U = "CUUR0000SA0";
 const CUSIP = "912810RL4";
@@ -112,12 +113,12 @@ test.describe("deploy smoke: logged-in pages, read-only (US-233)", () => {
       await expect(fetchButton).toBeVisible({ timeout: 30_000 });
       await page.waitForLoadState("networkidle");
       await fetchButton.click();
-      await expect(page.locator("tr.table-row").first()).toBeVisible({
+      // US-524: the securities list is a ProList (table.pro-table).
+      const rows = page.locator("#page-content table tbody tr");
+      await expect(rows.first()).toBeVisible({
         timeout: 60_000,
       });
-      expect(await page.locator("tr.table-row").count()).toBeGreaterThanOrEqual(
-        1
-      );
+      expect(await rows.count()).toBeGreaterThanOrEqual(1);
       expect(writes).toEqual([]);
     } finally {
       await context.close();

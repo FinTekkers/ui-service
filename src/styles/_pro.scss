@@ -381,6 +381,12 @@
   }
 }
 
+// The grid's own gap spaces the cards: with the .pro-card bottom margin
+// still on, stacked cards on a phone get a double gap.
+.auth-shell .content-area .pro-calc-layout > .pro-card {
+  margin: 0;
+}
+
 // US-526: the card title inside a padded card used without the ProCard
 // component (the calculator inputs and results cards).
 .auth-shell .content-area .pro-card--pad > h2 {

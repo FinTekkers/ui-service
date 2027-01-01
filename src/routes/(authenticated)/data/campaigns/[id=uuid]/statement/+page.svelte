@@ -65,8 +65,8 @@
       </tbody>
       {#if data.totals.length > 0}
         <tfoot>
-          {#each data.totals as total}
-            <tr>
+          {#each data.totals as total, i}
+            <tr class:first-total={i === 0}>
               <td colspan="3"
                 >Total · {#if total.strategy}{total.strategy} ·
                 {/if}{total.label}</td
@@ -135,7 +135,10 @@
     font-weight: 600;
   }
 
-  tfoot tr:first-child td {
+  // The line above the first Total row. An explicit class, not
+  // tfoot tr:first-child: Svelte gives no scoping class to each-block
+  // rows for positional selectors, so that rule never matches.
+  .first-total td {
     border-top: 2px solid var(--ink);
   }
 

@@ -44,7 +44,9 @@ beforeEach(() => {
 
 describe("securityDeleteActions.dryRun", () => {
   test("passes the signed-in user's API key to deleteSecurity", async () => {
-    const out = await securityDeleteActions.dryRun(dryRunEvent("key-1") as never);
+    const out = await securityDeleteActions.dryRun(
+      dryRunEvent("key-1") as never
+    );
     expect(mockDelete).toHaveBeenCalledTimes(1);
     expect(mockDelete).toHaveBeenCalledWith(UUID_HEX, true, false, "key-1");
     expect(out).toMatchObject({ uuidHex: UUID_HEX });
