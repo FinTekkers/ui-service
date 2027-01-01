@@ -41,7 +41,7 @@
   @import "../../../../styles/variables";
 
   .new-security-row {
-    margin: 12px 40px 0;
+    margin: 12px 0 0;
   }
 
   .new-security-link {

@@ -139,7 +139,7 @@
   // The Cashflows card's frame (US-419), with the approved US-472 canvas's
   // figure tiles: 4 + 3 on desktop, two across on a phone.
   .option-valuation {
-    margin: 0 40px 24px;
+    margin: 0 0 24px;
     padding: 18px 20px;
     background-color: $bgc-color;
     border: 1px solid $border-color;
@@ -352,7 +352,7 @@
 
   @media (max-width: $breakingpoint_mobile) {
     .option-valuation {
-      margin: 0 12px 24px;
+      margin: 0 0 24px;
       padding: 14px;
     }
 

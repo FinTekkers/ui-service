@@ -80,7 +80,7 @@
   @import "../../styles/variables";
 
   .cashflows {
-    margin: 0 40px 24px;
+    margin: 0 0 24px;
     padding: 18px 20px;
     background-color: $bgc-color;
     border: 1px solid $border-color;
@@ -186,7 +186,7 @@
 
   @media (max-width: $breakingpoint_mobile) {
     .cashflows {
-      margin: 0 12px 24px;
+      margin: 0 0 24px;
       padding: 14px;
     }
 
