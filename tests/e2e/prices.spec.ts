@@ -50,10 +50,10 @@ test.describe("/data/prices?type=ticker&id=AAPL (US-209)", () => {
     try {
       await page.goto("/data/prices?type=ticker&id=AAPL");
 
-      await expect(page.locator("p.security-desc")).toContainText("AAPL");
+      await expect(page.locator("p.pro-lede")).toContainText("AAPL");
       // US-460: the price table only, not the events table.
       const priceRows = page
-        .locator(".table-wrapper")
+        .getByRole("table", { name: "Daily closes" })
         .getByRole("row")
         .filter({ has: page.getByRole("cell") });
       await expect(priceRows.first()).toBeVisible({ timeout: 15_000 });
@@ -83,7 +83,9 @@ test.describe("/data/prices", () => {
     await expect(
       page.getByRole("heading", { name: /Price History/i })
     ).toBeVisible();
-    await expect(page.locator("h3.chart-title")).toContainText("AAPL");
+    await expect(
+      page.getByRole("heading", { name: /Price Chart/ })
+    ).toContainText("AAPL");
 
     // Chart is plotly-rendered; the container is populated client-side after
     // the dynamic import resolves. The svg.main-svg is plotly's root.
@@ -91,19 +93,19 @@ test.describe("/data/prices", () => {
       { timeout: 15_000 }
     );
 
-    // Table renders the price rows. AAPL has 10k+ daily bars; just confirm
-    // many are present rather than pinning an exact count (the upstream price
-    // service can grow).
-    const rowCount = await page
-      .locator(".table-wrapper table tbody tr")
-      .count();
-    expect(rowCount).toBeGreaterThan(100);
+    // Table renders the price rows. AAPL has 10k+ daily bars; US-525
+    // shows the latest 100 with a pager rather than every row, so confirm
+    // 100 plus the pager (which only renders while rows remain) instead of
+    // an exact count (the upstream price service can grow).
+    const priceTable = page.getByRole("table", { name: "Daily closes" });
+    await expect(priceTable.locator("tbody tr")).toHaveCount(100);
+    await expect(
+      page.getByRole("button", { name: "Show 100 more" })
+    ).toBeVisible();
 
     // US-450: one close per day (GetPriceSeries), never a date twice.
     const dates = (
-      await page
-        .locator(".table-wrapper table tbody tr td:first-child")
-        .allTextContents()
+      await priceTable.locator("tbody tr td:first-child").allTextContents()
     ).map((d) => d.trim());
     const repeated = dates.filter((d, i) => dates.indexOf(d) !== i);
     expect(repeated, "dates listed more than once").toEqual([]);
@@ -118,9 +120,9 @@ test.describe("/data/prices", () => {
     const adjusted = views.getByRole("link", { name: "Split-adjusted" });
     const asTraded = views.getByRole("link", { name: "As traded" });
     const asOf = page.locator("p.as-of");
-    const tableTitle = page.locator("h3.table-title");
+    const tableTitle = page.getByRole("heading", { name: /Daily closes/ });
     const priceRows = page
-      .locator(".table-wrapper")
+      .getByRole("table", { name: "Daily closes" })
       .getByRole("row")
       .filter({ has: page.getByRole("cell") });
 
@@ -226,7 +228,7 @@ test.describe("/data/prices", () => {
     // price-data availability for TSLA.
     await expect(input, "input mirrors the picked ticker").toHaveValue("TSLA");
     await expect(
-      page.locator("p.security-desc"),
+      page.locator("p.pro-lede"),
       "security description renders TSLA"
     ).toContainText("TSLA");
   });

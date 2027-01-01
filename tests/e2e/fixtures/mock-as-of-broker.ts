@@ -50,6 +50,9 @@ const {
   ProductTypeProto,
 } = require(`${LM}/fintekkers/models/security/product_type_pb.js`);
 const {
+  IndexTypeProto,
+} = require(`${LM}/fintekkers/models/security/index/index_type_pb.js`);
+const {
   CouponTypeProto,
 } = require(`${LM}/fintekkers/models/security/coupon_type_pb.js`);
 const {
@@ -169,6 +172,29 @@ export const TIPS = US417_SECURITIES.tips;
 export const PRICE_24_DEC = "99.24";
 export const PRICE_25_DEC = "99.25";
 
+/** US-525: the mock CPI-U series, served only with `{ cpiMonths }`. */
+export const CPI_UUID = "98800000-0000-4000-8000-000000000001";
+export const CPI_SERIES_ID = "CUUR0000SA0";
+
+/**
+ * US-525: `count` monthly CPI closes ending Nov 2026, oldest first. Values
+ * rise 0.35 a month from 300, at 3 decimals, stamped mid-month — the page
+ * keeps one row per month, so each is its month's row.
+ */
+export function cpiMonths(count: number): { date: string; value: string }[] {
+  const out: { date: string; value: string }[] = [];
+  for (let i = 0; i < count; i++) {
+    const total = 2026 * 12 + (11 - 1) - (count - 1 - i);
+    const y = Math.floor(total / 12);
+    const m = (total % 12) + 1;
+    out.push({
+      date: `${y}-${String(m).padStart(2, "0")}-15`,
+      value: (300 + i * 0.35).toFixed(3),
+    });
+  }
+  return out;
+}
+
 const decimal = (s: string) => encodeDecimal(parseDecimalString(s));
 
 function uuidOf(u: any): string {
@@ -208,7 +234,13 @@ export interface MockAsOfBroker {
   close(): Promise<void>;
 }
 
-export async function startMockAsOfBroker(): Promise<MockAsOfBroker> {
+export async function startMockAsOfBroker(
+  opts: {
+    /** US-525: serve one CPI-U series and this many monthly closes for it.
+     * Opt-in: omitted, the broker answers exactly as before. */
+    cpiMonths?: number;
+  } = {}
+): Promise<MockAsOfBroker> {
   const log: Record<string, ReceivedAsOf[]> = {
     GetByIds: [],
     RunCurve: [],
@@ -216,6 +248,23 @@ export async function startMockAsOfBroker(): Promise<MockAsOfBroker> {
   };
   let curvePrices: string[][] = [];
   const bodies = [...CONSTITUENTS, TIPS];
+  const cpiRows = opts.cpiMonths ? cpiMonths(opts.cpiMonths) : [];
+  const cpiProto = () =>
+    new security_pb.SecurityProto()
+      .setUuid(new UUID(UUID.fromString(CPI_UUID)).toUUIDProto())
+      .setAsOf(ZonedDateTime.from(new Date("2026-12-21T18:00:00Z")).toProto())
+      .setProductType(ProductTypeProto.CPI_SERIES)
+      .setAssetClass("RATES")
+      .setIssuerName("Bureau of Labor Statistics")
+      .setDescription("Consumer Price Index for All Urban Consumers")
+      .setIdentifiersList([
+        new IdentifierProto()
+          .setIdentifierType(IdentifierTypeProto.SERIES_ID)
+          .setIdentifierValue(CPI_SERIES_ID),
+      ])
+      .setIndexDetails(
+        new security_pb.IndexDetailsProto().setIndexType(IndexTypeProto.CPI_U)
+      );
 
   const server = new grpc.Server();
   server.addService(SecurityService, {
@@ -256,6 +305,15 @@ export async function startMockAsOfBroker(): Promise<MockAsOfBroker> {
       const byAssetClass = filters.some(
         (f: any) => f.getField() === FieldProto.ASSET_CLASS
       );
+      // US-525: with cpiMonths the CPI-U series answers the RATES search;
+      // without it the answer stays "none", as before.
+      if (byAssetClass && opts.cpiMonths) {
+        call.write(
+          new QuerySecurityResponseProto().setSecurityResponseList([cpiProto()])
+        );
+        call.end();
+        return;
+      }
       const found = byAssetClass ? [] : byIdentifier ? [TIPS] : bodies;
       call.write(
         new QuerySecurityResponseProto().setSecurityResponseList(
@@ -272,7 +330,17 @@ export async function startMockAsOfBroker(): Promise<MockAsOfBroker> {
       const constituent = CONSTITUENTS.some((c) =>
         bytes.includes(Buffer.from(UUID.fromString(c.uuid)))
       );
-      const rows = constituent
+      // US-525: the CPI-U series' monthly closes, only with cpiMonths.
+      const cpi =
+        cpiRows.length > 0 &&
+        bytes.includes(Buffer.from(UUID.fromString(CPI_UUID)));
+      const rows = cpi
+        ? cpiRows.map((m) =>
+            new PriceProto()
+              .setAsOf(stamp(`${m.date}T12:00:00Z`))
+              .setPrice(decimal(m.value))
+          )
+        : constituent
         ? [
             new PriceProto()
               .setAsOf(stamp("2026-12-25T00:00:00Z"))

@@ -35,14 +35,24 @@ test.beforeEach(async ({ page, baseURL }) => {
   );
 });
 
-/** The price table's first and last dates (newest first). */
+/** The full price span, oldest to newest. US-525: the table pages 100
+ * rows, so the span comes from the chart's own price series (ascending),
+ * which holds every close the loader returned. */
 async function priceRange(page: Page): Promise<{ from: string; to: string }> {
-  const dates = page.locator(".table-wrapper table tbody tr td:first-child");
+  const dates = page
+    .getByRole("table", { name: "Daily closes" })
+    .locator("tbody tr td:first-child");
   await expect(dates.first()).toBeVisible({ timeout: 60_000 });
-  return {
-    to: (await dates.first().textContent())!.trim(),
-    from: (await dates.last().textContent())!.trim(),
-  };
+  await expect(async () => {
+    const points = await page
+      .getByTestId("prices-plot")
+      .evaluate((el: any) => el.data?.[0]?.x?.length ?? 0);
+    expect(points).toBeGreaterThan(0);
+  }).toPass({ timeout: 60_000 });
+  return page.getByTestId("prices-plot").evaluate((el: any) => {
+    const x: string[] = el.data[0].x;
+    return { from: x[0], to: x[x.length - 1] };
+  });
 }
 
 /** The events table's rows, or [] once the page has settled without one;

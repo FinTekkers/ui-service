@@ -68,12 +68,11 @@ describe("CPI Index page – component structure", () => {
   });
 
   test("renders a Plotly chart (no hand-rolled SVG)", () => {
-    // Chart migrated from hand-rolled SVG (<polyline>/<polygon>/<circle>)
-    // to Plotly. Plotly is dynamic-imported in onMount, attached to
-    // chartEl via `bind:this`, and rendered with Plotly.newPlot.
-    expect(pageSvelte).toContain("import('plotly.js-dist')");
-    expect(pageSvelte).toContain("Plotly.newPlot");
-    expect(pageSvelte).toContain("bind:this={chartEl}");
+    // US-525: the chart is drawn through the shared PlotlyChart with the
+    // cpiSpec spec builder, not an inline Plotly.newPlot in onMount.
+    expect(pageSvelte).toContain("PlotlyChart");
+    expect(pageSvelte).toContain("cpiSpec(data.cpiData, yAxisLabel)");
+    expect(pageSvelte).toContain('testid="cpi-plot"');
     // Confirm the SVG primitives are gone — they were the bug surface
     // for the previous hardcoded-only-CPI-U implementation.
     expect(pageSvelte).not.toMatch(/<polyline\b/);
@@ -83,21 +82,31 @@ describe("CPI Index page – component structure", () => {
 
   test("chart configures a series-aware Y-axis label", () => {
     // yAxisLabel is computed from selectedSeries.indexType (e.g.
-    // "CPI-U Level"); fed into Plotly's layout.yaxis.title.
+    // "CPI-U Level"); cpiSpec feeds it into the layout's y-axis title
+    // with the monthly period.
     expect(pageSvelte).toContain("yAxisLabel");
-    expect(pageSvelte).toMatch(/title:\s*\{\s*text:\s*yAxisLabel/);
+    const chartsLib = fs.readFileSync(
+      path.resolve("src/lib/pro/charts.ts"),
+      "utf-8"
+    );
+    expect(chartsLib).toContain("`${levelLabel}, monthly`");
   });
 
   test("chart enables hover tooltips via Plotly hovermode", () => {
-    // Plotly handles tooltips via `hovermode: 'x unified'` and
-    // `hovertemplate`; no per-element mouseenter/mouseleave
-    // handlers needed (those were the SVG-era pattern).
-    expect(pageSvelte).toMatch(/hovermode:\s*'x unified'/);
-    expect(pageSvelte).toContain("hovertemplate");
+    // US-525: the unified hover and the monthly hover text live in the
+    // shared spec builder; the page adds the HTML key above the chart.
+    const chartsLib = fs.readFileSync(
+      path.resolve("src/lib/pro/charts.ts"),
+      "utf-8"
+    );
+    expect(chartsLib).toMatch(/hovermode:\s*"x unified"/);
+    expect(chartsLib).toContain("hovertemplate");
+    expect(pageSvelte).toContain("ChartKey");
   });
 
   test("renders a data table", () => {
-    expect(pageSvelte).toContain("<table>");
+    // US-525: the shared pro-table inside a ProCard, not a bare <table>.
+    expect(pageSvelte).toContain("<table");
     expect(pageSvelte).toContain("<thead>");
     expect(pageSvelte).toContain("<tbody>");
   });
@@ -110,8 +119,10 @@ describe("CPI Index page – component structure", () => {
     // "CPI-U Level" used to be a hardcoded column header. Now the
     // table renders `{yAxisLabel}` so the column adapts to the
     // selected series (e.g. "CORE-CPI Level" when CORE_CPI selected).
-    expect(pageSvelte).toContain("<th>Date</th>");
-    expect(pageSvelte).toContain('<th class="num">{yAxisLabel}</th>');
+    expect(pageSvelte).toContain('<th scope="col">Date</th>');
+    expect(pageSvelte).toContain(
+      '<th scope="col" class="num">{yAxisLabel}</th>'
+    );
     expect(pageSvelte).toContain("Month-over-Month");
   });
 
@@ -299,18 +310,23 @@ describe("CPI Index page – CSS contrast", () => {
   });
 
   test("Plotly trace uses the accent color", () => {
-    // Pre-rewrite the SVG used `stroke="#7cd2ba"` on the polyline.
-    // Plotly receives the shared Pro line color via the trace's
-    // `line.color` option (US-521: $lib/styles/plotTheme, value #1d4ed8).
-    expect(pageSvelte).toContain("PRO_PLOT.line");
-    expect(pageSvelte).toMatch(/line:\s*\{\s*color:\s*PRO_PLOT\.line/);
+    // US-525: the trace color lives in the shared pro chart kit
+    // ($lib/pro/charts PRO_LINES, first value #1d4ed8); the page draws
+    // through cpiSpec.
+    const chartsLib = fs.readFileSync(
+      path.resolve("src/lib/pro/charts.ts"),
+      "utf-8"
+    );
+    expect(chartsLib).toContain("#1d4ed8");
+    expect(pageSvelte).toContain("$lib/pro/charts");
   });
 
   test("text colors use theme variables (not hardcoded)", () => {
-    // Main text should use $white from SCSS variables
-    expect(pageSvelte).toContain("color: $white");
-    // Secondary text uses $ltgrey
-    expect(pageSvelte).toContain("color: $ltgrey");
+    // US-525: the page styles read the ft-theme tokens, never the old
+    // SCSS variables or hardcoded greys.
+    expect(pageSvelte).toContain("color: var(--muted)");
+    expect(pageSvelte).not.toContain("$white");
+    expect(pageSvelte).not.toContain("$ltgrey");
   });
 });
 

@@ -63,7 +63,7 @@ const MENU_HREFS = [
 // content width (its h1 only spans its text).
 const FIRST_CONTENT: [string, string][] = [
   ["/data/portfolios", ".content-area .pro-head"],
-  ["/data/prices", ".content-area .portfolio_container h2"],
+  ["/data/prices", ".content-area .pro-head"],
   ["/data/options/expired", ".content-area .expired-options h1"],
   // US-524: the new-security page uses the shared Pro header now.
   ["/data/securities/new", ".content-area .pro-head"],

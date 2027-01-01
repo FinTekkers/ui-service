@@ -126,7 +126,9 @@ type ChartState = {
 
 /** What Plotly holds for the chart, read from its graph div. */
 function chartState(page: Page): Promise<ChartState> {
-  return page.locator(".price-chart").evaluate((el: any) => ({
+  // US-525: the chart draws through PlotlyChart, so the graph div is the
+  // inner plot, not the .price-chart wrapper.
+  return page.getByTestId("prices-plot").evaluate((el: any) => ({
     traces: el.data?.length ?? 0,
     priceX: el.data?.[0]?.x?.length ?? 0,
     priceY: el.data?.[0]?.y?.length ?? 0,
@@ -140,13 +142,13 @@ function chartState(page: Page): Promise<ChartState> {
   }));
 }
 
-/** Clicks a range button until the x range moves off `from`. */
+/** Clicks an HTML range button until the x range moves off `from`. */
 async function clickRange(page: Page, label: string, from: unknown) {
   await expect(async () => {
     await page.mouse.move(0, 0);
     await page
-      .locator(".price-chart .rangeselector .button")
-      .filter({ hasText: new RegExp(`^${label}$`) })
+      .getByRole("group", { name: "Chart range" })
+      .getByRole("button", { name: label })
       .click();
     await expect
       .poll(async () => (await chartState(page)).xRange, { timeout: 2_000 })
@@ -154,16 +156,15 @@ async function clickRange(page: Page, label: string, from: unknown) {
   }).toPass({ timeout: 15_000 });
 }
 
-/** 1Y narrows the x range and All restores the prices' full range. At
- * 390 px Plotly clips 1Y, 5Y and All off the selector (as live), so 6M
- * then 1M instead. The price data is left alone. */
+/** 1Y narrows the x range and All restores the prices' full range. US-525:
+ * the buttons are HTML above the chart (the Plotly rangeselector is
+ * gone), so every button is visible at 390 px too and both widths take
+ * the same path. The price data is left alone. */
 async function expectRangeButtons(page: Page, before: ChartState) {
-  const narrow = (page.viewportSize()?.width ?? 1280) < 500;
-  const [first, second] = narrow ? ["6M", "1M"] : ["1Y", "All"];
-  await clickRange(page, first, (await chartState(page)).xRange);
-  await clickRange(page, second, (await chartState(page)).xRange);
+  await clickRange(page, "1Y", (await chartState(page)).xRange);
+  await clickRange(page, "All", (await chartState(page)).xRange);
   const after = await chartState(page);
-  if (!narrow) expect(after.xRange).toEqual(before.xRange);
+  expect(after.xRange).toEqual(before.xRange);
   expect([after.priceX, after.priceY]).toEqual([before.priceX, before.priceY]);
   await expect(page.locator(".price-chart .rangeslider-container")).toHaveCount(
     1
@@ -218,10 +219,15 @@ for (const width of [1280, 390]) {
         // The events stream in the same response, so it stays open until
         // the held reply is released: don't wait for "load".
         await page.goto(c.url, { waitUntil: "commit" });
-        const priceTable = page.locator(".table-wrapper table");
-        await expect(priceTable.locator("tbody tr")).toHaveCount(c.priceRows, {
+        const priceTable = page.getByRole("table", { name: "Daily closes" });
+        // US-525: the table pages 100 rows at a time; both fixtures hold
+        // more than that, so the first window plus the pager prove the rows.
+        await expect(priceTable.locator("tbody tr")).toHaveCount(100, {
           timeout: 30_000,
         });
+        await expect(
+          page.getByRole("button", { name: "Show 100 more" })
+        ).toBeVisible();
         await expect.poll(async () => (await chartState(page)).traces).toBe(1);
         await expect(page.getByRole("table", { name: c.table })).toHaveCount(0);
         await expect(
@@ -287,9 +293,11 @@ for (const width of [1280, 390]) {
         expect(widths.scroll).toBeLessThanOrEqual(
           Math.max(widths.viewport, pricesOnlyWidth)
         );
+        // US-525: the events table has its own card; it fits that card.
         expect(
           await page
-            .locator(".events-table-wrapper")
+            .locator(".pro-card", { has: page.locator("#prices-events-title") })
+            .locator(".scroll")
             .evaluate((el) => el.scrollWidth <= el.clientWidth)
         ).toBe(true);
         if (width < 500) {
@@ -304,11 +312,13 @@ for (const width of [1280, 390]) {
             )
             .toBe(true);
         }
-        await page.locator(".chart-box").screenshot({
-          path: testInfo.outputPath(
-            `us460-${c.splitLines ? "stock" : "bond"}-${width}.png`
-          ),
-        });
+        await page
+          .locator(".pro-card", { has: page.locator("#prices-chart-title") })
+          .screenshot({
+            path: testInfo.outputPath(
+              `us460-${c.splitLines ? "stock" : "bond"}-${width}.png`
+            ),
+          });
 
         await expectRangeButtons(page, before);
 

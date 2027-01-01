@@ -221,7 +221,8 @@ function uuidOf(u: any): string {
 }
 
 /** A gently rising made-up close, by day index. */
-const close = (i: number, base: number, step: number) =>
+/** The mock's deterministic close for row `i`. Exported for assertions. */
+export const mockClose = (i: number, base: number, step: number) =>
   (base + i * step + Math.sin(i / 9) * base * 0.03).toFixed(4);
 
 export interface MockPricesBroker {
@@ -279,7 +280,7 @@ export async function startMockPricesBroker(): Promise<MockPricesBroker> {
           ? STOCK_DATES.map((d, i) =>
               new PriceSeriesPointProto()
                 .setDate(localDate(d))
-                .setValue(decimal(close(i, 70, 0.1)))
+                .setValue(decimal(mockClose(i, 70, 0.1)))
             )
           : [];
       callback(
@@ -332,7 +333,7 @@ export async function startMockPricesBroker(): Promise<MockPricesBroker> {
               new Timestamp().setSeconds(Date.parse(`${d}T20:00:00Z`) / 1000)
             )
           )
-          .setPrice(decimal(close(i, 99, 0.004)))
+          .setPrice(decimal(mockClose(i, 99, 0.004)))
       ).filter((p) => p.getAsOf().getTimestamp().getSeconds() <= upperS);
       call.write(new QueryPriceResponseProto().setPriceResponseList(rows));
       call.end();

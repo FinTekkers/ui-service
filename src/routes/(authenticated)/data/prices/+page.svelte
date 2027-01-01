@@ -3,11 +3,24 @@
   import IdentifierFilter from "../../../../components/filters/IdentifierFilter.svelte";
   import PriceEventsLegend from "../../../../components/prices/PriceEventsLegend.svelte";
   import PriceEventsTable from "../../../../components/prices/PriceEventsTable.svelte";
+  import ChartKey from "../../../../components/pro/ChartKey.svelte";
+  import ProCard from "../../../../components/pro/ProCard.svelte";
+  import ProPageHeader from "../../../../components/pro/ProPageHeader.svelte";
+  import ShowMore from "../../../../components/pro/ShowMore.svelte";
+  import PlotlyChart from "../../../../components/free/PlotlyChart.svelte";
   import {
-    PRO_PLOT,
-    PRO_RANGE_SELECTOR,
-    proPlotLayout,
-  } from "$lib/styles/plotTheme";
+    PRICE_RANGES,
+    keyFor,
+    priceWindow,
+    pricesSpec,
+    type PriceRangeLabel,
+  } from "$lib/pro/charts";
+  import {
+    ROW_STEP,
+    countText,
+    showMore,
+    windowRows,
+  } from "$lib/pro/rowWindow";
   import type { PriceEvent, PriceEvents } from "$lib/priceEvents";
   export let data: import("./$types").PageData;
 
@@ -27,6 +40,9 @@
   // US-450: a stock's view ("split-adjusted" | "as-traded"); null for
   // securities with no switch, which keep today's labels and format.
   $: view = (data.view ?? null) as "split-adjusted" | "as-traded" | null;
+  // US-525: the price axis unit, e.g. "USD a share" or "per 100 par".
+  $: priceUnit = ((data as any).priceUnit ?? "price") as string;
+  $: priceDecimals = (view === null ? 6 : 2) as 2 | 6;
 
   /** This security's prices in `asTraded` or split-adjusted view. */
   function viewHref(asTraded: boolean): string {
@@ -176,75 +192,50 @@
   // Ascending date order — plotly treats x as a time axis.
   $: chartPrices = [...prices].reverse();
 
-  let chartEl: HTMLDivElement;
-
-  // Loaded dynamically in onMount because plotly.js-dist is ~1MB and SSR-hostile.
-  // Identifier changes trigger a full page navigation (window.location.href in
-  // navigateTo), so onMount fires fresh on every visit — no need to react to
-  // chartPrices changes after initial render.
-  onMount(async () => {
-    if (chartPrices.length === 0 || !chartEl) return;
-    // Source text asserted by src/tests/prices-default-10y.test.ts.
-    // prettier-ignore
-    const Plotly: any =
-      ((await import('plotly.js-dist')) as any).default ??
-      (await import('plotly.js-dist'));
-    const trace = {
-      x: chartPrices.map((p) => p.date),
-      y: chartPrices.map((p) => p.price),
-      mode: "lines",
-      line: { color: PRO_PLOT.line, width: 1.5 },
-      hovertemplate: "%{x}<br>%{y:.4f}<extra></extra>",
-      name: selectedIdentifier,
-    };
-    const layout = proPlotLayout({
-      margin: { t: 30, r: 20, b: 50, l: 60 },
-      hovermode: "x unified",
-      xaxis: {
-        gridcolor: PRO_PLOT.grid,
-        rangeslider: {
-          visible: true,
-          bgcolor: PRO_PLOT.grid,
-          thickness: 0.05,
-        },
-        rangeselector: {
-          // Source text asserted by src/tests/prices-default-10y.test.ts.
-          // prettier-ignore
-          buttons: [
-            { count: 1, label: '1M', step: 'month', stepmode: 'backward' },
-            { count: 3, label: '3M', step: 'month', stepmode: 'backward' },
-            { count: 6, label: '6M', step: 'month', stepmode: 'backward' },
-            { count: 1, label: '1Y', step: 'year', stepmode: 'backward' },
-            { count: 5, label: '5Y', step: 'year', stepmode: 'backward' },
-            { step: 'all', label: 'All' },
-          ],
-          ...PRO_RANGE_SELECTOR,
-          x: 0,
-          y: 1.15,
-        },
-      },
-      yaxis: {
-        gridcolor: PRO_PLOT.grid,
-        title: "Price",
-      },
-    });
-    Plotly.newPlot(chartEl, [trace], layout, {
-      responsive: true,
-      displayModeBar: false,
-    });
-    // US-460: the events arrive after the prices; the line is drawn first.
-    const pending = data.streamed?.events as Promise<PriceEvents | null> | null;
-    const events = await pending;
-    if (events) await drawEvents(Plotly, events);
+  // The chart's spec: drawn first with the prices alone (US-460: the
+  // events arrive after the prices), rebuilt once when they land. The
+  // range buttons and the toggle below drive the chart through relayout
+  // and restyle instead, so the zoom stays. Built from `data` (already
+  // here), not the reactive values below it (still undefined at init).
+  let chart: PlotlyChart;
+  let spec = pricesSpec([...((data.prices ?? []) as PriceEntry[])].reverse(), {
+    name: "Daily closes",
+    unit: ((data as any).priceUnit ?? "price") as string,
+    decimals: ((data.view ?? null) === null ? 6 : 2) as 2 | 6,
+    events: null,
+    showEvents: true,
   });
+  $: key = keyFor(spec);
+
+  // ---- Range buttons ----
+  // HTML buttons above the chart, replacing the Plotly rangeselector. The
+  // default window is All, as before: the spec autoranges over every close.
+  let activeRange: PriceRangeLabel = "All";
+
+  async function setRange(label: PriceRangeLabel) {
+    activeRange = label;
+    if (!chart) return;
+    const window = priceWindow(
+      chartPrices.map((p) => p.date),
+      label
+    );
+    if (window === null) {
+      await chart.relayout({ "xaxis.autorange": true });
+    } else {
+      await chart.relayout({
+        "xaxis.range[0]": window[0],
+        "xaxis.range[1]": window[1],
+      });
+    }
+  }
 
   // ---- US-460: event markers ----
   // "Show events": on by default; hides the marker trace and split lines.
   let showEvents = true;
-  let plotly: any = null;
-  // The marker trace's index, as addTraces placed it; -1 until drawn.
-  let eventsTrace = -1;
-  let splitLines: object[] = [];
+  // True once the spec carries the events: toggles before that are already
+  // in the rebuilt spec, so restyle only runs after.
+  let eventsApplied = false;
+  let splitCount = 0;
 
   /** The events with something to draw, or null. */
   function shownEvents(
@@ -253,97 +244,72 @@
     return ev && ev.status === "ok" && ev.events.length > 0 ? ev : null;
   }
 
-  // Markers sit on a hidden overlay axis fixed to [0, 1], at its floor:
-  // within the ~5% Plotly pads under the lowest close, so under the line.
-  // The price axis, its range and the price trace are left as drawn.
-  async function drawEvents(Plotly: any, ev: PriceEvents) {
-    const shown = shownEvents(ev);
-    if (!shown || !chartEl) return;
-    const list: PriceEvent[] = shown.events;
-    const colour = (e: PriceEvent) =>
-      e.kind === "S" ? PRO_PLOT.lineAlt : PRO_PLOT.gain;
-    splitLines = list
-      .filter((e) => e.kind === "S")
-      .map((e) => ({
-        type: "line",
-        xref: "x",
-        yref: "paper",
-        x0: e.date,
-        x1: e.date,
-        y0: 0,
-        y1: 1,
-        opacity: 0.55,
-        line: { color: PRO_PLOT.lineAlt, width: 1, dash: "dot" },
-        visible: showEvents,
-      }));
-    // Markers pad the x autorange; clip it to the prices' own dates so the
-    // line, "All" and the range slider span what they did before.
-    await Plotly.relayout(chartEl, {
-      "xaxis.autorangeoptions.clipmin": chartPrices[0].date,
-      "xaxis.autorangeoptions.clipmax":
-        chartPrices[chartPrices.length - 1].date,
-      // A second trace would turn Plotly's legend on; the chart had none.
-      showlegend: false,
-      yaxis2: {
-        overlaying: "y",
-        range: [0, 1],
-        visible: false,
-        fixedrange: true,
-      },
-      shapes: splitLines,
+  // Identifier changes trigger a full page navigation (window.location.href in
+  // navigateTo), so onMount fires fresh on every visit.
+  onMount(async () => {
+    if (chartPrices.length === 0) return;
+    // US-460: the events arrive after the prices; the line is drawn first.
+    const pending = data.streamed?.events as Promise<PriceEvents | null> | null;
+    const events = await pending;
+    const shown = shownEvents(events ?? null);
+    if (!shown) return;
+    splitCount = shown.events.filter((e) => e.kind === "S").length;
+    // The rebuild re-applies the range button showing, so a user who
+    // zoomed before the events landed keeps their window.
+    spec = pricesSpec(chartPrices, {
+      name: "Daily closes",
+      unit: priceUnit,
+      decimals: priceDecimals,
+      events: shown.events,
+      showEvents,
+      range: activeRange,
     });
-    await Plotly.addTraces(chartEl, {
-      type: "scatter",
-      x: list.map((e) => e.date),
-      y: list.map(() => 0.02),
-      yaxis: "y2",
-      mode: "markers+text",
-      text: list.map((e) => e.kind),
-      textposition: "middle center",
-      textfont: { color: list.map(colour), size: 8 },
-      cliponaxis: false,
-      marker: {
-        symbol: "circle",
-        size: 13,
-        color: PRO_PLOT.paper,
-        line: { color: list.map(colour), width: 1.5 },
-      },
-      customdata: list.map((e) => e.hover),
-      hovertemplate: "%{customdata}<extra></extra>",
-      name: "Events",
-      showlegend: false,
-      visible: showEvents,
-    });
-    eventsTrace = (chartEl as any).data.length - 1;
-    plotly = Plotly;
-  }
+    eventsApplied = true;
+  });
 
-  function applyShowEvents(show: boolean) {
-    if (!plotly || eventsTrace < 0) return;
-    plotly.restyle(chartEl, { visible: show }, [eventsTrace]);
+  $: if (eventsApplied) applyShowEvents(showEvents);
+
+  async function applyShowEvents(show: boolean) {
+    if (!chart) return;
+    await chart.restyle({ visible: show }, [1]);
     // Each line's visible flag, not an emptied list: Plotly 2.30 keeps the
     // axis's old shape indices, and "All" then fails on the missing shape.
-    if (splitLines.length) {
-      plotly.relayout(
-        chartEl,
-        Object.fromEntries(
-          splitLines.map((_, i) => [`shapes[${i}].visible`, show])
-        )
-      );
+    if (splitCount > 0) {
+      const update: Record<string, boolean> = {};
+      for (let i = 0; i < splitCount; i++) {
+        update[`shapes[${i}].visible`] = show;
+      }
+      await chart.relayout(update);
     }
   }
-  $: applyShowEvents(showEvents);
+
+  // The latest 100 closes, newest first as today; "Show 100 more" adds more.
+  let shown = ROW_STEP;
+  let seen: PriceEntry[] | null = null;
+  $: if (prices !== seen) {
+    seen = prices;
+    shown = ROW_STEP;
+  }
+  $: visiblePrices = windowRows(prices, shown);
 </script>
 
-<div class="portfolio_container px-10 py-7">
-  <h2 class="text-3xl font-extrabold my-3">Price History</h2>
+<ProPageHeader
+  group="Reference"
+  title="Price History"
+  lede={securityDescription}
+/>
 
-  <!-- Identifier type + value selector. Universe-driven autocomplete
-           lives in the default slot below the input — IdentifierFilter
-           positions it relative to the value input via a `position:
-           relative` wrapper. The {#await} branches each render a different
-           hint inside the slot; the input itself is rendered by
-           IdentifierFilter so layout stays consistent. -->
+<!-- Identifier type + value selector. Universe-driven autocomplete
+     lives in the default slot below the input — IdentifierFilter
+     positions it relative to the value input via a `position:
+     relative` wrapper. The {#await} branches each render a different
+     hint inside the slot; the input itself is rendered by
+     IdentifierFilter so layout stays consistent. -->
+<section
+  class="pro-card pro-card--pad pro-choices"
+  aria-label="Choices"
+  data-testid="choices-card"
+>
   <div class="selector-row">
     {#await data.universe}
       <IdentifierFilter
@@ -412,11 +378,14 @@
     <button class="search-btn ft-btn" on:click={handleSearch}
       >View Prices</button
     >
+  </div>
 
-    {#if data.viewSwitch}
-      <!-- Full page loads, as navigateTo does: the loader reads the view
-           from request.url, and the chart draws only in onMount. -->
-      <div class="view-switch" role="group" aria-label="Price view">
+  {#if data.viewSwitch}
+    <!-- Full page loads, as navigateTo does: the loader reads the view
+         from request.url, and the chart draws only in onMount. The shared
+         segmented control; links, not buttons, with aria-current. -->
+    <div class="pro-seg-row">
+      <div class="pro-seg" role="group" aria-label="Price view">
         <a
           data-sveltekit-reload
           href={viewHref(false)}
@@ -429,27 +398,37 @@
           aria-current={view === "as-traded" ? "true" : undefined}>As traded</a
         >
       </div>
+    </div>
+  {/if}
+</section>
+
+{#if priceError}
+  <div class="error-banner">{priceError}</div>
+{/if}
+
+{#if prices.length > 0 && selectedIdentifier}
+  <ProCard
+    title="Price Chart — {selectedIdentifier}"
+    count="{priceUnit}, daily closes"
+    headingId="prices-chart-title"
+    scroll={false}
+  >
+    {#if view}
+      <p class="as-of">
+        Showing <b>{view} closes</b> · {prices.length.toLocaleString("en-US")}
+        days
+      </p>
     {/if}
-  </div>
-
-  {#if priceError}
-    <div class="error-banner">{priceError}</div>
-  {/if}
-
-  {#if selectedIdentifier && securityDescription}
-    <p class="security-desc">{securityDescription}</p>
-  {/if}
-
-  {#if prices.length > 0 && selectedIdentifier}
-    <!-- Chart -->
-    <div class="chart-box">
-      <h3 class="chart-title">Price Chart — {selectedIdentifier}</h3>
-      {#if view}
-        <p class="as-of">
-          Showing <b>{view} closes</b> · {prices.length.toLocaleString("en-US")}
-          days
-        </p>
-      {/if}
+    <div class="pro-chart-tools">
+      <div class="pro-seg" role="group" aria-label="Chart range">
+        {#each PRICE_RANGES as r}
+          <button
+            type="button"
+            aria-pressed={r.label === activeRange}
+            on:click={() => setRange(r.label)}>{r.label}</button
+          >
+        {/each}
+      </div>
       {#if data.streamed?.events}
         {#await data.streamed.events then ev}
           {@const shown = shownEvents(ev)}
@@ -468,59 +447,86 @@
           {/if}
         {/await}
       {/if}
-      <div bind:this={chartEl} class="price-chart" />
-      {#if data.streamed?.events}
-        {#await data.streamed.events then ev}
-          {@const shown = shownEvents(ev)}
-          {#if shown}
-            <PriceEventsTable family={shown.family} events={shown.events} />
-          {/if}
-        {/await}
-      {/if}
     </div>
+    <ChartKey items={key} />
+    <div class="pro-chart price-chart">
+      <PlotlyChart
+        {spec}
+        label="Daily closes for {selectedIdentifier}"
+        testid="prices-plot"
+        bind:this={chart}
+      />
+    </div>
+  </ProCard>
 
-    <!-- Table -->
-    <div class="table-wrapper">
-      {#if view}
-        <h3 class="table-title">
-          Daily closes · {view === "as-traded" ? "as traded" : view}
-        </h3>
+  {#if data.streamed?.events}
+    {#await data.streamed.events then ev}
+      {@const shown = shownEvents(ev)}
+      {#if shown}
+        <ProCard
+          title={shown.family === "coupons"
+            ? "Coupon payments"
+            : "Dividends and splits"}
+          headingId="prices-events-title"
+        >
+          <PriceEventsTable family={shown.family} events={shown.events} />
+        </ProCard>
       {/if}
-      <table class="text-left">
-        <thead class="border-b border-slate-400">
+    {/await}
+  {/if}
+
+  <ProCard
+    title={view
+      ? `Daily closes · ${view === "as-traded" ? "as traded" : view}`
+      : "Daily closes"}
+    count="{countText(
+      prices.length,
+      'daily close',
+      'daily closes'
+    )} · {priceUnit}"
+    headingId="prices-table-title"
+    showFooter={shown < prices.length}
+  >
+    <table class="pro-table" aria-label="Daily closes">
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col" class="num">{view ? "Close" : "Price"}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each visiblePrices as p}
           <tr>
-            <th class="text-semibold px-4 py-2">Date</th>
-            <th class="text-semibold px-4 py-2 num"
-              >{view ? "Close" : "Price"}</th
+            <td>{p.date}</td>
+            <td class="price-val num"
+              >{view ? p.price.toFixed(2) : p.price.toFixed(6)}</td
             >
           </tr>
-        </thead>
-        <tbody>
-          {#each prices as p}
-            <tr class="table-row border-b border-slate-400">
-              <td class="table-cell px-4 py-2">{p.date}</td>
-              <td class="table-cell px-4 py-2 price-val num"
-                >{view ? p.price.toFixed(2) : p.price.toFixed(6)}</td
-              >
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-  {:else if selectedIdentifier && !priceError}
-    <p class="empty-msg">No price history found for {selectedIdentifier}.</p>
-  {/if}
-</div>
+        {/each}
+      </tbody>
+    </table>
+    <svelte:fragment slot="footer">
+      {#if shown < prices.length}
+        <ShowMore
+          {shown}
+          total={prices.length}
+          on:more={() => (shown = showMore(shown, prices.length))}
+        />
+      {/if}
+    </svelte:fragment>
+  </ProCard>
+{:else if selectedIdentifier && !priceError}
+  <p class="empty-msg">No price history found for {selectedIdentifier}.</p>
+{/if}
 
 <style lang="scss">
-  @import "../../../../styles/grid-table";
-
   .selector-row {
     display: flex;
-    flex-wrap: wrap; // US-450: the view switch wraps on narrow screens
+    flex: 1 1 480px;
+    flex-wrap: wrap;
     gap: 12px;
-    margin-bottom: 16px;
     align-items: flex-start;
+    min-width: 0;
   }
 
   // .type-select and .cusip-input are passed as `selectClass` / `inputClass`
@@ -609,79 +615,20 @@
     white-space: nowrap;
   }
 
-  // US-450: two links, the current view filled.
-  .view-switch {
-    display: inline-flex;
-    height: 44px;
-    border: 1px solid var(--control-line);
-    border-radius: 8px;
-    overflow: hidden;
-    background-color: #ffffff;
-
-    a {
-      display: flex;
-      align-items: center;
-      padding: 0 14px;
-      font-size: 0.85rem;
-      color: var(--body);
-      white-space: nowrap;
-      text-decoration: none;
-
-      & + a {
-        border-left: 1px solid var(--control-line);
-      }
-
-      &:hover {
-        background-color: #f8f9fb;
-      }
-
-      &:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: -2px;
-      }
-
-      &[aria-current="true"] {
-        background-color: var(--accent);
-        color: #ffffff;
-        font-weight: 700;
-      }
-    }
-  }
-
   .error-banner {
     background-color: var(--error-bg);
     color: var(--error);
     padding: 8px 16px;
     border-radius: 8px;
     font-size: 0.8rem;
-    margin-bottom: 12px;
-  }
-
-  .security-desc {
-    font-size: 0.85rem;
-    color: var(--muted);
-    margin-bottom: 16px;
-  }
-
-  .chart-box {
-    background-color: #ffffff;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 20px;
-    margin-bottom: 16px;
-  }
-
-  .chart-title {
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--ink);
-    margin-bottom: 12px;
+    margin-bottom: 24px;
   }
 
   .as-of {
+    margin: 0;
+    padding: 0 16px 4px;
     font-size: 0.8rem;
     color: var(--muted);
-    margin: -8px 0 12px;
 
     b {
       color: var(--ink);
@@ -689,36 +636,18 @@
     }
   }
 
-  .table-title {
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--ink);
-    margin-bottom: 8px;
-  }
-
   // US-460: the next-coupon line, or the events error, above the chart.
   .events-note {
+    margin: 0;
     font-size: 0.8rem;
     color: var(--body);
-    margin: 0 0 8px;
 
     &.events-error {
       color: var(--muted);
     }
   }
 
-  .price-chart {
-    width: 100%;
-    min-height: 420px; // chart + range slider + range selector
-  }
-
-  // No overflow-x here: page-level wrapper owns scrolling (second-brain#223).
-  .table-wrapper {
-    width: 100%;
-  }
-
   .price-val {
-    font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--ink);
   }

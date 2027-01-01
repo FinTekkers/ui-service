@@ -56,6 +56,34 @@ function uuidHexToString(uuidHex: string): string {
   )}-${uuidStr.slice(16, 20)}-${uuidStr.slice(20)}`;
 }
 
+/**
+ * US-525: the price axis unit for one security's page. Display text only:
+ * it labels the closes the page already shows ("USD a share" for a stock's
+ * GetPriceSeries closes, "per 100 par" for a bond's stored prices, "index
+ * level" for an index or series, "price" otherwise). No new request: the
+ * loader already reads the security. The owner ruled no shared
+ * ledger-models helper is needed yet.
+ */
+function priceUnitFor(
+  productType: string | undefined,
+  fixedIncome: boolean
+): string {
+  if (
+    productType &&
+    (CORPORATE_ACTION_TYPES as readonly string[]).includes(productType)
+  ) {
+    return "USD a share";
+  }
+  if (fixedIncome) return "per 100 par";
+  if (
+    productType &&
+    (productType.includes("INDEX") || productType.endsWith("SERIES"))
+  ) {
+    return "index level";
+  }
+  return "price";
+}
+
 /** @type {import('../../../../../.svelte-kit/types/src/routes').PageServerLoad} */
 // Default landing view when no identifier is in the URL. Sidesteps is_link
 // resolution on a no-filter price scan (PriceProto returns link-stub securities,
@@ -103,6 +131,7 @@ export async function load({ locals, request }) {
   let prices: PriceEntry[] = [];
   let securityDescription = "";
   let priceError = "";
+  let priceUnit = "price";
   // US-450: stocks and ETFs show GetPriceSeries closes, split-adjusted
   // unless ?view=as-traded. Other securities have no view and no switch.
   const requestedView = parseCloseView(searchParams.get("view"));
@@ -136,6 +165,10 @@ export async function load({ locals, request }) {
       const maturityPart = sec.maturityDate ? ` ${sec.maturityDate}` : "";
       securityDescription =
         `${sec.identifier} — ${sec.issuerName}${couponPart}${maturityPart}`.trim();
+      priceUnit = priceUnitFor(
+        sec.productType,
+        sec.cards?.fixedIncome ?? false
+      );
 
       if (CORPORATE_ACTION_TYPES.includes(sec.productType)) {
         view = requestedView;
@@ -230,6 +263,7 @@ export async function load({ locals, request }) {
     selectedIdentifierType: identifierTypeUrl,
     securityDescription,
     priceError,
+    priceUnit,
     // US-450: the view showing, or null with no switch for non-equities.
     view,
     viewSwitch: view !== null,

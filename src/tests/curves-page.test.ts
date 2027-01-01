@@ -71,33 +71,46 @@ const FIXTURE_2026_03_19 = {
 describe("/data/curves component", () => {
   test("renders the page title", () => {
     render(CurvesPage, { props: { data: FIXTURE_2026_03_19 } });
-    expect(screen.getByText("Treasury Yield Curves")).toBeInTheDocument();
+    expect(screen.getByText("Treasury yield curves")).toBeInTheDocument();
   });
 
   test("subtitle includes the as-of date", () => {
+    // US-525: the lede's date reads "19 Mar 2026", as the design has it.
     render(CurvesPage, { props: { data: FIXTURE_2026_03_19 } });
-    expect(screen.getByText(/2026-03-19/)).toBeInTheDocument();
+    expect(screen.getByText(/19 Mar 2026/)).toBeInTheDocument();
   });
 
-  test("forward-term selector exposes 1Y/2Y/5Y/10Y and defaults to data.termYears", () => {
+  test("forward-term buttons expose 1Y/2Y/5Y/10Y and press data.termYears", () => {
+    // US-525: the select became the design's segmented buttons, with the
+    // same values and URL.
     render(CurvesPage, { props: { data: FIXTURE_2026_03_19 } });
-    const select = screen.getByLabelText("Forward term") as HTMLSelectElement;
-    expect(select).toBeInTheDocument();
-    expect(select.value).toBe("10");
-    const optionValues = Array.from(select.querySelectorAll("option")).map(
-      (o) => (o as HTMLOptionElement).value
-    );
-    expect(optionValues).toEqual(["1", "2", "5", "10"]);
+    const group = screen.getByRole("group", { name: "Forward term" });
+    expect(group).toBeInTheDocument();
+    const buttons = Array.from(
+      group.querySelectorAll("button")
+    ) as HTMLButtonElement[];
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      "1Y",
+      "2Y",
+      "5Y",
+      "10Y",
+    ]);
+    expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual([
+      "false",
+      "false",
+      "false",
+      "true",
+    ]);
   });
 
   test("par/spot table renders decimal-year tenors (no 9.95→10Y bucketing)", () => {
     render(CurvesPage, { props: { data: FIXTURE_2026_03_19 } });
 
     // The par/spot table heading + at least one decimal-year row.
-    expect(screen.getByText("Par & Spot Curves")).toBeInTheDocument();
+    expect(screen.getByText("Par and spot rates")).toBeInTheDocument();
     const decimalCell = screen
       .getAllByText("9.95Y")
-      .find((el) => el.tagName === "STRONG");
+      .find((el) => el.tagName === "TD");
     expect(
       decimalCell,
       '9.95Y tenor renders verbatim instead of being snapped to "10Y"'

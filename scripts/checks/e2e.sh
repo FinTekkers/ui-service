@@ -134,6 +134,10 @@ REGRESSION_SPECS=(
   tests/e2e/transactions-*.spec.ts
   tests/e2e/portfolio*.spec.ts
   tests/e2e/curves-*.spec.ts
+  # US-525: the four pro market-data pages' header/choices/chart/table
+  # order, units and keys, 100-row paging, and no sideways scroll at
+  # 1440 and 375 px. Its own mock brokers and servers, never 8085.
+  tests/e2e/pro-data-pages-layout.spec.ts
   # US-212: the pages whose decimals now go through fromDecimalProto /
   # toDecimalProto: the calculators send a bytes + scale price to valuation,
   # and the CPI page reads its prices back.

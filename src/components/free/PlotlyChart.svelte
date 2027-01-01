@@ -33,6 +33,7 @@
   // zoom goes back to All.
   $: if (Plotly && el) draw(spec);
 
+  // One Plotly.react per spec change, in the same flush.
   async function draw(s: PlotSpec) {
     // On a touch screen a drag would zoom instead of scrolling the page:
     // there the range buttons and taps are the controls.
@@ -59,6 +60,24 @@
     if (!visible || !el) return;
     const update = refit(spec, visible[0], visible[1]);
     if (Object.keys(update).length) Plotly.relayout(el, update);
+  }
+
+  // US-525: the prices and CPI pages' HTML range buttons and the prices
+  // "Show events" toggle drive the chart through these without rebuilding
+  // the spec, so the zoom stays. A relayout that moves x fires
+  // plotly_relayout, and onRelayout above refits y. Free pages never call
+  // them.
+  export function relayout(update: Record<string, unknown>): Promise<void> {
+    if (!Plotly || !el) return Promise.resolve();
+    return Plotly.relayout(el, update);
+  }
+
+  export function restyle(
+    update: Record<string, unknown>,
+    traces: number[]
+  ): Promise<void> {
+    if (!Plotly || !el) return Promise.resolve();
+    return Plotly.restyle(el, update, traces);
   }
 
   onDestroy(() => {

@@ -28,7 +28,7 @@ export interface PriceEvent {
   dateText: string;
   /** "$0.26 per share", "4-for-1", "$2.3125 per $100" or "—". */
   amountText: string;
-  /** The chart's hover text; lines joined by <br>. */
+  /** The chart's hover text, one fact per line, joined by <br>. */
   hover: string;
 }
 
@@ -140,7 +140,9 @@ function event(
     date,
     dateText,
     amountText,
-    hover: [`${EVENT_NAMES[kind]} · ${dateText}`, amountText, note]
+    // One fact per line: a long single line is cut at the chart's edge
+    // on a phone.
+    hover: [EVENT_NAMES[kind], dateText, amountText, note]
       .filter(Boolean)
       .join("<br>"),
   };
@@ -172,7 +174,7 @@ export function corporateActionEvents(
         : undefined;
     const ratio = later ? splitRatio(later) : null;
     const note = later
-      ? `As stored. A ${
+      ? `As stored.<br>A ${
           ratio ? `${ratio} ` : ""
         }split followed on ${eventDateText(later.exDate)}.`
       : undefined;

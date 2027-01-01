@@ -106,7 +106,7 @@ test.describe("/data/curves + /data/treasury_curve render real data (#302)", () 
     // US-220: the forward table has at least one data row, not only the
     // "No forward points returned" placeholder.
     const forwardTable = page
-      .locator(".table-wrapper")
+      .locator(".pro-card")
       .filter({
         has: page.getByRole("heading", {
           name: "10Y Forward Rate by Start Year",
