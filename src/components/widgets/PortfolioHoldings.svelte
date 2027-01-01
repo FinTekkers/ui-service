@@ -80,7 +80,8 @@
   @import "../../styles/variables";
 
   .card {
-    margin: 24px 40px;
+    // US-522: the frame owns the side spacing; only the vertical gaps stay.
+    margin: 24px 0;
     padding: 18px 20px;
     background-color: $bgc-color;
     border: 1px solid $border-color;
@@ -150,7 +151,7 @@
   // One block per holding on phones: no sideways scroll.
   @media screen and (max-width: 640px) {
     .card {
-      margin: 12px;
+      margin: 12px 0;
       padding: 14px;
     }
     thead {

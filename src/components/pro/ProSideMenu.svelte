@@ -31,12 +31,15 @@
     /* QA: a fixed 208px basis — flex-grow against the content's 999 gave
        ~185px, failing metric 1. */
     flex: 0 0 208px;
+    /* US-522: hug its own height instead of stretching to the page's. */
+    align-self: flex-start;
     display: flex;
     flex-direction: column;
     gap: 22px;
   }
   nav.phone {
     flex: none;
+    align-self: stretch;
     gap: 16px;
   }
   .group {

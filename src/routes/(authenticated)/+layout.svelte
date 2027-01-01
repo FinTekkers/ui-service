@@ -97,8 +97,12 @@
     display: none;
   }
 
+  // US-522: a column at least 100vh high, so on a short page the footer
+  // sits at the bottom of the window instead of leaving a strip under it.
   .auth-shell {
-    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
     font-family: var(--sans);
     color: var(--ink);
     background: var(--bg);
@@ -120,6 +124,11 @@
     gap: 32px;
     padding-top: 32px;
     padding-bottom: 56px;
+    // US-522: the frame grows to fill the window, so the footer sits at
+    // the bottom on a short page.
+    flex: 1 0 auto;
+    width: 100%;
+    align-content: flex-start;
   }
 
   .content-area {

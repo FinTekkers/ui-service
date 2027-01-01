@@ -353,7 +353,8 @@
   @import "../../../../../styles/variables";
 
   .expired-options {
-    margin: 0 2.5rem 1.5rem;
+    // US-522: the frame owns the side spacing; only the vertical gaps stay.
+    margin: 0 0 1.5rem;
     color: $white;
     max-width: 72rem;
   }
@@ -563,7 +564,7 @@
 
   @media (max-width: $breakingpoint_mobile) {
     .expired-options {
-      margin: 0 1rem 1rem;
+      margin: 0 0 1rem;
     }
   }
 </style>

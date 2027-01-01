@@ -39,7 +39,8 @@
   @import "../../styles/variables";
 
   .ph-section {
-    margin: 24px 40px;
+    // US-522: the frame owns the side spacing; only the vertical gaps stay.
+    margin: 24px 0;
     padding: 18px 20px;
     background-color: $bgc-color;
     border: 1px solid $border-color;
@@ -73,7 +74,7 @@
   // fills the box that is left.
   @media screen and (max-width: $breakingpoint_mobile) {
     .ph-section {
-      margin: 16px 12px;
+      margin: 16px 0;
       padding: 14px 12px;
       min-width: 0;
     }

@@ -119,7 +119,8 @@
 <style lang="scss">
   @import "../../../../style";
   .page-heading {
-    margin: 1.5rem 2.5rem 0;
+    // US-522: the frame owns the side spacing; only the vertical gaps stay.
+    margin: 1.5rem 0 0;
     font-size: 1.5rem;
     font-weight: 800;
     overflow-wrap: anywhere;

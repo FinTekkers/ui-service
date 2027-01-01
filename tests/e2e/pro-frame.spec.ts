@@ -5,10 +5,12 @@
  *
  *   M1  1440px /data/portfolios: 4 groups, 12 links at their addresses,
  *       one aria-current="page" that follows the page, 208/40/32 geometry.
+ *       First headings sit 32px after the menu on four pages, and the
+ *       footer sits at the bottom of the window on a short page.
  *   M2  1440px signed in: Pro current to /data/portfolios, Profile to
  *       /data/profile, no "User" placeholder, Log out ends the session.
  *   M3  375px: closed Menu with aria-expanded="false", 16px sides, the
- *       open/choose/Escape journey.
+ *       open/choose/Escape journey. First headings sit 16px from the edge.
  *   M4  Signed out, /free keeps "Pro register/login"; no old bars on Pro
  *       pages at either width; the footer matches /free.
  *   M5  Computed styles from the design on portfolios, prices and
@@ -47,6 +49,16 @@ const MENU_HREFS = [
   "/data/cpi_index",
   "/data/calculators",
   DOCS_URL,
+];
+
+// The first heading on four content pages: the frame owns the side
+// spacing, so each one lines up with .content-area, not inside the pages'
+// old 40px of their own.
+const FIRST_CONTENT: [string, string][] = [
+  ["/data/portfolios", ".content-area .portfolio_container h2"],
+  ["/data/prices", ".content-area .portfolio_container h2"],
+  ["/data/options/expired", ".content-area .expired-options h1"],
+  ["/data/securities/new", ".content-area .new-security .page-title"],
 ];
 
 /** The desktop side menu — the phone panel's nav lives in #pro-phone-menu. */
@@ -117,6 +129,36 @@ test.describe("M1: side menu at 1440px", () => {
       sideMenu(page).getByRole("link", { name: "Prices" })
     ).toHaveAttribute("aria-current", "page");
   });
+
+  test("first heading sits 32px after the menu", async ({ page }) => {
+    for (const [path, selector] of FIRST_CONTENT) {
+      await openFrame(page, path);
+      const menu = sideMenu(page);
+      await expect(menu).toBeVisible();
+      const heading = page.locator(selector).first();
+      await expect(heading).toBeVisible();
+      const menuBox = await menu.boundingBox();
+      const headBox = await heading.boundingBox();
+      expect(menuBox && headBox, path).toBeTruthy();
+      if (!menuBox || !headBox) continue;
+      const gap = headBox.x - (menuBox.x + menuBox.width);
+      expect(gap, `${path} gap`).toBeGreaterThanOrEqual(30);
+      expect(gap, `${path} gap`).toBeLessThanOrEqual(34);
+    }
+  });
+
+  test("footer sits at the bottom of the window on a short page", async ({
+    page,
+  }) => {
+    await openFrame(page, "/data/portfolios");
+    const footer = page.locator("footer.free-footer");
+    await expect(footer).toBeVisible();
+    const bottom = await footer.evaluate(
+      (el) => el.getBoundingClientRect().bottom
+    );
+    const viewportHeight = await page.evaluate(() => window.innerHeight);
+    expect(bottom).toBeGreaterThanOrEqual(viewportHeight - 1);
+  });
 });
 
 test.describe("M2: top bar at 1440px", () => {
@@ -185,6 +227,25 @@ test.describe("M3: phone menu at 375px", () => {
     const right = clientRight - (contentBox.x + contentBox.width);
     expect(right).toBeGreaterThanOrEqual(14);
     expect(right).toBeLessThanOrEqual(18);
+  });
+
+  test("first heading sits 16px from the edge", async ({ page }) => {
+    for (const [path, selector] of FIRST_CONTENT) {
+      await openFrame(page, path);
+      const heading = page.locator(selector).first();
+      await expect(heading).toBeVisible();
+      const box = await heading.boundingBox();
+      expect(box, path).toBeTruthy();
+      if (!box) continue;
+      expect(box.x, `${path} left`).toBeGreaterThanOrEqual(14);
+      expect(box.x, `${path} left`).toBeLessThanOrEqual(18);
+      const clientWidth = await page.evaluate(
+        () => document.documentElement.clientWidth
+      );
+      const right = clientWidth - (box.x + box.width);
+      expect(right, `${path} right`).toBeGreaterThanOrEqual(14);
+      expect(right, `${path} right`).toBeLessThanOrEqual(18);
+    }
   });
 
   test("opens, chooses a page, closes on Escape", async ({ page }) => {
