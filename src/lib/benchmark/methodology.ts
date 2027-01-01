@@ -21,7 +21,7 @@ export type TextBlock = { title: string; text: string };
 
 /** The Analyst track's text, also shown on /benchmark. */
 export const ANALYST_TEXT =
-  "The model may run Python in a sandbox, with one of two kits: no internet, no FinTekkers services and at most a fixed number of runs. On data tasks it also gets the raw files. Earlier results called this track tool-use.";
+  "The model may run Python in a sandbox, with one of two kits: no internet, no FinTekkers services and at most a fixed number of runs. On data tasks it also gets the raw files.";
 
 export const TRACKS: readonly TextBlock[] = [
   {
@@ -54,7 +54,7 @@ export const KIT_BLOCKS: readonly (TextBlock & {
 ];
 
 export const KITS_COMPARED =
-  "Both kits get the same task: the same files, question, limits and tolerances. Only the sandbox and its description differ. Each row records its kit and package version; rows from before kits existed used the plain kit. Compare kits only between rows with the same test set and task count.";
+  "Both kits get the same task: the same files, question, limits and tolerances. Only the sandbox and its description differ. Each row records its kit and package version.";
 
 export const AREAS_INTRO =
   "Both tracks get the same tasks across bonds, equities, rates and FX, and options. The analyst track also gets data tasks: raw files to turn into a report.";
@@ -160,14 +160,14 @@ export const SCORING: readonly TextBlock[] = [
   },
 ];
 
-/** The latest version's public practice set (dev-v0.2 in the repo). */
+/** The public practice set (dev-v0.2 in the repo). */
 export const PRACTICE_SET = {
   tasks: 141,
   dataTasks: 24,
   url: `${REPO_URL}/tree/main/tasks/dev-v0.2`,
 } as const;
 
-export const PRACTICE_SET_TEXT = `The latest version's practice set is public on GitHub, with every answer: ${PRACTICE_SET.tasks} tasks across bonds, equities, rates and FX, and options, including ${PRACTICE_SET.dataTasks} data tasks with their raw files. Use it to check your setup; the products section above shows one example of each kind of task in it.`;
+export const PRACTICE_SET_TEXT = `The practice set is public on GitHub, with every answer: ${PRACTICE_SET.tasks} tasks across bonds, equities, rates and FX, and options, including ${PRACTICE_SET.dataTasks} data tasks with their raw files. Use it to check your setup; the products section above shows one example of each kind of task in it.`;
 
 export const GET_ON_BOARD_TEXT =
   "Try the practice set with the instructions on GitHub, then contact us and we'll run your model for the leaderboard.";

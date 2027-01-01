@@ -35,10 +35,10 @@
  * model at a reasoning level with a kit, so a plain and a ledger-models row
  * never replace each other. task_set is only compared, never shown.
  *
- * US-466: a row's test set is its benchmark_version, else the file's
- * version. Test sets differ in size (403 tasks against 6), so scores of
- * different sets are never ranked, paired or swapped: each set is its own
- * table, largest first, and a run includes its test set.
+ * US-532: only the file's current set is shown: a row is kept when its
+ * benchmark_version, else the file's version, equals the file's version.
+ * Rows of other sets never reach the view, so scores are never ranked,
+ * paired or averaged across sets.
  */
 
 import { ANALYST_TEXT } from "./methodology";
@@ -107,8 +107,6 @@ export interface BenchRow {
   set: string | null;
   /** The scored tasks' fingerprint (64 hex), or null. Never shown. */
   taskSet: string | null;
-  /** The row's test set version: benchmark_version, else the file's. */
-  testSet: string;
   /** The tasks the row was scored on, or null. */
   tasks: number | null;
   overall: number;
@@ -127,18 +125,11 @@ export interface LeaderboardView {
   rows: BenchRow[];
 }
 
-/** One run: a model at a reasoning level with a kit, on one test set. */
+/** One run: a model at a reasoning level with a kit. */
 export interface RunKey {
   model: string;
   reasoning: string;
   kit: Kit;
-  testSet: string;
-}
-
-/** A test set and the most tasks any of its rows was scored on. */
-export interface TestSet {
-  id: string;
-  tasks: number | null;
 }
 
 /** A model and reasoning level's Analyst scores with each kit. */
@@ -208,7 +199,10 @@ const isKit = (v: unknown): v is Kit => KITS.some((k) => k.id === v);
 
 const TASK_SET = /^[0-9a-f]{64}$/;
 
-function parseRow(raw: unknown, version: string): BenchRow | null {
+function parseRow(
+  raw: unknown,
+  version: string
+): { row: BenchRow; set: string } | null {
   if (!isRecord(raw)) return null;
   const { model, name, maker, track, reasoning, score, kit, set, tasks } = raw;
   const benchmarkVersion = raw.benchmark_version;
@@ -228,7 +222,8 @@ function parseRow(raw: unknown, version: string): BenchRow | null {
   const byArea = scores(raw.by_area, AREAS);
   const conventionErrors = parseErrors(raw.convention_misses);
   if (!byArea || !conventionErrors) return null;
-  return {
+  const rowSet = nonEmpty(benchmarkVersion) ? benchmarkVersion : version;
+  const row: BenchRow = {
     model: name ?? model,
     maker: maker ? maker : null,
     reasoning: reasoning ?? "default",
@@ -238,12 +233,12 @@ function parseRow(raw: unknown, version: string): BenchRow | null {
     set: nonEmpty(set) ? set : null,
     taskSet:
       typeof taskSet === "string" && TASK_SET.test(taskSet) ? taskSet : null,
-    testSet: nonEmpty(benchmarkVersion) ? benchmarkVersion : version,
     tasks: isScore(tasks) ? tasks : null,
     overall: score,
     byArea,
     conventionErrors,
   };
+  return { row, set: rowSet };
 }
 
 /**
@@ -263,16 +258,18 @@ export function parseLeaderboard(raw: unknown): LeaderboardView | null {
     // A run with no scored tasks has score null: it has no result on its
     // track, so it is left off that tab rather than failing the file.
     if (isRecord(r) && own(r, "score") && r.score === null) continue;
-    const row = parseRow(r, version);
-    if (!row) {
+    const one = parseRow(r, version);
+    if (!one) {
       bad++;
       continue;
     }
-    parsed.push(row);
+    // Only the file's current set is shown; every other row is dropped.
+    if (one.set !== version) continue;
+    parsed.push(one.row);
   }
   if (bad > 0 && parsed.length === 0) return null;
   // A model with both a row from before kits and an explicit plain row on
-  // a track and test set shows only the explicit one.
+  // a track shows only the explicit one.
   const kept = parsed.filter(
     (row) =>
       row.kitExplicit ||
@@ -283,7 +280,11 @@ export function parseLeaderboard(raw: unknown): LeaderboardView | null {
   return {
     version,
     generated,
-    taskCount: setsOf(kept)[0]?.tasks ?? null,
+    taskCount: kept.reduce<number | null>(
+      (most, row) =>
+        row.tasks === null ? most : Math.max(most ?? 0, row.tasks),
+      null
+    ),
     hasKits: kept.some((row) => row.kitExplicit),
     rows: kept,
   };
@@ -321,41 +322,17 @@ export function reasoningLevels(view: LeaderboardView, track: Track): string[] {
 }
 
 /**
- * The test sets of `rows`, largest first (by their most tasks; a set with
- * no counts last), then in file order.
- */
-function setsOf(rows: BenchRow[]): TestSet[] {
-  const out: TestSet[] = [];
-  for (const r of rows) {
-    const s = out.find((o) => o.id === r.testSet);
-    if (!s) out.push({ id: r.testSet, tasks: r.tasks });
-    else if (r.tasks !== null) s.tasks = Math.max(s.tasks ?? 0, r.tasks);
-  }
-  // Array sort is stable: sets of one size keep the file's order.
-  return out.sort((a, b) => (b.tasks ?? -1) - (a.tasks ?? -1));
-}
-
-/** The test sets with a result on `track`, largest first. */
-export function testSetsOn(view: LeaderboardView, track: Track): TestSet[] {
-  return setsOf(view.rows.filter((r) => r.track === track));
-}
-
-/**
- * `track`'s rows on `testSet` at `reasoning` (or every level for ALL), best
- * first. Rows of different test sets are never ranked together.
+ * `track`'s rows at `reasoning` (or every level for ALL), best first.
  */
 export function rankRows(
   view: LeaderboardView,
   track: Track,
-  reasoning: string,
-  testSet: string
+  reasoning: string
 ): BenchRow[] {
   return view.rows
     .filter(
       (r) =>
-        r.track === track &&
-        r.testSet === testSet &&
-        (reasoning === ALL || r.reasoning === reasoning)
+        r.track === track && (reasoning === ALL || r.reasoning === reasoning)
     )
     .sort((a, b) => b.overall - a.overall);
 }
@@ -373,10 +350,7 @@ export function breakdownValue(row: BenchRow, id: string): number | null {
 }
 
 export const sameRun = (a: RunKey, b: RunKey): boolean =>
-  a.model === b.model &&
-  a.reasoning === b.reasoning &&
-  a.kit === b.kit &&
-  a.testSet === b.testSet;
+  a.model === b.model && a.reasoning === b.reasoning && a.kit === b.kit;
 
 const sameModel = (
   a: { model: string; reasoning: string },
@@ -446,21 +420,18 @@ export function kitGap(
 }
 
 /**
- * One pair per model and reasoning level on the Analyst track's `testSet`
- * at `reasoning` (or every level for ALL): its plain and ledger-models scores
+ * One pair per model and reasoning level on the Analyst track at
+ * `reasoning` (or every level for ALL): its plain and ledger-models scores
  * and their gap. Best ledger-models score first, then best plain; a pair
  * without a score sorts after every pair with one.
  */
 export function analystKitPairs(
   view: LeaderboardView,
-  reasoning: string,
-  testSet: string
+  reasoning: string
 ): KitPair[] {
   const rows = view.rows.filter(
     (r) =>
-      r.track === "analyst" &&
-      r.testSet === testSet &&
-      (reasoning === ALL || r.reasoning === reasoning)
+      r.track === "analyst" && (reasoning === ALL || r.reasoning === reasoning)
   );
   const out: KitPair[] = [];
   for (const r of rows) {
@@ -499,31 +470,12 @@ const MONTHS = [
   "Dec",
 ];
 
-/** A test set's version as shown: "v0.3". */
-export const testSetLabel = (id: string): string =>
-  /^v/i.test(id) ? id : `v${id}`;
-
-/** A test set's heading: "Test set v0.3 · 6 tasks". */
-export function formatTestSet(set: TestSet): string {
-  const parts = [`Test set ${testSetLabel(set.id)}`];
-  if (set.tasks !== null) parts.push(`${set.tasks} tasks`);
-  return parts.join(" · ");
-}
-
-/**
- * The header's mono line: the largest test set's version and task count,
- * and the run month.
- */
+/** The header's mono line: the task count and the run month. */
 export function formatMeta(view: LeaderboardView): string {
-  const largest = setsOf(view.rows)[0] ?? {
-    id: view.version,
-    tasks: view.taskCount,
-  };
   const [year, month] = view.generated.split("-");
-  return [
-    formatTestSet(largest),
-    `run ${MONTHS[Number(month) - 1] ?? month} ${year}`,
-  ].join(" · ");
+  const parts = view.taskCount === null ? [] : [`${view.taskCount} tasks`];
+  parts.push(`run ${MONTHS[Number(month) - 1] ?? month} ${year}`);
+  return parts.join(" · ");
 }
 
 export function formatScore(score: number | null): string {

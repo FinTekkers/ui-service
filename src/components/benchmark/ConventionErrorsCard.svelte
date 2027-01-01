@@ -2,14 +2,12 @@
      grader's convention misses, each with its area and count, in the
      file's order (most common first). `row` is null when the model has no
      result on this track. US-462: on a tab that shows kits the heading
-     names the run's kit too. US-466: on a tab with more than one test set
-     it names the run's test set as well. -->
+     names the run's kit too. -->
 <script lang="ts">
   import {
     areaLabel,
     kitLabel,
     reasoningLabel,
-    testSetLabel,
     trackLabel,
     type BenchRow,
     type RunKey,
@@ -20,13 +18,11 @@
   export let selected: RunKey | null;
   export let row: BenchRow | null;
   export let showKit = false;
-  export let showTestSet = false;
 
   $: run = selected
     ? [
         reasoningLabel(selected.reasoning),
         ...(showKit ? [kitLabel(selected.kit)] : []),
-        ...(showTestSet ? [`test set ${testSetLabel(selected.testSet)}`] : []),
       ].join(", ")
     : "";
 </script>

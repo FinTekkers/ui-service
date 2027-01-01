@@ -10,8 +10,9 @@
  * is left off, not the file; kitGap pairs only explicit kits on the same
  * set and task_set; analystKitPairs gives one pair per model and level.
  *
- * US-466: each test set (benchmark_version, else the file's version) ranks,
- * pairs and dedupes on its own; the header gives the largest set.
+ * US-532: only the file's current set is shown: parseLeaderboard drops
+ * every row whose benchmark_version, else the file's version, is not the
+ * file's version, and the header gives the task count and run month.
  *
  * US-497 metric 3: a row that still carries tiers parses like the same row
  * without them; the field is ignored.
@@ -30,20 +31,14 @@ import {
   findRow,
   formatGap,
   formatMeta,
-  formatTestSet,
   kitGap,
   missingOn,
   parseLeaderboard,
   rankRows,
   reasoningLevels,
-  testSetsOn,
   type BenchRow,
   type LeaderboardView,
 } from "$lib/benchmark/leaderboard";
-
-// The fixtures' file versions; their rows name no benchmark_version.
-const V1 = "0.1.0";
-const V2 = "0.2.0";
 
 function fixture(): Record<string, unknown> & {
   rows: Record<string, unknown>[];
@@ -66,7 +61,7 @@ describe("rankRows", () => {
   test("each track has one row per model and reasoning level, best first", () => {
     const v = view();
     expect(
-      rankRows(v, "closed-book", ALL, V1).map((r) => [
+      rankRows(v, "closed-book", ALL).map((r) => [
         r.model,
         r.reasoning,
         r.overall,
@@ -79,11 +74,7 @@ describe("rankRows", () => {
       ["Claude Haiku 4.5", "low", 49.7],
     ]);
     expect(
-      rankRows(v, "analyst", ALL, V1).map((r) => [
-        r.model,
-        r.reasoning,
-        r.overall,
-      ])
+      rankRows(v, "analyst", ALL).map((r) => [r.model, r.reasoning, r.overall])
     ).toEqual([
       ["Claude Opus 5.5", "high", 82.6],
       ["Claude Sonnet 5.5", "default", 76.1],
@@ -94,12 +85,12 @@ describe("rankRows", () => {
   test("a reasoning level filters to that level; All shows every row", () => {
     const v = view();
     for (const level of reasoningLevels(v, "closed-book")) {
-      const rows = rankRows(v, "closed-book", level, V1);
+      const rows = rankRows(v, "closed-book", level);
       expect(rows.length).toBeGreaterThan(0);
       expect(rows.every((r) => r.reasoning === level)).toBe(true);
     }
     const onTrack = fixture().rows.filter((r) => r.track === "closed-book");
-    expect(rankRows(v, "closed-book", ALL, V1)).toHaveLength(onTrack.length);
+    expect(rankRows(v, "closed-book", ALL)).toHaveLength(onTrack.length);
   });
 });
 
@@ -132,8 +123,8 @@ test("a model with no analyst result is noted on that tab with a generic line", 
   expect(missingOn(v, "closed-book")).toEqual([]);
 });
 
-test("formatMeta shows the test-set version, task count and run month", () => {
-  expect(formatMeta(view())).toBe("Test set v0.1.0 · 400 tasks · run Dec 2026");
+test("formatMeta shows the task count and run month", () => {
+  expect(formatMeta(view())).toBe("400 tasks · run Dec 2026");
 });
 
 describe("parseLeaderboard", () => {
@@ -201,9 +192,9 @@ describe("parseLeaderboard", () => {
       expect(v?.rows).toHaveLength(f.rows.length - 1);
       // rows[0] is Claude Opus 5.5 (high) on Analyst, scored 82.6.
       expect(v?.rows.some((r) => r.overall === 82.6)).toBe(false);
-      expect(
-        rankRows(v as LeaderboardView, "closed-book", ALL, V1)
-      ).toHaveLength(5);
+      expect(rankRows(v as LeaderboardView, "closed-book", ALL)).toHaveLength(
+        5
+      );
     }
   );
 
@@ -268,7 +259,6 @@ describe("parseLeaderboard", () => {
         "set",
         "taskSet",
         "tasks",
-        "testSet",
         "track",
       ]);
     }
@@ -375,7 +365,6 @@ describe("rows with a kit", () => {
         model: "Model Alpha",
         reasoning: "high",
         kit: "plain",
-        testSet: V2,
       })?.overall
     ).toBe(66.0);
     expect(
@@ -383,14 +372,13 @@ describe("rows with a kit", () => {
         model: "Model Alpha",
         reasoning: "high",
         kit: "ledger-models",
-        testSet: V2,
       })?.overall
     ).toBe(79.5);
   });
 
   test("a ledger-models row filed under closed-book is left off", () => {
     const v = kitsView();
-    expect(rankRows(v, "closed-book", ALL, V2).map((r) => r.overall)).toEqual([
+    expect(rankRows(v, "closed-book", ALL).map((r) => r.overall)).toEqual([
       70.0, 50.0,
     ]);
     expect(v.rows.some((r) => r.overall === 99.9)).toBe(false);
@@ -400,7 +388,6 @@ describe("rows with a kit", () => {
         model: "Model Alpha",
         reasoning: "high",
         kit: "ledger-models",
-        testSet: V2,
       })?.overall
     ).toBe(70.0);
   });
@@ -420,7 +407,7 @@ describe("rows with a kit", () => {
 
   test("Analyst ranks every kit's row on its own", () => {
     expect(
-      rankRows(kitsView(), "analyst", "high", V2).map((r) => [
+      rankRows(kitsView(), "analyst", "high").map((r) => [
         r.model,
         r.kit,
         r.overall,
@@ -446,7 +433,6 @@ function row(over: Partial<BenchRow>): BenchRow {
     kitExplicit: true,
     set: "test",
     taskSet: HEX_A,
-    testSet: "0.2.0",
     tasks: 25,
     overall: 60,
     byArea: { bonds: null, equities: null, "rates-fx": null, options: null },
@@ -498,7 +484,7 @@ describe("kitGap", () => {
 describe("analystKitPairs", () => {
   test("All: one pair per model and level, best ledger-models then best plain first", () => {
     expect(
-      analystKitPairs(kitsView(), ALL, V2).map((p) => [
+      analystKitPairs(kitsView(), ALL).map((p) => [
         p.model,
         p.reasoning,
         p.plain,
@@ -518,16 +504,18 @@ describe("analystKitPairs", () => {
   });
 
   test("a reasoning level keeps only its pairs", () => {
-    expect(
-      analystKitPairs(kitsView(), "medium", V2).map((p) => p.model)
-    ).toEqual(["Model Epsilon", "Model Eta", "Model Zeta"]);
+    expect(analystKitPairs(kitsView(), "medium").map((p) => p.model)).toEqual([
+      "Model Epsilon",
+      "Model Eta",
+      "Model Zeta",
+    ]);
   });
 });
 
 /**
- * US-466: rows from two test sets, nine shaped like the live file (0.1,
- * 403 tasks) and four with benchmark_version 0.3 and 6 tasks. Scores are
- * invented.
+ * US-532: the file's current set only. Nine rows shaped like the live file
+ * (0.1, 403 tasks) and four with benchmark_version 0.3 and 6 tasks. Scores
+ * are invented.
  */
 function setsFixture(): Record<string, unknown> & {
   rows: Record<string, unknown>[];
@@ -546,138 +534,27 @@ function setsView(raw: unknown = setsFixture()): LeaderboardView {
   return v;
 }
 
-describe("test sets", () => {
-  test("a row's test set is its benchmark_version, else the file's version; tasks are read per row", () => {
-    const f = setsFixture();
-    delete f.rows[0].benchmark_version;
-    f.rows[1].benchmark_version = 3;
-    f.rows[2].benchmark_version = " ";
-    delete f.rows[3].tasks;
-    const v = setsView(f);
-    expect(v.rows.slice(0, 4).map((r) => [r.testSet, r.tasks])).toEqual([
-      ["0.1", 403],
-      ["0.1", 403],
-      ["0.1", 403],
-      ["0.1", null],
-    ]);
+describe("the file's current set", () => {
+  test("parseLeaderboard keeps only the rows of the file's version, with their scores unchanged", () => {
+    const raw = setsFixture();
+    const v = setsView(raw);
+    const current = raw.rows.filter((r) => r.benchmark_version === "0.1");
+    expect(current).toHaveLength(9);
+    expect(v.rows).toHaveLength(9);
+    // overall is the file's score, exactly; no 0.3 score appears.
+    expect(v.rows.map((r) => r.overall).sort((a, b) => a - b)).toEqual(
+      current.map((r) => r.score as number).sort((a, b) => a - b)
+    );
+    expect(v.rows.some((r) => r.overall === 100.0)).toBe(false);
     expect(
-      v.rows.slice(-4).map((r) => [r.model, r.kit, r.testSet, r.tasks])
+      rankRows(v, "analyst", ALL).map((r) => [r.model, r.overall])
     ).toEqual([
-      ["Claude Opus 5.5", "ledger-models", "0.3", 6],
-      ["Claude Opus 5.5", "plain", "0.3", 6],
-      ["Claude Sonnet 5.5", "ledger-models", "0.3", 6],
-      ["Claude Sonnet 5.5", "plain", "0.3", 6],
-    ]);
-  });
-
-  test("sets list largest first, whatever the file order, with their most tasks", () => {
-    const f = setsFixture();
-    f.rows.reverse();
-    // Task counts can differ slightly within a set: the largest shows.
-    f.rows[0].tasks = 5;
-    const v = setsView(f);
-    expect(testSetsOn(v, "analyst")).toEqual([
-      { id: "0.1", tasks: 403 },
-      { id: "0.3", tasks: 6 },
-    ]);
-    expect(testSetsOn(v, "closed-book")).toEqual([{ id: "0.1", tasks: 403 }]);
-    expect(v.taskCount).toBe(403);
-    expect(formatMeta(v)).toBe("Test set v0.1 · 403 tasks · run Dec 2026");
-    expect(formatTestSet(testSetsOn(v, "analyst")[1])).toBe(
-      "Test set v0.3 · 6 tasks"
-    );
-    expect(formatTestSet({ id: "v0.3", tasks: null })).toBe("Test set v0.3");
-  });
-
-  test("each set ranks on its own; an explicit plain row hides an old row only in its own set", () => {
-    const v = setsView();
-    const ranked = (set: string) =>
-      rankRows(v, "analyst", ALL, set).map((r) => [r.model, r.kit, r.overall]);
-    expect(ranked("0.1")).toEqual([
-      ["Claude Opus 5.5", "plain", 91.5],
-      ["Claude Sonnet 5.5", "plain", 89.1],
-      ["Claude Haiku 4.5", "plain", 68.2],
-    ]);
-    expect(ranked("0.3")).toEqual([
-      ["Claude Opus 5.5", "ledger-models", 100.0],
-      ["Claude Opus 5.5", "plain", 83.33],
-      ["Claude Sonnet 5.5", "ledger-models", 83.33],
-      ["Claude Sonnet 5.5", "plain", 66.67],
-    ]);
-    expect(v.rows).toHaveLength(13);
-  });
-
-  test("a run includes its test set: findRow follows it", () => {
-    const v = setsView();
-    const pick = {
-      model: "Claude Opus 5.5",
-      reasoning: "default",
-      kit: "plain" as const,
-    };
-    expect(findRow(v, "analyst", { ...pick, testSet: "0.1" })?.overall).toBe(
-      91.5
-    );
-    expect(findRow(v, "analyst", { ...pick, testSet: "0.3" })?.overall).toBe(
-      83.33
-    );
-    expect(findRow(v, "closed-book", { ...pick, testSet: "0.3" })).toBeNull();
-  });
-
-  test("kit pairs never mix test sets", () => {
-    const v = setsView();
-    expect(
-      analystKitPairs(v, ALL, "0.3").map((p) => [
-        p.model,
-        p.plain,
-        p.ledgerModels,
-        formatGap(p.gap),
-      ])
-    ).toEqual([
-      ["Claude Opus 5.5", 83.33, 100.0, "+16.7"],
-      ["Claude Sonnet 5.5", 66.67, 83.33, "+16.7"],
+      ["Claude Opus 5.5", 91.5],
+      ["Claude Sonnet 5.5", 89.1],
+      ["Claude Haiku 4.5", 68.2],
     ]);
     expect(
-      analystKitPairs(v, ALL, "0.1").map((p) => [p.plain, p.ledgerModels])
-    ).toEqual([
-      [91.5, null],
-      [89.1, null],
-      [68.2, null],
-    ]);
-  });
-
-  test("closed-book follows the same rules", () => {
-    const f = setsFixture();
-    f.rows.push(
-      {
-        model: "claude-cli:opus",
-        name: "Claude Opus 5.5",
-        track: "closed-book",
-        reasoning: "default",
-        kit: "plain",
-        set: "test",
-        tasks: 6,
-        benchmark_version: "0.3",
-        score: 99.0,
-      },
-      {
-        model: "claude-cli:haiku",
-        name: "Claude Haiku 4.5",
-        track: "closed-book",
-        reasoning: "default",
-        kit: "plain",
-        set: "test",
-        tasks: 6,
-        benchmark_version: "0.3",
-        score: 50.0,
-      }
-    );
-    const v = setsView(f);
-    expect(testSetsOn(v, "closed-book")).toEqual([
-      { id: "0.1", tasks: 403 },
-      { id: "0.3", tasks: 6 },
-    ]);
-    expect(
-      rankRows(v, "closed-book", ALL, "0.1").map((r) => [r.model, r.overall])
+      rankRows(v, "closed-book", ALL).map((r) => [r.model, r.overall])
     ).toEqual([
       ["Claude Opus 5.5", 88.2],
       ["Muse Wonder 1.0", 86.4],
@@ -686,11 +563,77 @@ describe("test sets", () => {
       ["Claude Sonnet 5.5", 77.6],
       ["Claude Haiku 4.5", 41.7],
     ]);
+    expect(v.taskCount).toBe(403);
+    expect(v.hasKits).toBe(false);
+    expect(formatMeta(v)).toBe("403 tasks · run Dec 2026");
     expect(
-      rankRows(v, "closed-book", ALL, "0.3").map((r) => [r.model, r.overall])
+      findRow(v, "analyst", {
+        model: "Claude Opus 5.5",
+        reasoning: "default",
+        kit: "plain",
+      })?.overall
+    ).toBe(91.5);
+    expect(
+      analystKitPairs(v, ALL).map((p) => [
+        p.model,
+        p.plain,
+        p.ledgerModels,
+        p.gap,
+      ])
     ).toEqual([
-      ["Claude Opus 5.5", 99.0],
-      ["Claude Haiku 4.5", 50.0],
+      ["Claude Opus 5.5", 91.5, null, null],
+      ["Claude Sonnet 5.5", 89.1, null, null],
+      ["Claude Haiku 4.5", 68.2, null, null],
+    ]);
+  });
+
+  test("a row with no benchmark_version counts as the file's set; a near miss does not", () => {
+    const f = setsFixture();
+    delete f.rows[0].benchmark_version;
+    f.rows[1].benchmark_version = 3;
+    f.rows[2].benchmark_version = " ";
+    delete f.rows[3].tasks;
+    const v = setsView(f);
+    expect(v.rows).toHaveLength(9);
+    expect(v.rows.slice(0, 4).map((r) => [r.model, r.tasks])).toEqual([
+      ["Claude Opus 5.5", 403],
+      ["Claude Opus 5.5", 403],
+      ["Muse Wonder 1.0", 403],
+      ["Claude Sonnet 5.5", null],
+    ]);
+    expect(v.taskCount).toBe(403);
+    // Exact match only: "0.1.0" in a "0.1" file is another set.
+    const g = setsFixture();
+    g.rows[0].benchmark_version = "0.1.0";
+    const w = setsView(g);
+    expect(w.rows).toHaveLength(8);
+    expect(w.rows.some((r) => r.overall === 91.5)).toBe(false);
+  });
+
+  test("when the file's version moves, only the new set's rows are kept", () => {
+    const f = setsFixture();
+    f.version = "0.3";
+    const v = setsView(f);
+    expect(v.rows.map((r) => [r.model, r.kit, r.overall])).toEqual([
+      ["Claude Opus 5.5", "ledger-models", 100.0],
+      ["Claude Opus 5.5", "plain", 83.33],
+      ["Claude Sonnet 5.5", "ledger-models", 83.33],
+      ["Claude Sonnet 5.5", "plain", 66.67],
+    ]);
+    expect(rankRows(v, "closed-book", ALL)).toEqual([]);
+    expect(v.taskCount).toBe(6);
+    expect(v.hasKits).toBe(true);
+    expect(formatMeta(v)).toBe("6 tasks · run Dec 2026");
+    expect(
+      analystKitPairs(v, ALL).map((p) => [
+        p.model,
+        p.plain,
+        p.ledgerModels,
+        formatGap(p.gap),
+      ])
+    ).toEqual([
+      ["Claude Opus 5.5", 83.33, 100.0, "+16.7"],
+      ["Claude Sonnet 5.5", 66.67, 83.33, "+16.7"],
     ]);
   });
 
@@ -710,33 +653,41 @@ describe("rows with tiers", () => {
       )
     );
 
-  test("a row with tiers parses like the same row without them", () => {
+  // The options rows are the 0.4 set, so the file's version moves to 0.4
+  // for these tests; only then are they the current set.
+  const options04 = () => {
     const raw = optionsRaw();
+    raw.version = "0.4";
+    return raw;
+  };
+
+  test("a row with tiers parses like the same row without them", () => {
+    const raw = options04();
     expect(raw.rows[2].tiers).toBeDefined();
     const withTiers = parseLeaderboard(raw) as LeaderboardView;
     const { tiers: _tiers, ...plain } = raw.rows[2];
     raw.rows[2] = plain;
     const without = parseLeaderboard(raw) as LeaderboardView;
-    expect(withTiers.rows).toHaveLength(4);
-    expect(withTiers.rows[2]).toEqual(without.rows[2]);
-    expect(withTiers.rows[2]).not.toHaveProperty("byTier");
-    expect(withTiers.rows[2].overall).toBe(95.0);
+    expect(withTiers.rows).toHaveLength(2);
+    expect(withTiers.rows[0]).toEqual(without.rows[0]);
+    expect(withTiers.rows[0]).not.toHaveProperty("byTier");
+    expect(withTiers.rows[0].overall).toBe(95.0);
   });
 
   test("tiers that aren't scores leave the row on", () => {
     for (const tiers of [{ "1": "70" }, [70], "bad", null]) {
-      const raw = optionsRaw();
+      const raw = options04();
       raw.rows[3].tiers = tiers;
       const v = parseLeaderboard(raw) as LeaderboardView;
-      expect(v.rows).toHaveLength(4);
-      expect(v.rows[3]).not.toHaveProperty("byTier");
+      expect(v.rows).toHaveLength(2);
+      expect(v.rows[1]).not.toHaveProperty("byTier");
     }
   });
 
-  test("a row with tiers ranks with its set's other rows", () => {
-    const v = parseLeaderboard(optionsRaw()) as LeaderboardView;
+  test("a row with tiers ranks with the current set's other rows", () => {
+    const v = parseLeaderboard(options04()) as LeaderboardView;
     expect(
-      rankRows(v, "closed-book", ALL, "0.4").map((r) => [r.model, r.overall])
+      rankRows(v, "closed-book", ALL).map((r) => [r.model, r.overall])
     ).toEqual([
       ["Claude Haiku 4.5", 95.0],
       ["Claude Opus 5.5", 60.0],
@@ -771,16 +722,19 @@ describe("rows without by_level (US-498 metric 1)", () => {
       expect(without.rows).toEqual(withLevels.rows);
       expect(without.rows[0]).not.toHaveProperty("byLevel");
       for (const track of ["closed-book", "analyst"] as const) {
-        for (const set of testSetsOn(withLevels, track)) {
-          const ranked = (v: LeaderboardView) =>
-            rankRows(v, track, ALL, set.id).map((r) => [
-              r.model,
-              r.reasoning,
-              r.kit,
-              r.overall,
-              r.byArea,
-            ]);
-          expect(ranked(without)).toEqual(ranked(withLevels));
+        const ranked = (v: LeaderboardView) =>
+          rankRows(v, track, ALL).map((r) => [
+            r.model,
+            r.reasoning,
+            r.kit,
+            r.overall,
+            r.byArea,
+          ]);
+        expect(ranked(without)).toEqual(ranked(withLevels));
+        if (track === "analyst") {
+          expect(analystKitPairs(without, ALL)).toEqual(
+            analystKitPairs(withLevels, ALL)
+          );
         }
       }
     }

@@ -1,4 +1,4 @@
-<!-- US-389: the latest version's public practice set on GitHub. -->
+<!-- US-389: the public practice set on GitHub. -->
 <script lang="ts">
   import { PRACTICE_SET, PRACTICE_SET_TEXT } from "$lib/benchmark/methodology";
   import MethodCard from "./MethodCard.svelte";
