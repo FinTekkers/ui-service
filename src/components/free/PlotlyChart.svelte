@@ -36,11 +36,28 @@
   // US-525: draws run one at a time, in order. The prices page rebuilds its
   // spec when the streamed events land, which can be while the first draw
   // is still running; concurrent Plotly.react calls could leave the older
-  // spec on screen.
-  let queued: Promise<void> = Promise.resolve();
+  // spec on screen. A draw still starts synchronously, so a spec change
+  // reaches Plotly in the same flush; only a draw that lands mid-draw
+  // waits, and then only the latest spec redraws.
+  let drawing = false;
+  let pending: PlotSpec | null = null;
 
   function draw(s: PlotSpec) {
-    queued = queued.then(() => render(s)).catch(() => {});
+    if (drawing) {
+      pending = s;
+      return;
+    }
+    drawing = true;
+    render(s)
+      .catch(() => {})
+      .finally(() => {
+        drawing = false;
+        if (pending) {
+          const next = pending;
+          pending = null;
+          draw(next);
+        }
+      });
   }
 
   async function render(s: PlotSpec) {
