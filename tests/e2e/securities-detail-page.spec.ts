@@ -181,6 +181,18 @@ test.describe("/data/securities/<uuid> (US-417)", () => {
       await page.waitForURL(detailUrl(f));
       expect(page.url()).toBe(detailUrl(f));
       await expectCards(page, f, fixedIncome);
+      if (name === "bond") {
+        // US-524: the first detail section sits directly in the white
+        // card — no dark theme background may leak in.
+        const background = await page
+          .locator(".detail-section")
+          .first()
+          .evaluate((el) => getComputedStyle(el).backgroundColor);
+        expect(
+          background,
+          "first detail section is white or transparent"
+        ).toMatch(/^(rgb\(255, 255, 255\)|rgba\(0, 0, 0, 0\))$/);
+      }
       await expect(
         page.locator(".field-label", { hasText: typeField })
       ).toBeVisible();

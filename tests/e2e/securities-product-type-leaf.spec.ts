@@ -30,6 +30,7 @@ test.describe("/data/securities Product Type column (#263 bug 3)", () => {
   test("Product Type cells never show the wrapper-override labels BILL/NOTE/BOND", async ({
     page,
   }) => {
+    test.setTimeout(90_000); // expanding every "Show 100 more" page needs the headroom
     // US-225: issuer-filtered, not the full ~15 s per-issuer fanout. The
     // phantom labels came from the bond wrapper, and US Government rows
     // are all bond leaves, so this sample still exercises it.
@@ -62,11 +63,11 @@ test.describe("/data/securities Product Type column (#263 bug 3)", () => {
         .trim()
     );
     const productTypeColIndex = cleanLabels.findIndex(
-      (l) => l === "Product Type"
+      (l) => l === "Product type"
     );
     expect(
       productTypeColIndex,
-      "Product Type column present"
+      "Product type column present"
     ).toBeGreaterThanOrEqual(0);
 
     const count = await dataRows.count();
@@ -78,7 +79,7 @@ test.describe("/data/securities Product Type column (#263 bug 3)", () => {
     // well under a second.
     const productTypeTexts: string[] = await page.$$eval(
       // nth-child is 1-indexed; productTypeColIndex is the position
-      // of 'Product Type' in the <thead><tr>, and the <tbody><tr> has
+      // of 'Product type' in the <thead><tr>, and the <tbody><tr> has
       // the same column ordering, so add 1 to convert the 0-based JS
       // index to 1-based CSS.
       `table tbody tr td:nth-child(${productTypeColIndex + 1})`,

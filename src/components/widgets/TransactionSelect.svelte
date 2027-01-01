@@ -132,7 +132,7 @@
   .transaction-filters {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: 16px;
   }
 
@@ -163,22 +163,17 @@
     gap: 12px;
   }
 
+  // US-524: above 640px the labels sit on the top row, so the Filter
+  // button drops by one label row to line up with both inputs.
+  @media (min-width: 641px) {
+    .filter-actions {
+      margin-top: 32px;
+    }
+  }
+
   // US-521: the blue primary look comes from .ft-btn (ft-form.css).
   .transaction-button {
     white-space: nowrap;
-  }
-
-  // US-524: on a phone the picker takes the full row, so Today, All
-  // dates and the (i) explainer share the next row and the (i) never
-  // sits alone. The rule reaches into BusinessDateFilter.svelte's
-  // markup (its .business-date row and .business-date-input): a change
-  // there must keep this selector matching.
-  @media (max-width: 640px) {
-    :global(
-        .transaction-select-container .business-date-row .business-date-input
-      ) {
-      flex: 1 1 100%;
-    }
   }
 
   // .transaction-select-input is passed via inputClass into

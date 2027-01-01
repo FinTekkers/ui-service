@@ -95,7 +95,7 @@ test.describe("/data/securities default issuer filter (#306)", () => {
     const more = ledgerPage.getByRole("button", { name: "Show 100 more" });
     for (let i = 0; i < 40 && (await more.count()) > 0; i++) {
       const seen = new Set((await issuerCells(ledgerPage)).filter(Boolean));
-      if (seen.size >= 100) break;
+      if (seen.size >= 100 && seen.has("US Government")) break;
       const before = await tableRows.count();
       await more.click();
       await expect

@@ -138,7 +138,7 @@
        Coupon and Issuance only for fixed income (bond, TIPS, FRN, MBS …).
        A missing value shows "—", never a default. -->
   <div class="section-grid">
-    <div class="card">
+    <div class="detail-section">
       <h3 class="card-title">Security</h3>
       <div class="field-list">
         <div class="field-row">
@@ -173,7 +173,7 @@
     </div>
 
     {#if security.cards.fixedIncome}
-      <div class="card">
+      <div class="detail-section">
         <h3 class="card-title">Coupon</h3>
         <div class="field-list">
           <div class="field-row">
@@ -197,7 +197,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="detail-section">
         <h3 class="card-title">Issuance</h3>
         <div class="field-list">
           <div class="field-row">
@@ -231,7 +231,7 @@
     {/if}
 
     {#if security.option}
-      <div class="card">
+      <div class="detail-section">
         <h3 class="card-title">Option</h3>
         <div class="field-list">
           <div class="field-row">
@@ -252,7 +252,7 @@
       </div>
     {/if}
 
-    <div class="card">
+    <div class="detail-section">
       <h3 class="card-title">Reference</h3>
       <div class="field-list">
         <div class="field-row">
@@ -398,7 +398,10 @@
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   }
 
-  .card {
+  // US-524: named detail-section, not card: the theme's global .dark
+  // .card would paint these panels dark navy with unreadable text.
+  // The sections carry no background or radius of their own.
+  .detail-section {
     padding: 18px 20px;
     border-right: 1px solid var(--line);
 
@@ -489,7 +492,7 @@
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .card {
+    .detail-section {
       border-right: none;
     }
 

@@ -193,7 +193,7 @@ for (const p of PAGES) {
         .getBoundingClientRect();
       return Array.from(
         document.querySelectorAll(
-          ".section-grid .card, .cashflows, .option-valuation"
+          ".section-grid .detail-section, .cashflows, .option-valuation"
         )
       ).map((e) => {
         const box = e.getBoundingClientRect();

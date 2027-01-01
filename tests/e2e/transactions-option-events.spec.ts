@@ -166,6 +166,9 @@ async function openOptionEvent(page: Page, kind: string) {
   await expect(page.locator("#option-event-panel")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Trade" })).toHaveCount(0);
   await expect(page.getByText("Trade", { exact: true })).toHaveCount(0);
+  // The opener only works once the page's scripts are ready; without this
+  // the click lands before hydration and nothing opens.
+  await page.waitForLoadState("networkidle");
   await opener.click();
   await expect(opener).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#option-event-panel")).toBeVisible();
