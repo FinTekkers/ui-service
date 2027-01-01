@@ -30,6 +30,7 @@ import { UUID } from "@fintekkers/ledger-models/node/wrappers/models/utils/uuid"
 import { ZonedDateTime } from "@fintekkers/ledger-models/node/wrappers/models/utils/datetime";
 import {
   loadPortfolioDetail,
+  totalProfitLoss,
   type PortfolioDetailDeps,
 } from "$lib/server/portfolio-detail";
 import {
@@ -238,6 +239,9 @@ describe("loadPortfolioDetail: sections", () => {
       },
     });
     expect(Number(detail.summary.marketValue)).toBeCloseTo(156261.9, 6);
+    // US-523: the P&L figure adds up every open holding: -1042.1 + 1215.3.
+    expect(Number(detail.summary.profitLoss)).toBeCloseTo(173.2, 6);
+    expect(detail.summary.profitLossCount).toBe(2);
     // Only this portfolio's holdings and owed payments.
     expect(detail.income).toMatchObject({ status: "ok" });
     if (detail.income?.status !== "ok") return;
@@ -310,6 +314,8 @@ describe("loadPortfolioDetail: sections", () => {
       marketValue: null,
       missingMarketValue: 0,
       holdingCount: 0,
+      profitLoss: null,
+      profitLossCount: 0,
     });
     expect(detail.income?.status).toBe("ok");
     expect(detail.recent.status).toBe("ok");
@@ -365,6 +371,9 @@ describe("loadPortfolioDetail: sections", () => {
       marketValue: null,
       missingMarketValue: 1,
       holdingCount: 2,
+      // Neither row has a P&L, so there is no total and no count.
+      profitLoss: null,
+      profitLossCount: 0,
     });
     expect(detail.holdings).toMatchObject({
       status: "ok",
@@ -663,6 +672,10 @@ describe("loadPortfolioDetail: holdings with no market value (US-477 metric 3)",
       marketValue: null,
       missingMarketValue: 2,
       holdingCount: 3,
+      // SPY's P&L is known but JEPI's market value is not: no total, but
+      // the one security with a P&L still counts.
+      profitLoss: null,
+      profitLossCount: 1,
     });
   });
 
@@ -671,5 +684,43 @@ describe("loadPortfolioDetail: holdings with no market value (US-477 metric 3)",
     expect(detail.summary.missingMarketValue).toBe(0);
     expect(detail.summary.holdingCount).toBe(2);
     expect(Number(detail.summary.marketValue)).toBeCloseTo(156261.9, 6);
+  });
+});
+
+describe("totalProfitLoss (US-523)", () => {
+  const row = (
+    security: string,
+    marketValue: string | null,
+    profitLoss: string | null
+  ) => ({ security, quantity: "1", marketValue, profitLoss });
+
+  test("adds up every row's P&L and counts the securities summed", () => {
+    expect(
+      totalProfitLoss([row("AAA", "100", "10.5"), row("BBB", "200", "-2.25")])
+    ).toEqual({ value: "8.25", count: 2 });
+  });
+
+  test("any row with no market value nulls the total but keeps the count", () => {
+    expect(
+      totalProfitLoss([row("AAA", "100", "10"), row("BBB", null, "5")])
+    ).toEqual({ value: null, count: 1 });
+  });
+
+  test("cash (no P&L) neither nulls the total nor counts", () => {
+    expect(
+      totalProfitLoss([
+        row("AAA", "100", "10"),
+        row("USD", "50", null),
+        row("BBB", "200", "5"),
+      ])
+    ).toEqual({ value: "15", count: 2 });
+  });
+
+  test("no row with a P&L: no total and no count, never 0", () => {
+    expect(totalProfitLoss([row("USD", "50", null)])).toEqual({
+      value: null,
+      count: 0,
+    });
+    expect(totalProfitLoss([])).toEqual({ value: null, count: 0 });
   });
 });

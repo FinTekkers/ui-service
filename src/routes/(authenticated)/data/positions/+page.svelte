@@ -3,7 +3,13 @@
   import { goto } from "$app/navigation";
   import Position from "../../../../components/widgets/PositionGrid.svelte";
   import PositionSelect from "../../../../components/widgets/PositionSelect.svelte";
-  import { businessDateHeading } from "$lib/filters/businessDate";
+  import { formatQuantity } from "$lib/formatUtils";
+  import ProPageHeader from "../../../../components/pro/ProPageHeader.svelte";
+  import ProCard from "../../../../components/pro/ProCard.svelte";
+  import {
+    BUSINESS_DATE_OPERATOR,
+    businessDateHeading,
+  } from "$lib/filters/businessDate";
   import {
     combineBlocker,
     combineRows,
@@ -42,6 +48,22 @@
   }
   // Check if portfolioId filter is active
   const portfolioId = data.portfolioId ?? null;
+
+  // US-523: the header lede, e.g. "As of the end of 31 Dec 2026: trades on
+  // or before that day."
+  $: lede = positionsLede();
+  function positionsLede(): string {
+    const heading = businessDateHeading("positions", data.businessDate);
+    const sentence = heading.charAt(0).toUpperCase() + heading.slice(1);
+    if (
+      data.businessDate.mode === "date" &&
+      data.businessDate.date !== null &&
+      data.businessDate.tradeDateOperator === BUSINESS_DATE_OPERATOR
+    ) {
+      return `${sentence}: trades on or before that day.`;
+    }
+    return `${sentence}.`;
+  }
 
   // Check if hideZeros is active
   let hideZeros = false;
@@ -147,56 +169,46 @@
   }
 </script>
 
-{@debug}
-
-{#if portfolioId}
-  <div class="px-4 pt-4">
-    <a href="/data/portfolios" class="back-link"> &larr; Back to Portfolios </a>
-  </div>
-{/if}
-
-<h1 id="positions-heading" class="page-heading">
-  Positions <span class="page-heading-scope"
-    >— {businessDateHeading("positions", data.businessDate)}</span
-  >
-</h1>
+<ProPageHeader
+  group="Holdings"
+  title="Positions"
+  {lede}
+  backHref={portfolioId ? "/data/portfolios" : null}
+  backLabel="Portfolios"
+  headingId="positions-heading"
+/>
 
 <PositionSelect
   portfolioUniverse={data.portfolioUniverse ?? []}
   initialPortfolioId={data.portfolioId ?? ""}
   initialPortfolioName={data.portfolioName ?? ""}
   businessDate={data.businessDate}
-/>
-
-<div class="lookthrough-controls">
-  <label class="lookthrough-switch">
-    <input
-      type="checkbox"
-      role="switch"
-      checked={lookthrough}
-      on:change={onLookthroughChange}
-    />
-    <span class="track" aria-hidden="true" />
-    Look through ETFs
-  </label>
-  {#if lookthrough}
-    <label class="combine-check" class:disabled={!!blocker}>
+>
+  <svelte:fragment slot="toggles">
+    <label class="lookthrough-check">
       <input
         type="checkbox"
-        checked={combine && !blocker}
-        disabled={!!blocker}
-        aria-describedby={blocker ? "combine-hint" : undefined}
-        on:change={onCombineChange}
+        checked={lookthrough}
+        on:change={onLookthroughChange}
       />
-      Combine direct and via-ETF holdings
+      Look through ETFs
     </label>
-    {#if blocker}
-      <span id="combine-hint" class="combine-hint">{blocker}</span>
+    {#if lookthrough}
+      <label class="combine-check" class:disabled={!!blocker}>
+        <input
+          type="checkbox"
+          checked={combine && !blocker}
+          disabled={!!blocker}
+          aria-describedby={blocker ? "combine-hint" : undefined}
+          on:change={onCombineChange}
+        />
+        Combine direct and via-ETF holdings
+      </label>
+      {#if blocker}
+        <span id="combine-hint" class="combine-hint">{blocker}</span>
+      {/if}
     {/if}
-  {/if}
-  <span class="view-control">
-    <span class="view-label" id="positions-view-label">View</span>
-    <span class="seg" role="group" aria-labelledby="positions-view-label">
+    <span class="seg" role="group" aria-label="View">
       <button
         type="button"
         aria-pressed={!strategyView}
@@ -208,8 +220,8 @@
         on:click={() => chooseView("strategy")}>Strategy</button
       >
     </span>
-  </span>
-</div>
+  </svelte:fragment>
+</PositionSelect>
 
 {#if data.error}
   <div class="error-banner" role="alert">
@@ -239,7 +251,9 @@
       {/each}
       {#if warnings.length > WARNINGS_SHOWN}
         <details>
-          <summary>{warnings.length - WARNINGS_SHOWN} more warnings</summary>
+          <summary
+            >{formatQuantity(warnings.length - WARNINGS_SHOWN)} more warnings</summary
+          >
           {#each warnings.slice(WARNINGS_SHOWN) as warning}
             <p>{warning}</p>
           {/each}
@@ -259,8 +273,16 @@
     <p>No positions in this portfolio</p>
   </div>
 {:else if hasRequestedData && strategyGroups}
-  {#each strategyGroups as group (group.strategy)}
-    <section>
+  {#each strategyGroups as group, i (group.strategy)}
+    <ProCard
+      title={group.strategy}
+      count="{formatQuantity(group.rows.length)} position{group.rows.length ===
+      1
+        ? ''
+        : 's'}"
+      headingId="strategy-group-{i}"
+      scroll={false}
+    >
       <Position
         positions={group.rows}
         requestData={data.requestData}
@@ -273,61 +295,39 @@
         showPrice={data.priceUsed === true}
         warningsByPosition={data.warningsByPosition ?? null}
         warningLinks={false}
-      >
-        <h2 slot="heading" class="strategy-heading">
-          {group.strategy}
-          <span class="strategy-count"
-            >{group.rows.length}
-            {group.rows.length === 1 ? "position" : "positions"}</span
-          >
-        </h2>
-      </Position>
-    </section>
+        bare
+      />
+    </ProCard>
   {/each}
 {:else if hasRequestedData}
-  <Position
-    positions={displayPositions}
-    requestData={data.requestData}
-    metadata={data.metadata}
-    unsupportedMeasures={data.unsupportedMeasures ?? []}
-    onSortChange={handleSortChange}
-    {lookthrough}
-    totalRows={lookthrough ? filteredPositions : null}
-    absentAsDash
-    showPrice={data.priceUsed === true}
-    warningsByPosition={data.warningsByPosition ?? null}
-    warningLinks={false}
-    pnlTotals={data.pnlTotals ?? null}
-  />
+  <ProCard
+    title="Results"
+    count="{formatQuantity(
+      displayPositions.length
+    )} position{displayPositions.length === 1 ? '' : 's'}"
+    headingId="positions-results"
+    scroll={false}
+  >
+    <Position
+      positions={displayPositions}
+      requestData={data.requestData}
+      metadata={data.metadata}
+      unsupportedMeasures={data.unsupportedMeasures ?? []}
+      onSortChange={handleSortChange}
+      {lookthrough}
+      totalRows={lookthrough ? filteredPositions : null}
+      absentAsDash
+      showPrice={data.priceUsed === true}
+      warningsByPosition={data.warningsByPosition ?? null}
+      warningLinks={false}
+      pnlTotals={data.pnlTotals ?? null}
+      bare
+    />
+  </ProCard>
 {/if}
 
 <style lang="scss">
   @import "../../../../style";
-
-  .page-heading {
-    // US-522: the frame owns the side spacing; only the vertical gaps stay.
-    margin: 1.5rem 0 0;
-    font-size: 1.5rem;
-    font-weight: 800;
-    overflow-wrap: anywhere;
-  }
-
-  .page-heading-scope {
-    font-weight: 400;
-    opacity: 0.85;
-  }
-
-  .back-link {
-    // US-521: accent blue (the old #3b82f6 fails 4.5:1 on the page grey).
-    color: var(--accent);
-    text-decoration: none;
-    font-size: 0.95rem;
-    display: inline-block;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
 
   .loading-container {
     display: flex;
@@ -365,108 +365,44 @@
     font-size: 1.1rem;
   }
 
-  // US-393: the approved canvas's switch, check and warning, on the
-  // ft-theme tokens (--accent #1d4ed8, --line #dde1e7).
-  .lookthrough-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem 1.25rem;
-    margin: 0.5rem 0 0;
-    font-size: 0.9rem;
-  }
-
-  .lookthrough-switch {
-    position: relative;
+  // US-523: the page's toggles sit in PositionSelect's toggles row; the
+  // 18px boxes come from there. Look through ETFs is a tick box like the
+  // rest (it was a switch); the handlers are unchanged.
+  .lookthrough-check {
     display: inline-flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 8px;
     cursor: pointer;
-
-    // Invisible but over the whole label, so it takes the clicks and the
-    // focus, and is announced as a switch.
-    input {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      margin: 0;
-      opacity: 0;
-      cursor: pointer;
-      z-index: 1;
-    }
-
-    .track {
-      position: relative;
-      flex: none;
-      width: 34px;
-      height: 20px;
-      border-radius: 10px;
-      background: #c5cbd4;
-      transition: background-color 0.15s;
-
-      &::after {
-        content: "";
-        position: absolute;
-        top: 2px;
-        left: 2px;
-        width: 16px;
-        height: 16px;
-        border-radius: 50%;
-        background: #fff;
-        box-shadow: 0 1px 2px rgba(13, 27, 42, 0.25);
-        transition: left 0.15s;
-      }
-    }
-
-    input:checked + .track {
-      background: #1d4ed8;
-
-      &::after {
-        left: 16px;
-      }
-    }
-
-    input:focus-visible + .track {
-      outline: 2px solid #3b82f6;
-      outline-offset: 2px;
-    }
   }
 
-  // US-428: the approved canvas's View control (Security | Strategy).
-  .view-control {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6rem;
-  }
-
-  .view-label {
-    font-size: 0.85rem;
-    opacity: 0.85;
-  }
-
+  // US-428: the Security | Strategy switch. The pressed side is ink, per
+  // the US-523 design (it was accent blue).
   .seg {
     display: inline-flex;
-    border: 1px solid #dde1e7;
-    border-radius: 4px;
+    border: 1px solid #c9cfd8;
+    border-radius: 8px;
     overflow: hidden;
     background: #fff;
+    font-size: 14px;
+    font-weight: 600;
 
     button {
       font: inherit;
-      font-size: 0.85rem;
       border: 0;
       background: #fff;
-      color: #0d1b2a;
-      padding: 5px 12px;
+      color: #33404f;
+      padding: 0 14px;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
       cursor: pointer;
 
       & + button {
-        border-left: 1px solid #dde1e7;
+        border-left: 1px solid #c9cfd8;
       }
 
       &[aria-pressed="true"] {
-        background: #1d4ed8;
+        background: #0d1b2a;
         color: #fff;
       }
 
@@ -475,23 +411,6 @@
         outline-offset: -2px;
       }
     }
-  }
-
-  // The grid's own title size (text-3xl font-extrabold my-3).
-  .strategy-heading {
-    margin: 0.75rem 0;
-    font-size: 1.875rem;
-    line-height: 2.25rem;
-    font-weight: 800;
-    overflow-wrap: anywhere;
-  }
-
-  .strategy-count {
-    margin-left: 0.5rem;
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
-    font-size: 0.75rem;
-    font-weight: 400;
-    opacity: 0.85;
   }
 
   .combine-check {

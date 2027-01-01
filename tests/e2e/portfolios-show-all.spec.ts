@@ -17,6 +17,7 @@
  * `qa-*-probe-*` rows, so e2e runs leave no ledger data behind.
  */
 import { test, expect } from "@playwright/test";
+import { portfolioIdFromRow } from "./fixtures/portfolio-row";
 import { probeLedger } from "./fixtures/probe";
 import {
   BROKER_URL,
@@ -88,11 +89,11 @@ test.describe("/data/portfolios index (#221)", () => {
     await createProbe(ledger, secondProbeName);
 
     await page.goto("/data/portfolios");
-    await expect(page.getByRole("heading", { name: "Portfolios" })).toBeVisible(
-      {
-        timeout: 15_000,
-      }
-    );
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Portfolios" })
+    ).toBeVisible({
+      timeout: 15_000,
+    });
 
     // Multiple rows render — pre-#221 the hardcoded
     // PORTFOLIO_NAME=='Federal Reserve SOMA Holdings' filter would
@@ -118,15 +119,48 @@ test.describe("/data/portfolios index (#221)", () => {
       "second probe portfolio renders"
     ).toHaveCount(1);
 
-    // As Of column renders post-#221 amend.
-    await expect(
-      page.getByRole("button", { name: /^As Of/ }),
-      "As Of header renders"
-    ).toBeVisible();
-    const probeAsOfCell = probeRow.locator("td").last();
-    await expect(
-      probeAsOfCell,
-      "fresh portfolio renders a YYYY-MM-DD asOf cell"
-    ).toContainText(/^\d{4}-\d{2}-\d{2}$/);
+    // US-523: no ID or As Of column.
+    const headers = (
+      await page.locator("table thead th").allTextContents()
+    ).map((h) => h.trim());
+    expect(headers).toEqual([
+      expect.stringMatching(/^Portfolio/),
+      "Positions",
+      "Transactions",
+      "Elections",
+      "Delete",
+    ]);
+
+    // US-523: each row's links point at that row's portfolio.
+    for (const name of [probeName, secondProbeName]) {
+      const row = page.locator("table tbody tr", { hasText: name });
+      const id = await portfolioIdFromRow(row);
+      await expect(
+        row.getByRole("link", { name, exact: true })
+      ).toHaveAttribute("href", `/data/portfolios/${id}`);
+      const positionsHref = await row
+        .getByRole("link", { name: "Positions" })
+        .getAttribute("href");
+      expect(
+        new URL(positionsHref!, "http://localhost").searchParams.get(
+          "portfolioId"
+        )
+      ).toBe(id);
+      await expect(
+        row.getByRole("link", { name: "Transactions" })
+      ).toHaveAttribute("href", `/data/transactions?portfolioId=${id}`);
+      await expect(
+        row.getByRole("link", { name: "Elections" })
+      ).toHaveAttribute("href", `/data/portfolios/${id}#elections`);
+    }
+
+    // US-523: Delete still opens its confirm with the row's name. Cancel
+    // sends nothing; the probe is deleted by the fixture's teardown.
+    await probeRow.getByRole("button", { name: "Delete" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    await expect(dialog).toContainText(probeName);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
   });
 });

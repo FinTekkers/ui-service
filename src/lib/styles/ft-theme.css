@@ -20,5 +20,18 @@
   --error-bg: #fef3f2;
   --gain: #15803d;
   --control-line: #c9cfd8;
+  --row-line: #eceff3;
   --radius: 12px;
+}
+
+/* US-523: every page in the Free or signed-in shell sits on the page grey,
+   with no gradient. The Skeleton theme paints radial gradients on
+   body[data-theme="skeleton"], which showed when a page was wider than the
+   screen or bounced on scrolling, and in a phone's status bar.
+   :has(.ft-free) covers both shells (the signed-in shell renders
+   .ft-free.auth-shell). The literal matches --bg above: body cannot read a
+   var set on its own child. */
+body:has(.ft-free) {
+  background-color: #f5f6f8;
+  background-image: none;
 }

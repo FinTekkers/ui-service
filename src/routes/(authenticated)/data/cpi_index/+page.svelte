@@ -194,16 +194,19 @@
     font-size: 2rem;
     font-weight: 800;
     margin-bottom: 4px;
+    overflow-wrap: anywhere;
   }
 
   .page-subtitle {
     font-size: 0.85rem;
     color: $ltgrey;
     margin-bottom: 20px;
+    overflow-wrap: anywhere;
   }
 
   .series-selector-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
     margin-bottom: 16px;
@@ -218,6 +221,7 @@
   // page-local layout stays here.
   .series-select {
     flex: 1;
+    min-width: 0;
     max-width: 600px;
     cursor: pointer;
 
@@ -262,9 +266,12 @@
     margin-bottom: 12px;
   }
 
-  // No overflow-x here: page-level wrapper owns scrolling (second-brain#223).
+  // US-523: the 400px table scrolls sideways inside this box on a
+  // phone, never the page.
   .table-scroll {
     width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
   }
 
   table {

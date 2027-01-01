@@ -183,6 +183,7 @@
     font-size: 2rem;
     font-weight: 800;
     margin-bottom: 2px;
+    overflow-wrap: anywhere;
   }
 
   .date-subtitle {
@@ -193,6 +194,7 @@
 
   .date-picker-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
     margin-bottom: 20px;
@@ -226,14 +228,23 @@
     margin-bottom: 16px;
   }
 
-  // No overflow-x here: page-level wrapper owns scrolling (second-brain#223).
+  // US-523: the wide table scrolls sideways inside this box, never the
+  // page.
   .table-scroll {
     margin-bottom: 24px;
+    overflow-x: auto;
+    max-width: 100%;
   }
 
   table {
-    width: 100%;
+    width: max-content;
+    min-width: 100%;
     border-collapse: collapse;
+  }
+
+  th,
+  td {
+    white-space: nowrap;
   }
 
   // US-521: the table look comes from _pro.scss; only page-local extras

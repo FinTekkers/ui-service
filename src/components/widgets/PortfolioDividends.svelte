@@ -1,14 +1,15 @@
-<!-- US-475: one portfolio's dividends, one sentence each ("SPY: $1,628.89
-     owed, due 29 Jan 2027"), then each holding's dividend income to date
-     as loadIncome returns it. Nothing is added up here. The page leaves
-     this card out when the portfolio has no dividends; a failed income
-     call says so instead. -->
+<!-- US-475: one portfolio's dividends. US-523: one table — Holding,
+     Status, Amount and Income to date — with one row per dividend line and
+     one more for each holding that has income to date but no line. Nothing
+     is added up here. The page leaves this card out when the portfolio has
+     no dividends; a failed income call says so instead. -->
 <script lang="ts">
+  import ProCard from "../pro/ProCard.svelte";
   import type { Section } from "$lib/securityExtras";
-  import { formatAmount } from "$lib/formatUtils";
+  import { formatAmount, formatQuantity } from "$lib/formatUtils";
   import {
     dividendLines,
-    dividendParts,
+    dividendStatus,
     type PortfolioIncomeSummary,
   } from "$lib/income";
 
@@ -25,151 +26,130 @@
   $: data = section.status === "ok" ? section.data : null;
   $: lines = data ? dividendLines(data, portfolioId) : [];
   $: rows = data ? data.rows.filter((r) => r.portfolioId === portfolioId) : [];
+  /** One row per dividend line, then each unmatched holding with a known
+   * income to date. A line takes its income from the holding it names; a
+   * holding with several lines shows it on the first only, a dash after. */
+  $: tableRows = (() => {
+    const seen = new Set<string>();
+    return [
+      ...lines.map((line) => {
+        const first = !seen.has(line.security);
+        seen.add(line.security);
+        return {
+          holding: line.security,
+          status: dividendStatus(line),
+          amount: shown(line.amount),
+          income: first
+            ? shown(
+                rows.find((r) => r.security === line.security)?.income ?? null
+              )
+            : "—",
+        };
+      }),
+      ...rows
+        .filter(
+          (r) =>
+            r.income !== null && !lines.some((l) => l.security === r.security)
+        )
+        .map((r) => ({
+          holding: r.security,
+          status: "—",
+          amount: "—",
+          income: shown(r.income),
+        })),
+    ];
+  })();
 </script>
 
-<section class="card" aria-labelledby="dividends-title">
-  <h2 id="dividends-title" class="card-title">Dividends</h2>
+<ProCard
+  title="Dividends"
+  count={data === null
+    ? null
+    : `${formatQuantity(lines.length)} dividend${
+        lines.length === 1 ? "" : "s"
+      }`}
+  headingId="dividends-title"
+>
   {#if data === null}
     <p class="unavailable" role="alert">Dividends could not be loaded.</p>
     <p class="sub">The rest of the page still shows.</p>
   {:else}
-    <p class="sub">{lines.length} dividend{lines.length === 1 ? "" : "s"}</p>
-    {#if lines.length}
-      <ul class="lines" aria-label="Dividends">
-        {#each lines as line}
-          {@const parts = dividendParts(line)}
-          <li>
-            {parts.security}:
-            <span class="amount">{parts.amount}</span>{parts.tail}
-          </li>
-        {/each}
-      </ul>
-    {/if}
-    {#if data.owedPayments.status !== "ok"}
-      <p class="unavailable" role="alert">Owed payments could not be loaded.</p>
-    {:else if data.owedPayments.data.truncated}
-      <p class="sub">
-        The list hit its row limit: some payments may be missing.
-      </p>
-    {/if}
-    {#if data.settledUnavailable}
-      <p class="unavailable" role="alert">
-        Paid dividends could not be loaded.
-      </p>
-    {/if}
-
-    {#if rows.length}
-      <h3 class="table-title">Dividend income to date</h3>
-      <table aria-label="Dividend income to date">
+    {#if tableRows.length > 0}
+      <table class="pro-table" aria-label="Dividends">
         <thead>
           <tr>
             <th>Holding</th>
+            <th>Status</th>
+            <th class="num">Amount</th>
             <th class="num">Income to date</th>
           </tr>
         </thead>
         <tbody>
-          {#each rows as r}
+          {#each tableRows as row}
             <tr>
-              <td class="name">{r.security}</td>
-              <td class="num">{shown(r.income)}</td>
+              <td>{row.holding}</td>
+              <td>{row.status}</td>
+              <td class="num">{row.amount}</td>
+              <td class="num">{row.income}</td>
             </tr>
           {/each}
         </tbody>
       </table>
     {/if}
+    {#if data.owedPayments.status !== "ok"}
+      <p class="note note-error" role="alert">
+        Owed payments could not be loaded.
+      </p>
+    {:else if data.owedPayments.data.truncated}
+      <p class="note note-muted">
+        The list hit its row limit: some payments may be missing.
+      </p>
+    {/if}
+    {#if data.settledUnavailable}
+      <p class="note note-error" role="alert">
+        Paid dividends could not be loaded.
+      </p>
+    {/if}
   {/if}
-</section>
+</ProCard>
 
 <style lang="scss">
-  @import "../../styles/variables";
-
-  .card {
-    // US-522: the frame owns the side spacing; only the vertical gaps stay.
-    margin: 24px 0;
-    padding: 18px 20px;
-    background-color: $bgc-color;
-    border: 1px solid $border-color;
-    border-radius: $bd-radius;
-    color: $white;
-  }
-
-  .card-title {
-    font-size: 1.25rem;
-    font-weight: 700;
-    margin: 0 0 2px;
+  .unavailable {
+    padding: 4px 16px 0;
+    color: var(--error);
+    font-weight: 600;
   }
 
   .sub {
-    font-size: 0.8rem;
-    color: $grey;
-    margin-bottom: 12px;
+    padding: 4px 16px 20px;
+    font-size: 14px;
+    color: var(--muted);
   }
 
-  .unavailable {
-    color: $error;
-    font-weight: 600;
-    margin-bottom: 4px;
+  p.unavailable + .sub {
+    padding-top: 0;
   }
 
-  .lines {
-    list-style: none;
+  .note {
     margin: 0;
-    padding: 0;
+    padding: 12px 16px 0;
+    font-size: 14px;
   }
 
-  .lines li {
-    padding: 6px 0;
-    border-bottom: 1px solid $border-color;
-    overflow-wrap: anywhere;
-  }
-
-  // The sentence wraps between words; the amount itself never breaks.
-  .amount {
-    white-space: nowrap;
-    overflow-wrap: normal;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .table-title {
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: $grey;
-    margin: 16px 0 6px;
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.85rem;
-  }
-
-  th,
-  td {
-    padding: 4px 8px 4px 0;
-    border-bottom: 1px solid $border-color;
-    text-align: left;
-  }
-
-  th {
-    color: $grey;
+  .note-error {
+    color: var(--error);
     font-weight: 600;
   }
 
-  .name {
-    overflow-wrap: anywhere;
+  .note-muted {
+    color: var(--muted);
   }
 
-  .num {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
+  .note + .note {
+    padding-top: 4px;
   }
 
-  @media screen and (max-width: 640px) {
-    .card {
-      margin: 12px 0;
-      padding: 14px;
-    }
+  .note:last-child {
+    padding-bottom: 20px;
   }
 </style>

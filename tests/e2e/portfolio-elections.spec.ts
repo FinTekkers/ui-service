@@ -31,8 +31,12 @@ async function expectEachSectionOnce(page: Page) {
   }
 }
 
-async function expectCurrent(page: Page, key: string, label: string) {
-  await expect(page.getByTestId(`election-current-${key}`)).toHaveText(label);
+// US-523: no separate current-value lines; each select's chosen option
+// is the value.
+async function expectCurrent(page: Page, label: string, text: string) {
+  await expect(page.getByLabel(label).locator("option:checked")).toHaveText(
+    text
+  );
 }
 
 test.describe("portfolio page amortisation elections (US-242, US-475)", () => {
@@ -64,13 +68,16 @@ test.describe("portfolio page amortisation elections (US-242, US-475)", () => {
     const electionsUrl = page.url();
 
     // Metric 1.
-    await expectCurrent(page, "bondPremium", "Default (Premium elected)");
+    await expectCurrent(page, "Bond premium", "Default (Premium elected)");
     await expectCurrent(
       page,
-      "marketDiscountInclusion",
+      "Market discount inclusion",
       "Default (At disposition)"
     );
-    await expectCurrent(page, "marketDiscountAccrual", "Default (Ratable)");
+    await expectCurrent(page, "Market discount accrual", "Default (Ratable)");
+    // US-523: a fresh probe carries its creation as its save time, so the
+    // page rightly shows Last saved; the old "Not saved yet" text is gone.
+    await expect(page.getByText("Not saved yet")).toHaveCount(0);
     // Metric 5, panel alone.
     await expectEachSectionOnce(page);
 
@@ -102,10 +109,10 @@ test.describe("portfolio page amortisation elections (US-242, US-475)", () => {
     await expect(dialog).toBeHidden();
     expect(posts, "no POST after Cancel").toBe(0);
     await page.reload();
-    await expectCurrent(page, "bondPremium", "Default (Premium elected)");
+    await expectCurrent(page, "Bond premium", "Default (Premium elected)");
     await expectCurrent(
       page,
-      "marketDiscountInclusion",
+      "Market discount inclusion",
       "Default (At disposition)"
     );
     expect(posts).toBe(0);
@@ -131,9 +138,11 @@ test.describe("portfolio page amortisation elections (US-242, US-475)", () => {
 
     await page.reload();
     expect(page.url()).toBe(electionsUrl);
-    await expectCurrent(page, "bondPremium", "Premium not elected");
-    await expectCurrent(page, "marketDiscountInclusion", "Include currently");
-    await expectCurrent(page, "marketDiscountAccrual", "Default (Ratable)");
+    await expectCurrent(page, "Bond premium", "Premium not elected");
+    await expectCurrent(page, "Market discount inclusion", "Include currently");
+    await expectCurrent(page, "Market discount accrual", "Default (Ratable)");
+    // US-523: a real save shows Last saved.
+    await expect(page.getByText(/Last saved/)).toBeVisible();
     expect(posts).toBe(1);
   });
 });

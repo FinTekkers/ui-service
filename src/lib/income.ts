@@ -151,3 +151,58 @@ export function dividendSentence(line: DividendLine): string {
   const { security, amount, tail } = dividendParts(line);
   return `${security}: ${amount}${tail}`;
 }
+
+/** US-523: a dividend line's Status cell: the tail as a sentence ("Owed,
+ * due 29 Jan 2027", "Owed, pay date not known yet", "Paid 3 Dec 2026" or
+ * "Paid"). */
+export function dividendStatus(line: DividendLine): string {
+  const tail = dividendParts(line).tail.trim();
+  return tail.charAt(0).toUpperCase() + tail.slice(1);
+}
+
+/**
+ * US-523: one portfolio's dividends owed: the sum of its owed dividend
+ * lines' amounts, and the owed line with the earliest pay date (for the
+ * figure's "BBB due 29 Jan 2027" note). `amount` is null (shown "—", not
+ * a partial total) when the owed payments failed to load, or when any
+ * owed line's amount is unknown; with no owed lines it is "0", a real
+ * value, not a missing one. `next` is null when no owed line has a date.
+ * Only adds up the page's own rows; no new formula.
+ *
+ * Runs on the page, not in the loader, so the figure always equals the
+ * Dividends rows shown: dividendLines already runs on the page.
+ */
+export function owedTotal(
+  summary: PortfolioIncomeSummary,
+  portfolioId: string
+): { amount: string | null; next: { security: string; date: string } | null } {
+  if (summary.owedPayments.status !== "ok") {
+    return { amount: null, next: null };
+  }
+  const owed = dividendLines(summary, portfolioId).filter(
+    (line) => line.status === "owed"
+  );
+  if (owed.some((line) => line.amount === null)) {
+    return { amount: null, next: earliestOwed(owed) };
+  }
+  let total = 0;
+  for (const line of owed) {
+    const n = Number(line.amount);
+    if (!Number.isFinite(n)) return { amount: null, next: earliestOwed(owed) };
+    total += n;
+  }
+  return { amount: String(total), next: earliestOwed(owed) };
+}
+
+function earliestOwed(
+  owed: DividendLine[]
+): { security: string; date: string } | null {
+  let next: { security: string; date: string } | null = null;
+  for (const line of owed) {
+    if (line.date === null) continue;
+    if (next === null || line.date < next.date) {
+      next = { security: line.security, date: line.date };
+    }
+  }
+  return next;
+}

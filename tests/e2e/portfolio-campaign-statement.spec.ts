@@ -151,9 +151,16 @@ async function expectStatement(page: Page) {
   await expect(page.getByRole("alert")).toHaveCount(0);
 }
 
-/** The grids' titles: "Positions" by default, one per strategy grouped. */
+/** The result cards' titles: "Results" by default, one strategy name
+ * per card grouped (each card's count sits beside it in
+ * .pro-card-count). */
 function gridTitles(page: Page) {
   return page.getByRole("heading", { level: 2 });
+}
+
+/** The result cards' counts, in card order. */
+function gridCounts(page: Page) {
+  return page.locator(".pro-card-count");
 }
 
 test.describe("campaign statement and strategy view (US-428)", () => {
@@ -205,7 +212,8 @@ test.describe("campaign statement and strategy view (US-428)", () => {
     const page = await context.newPage();
     await page.goto(POSITIONS_PATH);
     await expect(page.getByRole("table")).toBeVisible({ timeout: 30_000 });
-    await expect(gridTitles(page)).toHaveText(["Positions"]);
+    await expect(gridTitles(page)).toHaveText(["Results"]);
+    await expect(gridCounts(page)).toHaveText(["3 positions"]);
     // The buttons are server-rendered; their handlers exist once hydrated.
     await page.waitForLoadState("networkidle");
 
@@ -213,9 +221,10 @@ test.describe("campaign statement and strategy view (US-428)", () => {
     await view.getByRole("button", { name: "Strategy" }).click();
     await page.waitForURL(/[?&]view=strategy(&|$)/);
     await expect(gridTitles(page)).toHaveText([
-      "Customer principal 2 positions",
-      "Business income 1 position",
+      "Customer principal",
+      "Business income",
     ]);
+    await expect(gridCounts(page)).toHaveText(["2 positions", "1 position"]);
     await expect(page.getByRole("table")).toHaveCount(2);
     for (const [description] of POSITIONS_BOOK) {
       await expect(
@@ -236,7 +245,8 @@ test.describe("campaign statement and strategy view (US-428)", () => {
 
     await view.getByRole("button", { name: "Security" }).click();
     await page.waitForURL((url) => !url.searchParams.has("view"));
-    await expect(gridTitles(page)).toHaveText(["Positions"]);
+    await expect(gridTitles(page)).toHaveText(["Results"]);
+    await expect(gridCounts(page)).toHaveText(["3 positions"]);
     await expect(page.getByRole("table")).toHaveCount(1);
     await context.close();
   });

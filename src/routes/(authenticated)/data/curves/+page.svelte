@@ -256,6 +256,7 @@
 
   .date-picker-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
     margin-bottom: 16px;
@@ -325,9 +326,12 @@
     min-height: 400px;
   }
 
-  // No overflow-x here: page-level wrapper owns scrolling (second-brain#223).
+  // US-523: a table wider than its card scrolls inside this box,
+  // never the page.
   .table-wrapper {
     width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
   }
 
   .latest-hint {

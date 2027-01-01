@@ -69,7 +69,9 @@ export async function valuationTestPortfolioId(page: Page): Promise<string> {
     "the host ledger serves no transactions, so ValuationTest's are missing (check the ledger's startup replay in journalctl -u fintekkers-ledger)"
   ).toBe(true);
   await page.goto("/data/portfolios");
-  await expect(page.getByRole("heading", { name: "Portfolios" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Portfolios" })
+  ).toBeVisible({
     timeout: 15_000,
   });
   const row = page.locator("table tbody tr", { hasText: VALUATION_TEST });

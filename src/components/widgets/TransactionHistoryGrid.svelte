@@ -1,4 +1,8 @@
 <script lang="ts">
+  // US-523: restyled as a Pro card with "latest first". The page's slot
+  // (the "All transactions" link) sits in the card head. Columns in the
+  // design's order: Date, Security, Type, Quantity, Price.
+  import ProCard from "../pro/ProCard.svelte";
   import type { TransactionData } from "$lib/transactions";
   import { formatQuantity } from "$lib/formatUtils";
 
@@ -10,12 +14,10 @@
   export let unavailable = false;
 </script>
 
-<section
-  class="txn-container mx-auto shadow px-10 py-7 my-4"
-  aria-labelledby="txn-history-title"
->
-  <h2 id="txn-history-title" class="text-3xl font-extrabold my-3">{title}</h2>
-
+<ProCard {title} count="latest first" headingId="txn-history-title">
+  <svelte:fragment slot="link">
+    <slot />
+  </svelte:fragment>
   {#if unavailable}
     <p class="unavailable" role="alert">{title} could not be loaded.</p>
   {:else if !portfolioId}
@@ -25,123 +27,49 @@
   {:else if transactions.length === 0}
     <p class="empty-state">No transactions found for this portfolio.</p>
   {:else}
-    <div class="table-wrapper">
-      <table class="text-left">
-        <thead class="border-b border-slate-400">
+    <table class="pro-table" aria-label={title}>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Security</th>
+          <th>Type</th>
+          <th class="num">Quantity</th>
+          <th class="num">Price</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each transactions as txn}
           <tr>
-            <th class="text-semibold px-4 py-2">Date</th>
-            <th class="text-semibold px-4 py-2">Security</th>
-            <th class="text-semibold px-4 py-2 num">Quantity</th>
-            <th class="text-semibold px-4 py-2 num">Price</th>
-            <th class="text-semibold px-4 py-2">Type</th>
+            <td>{txn.transactionTradeDate || "—"}</td>
+            <td>{txn.transactionId || "—"}</td>
+            <td>{txn.transactionSide || "—"}</td>
+            <td class="num"
+              >{txn.transactionQuantity
+                ? formatQuantity(txn.transactionQuantity)
+                : "—"}</td
+            >
+            <td class="num"
+              >{txn.transactionPrice
+                ? Number(txn.transactionPrice).toFixed(4)
+                : "—"}</td
+            >
           </tr>
-        </thead>
-        <tbody>
-          {#each transactions as txn}
-            <tr class="table-row border-b border-slate-400">
-              <td class="table-cell px-4 py-2" data-label="Date"
-                >{txn.transactionTradeDate || "—"}</td
-              >
-              <td class="table-cell px-4 py-2" data-label="Security"
-                >{txn.transactionId || "—"}</td
-              >
-              <td class="table-cell px-4 py-2 num" data-label="Quantity"
-                >{txn.transactionQuantity
-                  ? formatQuantity(txn.transactionQuantity)
-                  : "—"}</td
-              >
-              <td class="table-cell px-4 py-2 num" data-label="Price"
-                >{txn.transactionPrice
-                  ? Number(txn.transactionPrice).toFixed(4)
-                  : "—"}</td
-              >
-              <td class="table-cell px-4 py-2" data-label="Type"
-                >{txn.transactionSide || "—"}</td
-              >
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+        {/each}
+      </tbody>
+    </table>
   {/if}
-  <slot />
-</section>
+</ProCard>
 
 <style lang="scss">
-  @import "../../styles/grid-table";
-
-  // No overflow-x here: we let the page-level wrapper own horizontal
-  // scrolling so the user sees one global scrollbar instead of one per
-  // grid (second-brain#223).
-  .table-wrapper {
-    width: 100%;
-  }
-
-  table {
-    width: max-content;
-    min-width: 100%;
-  }
-
-  th,
-  td {
-    white-space: nowrap;
-    min-width: 120px;
-  }
-
   .empty-state {
+    padding: 4px 16px 20px;
     color: var(--muted);
     font-style: italic;
-    padding: 1rem 0;
   }
 
   .unavailable {
+    padding: 4px 16px 20px;
     color: var(--error);
     font-weight: 600;
-    padding: 1rem 0;
-  }
-
-  // US-475: one block per transaction on phones, so the page never scrolls
-  // sideways.
-  @media screen and (max-width: 640px) {
-    .txn-container {
-      padding: 14px;
-    }
-    .txn-container h2 {
-      font-size: 1.5rem;
-    }
-    table {
-      width: 100%;
-    }
-    thead {
-      display: none;
-    }
-    tr,
-    td {
-      display: block;
-    }
-    th,
-    td {
-      min-width: 0;
-    }
-    tr {
-      padding: 8px 0;
-    }
-    td.table-cell {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 2px 0;
-    }
-    td.table-cell::before {
-      content: attr(data-label);
-      opacity: 0.6;
-    }
-  }
-
-  .table-row {
-    transition: background-color 0.2s;
-    &:hover {
-      background-color: rgba(0, 0, 0, 0.05);
-    }
   }
 </style>

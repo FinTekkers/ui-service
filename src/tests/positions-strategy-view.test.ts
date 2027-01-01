@@ -144,10 +144,15 @@ function headers(table: HTMLElement): string[] {
   return Array.from(table.querySelectorAll("thead th")).map(cellText);
 }
 
-/** The grids' titles: "Positions" in the default view, each strategy's in
- * the strategy view. */
+/** The cards' titles with their counts: "Results N positions" in the
+ * default view, each strategy's in the strategy view. The count sits beside
+ * the heading, not inside it, so the head is read whole. */
 function gridTitles(): string[] {
-  return screen.queryAllByRole("heading", { level: 2 }).map(cellText);
+  return Array.from(document.querySelectorAll(".pro-card-head")).map((head) => {
+    const title = cellText(head.querySelector("h2")!);
+    const count = head.querySelector(".pro-card-count");
+    return count ? `${title} ${cellText(count)}` : title;
+  });
 }
 
 /** The FieldProto values of the request sent. */
@@ -275,7 +280,8 @@ describe("the default view is unchanged (guardrail 3)", () => {
       const data = await renderAt(pageUrl(extra));
       expect(sentFields()).toEqual([FieldProto.SECURITY_DESCRIPTION]);
       expect(data.view).toBeNull();
-      expect(gridTitles()).toEqual(["Positions"]);
+      // US-523: the results card reads "Results N positions".
+      expect(gridTitles()).toEqual(["Results 6 positions"]);
       expect(screen.getAllByRole("table")).toHaveLength(1);
       expect(descriptionsByTable()[0]).toEqual(BOOK.map(([d]) => d));
     }

@@ -66,11 +66,15 @@ export type PortfolioDetail = {
    * bound. */
   today: string;
   /** `missingMarketValue` of the `holdingCount` open holdings have no
-   * market value; both 0 when the holdings could not be loaded. */
+   * market value; both 0 when the holdings could not be loaded.
+   * US-523: `profitLoss` adds up every open holding's P&L (null shows
+   * "—"); `profitLossCount` is the securities summed. */
   summary: {
     marketValue: string | null;
     missingMarketValue: number;
     holdingCount: number;
+    profitLoss: string | null;
+    profitLossCount: number;
   };
   /** `total`: the open positions, after zero-quantity rows are dropped. */
   holdings: Section<{ rows: HoldingRow[]; total: number }>;
@@ -153,6 +157,31 @@ export function topHoldings(
     return Number.isFinite(v) ? v : -Infinity;
   };
   return [...rows].sort((a, b) => valueOf(b) - valueOf(a)).slice(0, n);
+}
+
+/** US-523: every open holding's P&L added up, over the same rows as
+ * totalMarketValue (every open holding, before the list is cut to 20).
+ * `value` is null (shown "—", not a partial total) when any holding has no
+ * market value, or when no holding has a P&L at all. `count` is the
+ * securities summed: rows with a P&L, so cash (no P&L) neither nulls the
+ * total nor counts. Only adds up the page's own rows; no new formula. */
+export function totalProfitLoss(rows: HoldingRow[]): {
+  value: string | null;
+  count: number;
+} {
+  const totals = pnlTotals(
+    rows.map((r) => ({
+      label: r.security,
+      marketValue: r.marketValue,
+      unrealised: r.profitLoss,
+      realised: null,
+    })),
+    { requireMarketValue: true }
+  );
+  if (rows.some((r) => r.marketValue === null) || totals.included === 0) {
+    return { value: null, count: totals.included };
+  }
+  return { value: String(totals.unrealised), count: totals.included };
 }
 
 /** Every holding's market value added up, as /data/positions totals it; null
@@ -300,11 +329,14 @@ export async function loadPortfolioDetail(
   let marketValue: string | null = null;
   let missingMarketValue = 0;
   let holdingCount = 0;
+  let profitLoss: string | null = null;
+  let profitLossCount = 0;
   if (holdings.status === "fulfilled" && Array.isArray(holdings.value)) {
     const open = openHoldings(holdings.value.map(holdingOf));
     marketValue = totalMarketValue(open);
     missingMarketValue = open.filter((r) => r.marketValue === null).length;
     holdingCount = open.length;
+    ({ value: profitLoss, count: profitLossCount } = totalProfitLoss(open));
     holdingsSection = {
       status: "ok",
       data: { rows: topHoldings(open), total: open.length },
@@ -326,7 +358,13 @@ export async function loadPortfolioDetail(
   return {
     portfolio: { id: portfolioId, name: proto.getPortfolioName() },
     today,
-    summary: { marketValue, missingMarketValue, holdingCount },
+    summary: {
+      marketValue,
+      missingMarketValue,
+      holdingCount,
+      profitLoss,
+      profitLossCount,
+    },
     holdings: holdingsSection,
     income:
       income.status === "fulfilled"

@@ -35,7 +35,9 @@ async function resolveFirstPortfolio(
   page: Page
 ): Promise<{ id: string; name: string }> {
   await page.goto("/data/portfolios");
-  await expect(page.getByRole("heading", { name: "Portfolios" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Portfolios" })
+  ).toBeVisible({
     timeout: 15_000,
   });
   const firstRow = page.locator("table tbody tr").first();

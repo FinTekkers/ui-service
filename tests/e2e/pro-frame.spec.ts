@@ -16,6 +16,11 @@
  *   M5  Computed styles from the design on portfolios, prices and
  *       calculators at both widths (plus the Manual live look).
  *
+ * US-523: every side-menu page at 375x812 is no wider than the viewport
+ * with its data loaded; body carries the page background with no
+ * gradient on /data/positions, /data/catalog and /free; the catalog's
+ * first measure description spans the card.
+ *
  * The specs wait on the frame (.auth-shell, the Primary nav), never on
  * portfolio data, so a broker without data doesn't skip them. The phone
  * panel renders a second Pro-sections nav, so locators scope to the
@@ -27,6 +32,7 @@ import {
   getE2ECredentials,
   skipUnlessE2ECredentials,
 } from "./fixtures/auth";
+import { valuationTestPortfolioId } from "./fixtures/business-date";
 
 skipUnlessE2ECredentials(test);
 
@@ -53,9 +59,10 @@ const MENU_HREFS = [
 
 // The first heading on four content pages: the frame owns the side
 // spacing, so each one lines up with .content-area, not inside the pages'
-// old 40px of their own.
+// old 40px of their own. US-523: the portfolios header block spans the
+// content width (its h1 only spans its text).
 const FIRST_CONTENT: [string, string][] = [
-  ["/data/portfolios", ".content-area .portfolio_container h2"],
+  ["/data/portfolios", ".content-area .pro-head"],
   ["/data/prices", ".content-area .portfolio_container h2"],
   ["/data/options/expired", ".content-area .expired-options h1"],
   ["/data/securities/new", ".content-area .new-security .page-title"],
@@ -429,4 +436,220 @@ test.describe("M5: design styles", () => {
         .toBe(true);
     });
   }
+});
+
+test.describe("US-523: every menu page fits a phone", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  // One entry per side-menu page (MENU_HREFS without the external docs
+  // link): open it, wait for its data, then the page is no wider than
+  // the viewport. Addresses and markers are reused from the specs named
+  // in each comment. Where the seed guarantees rows the wait is a row;
+  // where it doesn't it is the loaded page's own content.
+  const PHONE_PAGES: [string, (page: Page) => Promise<void>][] = [
+    [
+      // portfolio-filter.spec.ts: the seed holds portfolios.
+      "/data/portfolios",
+      async (page) => {
+        await openFrame(page, "/data/portfolios");
+        await expect(page.locator("table tbody tr").first()).toBeVisible({
+          timeout: 15_000,
+        });
+      },
+    ],
+    [
+      // portfolio-positions-business-date.spec.ts: ValuationTest's
+      // positions, with fields and measures so the results table loads.
+      "/data/positions",
+      async (page) => {
+        const portfolioId = await valuationTestPortfolioId(page);
+        await page.goto(
+          `/data/positions?portfolioId=${portfolioId}` +
+            "&fields=SECURITY_DESCRIPTION" +
+            "&measures=DIRECTED_QUANTITY,MARKET_VALUE" +
+            "&positionView=DEFAULT_VIEW&positionType=TRANSACTION"
+        );
+        await expect(
+          page.locator("section.pro-card table tbody tr").first()
+        ).toBeVisible({ timeout: 30_000 });
+      },
+    ],
+    [
+      // transactions-business-date.spec.ts: ValuationTest's buys.
+      "/data/transactions",
+      async (page) => {
+        const portfolioId = await valuationTestPortfolioId(page);
+        await page.goto(`/data/transactions?portfolioId=${portfolioId}`);
+        await expect(page.locator("table tbody tr").first()).toBeVisible({
+          timeout: 15_000,
+        });
+      },
+    ],
+    [
+      // No guaranteed rows: the heading plus either the table or the
+      // "No expired options are waiting." empty state.
+      "/data/options/expired",
+      async (page) => {
+        await openFrame(page, "/data/options/expired");
+        await expect(
+          page.getByRole("heading", {
+            name: "Expired options awaiting exercise",
+          })
+        ).toBeVisible({ timeout: 15_000 });
+        await expect(
+          page
+            .locator(".expired-options table tbody tr, .expired-options .empty")
+            .first()
+        ).toBeVisible({ timeout: 15_000 });
+      },
+    ],
+    [
+      // pro-look.spec.ts metric 2: the full list (the host holds ~3.5k
+      // securities); the per-issuer fan-out takes 6-15 s on a loaded
+      // host (sidebar-links-after-login.spec.ts).
+      "/data/securities",
+      async (page) => {
+        await openFrame(page, "/data/securities");
+        await expect(
+          page.locator(".content-area table tbody tr").first()
+        ).toBeVisible({ timeout: 30_000 });
+      },
+    ],
+    [
+      // No guaranteed rows: pro-look.spec.ts's loaded-content wait —
+      // the heading, then the chart, rows or the empty line.
+      "/data/prices",
+      async (page) => {
+        await openFrame(page, "/data/prices");
+        await expect(
+          page.getByRole("heading", { name: /Price History/i })
+        ).toBeVisible({ timeout: 15_000 });
+        await expect(
+          page
+            .locator(".price-chart svg.main-svg, tbody tr, .empty-msg")
+            .first()
+        ).toBeVisible({ timeout: 15_000 });
+      },
+    ],
+    [
+      // pro-look.spec.ts: the catalog is static data, so rows are
+      // guaranteed.
+      "/data/catalog",
+      async (page) => {
+        await openFrame(page, "/data/catalog");
+        await expect(
+          page.getByRole("heading", { name: "Data Catalog" })
+        ).toBeVisible({ timeout: 15_000 });
+        await expect(
+          page.locator(".content-area table tbody tr").first()
+        ).toBeVisible({ timeout: 15_000 });
+      },
+    ],
+    [
+      // curves-pages-render.spec.ts: the pinned recent day holds 8-11
+      // constituent rows.
+      "/data/treasury_curve",
+      async (page) => {
+        await openFrame(page, "/data/treasury_curve?date=2026-05-15");
+        await expect(page.locator("table tbody tr").first()).toBeVisible({
+          timeout: 15_000,
+        });
+      },
+    ],
+    [
+      // curves-pages-render.spec.ts: the pinned address draws three
+      // chart traces.
+      "/data/curves",
+      async (page) => {
+        await openFrame(page, "/data/curves?asof=2026-05-15&term=10");
+        const chart = page.locator(".curves-chart");
+        await expect(chart).toBeVisible({ timeout: 15_000 });
+        await expect(chart.locator("svg.main-svg").first()).toBeVisible({
+          timeout: 15_000,
+        });
+      },
+    ],
+    [
+      // cpi-index-page-data.spec.ts: hundreds of monthly rows.
+      "/data/cpi_index",
+      async (page) => {
+        await openFrame(page, "/data/cpi_index");
+        await expect(page.locator("table td.value-cell").first()).toBeVisible({
+          timeout: 15_000,
+        });
+      },
+    ],
+    [
+      // pro-look.spec.ts: no data rows — the Calculate button is the
+      // loaded page's own content.
+      "/data/calculators",
+      async (page) => {
+        await openFrame(page, "/data/calculators");
+        await expect(
+          page.getByRole("button", { name: "Calculate" }).first()
+        ).toBeVisible({ timeout: 15_000 });
+      },
+    ],
+  ];
+
+  test("the map covers every menu page except the docs link", async () => {
+    expect(PHONE_PAGES.map(([path]) => path).sort()).toEqual(
+      MENU_HREFS.filter((href) => href !== DOCS_URL).sort()
+    );
+  });
+
+  for (const [path, open] of PHONE_PAGES) {
+    test(`${path} is no wider than the viewport`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await open(page);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () => document.documentElement.scrollWidth <= window.innerWidth
+            ),
+          { timeout: 10_000 }
+        )
+        .toBe(true);
+    });
+  }
+});
+
+test.describe("US-523: phone background and catalog stacking", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  for (const path of ["/data/positions", "/data/catalog", "/free"]) {
+    test(`${path} paints the page background on body, with no gradient`, async ({
+      page,
+    }) => {
+      if (path === "/free") {
+        await page.goto("/free");
+        await expect(
+          page.getByRole("heading", { level: 1, name: "Free data explorer" })
+        ).toBeVisible({ timeout: 15_000 });
+      } else {
+        await openFrame(page, path);
+      }
+      await expect(page.locator("body")).toHaveCSS(
+        "background-color",
+        "rgb(245, 246, 248)"
+      );
+      const image = await page.evaluate(
+        () => getComputedStyle(document.body).backgroundImage
+      );
+      expect(image).toBe("none");
+    });
+  }
+
+  test("the first measure's description spans the card", async ({ page }) => {
+    await openFrame(page, "/data/catalog");
+    const desc = page
+      .locator(".table-wrapper table tbody tr.clickable-row td:nth-child(4)")
+      .first();
+    await expect(desc).not.toBeEmpty({ timeout: 15_000 });
+    const box = await desc.boundingBox();
+    expect(box, "the description cell has a box").toBeTruthy();
+    if (!box) return;
+    expect(box.width).toBeGreaterThanOrEqual(280);
+  });
 });

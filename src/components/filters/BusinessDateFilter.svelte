@@ -25,6 +25,14 @@
   export let forceAll: boolean = false;
   export let inputClass: string = "";
   export let inputId: string = "business-date-input";
+  // US-523: on /data/positions Fetch position is the one blue button, so
+  // the Today button takes the white secondary look there. /data/transactions
+  // keeps the blue Today (its own redesign item owns that page).
+  export let todaySecondary: boolean = false;
+  // US-523: on /data/positions the cell's own h4 names the control, so the
+  // label inside would double it (and sit 4px off the other headings). It
+  // hides there; the input keeps its name through aria-label.
+  export let hideLabel: boolean = false;
 
   const dispatch = createEventDispatcher<{
     change: { mode: BusinessDateMode; date: string | null };
@@ -82,7 +90,9 @@
 </script>
 
 <div class="business-date" data-business-date-mode={shown.mode}>
-  <label class="business-date-label" for={inputId}>Business date</label>
+  {#if !hideLabel}
+    <label class="business-date-label" for={inputId}>Business date</label>
+  {/if}
   <div class="business-date-row">
     <input
       type="date"
@@ -91,12 +101,14 @@
       value={inputValue}
       disabled={forceAll}
       aria-describedby={noteId}
+      aria-label={hideLabel ? "Business date" : undefined}
       on:change={onPick}
     />
     <button
       type="button"
       id="{inputId}-today"
       class="business-date-button"
+      class:ft-btn--secondary={todaySecondary}
       disabled={forceAll}
       on:click={() => choose("date", state.today)}
     >
