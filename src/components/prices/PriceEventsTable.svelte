@@ -16,56 +16,36 @@
   $: title = family === "coupons" ? "Coupon payments" : "Dividends and splits";
 </script>
 
-<table class="events-table text-left" aria-label={title}>
-  <thead class="border-b border-slate-400">
+<table class="pro-table events-table" aria-label={title}>
+  <thead>
     <tr>
-      <th class="text-semibold px-1.5 py-2">Date</th>
-      <th class="text-semibold px-1.5 py-2">Event</th>
-      <th class="text-semibold px-1.5 py-2"
-        >{family === "coupons" ? "Amount" : "Amount or ratio"}</th
-      >
+      <th scope="col">Date</th>
+      <th scope="col">Event</th>
+      <th scope="col">{family === "coupons" ? "Amount" : "Amount or ratio"}</th>
     </tr>
   </thead>
   <tbody>
     {#each events as e}
-      <tr class="border-b border-slate-400">
-        <td class="px-1.5 py-2">{e.dateText}</td>
-        <td class="px-1.5 py-2">{EVENT_NAMES[e.kind]}</td>
-        <td class="px-1.5 py-2 amount">{e.amountText}</td>
+      <tr>
+        <td>{e.dateText}</td>
+        <td>{EVENT_NAMES[e.kind]}</td>
+        <td class="amount">{e.amountText}</td>
       </tr>
     {/each}
   </tbody>
 </table>
 
 <style lang="scss">
-  .events-table {
-    font-size: 0.8rem;
-    color: var(--body);
-
-    th,
-    td {
-      hyphens: auto;
-    }
-
-    // The shell leaves this card ~160 px at 390 px wide.
-    th {
-      overflow-wrap: anywhere;
-    }
-  }
-
-  // US-521: keep the tight 6px side padding (px-1.5) the 390 px layout
-  // needs — _pro.scss's 12px would push this table past its card. The
-  // :global prefix outranks .auth-shell .content-area th/td there.
-  :global(.auth-shell .content-area) .events-table th,
-  :global(.auth-shell .content-area) .events-table td {
-    padding-left: 6px;
-    padding-right: 6px;
-  }
-
-  // Narrow screens: dates and amounts wrap rather than widen the page.
   .amount {
     font-variant-numeric: tabular-nums;
     color: var(--ink);
+  }
+
+  // Narrow screens: dates and amounts wrap rather than widen the card, so
+  // the table fits at 390 px (prices-events.spec.ts pins the fit). The
+  // :global prefix outranks .auth-shell .content-area .pro-table td there.
+  :global(.auth-shell .content-area) .events-table td {
+    white-space: normal;
     overflow-wrap: anywhere;
   }
 </style>

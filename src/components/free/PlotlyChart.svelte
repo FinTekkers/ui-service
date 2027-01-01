@@ -33,13 +33,7 @@
   // zoom goes back to All.
   $: if (Plotly && el) draw(spec);
 
-  // US-525: one Plotly.react per spec change, fired in the same flush,
-  // exactly as before this item. Both orderings were tried and reverted:
-  // deferring a draw that lands mid-draw breaks the chop panel's
-  // immediate reads (metric 1), and a trailing redraw breaks its draw
-  // counting (metric 2). The prices page's events rebuild is one such
-  // spec change; the events e2e pins that the rebuilt chart keeps the
-  // price trace and axes (guardrail 2 there).
+  // One Plotly.react per spec change, in the same flush.
   async function draw(s: PlotSpec) {
     // On a touch screen a drag would zoom instead of scrolling the page:
     // there the range buttons and taps are the controls.

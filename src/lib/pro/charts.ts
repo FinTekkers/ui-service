@@ -423,6 +423,8 @@ export function pricesSpec(
           visible: true,
           bgcolor: PRO_PLOT.grid,
           thickness: 0.05,
+          // The markers stay in the strip, out of the slider's line view.
+          yaxis2: { rangemode: "fixed", range: [2, 3] },
         },
       }),
       // The price line owns the top of the chart; the event markers sit in

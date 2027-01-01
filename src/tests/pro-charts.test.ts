@@ -293,6 +293,11 @@ describe("US-525: pricesSpec", () => {
     const s = spec();
     expect(s.layout["xaxis"]["rangeslider"]["visible"]).toBe(true);
     expect(s.layout["xaxis"]["rangeselector"]).toBeUndefined();
+    // The event markers stay in the strip, out of the slider's line view.
+    expect(s.layout["xaxis"]["rangeslider"]["yaxis2"]).toEqual({
+      rangemode: "fixed",
+      range: [2, 3],
+    });
   });
 
   test("a rebuild with a range re-applies its window and fits y to it", () => {

@@ -648,7 +648,6 @@
   }
 
   .price-val {
-    font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--ink);
   }
