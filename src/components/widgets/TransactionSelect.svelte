@@ -174,20 +174,20 @@
   // selector matching. All dates already carries .ft-btn--secondary, and
   // the pressed and disabled states stay the control's own.
   :global(
-    .transaction-select-container
-      .business-date
-      .business-date-button:not(.ft-btn--secondary):not(:disabled)
-  ) {
+      .transaction-select-container
+        .business-date
+        .business-date-button:not(.ft-btn--secondary):not(:disabled)
+    ) {
     background: #ffffff;
     border: 1px solid #c9cfd8;
     color: var(--ink);
   }
 
   :global(
-    .transaction-select-container
-      .business-date
-      .business-date-button:not(.ft-btn--secondary):not(:disabled):hover
-  ) {
+      .transaction-select-container
+        .business-date
+        .business-date-button:not(.ft-btn--secondary):not(:disabled):hover
+    ) {
     border-color: var(--ink);
   }
 

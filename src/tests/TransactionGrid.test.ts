@@ -118,9 +118,7 @@ describe("US-524: TransactionGrid columns", () => {
       "Product type",
     ];
     for (const name of bond) {
-      expect(
-        screen.queryByRole("columnheader", { name })
-      ).toBeNull();
+      expect(screen.queryByRole("columnheader", { name })).toBeNull();
     }
     await fireEvent.click(box);
     for (const name of bond) {
@@ -128,9 +126,7 @@ describe("US-524: TransactionGrid columns", () => {
     }
     await fireEvent.click(box);
     for (const name of bond) {
-      expect(
-        screen.queryByRole("columnheader", { name })
-      ).toBeNull();
+      expect(screen.queryByRole("columnheader", { name })).toBeNull();
     }
   });
 });

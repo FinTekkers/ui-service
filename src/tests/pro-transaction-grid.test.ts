@@ -80,9 +80,9 @@ describe("US-524: transactionColumns", () => {
   });
 
   test("the Portfolio column shows only with 2+ portfolios listed", () => {
-    expect(labels([row(), row({ transactionId: "TXN-2" })], false)).not.toContain(
-      "Portfolio"
-    );
+    expect(
+      labels([row(), row({ transactionId: "TXN-2" })], false)
+    ).not.toContain("Portfolio");
     const two = labels(
       [
         row({ transactionPortfolioName: "Growth Fund" }),

@@ -130,7 +130,10 @@
   });
 </script>
 
-<section class="security-select-container security-filters" aria-label="Security filters">
+<section
+  class="security-select-container security-filters"
+  aria-label="Security filters"
+>
   <div class="filter-grid">
     <div class="filter-cell identifier-filter-cell">
       <h4>Identifier</h4>

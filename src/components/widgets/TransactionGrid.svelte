@@ -68,7 +68,8 @@
     {
       key: "transactionProductType",
       label: "Product type",
-      text: (row) => labelOf(row.transactionProductType) ?? row.transactionProductType,
+      text: (row) =>
+        labelOf(row.transactionProductType) ?? row.transactionProductType,
       sortValue: (row) => row.transactionProductType,
     },
   ];

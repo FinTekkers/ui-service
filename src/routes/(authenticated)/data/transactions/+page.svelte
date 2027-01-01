@@ -77,8 +77,7 @@
       class="ft-btn--secondary"
       aria-expanded={optionOpen}
       aria-controls="option-event-panel"
-      on:click={() => (optionOpen = !optionOpen)}
-      >Record an option event</button
+      on:click={() => (optionOpen = !optionOpen)}>Record an option event</button
     >
   </svelte:fragment>
 </ProPageHeader>

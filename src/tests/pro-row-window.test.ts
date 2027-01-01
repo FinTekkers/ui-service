@@ -3,12 +3,7 @@
  * rows, then 100 more per click, in the same order, never fetching.
  */
 import { describe, expect, test } from "vitest";
-import {
-  ROW_STEP,
-  countText,
-  showMore,
-  windowRows,
-} from "$lib/pro/rowWindow";
+import { ROW_STEP, countText, showMore, windowRows } from "$lib/pro/rowWindow";
 
 describe("US-524: rowWindow", () => {
   test("the step is 100 rows", () => {

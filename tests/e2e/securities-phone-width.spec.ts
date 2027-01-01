@@ -275,9 +275,9 @@ for (const path of ["/data/securities", "/data/securities/new"]) {
           timeout: 30_000,
         });
       } else {
-        await expect(
-          page.getByRole("button", { name: "Create" })
-        ).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole("button", { name: "Create" })).toBeVisible({
+          timeout: 30_000,
+        });
       }
       await page.waitForLoadState("networkidle");
       const scrollWidth = await page.evaluate(

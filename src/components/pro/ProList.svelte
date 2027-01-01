@@ -64,15 +64,17 @@
     const column = columns.find((c) => c.key === sortKey);
     if (!column) return rows;
     return [...rows].sort((a, b) =>
-      compareValues(sortValueOf(column, a), sortValueOf(column, b), sortDirection)
+      compareValues(
+        sortValueOf(column, a),
+        sortValueOf(column, b),
+        sortDirection
+      )
     );
   })();
 
   $: visible = windowRows(sorted, shown);
 
-  $: headingId = `pro-${label
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")}-title`;
+  $: headingId = `pro-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-title`;
 
   function handleHeaderClick(key: string) {
     const next = handleSortClick(sortKey, key, sortDirection);
@@ -151,8 +153,7 @@
                   <a
                     class="row-link"
                     href={column.href(row)}
-                    on:click|stopPropagation
-                    >{column.text(row) || "–"}</a
+                    on:click|stopPropagation>{column.text(row) || "–"}</a
                   >
                 {:else}
                   {column.text(row) || "–"}

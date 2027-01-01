@@ -286,7 +286,6 @@
       findOptions();
     }
   }
-
 </script>
 
 {#if open}

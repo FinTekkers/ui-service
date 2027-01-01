@@ -624,8 +624,7 @@ export async function startMockOptionBroker(
           ? listTrades
               .filter(
                 (t) =>
-                  portfolios.length === 0 ||
-                  portfolios.includes(t.portfolioId)
+                  portfolios.length === 0 || portfolios.includes(t.portfolioId)
               )
               .map(listTradeProto)
           : [];

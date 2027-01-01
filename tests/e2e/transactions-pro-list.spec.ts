@@ -16,12 +16,7 @@
  *
  * Needs a fresh `npm run build` (scripts/checks/e2e.sh builds first).
  */
-import {
-  test,
-  expect,
-  type BrowserContext,
-  type Page,
-} from "@playwright/test";
+import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import {
   LIST_PORTFOLIO_A,
   startMockOptionBroker,
@@ -136,7 +131,7 @@ test.describe("/data/transactions pro list (US-524)", () => {
     await page.close();
   });
 
-  test("\"Show bond details\" adds the seven headers and takes them away", async () => {
+  test('"Show bond details" adds the seven headers and takes them away', async () => {
     const page = await context.newPage();
     await openList(page, "/data/transactions?businessDate=all", 1440);
     const box = page.getByRole("checkbox", { name: "Show bond details" });
@@ -182,18 +177,17 @@ test.describe("/data/transactions pro list (US-524)", () => {
     const page = await context.newPage();
     for (const width of [1440, 375]) {
       await openList(page, "/data/transactions?businessDate=all", width);
-      await page
-        .getByRole("checkbox", { name: "Show bond details" })
-        .check();
+      await page.getByRole("checkbox", { name: "Show bond details" }).check();
       await expect(
         page.getByRole("columnheader", { name: "Product type", exact: true })
       ).toBeVisible();
       const scrollWidth = await page.evaluate(
         () => document.documentElement.scrollWidth
       );
-      expect(scrollWidth, `page scrolls sideways at ${width}px`).toBeLessThanOrEqual(
-        width
-      );
+      expect(
+        scrollWidth,
+        `page scrolls sideways at ${width}px`
+      ).toBeLessThanOrEqual(width);
     }
     await page.close();
   });
@@ -202,10 +196,7 @@ test.describe("/data/transactions pro list (US-524)", () => {
     const page = await context.newPage();
     for (const width of [1440, 375]) {
       await openList(page, "/data/transactions?businessDate=all", width);
-      await expectNoVerticalScrollers(
-        page,
-        `/data/transactions @${width}px`
-      );
+      await expectNoVerticalScrollers(page, `/data/transactions @${width}px`);
     }
     await page.close();
   });
