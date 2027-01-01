@@ -63,9 +63,10 @@ const PAGES = [
   { name: "option", uuid: US472_OPTION.uuid, chart: false, dividends: false },
 ];
 
-/** The boxes compared at 1280px. */
+/** The boxes compared at 1280px. US-522: the grouped Pro menu replaces
+ * the old sidebar; at 1280px the frame gives the same 960px content. */
 const BOXES = [
-  ".dashboard-sidebar",
+  'nav[aria-label="Pro sections"]',
   ".content-area",
   ".detail-container",
   ".detail-header",
@@ -82,11 +83,12 @@ const BOXES = [
 
 /** origin/main at 1280px (25 Dec 2026), per page: box → widths in order.
  * US-491: re-measured on a2a1d32 with SPY's dividends, split and closes
- * and the bond's closes. */
+ * and the bond's closes. US-522: the menu row is the new frame's 208px
+ * Pro menu, not a main measurement; every other row is still main's. */
 const MAIN_1280: Record<string, Record<string, number[]>> = {
   "ETF (SPY)": {
     scrollWidth: [1280],
-    ".dashboard-sidebar": [320],
+    'nav[aria-label="Pro sections"]': [208],
     ".content-area": [960],
     ".detail-container": [880],
     ".detail-header": [880],
@@ -102,7 +104,7 @@ const MAIN_1280: Record<string, Record<string, number[]>> = {
   },
   bond: {
     scrollWidth: [1280],
-    ".dashboard-sidebar": [320],
+    'nav[aria-label="Pro sections"]': [208],
     ".content-area": [960],
     ".detail-container": [880],
     ".detail-header": [880],
@@ -118,7 +120,7 @@ const MAIN_1280: Record<string, Record<string, number[]>> = {
   },
   option: {
     scrollWidth: [1280],
-    ".dashboard-sidebar": [320],
+    'nav[aria-label="Pro sections"]': [208],
     ".content-area": [960],
     ".detail-container": [880],
     ".detail-header": [880],

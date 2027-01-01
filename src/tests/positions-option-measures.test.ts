@@ -96,7 +96,9 @@ async function renderPage() {
     locals: { user: { apiKey: "key" } },
     request: { url: `http://localhost${path}` },
   } as any);
-  render(PositionsPage, { props: { data } });
+  // US-522: SvelteKit merges the layout load ({ user, navName })
+  // into page data at runtime; the hand-rolled load() above omits it.
+  render(PositionsPage, { props: { data: { ...data, navName: null } } });
   return data;
 }
 
@@ -223,7 +225,9 @@ describe("US-472: the Option measures button", () => {
       locals: { user: { apiKey: "key" } },
       request: { url: "http://localhost/data/positions" },
     } as any);
-    render(PositionsPage, { props: { data } });
+    // US-522: SvelteKit merges the layout load ({ user, navName })
+    // into page data at runtime; the hand-rolled load() above omits it.
+    render(PositionsPage, { props: { data: { ...data, navName: null } } });
     const button = screen.getByRole("button", { name: "Option measures" });
     await fireEvent.click(button);
     await fireEvent.click(button);

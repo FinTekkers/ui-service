@@ -8,6 +8,9 @@
  *
  * US-233: no form login. A login rotates the e2e user's API key (BS-33)
  * and breaks any other run using it; the session is the provisioned key.
+ *
+ * US-522: the links live in the grouped Pro menu; Profile and Pro moved to
+ * the top bar. Docs is external, so its href is asserted, not clicked.
  */
 import { test, expect, type Page } from "@playwright/test";
 import {
@@ -29,23 +32,29 @@ test.use({
 });
 
 const MENU: [string, string][] = [
-  ["Profile", "/data/profile"],
-  ["Portfolio", "/data/portfolios"],
-  ["Security", "/data/securities"],
-  ["Transaction", "/data/transactions"],
-  ["Position", "/data/positions"],
+  ["Portfolios", "/data/portfolios"],
+  ["Positions", "/data/positions"],
+  ["Transactions", "/data/transactions"],
   ["Expired options", "/data/options/expired"],
-  ["Calculators", "/data/calculators"],
+  ["Securities", "/data/securities"],
   ["Prices", "/data/prices"],
+  ["Data catalog", "/data/catalog"],
   ["Treasuries", "/data/treasury_curve"],
   ["Curves", "/data/curves"],
-  ["CPI Index", "/data/cpi_index"],
-  ["Data Catalog", "/data/catalog"],
+  ["CPI index", "/data/cpi_index"],
+  ["Calculators", "/data/calculators"],
 ];
+
+const DOCS_URL = "https://github.com/FinTekkers/ledger-models";
 
 const menuLink = (page: Page, name: string) =>
   page
-    .locator(".dashboard-sidebar .dashboard_user_menu_options")
+    .locator('.pro-frame nav[aria-label="Pro sections"]')
+    .getByRole("link", { name, exact: true });
+
+const topLink = (page: Page, name: string) =>
+  page
+    .getByRole("navigation", { name: "Primary" })
     .getByRole("link", { name, exact: true });
 
 const pathname = (page: Page) => new URL(page.url()).pathname;
@@ -70,7 +79,7 @@ test.beforeAll(async ({ playwright }) => {
 test("logged in at /data/portfolios/, every sidebar link goes to its fixed path", async ({
   page,
 }) => {
-  // 12 page loads, one of them the securities fan-out.
+  // 11 page loads, one of them the securities fan-out.
   test.setTimeout(120_000);
   await page.context().addCookies(session.cookies);
   await page.goto("/data/portfolios/");
@@ -83,18 +92,23 @@ test("logged in at /data/portfolios/, every sidebar link goes to its fixed path"
       .toBe(path);
   }
 
+  // Docs leaves the site, so its address is asserted, not clicked.
+  await expect(menuLink(page, "Docs")).toHaveAttribute("href", DOCS_URL);
+
+  // The top bar's Profile link goes to /data/profile.
+  await topLink(page, "Profile").click();
+  await expect.poll(() => pathname(page), NAV_TIMEOUT).toBe("/data/profile");
+
   await page.reload();
-  await menuLink(page, "Portfolio").click();
+  await menuLink(page, "Portfolios").click();
   await expect.poll(() => pathname(page), NAV_TIMEOUT).toBe("/data/portfolios");
 
-  // The top bar's "Look at data now" was relative too: from /data/positions
-  // it went to /data/data/portfolios.
-  await menuLink(page, "Position").click();
+  // The top bar's Pro link was relative too, like "Look at data now"
+  // before it: from /data/positions it must go to /data/portfolios, not
+  // /data/data/portfolios.
+  await menuLink(page, "Positions").click();
   await expect.poll(() => pathname(page), NAV_TIMEOUT).toBe("/data/positions");
-  await page
-    .locator(".navigation_bar")
-    .getByRole("link", { name: "Look at data now" })
-    .click();
+  await topLink(page, "Pro").click();
   await expect.poll(() => pathname(page), NAV_TIMEOUT).toBe("/data/portfolios");
 });
 

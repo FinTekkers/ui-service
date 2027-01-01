@@ -1,59 +1,47 @@
 <script lang="ts">
   /**
-   * Authenticated app shell — second-brain#223 follow-up recovery.
-   *
-   * History: PR #127 dropped per-grid overflow. PR #131 then factored
-   * this layout using Option 1 (app-shell, pinned to viewport, content-
-   * area owns scroll). User report after merge: sidebar shows its own
-   * scrollbar (Option 1 by-design but undesired), and the content area
-   * shows a phantom scrollbar that doesn't actually scroll (overflow:auto
-   * reserves a gutter on macOS "Always show scrollbars"). PR #131's spec
-   * used a 1024×500 viewport that fit the sidebar within 100vh, masking
-   * both issues.
-   *
-   * This layout switches to Option 2 — sticky sidebar + body scroll:
-   *
-   *   document.body         → owns the page-level scrollbar
-   *   .auth-shell           → flex; no height:100vh, no overflow:hidden
-   *   .dashboard-sidebar    → position: sticky; top: 0; height: 100vh
-   *                           (overflow-y:auto only as a small-viewport
-   *                           fallback — at typical desktop the menu
-   *                           fits within 100vh so the scrollbar never
-   *                           appears)
-   *   .content-area         → flex:1; min-width:0; NO overflow set —
-   *                           content flows naturally, body scrolls
-   *
-   * Why Option 2 over Option 1: the original user requirement was "a
-   * single global scrollbar". Option 2 delivers that literally — body
-   * is the only scroll. Option 1 always created a scroll surface on the
-   * content area whether content overflowed or not (overflow:auto), and
-   * macOS "Always show scrollbars" rendered it as a phantom track.
-   *
-   * Sticky table headers (`thead { position: sticky; top: 0 }` in grid
-   * widgets) and sticky calculator inputs (.calculator-layout in
-   * Bond/FRN/TIPS calculators) now pin to the body's scroll viewport
-   * instead of the content-area's. Behaviour is identical from the
-   * user's POV — they pin to whichever is the nearest scrolling
-   * ancestor, which is now `<html>`.
+   * Authenticated app shell — US-522 rebuilds it on the Free shell: FreeNav
+   * (with Pro as the current section), the grouped ProSideMenu, the phone
+   * panel and FreeFooter, in a 1440px frame. History: PR #127 dropped
+   * per-grid overflow; PR #131 factored this layout using Option 1
+   * (app-shell pinned, content-area owns scroll); the follow-up switched to
+   * body scroll so the page is the only thing that scrolls up and down
+   * (single-page-scrollbar.spec.ts guards it). US-521 moved the signed-in
+   * look to the Free tokens; the content rules live in _pro.scss.
    */
-  import DashboardSideBar from "../../components/DashboardSideBar.svelte";
+  import { afterNavigate } from "$app/navigation";
+  import { page } from "$app/stores";
+  import FreeFooter from "../../components/free/FreeFooter.svelte";
+  import FreeNav from "../../components/free/FreeNav.svelte";
+  import ProPhoneMenu from "../../components/pro/ProPhoneMenu.svelte";
+  import ProSideMenu from "../../components/pro/ProSideMenu.svelte";
   import PlexHead from "$lib/styles/PlexHead.svelte";
   // US-521: the Free tokens, the shared form controls and the Pro sheet.
   import "$lib/styles/ft-theme.css";
   import "$lib/styles/ft-form.css";
   import "../../styles/_pro.scss";
+
   export let data;
+
+  let menuOpen = false;
+  // A choice in the phone menu closes it.
+  afterNavigate(() => (menuOpen = false));
 </script>
 
 <svelte:head>
   <PlexHead />
 </svelte:head>
 
-<div class="auth-shell">
-  <DashboardSideBar {data} />
-  <main class="content-area">
-    <slot />
-  </main>
+<div class="ft-free auth-shell">
+  <FreeNav current="pro" user={{ navName: data.navName }} bind:menuOpen />
+  <ProPhoneMenu pathname={$page.url.pathname} open={menuOpen} />
+  <div class="container pro-frame">
+    <ProSideMenu pathname={$page.url.pathname} />
+    <main class="content-area">
+      <slot />
+    </main>
+  </div>
+  <FreeFooter />
 </div>
 
 <style lang="scss">
@@ -89,9 +77,7 @@
   }
 
   // BRUTE-FORCE: body is the ONLY scroll container. No sticky, no inner
-  // overflow rules anywhere in this subtree. The sidebar scrolls with the
-  // page (loses always-visible nav — accepted trade-off for engine-
-  // resilient single-scrollbar UX).
+  // overflow rules anywhere in this subtree.
   :global(html) {
     overflow-y: scroll; // force always-visible track so layout doesn't
     // shift when content grows past one viewport
@@ -101,20 +87,54 @@
     overflow: visible;
   }
 
-  .auth-shell {
-    display: flex;
-    width: 100%;
+  // US-522: the signed-in pages use the Free frame, so the app shell's
+  // Navbar (.navigation_bar) and SidebarNav (.mobile-nav) hide here, as
+  // they do on the public site. Copies of this rule live in
+  // PublicShell.svelte and src/routes/free/+layout.svelte; it stays in
+  // the layouts rather than ft-theme.css, which US-521 also changes.
+  :global(body:has(.ft-free) .navigation_bar),
+  :global(body:has(.ft-free) .mobile-nav) {
+    display: none;
   }
 
-  :global(.auth-shell .dashboard-sidebar) {
-    // No sticky, no internal scroll. Just sits in the flex layout.
-    flex-shrink: 0;
+  .auth-shell {
+    min-height: 100%;
+    font-family: var(--sans);
+    color: var(--ink);
+    background: var(--bg);
+  }
+
+  // The frame the nav, menu, content and footer share: 1440px max, 40px
+  // sides, 16px on phones.
+  .auth-shell :global(.container) {
+    box-sizing: border-box;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding-left: 40px;
+    padding-right: 40px;
+  }
+
+  .pro-frame {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 32px;
+    padding-top: 32px;
+    padding-bottom: 56px;
   }
 
   .content-area {
-    flex: 1 1 auto;
+    flex: 999 1 560px;
     min-width: 0;
-    // US-521: the Free page grey (was $primary-color teal).
-    background-color: var(--bg);
+  }
+
+  @media (max-width: 899px) {
+    .auth-shell :global(.container) {
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+    // No side column on phones: the content takes the full width.
+    .pro-frame {
+      gap: 0;
+    }
   }
 </style>

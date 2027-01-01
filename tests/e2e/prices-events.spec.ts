@@ -293,11 +293,9 @@ for (const width of [1280, 390]) {
             .evaluate((el) => el.scrollWidth <= el.clientWidth)
         ).toBe(true);
         if (width < 500) {
-          // At 390 px the shell's sidebar (35vw) and the picker row are
-          // wider than the screen with or without events. With the
-          // sidebar folded, the page, events and all, has no sideways
-          // scroll.
-          await page.locator(".dashboard-sidebar > button").first().click();
+          // US-522: no sidebar to fold — the phone frame has no side
+          // column, so the page, events and all, must fit the screen as
+          // it stands.
           await expect
             .poll(() =>
               page.evaluate(
