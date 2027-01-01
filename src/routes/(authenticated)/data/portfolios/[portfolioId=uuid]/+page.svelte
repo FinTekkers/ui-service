@@ -10,7 +10,7 @@
   import TransactionHistoryGrid from "../../../../../components/widgets/TransactionHistoryGrid.svelte";
   import ProPageHeader from "../../../../../components/pro/ProPageHeader.svelte";
   import FigureCard from "../../../../../components/pro/FigureCard.svelte";
-  import { formatAmount } from "$lib/formatUtils";
+  import { formatAmount, formatQuantity } from "$lib/formatUtils";
   import { formatBusinessDate } from "$lib/filters/businessDate";
   import { hasDividends, owedTotal } from "$lib/income";
   import {
@@ -25,16 +25,23 @@
   $: transactionsHref = portfolioTransactionsHref(id);
   $: positionsHref = portfolioPositionsHref(id, data.today);
   $: count = data.summary.holdingCount;
-  $: lede = `${count} open position${count === 1 ? "" : "s"}, valued at the latest prices.`;
+  // US-523: a failed holdings load is unknown, not zero: no "0 open
+  // positions" lede and no "0 securities" note.
+  $: holdingsFailed = data.holdings.status !== "ok";
+  $: lede = holdingsFailed
+    ? "Holdings could not be loaded."
+    : `${formatQuantity(count)} open position${
+        count === 1 ? "" : "s"
+      }, valued at the latest prices.`;
   $: marketValue =
     data.summary.marketValue === null
       ? "—"
       : formatAmount(data.summary.marketValue);
   // Why the total is "—": the open holdings the page lists with none.
   $: missing = data.summary.missingMarketValue;
-  $: missingText = `${missing} of ${data.summary.holdingCount} holdings ${
-    missing === 1 ? "has" : "have"
-  } no market value`;
+  $: missingText = `${formatQuantity(missing)} of ${formatQuantity(
+    data.summary.holdingCount
+  )} holdings ${missing === 1 ? "has" : "have"} no market value`;
   $: profitLoss =
     data.summary.profitLoss === null
       ? "—"
@@ -42,9 +49,11 @@
       ? `+${formatAmount(data.summary.profitLoss)}`
       : formatAmount(data.summary.profitLoss);
   $: profitLossCount = data.summary.profitLossCount;
-  $: profitLossNote = `${profitLossCount} securit${
-    profitLossCount === 1 ? "y" : "ies"
-  }`;
+  $: profitLossNote = holdingsFailed
+    ? null
+    : `${formatQuantity(profitLossCount)} securit${
+        profitLossCount === 1 ? "y" : "ies"
+      }`;
   $: owed =
     data.income?.status === "ok"
       ? owedTotal(data.income.data, id)

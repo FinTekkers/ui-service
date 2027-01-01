@@ -1,10 +1,12 @@
 /**
  * US-393: "Look through ETFs" on /data/positions, against the host ledger
  * (LS-261), for the ValuationTest portfolio on one pinned business date.
+ * US-523: the switch is a tick box in the filters' row; the handler is
+ * unchanged.
  *
- *   1. The switch is kept in the URL: turning it on adds lookthrough=1, a
+ *   1. The box is kept in the URL: turning it on adds lookthrough=1, a
  *      reload keeps it on, turning it off removes it (metric 2).
- *   2. The Market value total is the same with the switch off and on, and
+ *   2. The Market value total is the same with the box off and on, and
  *      the P&L total reads "n/a with look-through" (metric 3).
  *   3. The ledger's page-level warnings show in the banner (metric 5).
  *   4. ETF lines show "via <ETF>" with the cash & other and premium/discount
@@ -42,10 +44,11 @@ function positionsUrl(
   return `/data/positions?${params}`;
 }
 
-const lookthroughSwitch = (page: Page) =>
-  page.getByRole("switch", { name: "Look through ETFs" });
+const lookthroughBox = (page: Page) =>
+  page.getByRole("checkbox", { name: "Look through ETFs" });
 
-const grid = (page: Page) => page.locator(".portfolio_container table");
+// US-523: the results table in its Pro card.
+const grid = (page: Page) => page.locator("section.pro-card table");
 
 async function open(page: Page, url: string) {
   await page.goto(url);
@@ -86,27 +89,27 @@ test.describe("/data/positions Look through ETFs (US-393)", () => {
     portfolioId = await valuationTestPortfolioId(page);
   });
 
-  test("the switch is kept in the URL", async ({ page }) => {
+  test("the box is kept in the URL", async ({ page }) => {
     test.setTimeout(120_000);
     await open(page, positionsUrl(portfolioId, businessDate));
-    await expect(lookthroughSwitch(page)).not.toBeChecked();
+    await expect(lookthroughBox(page)).not.toBeChecked();
 
-    await lookthroughSwitch(page).click();
+    await lookthroughBox(page).click();
     await page.waitForURL(/[?&]lookthrough=1(&|$)/, { timeout: 30_000 });
-    await expect(lookthroughSwitch(page)).toBeChecked({ timeout: 30_000 });
+    await expect(lookthroughBox(page)).toBeChecked({ timeout: 30_000 });
 
     await page.reload();
     await page.waitForLoadState("networkidle");
-    await expect(lookthroughSwitch(page)).toBeChecked();
+    await expect(lookthroughBox(page)).toBeChecked();
 
-    await lookthroughSwitch(page).click();
+    await lookthroughBox(page).click();
     await expect
       .poll(() => new URL(page.url()).searchParams.has("lookthrough"), {
         message: "lookthrough leaves the URL",
         timeout: 30_000,
       })
       .toBe(false);
-    await expect(lookthroughSwitch(page)).not.toBeChecked();
+    await expect(lookthroughBox(page)).not.toBeChecked();
     expect(new URL(page.url()).searchParams.get("portfolioId")).toBe(
       portfolioId
     );
@@ -126,7 +129,7 @@ test.describe("/data/positions Look through ETFs (US-393)", () => {
       page,
       positionsUrl(portfolioId, businessDate, { lookthrough: "1" })
     );
-    await expect(lookthroughSwitch(page)).toBeChecked();
+    await expect(lookthroughBox(page)).toBeChecked();
     expect(await totalCell(page, "Market Value")).toBe(offMarketValue);
     expect(await totalCell(page, "Unrealized P&L")).toBe(
       "n/a with look-through"

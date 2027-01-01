@@ -4,6 +4,7 @@
   // The ID and As Of columns are gone. The name sort and the requestDelete
   // event stay as they were.
   import ProCard from "../pro/ProCard.svelte";
+  import { formatQuantity } from "$lib/formatUtils";
   import {
     sortData,
     getSortIndicator,
@@ -58,7 +59,7 @@
 
 <ProCard
   title="Portfolios"
-  count="{rows.length} portfolio{rows.length === 1 ? '' : 's'}"
+  count="{formatQuantity(rows.length)} portfolio{rows.length === 1 ? '' : 's'}"
   headingId="portfolios-title"
 >
   {#if rows.length === 0}
@@ -93,10 +94,7 @@
         {#each sortedRows as row}
           <tr>
             <td>
-              <a
-                class="row-link"
-                href={portfolioDetailHref(row.portfolioId)}
-              >
+              <a class="row-link" href={portfolioDetailHref(row.portfolioId)}>
                 {row.portfolioName}
               </a>
             </td>

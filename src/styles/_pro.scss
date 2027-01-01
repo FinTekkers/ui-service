@@ -87,6 +87,10 @@
   overflow-x: auto;
   overflow-y: clip;
   max-width: 100%;
+  // US-523 fix: the positioned ancestor for clipped header text (the
+  // portfolios table's sr-only Delete header). Without it that text
+  // escapes the card and widens the page on a phone.
+  position: relative;
 }
 
 // A page header: back link, mono blue group, 34px title (27px on a phone),
@@ -259,8 +263,13 @@
 .auth-shell .content-area .pro-table .num {
   text-align: right;
   font-family: var(--mono);
-  font-size: 14px;
   font-variant-numeric: tabular-nums;
+}
+
+// US-523 fix: .num must not change a header's size. Heads keep the 12px
+// above; only cells take the 14px figure size.
+.auth-shell .content-area .pro-table td.num {
+  font-size: 14px;
 }
 
 .auth-shell .content-area .pro-table .gain {

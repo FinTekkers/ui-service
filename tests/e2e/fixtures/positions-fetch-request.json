@@ -3,20 +3,10 @@
   "inputs": {
     "portfolioId": "<portfolioId>",
     "businessDate": "2026-12-31",
-    "fields": [
-      "SECURITY_DESCRIPTION",
-      "PRODUCT_TYPE"
-    ],
-    "measures": [
-      "DIRECTED_QUANTITY",
-      "MARKET_VALUE"
-    ],
-    "positionType": [
-      "TRANSACTION"
-    ],
-    "positionView": [
-      "DEFAULT_VIEW"
-    ],
+    "fields": ["SECURITY_DESCRIPTION", "PRODUCT_TYPE"],
+    "measures": ["DIRECTED_QUANTITY", "MARKET_VALUE"],
+    "positionType": ["TRANSACTION"],
+    "positionView": ["DEFAULT_VIEW"],
     "identifier": "BBB",
     "identifierType": "EXCH_TICKER",
     "assetClass": "Equity",
@@ -44,13 +34,7 @@
     "combine": "1"
   },
   "requestData": {
-    "fields": [
-      61,
-      52
-    ],
-    "measures": [
-      1,
-      2
-    ]
+    "fields": [61, 52],
+    "measures": [1, 2]
   }
 }

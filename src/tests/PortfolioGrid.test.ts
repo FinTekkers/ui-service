@@ -1,5 +1,11 @@
-import { render, screen, fireEvent } from "@testing-library/svelte";
-import { describe, expect, test, beforeEach } from "vitest";
+/**
+ * US-523: one card, one row per portfolio. The ID and As Of columns are
+ * gone; each row has the name (which opens the portfolio), Positions,
+ * Transactions, Elections and a quiet Delete. The name sort and the
+ * requestDelete event stay as they were.
+ */
+import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import PortfolioGrid from "../components/widgets/PortfolioGrid.svelte";
 
 const mockRows = [
@@ -7,226 +13,158 @@ const mockRows = [
     portfolioName: "Growth Fund",
     portfolioId: "portfolio-001",
     portfolioAsOf: "2025-06-15",
+    uuidHex: "001",
   },
   {
     portfolioName: "Income Fund",
     portfolioId: "portfolio-002",
     portfolioAsOf: "2025-07-01",
+    uuidHex: "002",
   },
   {
     portfolioName: "Balanced Fund",
     portfolioId: "portfolio-003",
     portfolioAsOf: "2025-05-20",
+    uuidHex: "003",
   },
 ];
 
+afterEach(() => cleanup());
+
 describe("PortfolioGrid", () => {
-  beforeEach(() => {
+  test("renders the Portfolios heading with the count", () => {
     render(PortfolioGrid, { props: { rows: mockRows } });
+    expect(
+      screen.getByRole("heading", { name: "Portfolios" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("3 portfolios")).toBeInTheDocument();
   });
 
-  test("renders the Portfolios heading", () => {
-    expect(screen.getByText("Portfolios")).toBeInTheDocument();
+  test("one portfolio reads '1 portfolio'", () => {
+    render(PortfolioGrid, { props: { rows: mockRows.slice(0, 1) } });
+    expect(screen.getByText("1 portfolio")).toBeInTheDocument();
   });
 
-  test("renders all portfolio rows with correct data", () => {
+  test("a large book groups the count with commas", () => {
+    const rows = Array.from({ length: 1234 }, (_, i) => ({
+      portfolioName: `Fund ${i}`,
+      portfolioId: `portfolio-${i}`,
+      portfolioAsOf: "2025-06-15",
+      uuidHex: `${i}`,
+    }));
+    render(PortfolioGrid, { props: { rows } });
+    expect(screen.getByText("1,234 portfolios")).toBeInTheDocument();
+  });
+
+  test("no ID or As Of column, and no id or date text in the rows", () => {
+    render(PortfolioGrid, { props: { rows: mockRows } });
+    // The Portfolio head carries role=button for sorting, so the heads
+    // are read from the markup, not by columnheader role.
+    const headers = Array.from(
+      screen.getByRole("table").querySelectorAll("thead th")
+    ).map((h) => h.textContent?.trim());
+    expect(headers).toHaveLength(5);
+    expect(headers[0]).toMatch(/^Portfolio/);
+    expect(headers.slice(1, 4)).toEqual([
+      "Positions",
+      "Transactions",
+      "Elections",
+    ]);
+    expect(headers[4]).toBe("Delete");
     for (const row of mockRows) {
-      expect(screen.getByText(row.portfolioName)).toBeInTheDocument();
-      expect(screen.getByText(row.portfolioId)).toBeInTheDocument();
-      expect(screen.getByText(row.portfolioAsOf)).toBeInTheDocument();
+      expect(screen.queryByText(row.portfolioId)).toBeNull();
+      expect(screen.queryByText(row.portfolioAsOf)).toBeNull();
     }
+    expect(screen.queryByText("ID")).toBeNull();
+    expect(screen.queryByText("As Of")).toBeNull();
   });
 
-  test("renders column headers for Portfolio, ID, and As Of", () => {
-    const headers = screen.getAllByRole("button");
-    const headerTexts = headers.map((h) => h.textContent?.trim());
-    expect(headerTexts).toContain("Portfolio");
-    expect(headerTexts).toContain("ID");
-    // Renamed from "Created (AsOf)" — the column now shows just the
-    // UTC date (formatted via PortfolioGrid.formatAsOf), not a
-    // timestamp; the legacy label was misleading.
-    expect(headerTexts).toContain("As Of");
-  });
-
-  test("each row contains links with the correct positions URL", () => {
-    const links = screen.getAllByRole("link");
-    // Date computed the same way as PortfolioGrid.getPositionsUrl. The
-    // component runs in the same test invocation so they will agree
-    // barring a midnight rollover mid-test (which would also flake the
-    // component's own behavior, not our assertion shape).
-    const today = new Date().toISOString().slice(0, 10);
-
-    for (const row of mockRows) {
-      const expectedParams = new URLSearchParams({
-        portfolioId: row.portfolioId,
-        fields: "SECURITY_DESCRIPTION,PORTFOLIO_NAME",
-        measures:
-          "DIRECTED_QUANTITY,MARKET_VALUE,PROFIT_LOSS,CURRENT_YIELD,YIELD_TO_MATURITY",
-        positionView: "DEFAULT_VIEW",
-        positionType: "TRANSACTION",
-        businessDate: today,
-        hideZeros: "true",
-      });
-      const expectedUrl = `/data/positions?${expectedParams.toString()}`;
-
-      // US-475: the ID and As Of cells link to the positions page; the
-      // name opens the portfolio's own page.
-      const rowLinks = links.filter(
-        (link) => link.getAttribute("href") === expectedUrl
-      );
-      expect(rowLinks.length).toBe(2);
-    }
-  });
-
-  test("the name opens /data/portfolios/<id> and Elections its #elections section (US-475)", () => {
+  test("each row's links point at that row's portfolio", () => {
+    render(PortfolioGrid, { props: { rows: mockRows } });
     for (const row of mockRows) {
       const name = screen.getByRole("link", { name: row.portfolioName });
       expect(name.getAttribute("href")).toBe(
         `/data/portfolios/${row.portfolioId}`
       );
+      const positions = screen
+        .getAllByRole("link", { name: "Positions" })
+        .find((l) => l.getAttribute("title")?.endsWith(row.portfolioName));
+      const positionsUrl = new URL(
+        positions!.getAttribute("href")!,
+        "http://localhost"
+      );
+      expect(positionsUrl.pathname).toBe("/data/positions");
+      expect(positionsUrl.searchParams.get("portfolioId")).toBe(
+        row.portfolioId
+      );
+      expect(positionsUrl.searchParams.get("fields")).toBe(
+        "SECURITY_DESCRIPTION,PORTFOLIO_NAME"
+      );
+      expect(positionsUrl.searchParams.get("positionView")).toBe(
+        "DEFAULT_VIEW"
+      );
+      expect(positionsUrl.searchParams.get("positionType")).toBe("TRANSACTION");
+      expect(positionsUrl.searchParams.get("businessDate")).toMatch(
+        /^\d{4}-\d{2}-\d{2}$/
+      );
+      const transactions = screen
+        .getAllByRole("link", { name: "Transactions" })
+        .find((l) => l.getAttribute("title")?.endsWith(row.portfolioName));
+      expect(transactions!.getAttribute("href")).toBe(
+        `/data/transactions?portfolioId=${row.portfolioId}`
+      );
       const elections = screen
         .getAllByRole("link", { name: "Elections" })
         .find((l) => l.getAttribute("title")?.endsWith(row.portfolioName));
-      expect(elections?.getAttribute("href")).toBe(
+      expect(elections!.getAttribute("href")).toBe(
         `/data/portfolios/${row.portfolioId}#elections`
       );
     }
   });
 
-  test("links include required query parameters: portfolioId, fields, measures, positionView, positionType", () => {
-    const links = screen.getAllByRole("link");
-    // Find a positions link for portfolio-001 (must include 'fields' param to distinguish from Txns link)
-    const firstLink = links.find(
-      (l) =>
-        l.getAttribute("href")?.includes("portfolio-001") &&
-        l.getAttribute("href")?.includes("fields=")
+  test("Delete is still there and sends requestDelete with the row's id", async () => {
+    const onDelete = vi.fn();
+    const { component } = render(PortfolioGrid, { props: { rows: mockRows } });
+    component.$on("requestDelete", onDelete);
+    const deletes = screen.getAllByRole("button", { name: "Delete" });
+    expect(deletes).toHaveLength(3);
+    const income = deletes.find(
+      (b) => b.getAttribute("title") === "Delete Income Fund"
     );
-    expect(firstLink).toBeTruthy();
-
-    const href = firstLink!.getAttribute("href")!;
-    const params = new URLSearchParams(href.split("?")[1]);
-
-    expect(params.get("portfolioId")).toBe("portfolio-001");
-    expect(params.get("fields")).toBe("SECURITY_DESCRIPTION,PORTFOLIO_NAME");
-    expect(params.get("measures")).toBe(
-      "DIRECTED_QUANTITY,MARKET_VALUE,PROFIT_LOSS,CURRENT_YIELD,YIELD_TO_MATURITY"
-    );
-    expect(params.get("positionView")).toBe("DEFAULT_VIEW");
-    expect(params.get("positionType")).toBe("TRANSACTION");
-    // US-291: the Business date, not the old tradeDate pair.
-    expect(params.get("businessDate")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(params.get("tradeDate")).toBeNull();
-    expect(params.get("tradeDateOperator")).toBeNull();
-    expect(params.get("hideZeros")).toBe("true");
+    expect(income).toBeTruthy();
+    await fireEvent.click(income!);
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(onDelete.mock.calls[0][0].detail).toEqual({
+      name: "Income Fund",
+      uuidHex: "002",
+    });
   });
 
-  test("clicking a column header triggers sorting", async () => {
-    const idHeader = screen.getByText(/^ID/);
-    await fireEvent.click(idHeader);
-
-    // After clicking ID header ascending, rows should be in ID order
-    // Each row now has 5 links: [Txns, Elections, Portfolio name, ID, AsOf] — ID is at index 3 (i % 5 === 3)
-    const allCells = screen.getAllByRole("link");
-    const idTexts = allCells
-      .filter((_, i) => i % 5 === 3)
-      .map((el) => el.textContent);
-
-    expect(idTexts).toEqual([
-      "portfolio-001",
-      "portfolio-002",
-      "portfolio-003",
-    ]);
-
-    // Click again to reverse sort
-    await fireEvent.click(idHeader);
-    const allCellsAfter = screen.getAllByRole("link");
-    const idTextsDesc = allCellsAfter
-      .filter((_, i) => i % 5 === 3)
-      .map((el) => el.textContent);
-
-    expect(idTextsDesc).toEqual([
-      "portfolio-003",
-      "portfolio-002",
-      "portfolio-001",
-    ]);
+  test("clicking the Portfolio header sorts by name, again to reverse", async () => {
+    render(PortfolioGrid, { props: { rows: mockRows } });
+    const names = () =>
+      screen
+        .getAllByRole("row")
+        .slice(1)
+        .map((r) => r.querySelector("td a")?.textContent?.trim());
+    const header = screen.getByRole("button", { name: /^Portfolio/ });
+    await fireEvent.click(header);
+    expect(names()).toEqual(["Balanced Fund", "Growth Fund", "Income Fund"]);
+    await fireEvent.click(header);
+    expect(names()).toEqual(["Income Fund", "Growth Fund", "Balanced Fund"]);
   });
 
-  test("renders correct number of table rows (excluding header)", () => {
-    const rows = screen.getAllByRole("row");
-    // 1 header row + 3 data rows
-    expect(rows.length).toBe(4);
-  });
-
-  test("Txns link goes to /data/transactions?portfolioId=<uuid> for each row", () => {
-    // Issue #222: the Txns button used to point at /data/portfolios (same
-    // page) which made it a dead click. Each row's Txns link must now go
-    // to the transactions page with the row's portfolioId in the query.
-    for (const row of mockRows) {
-      const expectedUrl = `/data/transactions?portfolioId=${encodeURIComponent(
-        row.portfolioId
-      )}`;
-      const txnsLink = screen
-        .getAllByRole("link", { name: /Txns/ })
-        .find((l) => l.getAttribute("href") === expectedUrl);
-      expect(txnsLink).toBeTruthy();
-      expect(txnsLink!.getAttribute("title")).toBe(
-        `View transactions for ${row.portfolioName}`
-      );
-    }
+  test("renders one row per portfolio plus the header", () => {
+    render(PortfolioGrid, { props: { rows: mockRows } });
+    expect(screen.getAllByRole("row")).toHaveLength(4);
   });
 });
 
 describe("PortfolioGrid with empty rows", () => {
-  test("renders table with no data rows when rows is empty", () => {
+  test("shows an empty state, not a table with only headings", () => {
     render(PortfolioGrid, { props: { rows: [] } });
-    const rows = screen.getAllByRole("row");
-    // Only the header row
-    expect(rows.length).toBe(1);
-  });
-});
-
-describe("PortfolioGrid As Of formatting", () => {
-  test('renders ZonedDateTime "YYYY/MM/DD HH:MM:SS" as plain UTC YYYY-MM-DD', () => {
-    render(PortfolioGrid, {
-      props: {
-        rows: [
-          {
-            portfolioName: "Test",
-            portfolioId: "p-1",
-            // Shape produced by the wrappers' ZonedDateTime.toString()
-            portfolioAsOf: "2026/05/08 12:34:56",
-          },
-        ],
-      },
-    });
-    expect(screen.getByText("2026-05-08")).toBeInTheDocument();
-    // Time-of-day component is dropped.
-    expect(screen.queryByText(/12:34:56/)).toBeNull();
-  });
-
-  test("renders em-dash for empty/missing asOf (per-row guard fallback)", () => {
-    render(PortfolioGrid, {
-      props: {
-        rows: [
-          { portfolioName: "Test", portfolioId: "p-2", portfolioAsOf: "" },
-        ],
-      },
-    });
-    expect(screen.getByText("—")).toBeInTheDocument();
-  });
-
-  test("renders em-dash for malformed asOf", () => {
-    render(PortfolioGrid, {
-      props: {
-        rows: [
-          {
-            portfolioName: "Test",
-            portfolioId: "p-3",
-            portfolioAsOf: "not-a-date",
-          },
-        ],
-      },
-    });
-    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("No portfolios yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByText("0 portfolios")).toBeInTheDocument();
   });
 });

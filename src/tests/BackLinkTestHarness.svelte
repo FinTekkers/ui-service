@@ -1,16 +1,18 @@
 <script lang="ts">
   /**
-   * Test harness that mirrors the "Back to Portfolios" conditional logic
-   * from src/routes/(authenticated)/data/positions/+page.svelte.
+   * Test harness that mirrors the positions page header's back link
+   * (ProPageHeader with backHref="/data/portfolios" when portfolioId is
+   * present) from src/routes/(authenticated)/data/positions/+page.svelte.
    * Used for isolated unit testing without the heavy page dependencies.
    */
+  import ProPageHeader from "../components/pro/ProPageHeader.svelte";
+
   export let portfolioId: string | null | undefined = null;
 </script>
 
-{#if portfolioId}
-  <div class="px-4 pt-4">
-    <a href="/(authenticated)/data/portfolios" class="back-link">
-      &larr; Back to Portfolios
-    </a>
-  </div>
-{/if}
+<ProPageHeader
+  group="Holdings"
+  title="Positions"
+  backHref={portfolioId ? "/data/portfolios" : null}
+  backLabel="Portfolios"
+/>

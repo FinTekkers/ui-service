@@ -106,9 +106,11 @@ describe("the trade history", () => {
         transactions: [txn("TXN-A", "885"), txn("TXN-B", "1000000")],
       },
     });
-    const quantities = [
-      ...container.querySelectorAll('td[data-label="Quantity"]'),
-    ].map((td) => td.textContent?.trim());
+    // US-523: the card table's Quantity column (Date, Security, Type,
+    // Quantity, Price).
+    const quantities = [...container.querySelectorAll("tbody tr")].map((tr) =>
+      tr.querySelectorAll("td")[3].textContent?.trim()
+    );
     expect(quantities).toEqual(["885", "1,000,000"]);
   });
 });
@@ -154,20 +156,20 @@ describe("Amortization elections save date", () => {
   }
 
   test.each(["", "1970-01-01T00:00:00.000Z"])(
-    "never saved (%j) shows the defaults text",
+    "never saved (%j) shows no save text at all (US-523: no Not saved yet)",
     (asOf) => {
       const { container } = panel(asOf);
-      const note = container.querySelector(".panel-note")!.textContent!;
-      expect(note).toContain("Not saved yet: these are the defaults.");
-      expect(note).not.toContain("Last saved");
-      expect(note).not.toContain("1970");
+      expect(container.textContent).not.toContain("Last saved");
+      expect(container.textContent).not.toContain("Not saved yet");
+      expect(container.textContent).not.toContain("1970");
     }
   );
 
   test("a saved portfolio shows its date", () => {
     const { container } = panel("2026-10-23T10:00:00.000Z");
-    const note = container.querySelector(".panel-note")!.textContent!;
-    expect(note).toContain("Last saved 2026-10-23 10:00 UTC.");
+    expect(container.querySelector(".saved")!.textContent).toContain(
+      "Last saved 2026-10-23 10:00 UTC."
+    );
     expect(screen.queryByText(/Not saved yet/)).toBeNull();
   });
 });

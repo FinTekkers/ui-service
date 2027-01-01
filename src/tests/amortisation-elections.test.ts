@@ -43,27 +43,16 @@ function countIn(text: string, needle: string): number {
 describe("ElectionsPanel", () => {
   test("all UNSPECIFIED shows Default (…) for each election", () => {
     renderPanel();
-    expect(
-      screen.getByTestId("election-current-bondPremium").textContent?.trim()
-    ).toBe("Default (Premium elected)");
-    expect(
-      screen
-        .getByTestId("election-current-marketDiscountInclusion")
-        .textContent?.trim()
-    ).toBe("Default (At disposition)");
-    expect(
-      screen
-        .getByTestId("election-current-marketDiscountAccrual")
-        .textContent?.trim()
-    ).toBe("Default (Ratable)");
-    for (const label of [
-      "Bond premium",
-      "Market discount inclusion",
-      "Market discount accrual",
+    // US-523: no separate current-value lines; each select's chosen
+    // option is the Default (…) text.
+    for (const [label, def] of [
+      ["Bond premium", "Default (Premium elected)"],
+      ["Market discount inclusion", "Default (At disposition)"],
+      ["Market discount accrual", "Default (Ratable)"],
     ]) {
-      expect((screen.getByLabelText(label) as HTMLSelectElement).value).toBe(
-        "0"
-      );
+      const select = screen.getByLabelText(label) as HTMLSelectElement;
+      expect(select.value).toBe("0");
+      expect(select.selectedOptions[0].textContent).toBe(def);
     }
   });
 
@@ -117,6 +106,27 @@ describe("ElectionsPanel", () => {
       (screen.getByRole("button", { name: "Save" }) as HTMLButtonElement)
         .disabled
     ).toBe(true);
+  });
+
+  test.each([[""], ["1970-01-01T00:00:00Z"], ["1970-01-01T05:00:00.000Z"]])(
+    "never saved (asOf %s): no Last saved text at all (US-523)",
+    (asOf) => {
+      render(ElectionsPanel, {
+        props: {
+          portfolioId: "11111111-2222-3333-4444-555555555555",
+          elections: { asOf, elections: UNSPECIFIED },
+        },
+      });
+      expect(screen.queryByText(/Last saved/)).toBeNull();
+      expect(screen.queryByText(/Not saved yet/)).toBeNull();
+    }
+  );
+
+  test("a real save date still shows Last saved", () => {
+    renderPanel();
+    expect(screen.getByText(/Last saved/)).toHaveTextContent(
+      "Last saved 2026-10-23 10:00 UTC."
+    );
   });
 
   test("an elections read error shows instead of the form", () => {

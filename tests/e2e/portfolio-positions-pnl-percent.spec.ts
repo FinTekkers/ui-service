@@ -20,7 +20,10 @@ const PNL_PERCENT = "P&L %";
 const PERCENT = /^-?\d{1,3}\.\d{2}%$/;
 const BLANK = "—";
 
-const grid = (page: Page) => page.locator(".portfolio_container table");
+// US-523: /data/positions renders its results table in a Pro card; the
+// preview keeps the old container. Exactly one matches on each page.
+const grid = (page: Page) =>
+  page.locator("section.pro-card table, .portfolio_container table");
 
 function cellText(text: string | null): string {
   return (text ?? "").replace(/\s+/g, " ").trim();

@@ -38,6 +38,8 @@ const PAGES = [
   "/data/transactions",
   "/data/positions",
   "/data/calculators",
+  // US-523: the redesigned portfolios list and its card scroller.
+  "/data/portfolios",
 ];
 
 // US-521: the metric pins 1440 px; keep the original 1920 px pass too.

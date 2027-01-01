@@ -226,9 +226,7 @@
      one row with Fetch position on the right. Every bind:, id and handler
      is as before; only markup and styles moved. -->
 <section class="position-filters" aria-label="Position filters">
-  <div
-    class="position-select-container filter-grid"
-  >
+  <div class="position-select-container filter-grid">
     <div class="filter-cell portfolio-filter-cell">
       <h4>Portfolio</h4>
       <PortfolioFilter
@@ -239,11 +237,13 @@
         inputId="position-portfolio-input"
       />
     </div>
-    <div class="filter-cell business-date-cell">
+    <div class="filter-cell">
+      <h4>Business date</h4>
       <BusinessDateFilter
         state={businessDate}
         forceAll={taxLot}
         todaySecondary
+        hideLabel
         inputClass="position-select-input text-black"
         inputId="business-date-input"
         on:change={onBusinessDateChange}
@@ -391,15 +391,12 @@
     color: var(--ink);
   }
 
-  // The Business date cell's own label doubles as the cell heading; it
-  // renders inside BusinessDateFilter, so :global reaches it. The
-  // .position-filters ancestor confines the rule to this card (the
-  // transactions page's control keeps its own look).
-  :global(.position-filters .business-date-cell .business-date-label) {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--ink);
+  // US-523 fix: stack the Identifier type dropdown above the value input.
+  // Side by side the cell is too narrow and the value's example text is
+  // cut at 1440. The .position-filters ancestor confines it to this card;
+  // other pages using IdentifierFilter keep the row.
+  :global(.position-filters .identifier-filter-cell .identifier-filter) {
+    flex-direction: column;
   }
 
   .filter-foot {

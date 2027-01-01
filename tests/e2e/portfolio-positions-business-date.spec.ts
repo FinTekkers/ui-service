@@ -50,7 +50,8 @@ async function open(page: Page, url: string) {
  * build, whose label is "CASH:USD" or "USD" depending on the response. */
 async function quantities(page: Page): Promise<number[]> {
   const cells = page
-    .locator(".portfolio_container table tbody tr:not(.summary-row)")
+    // US-523: the results table in its Pro card.
+    .locator("section.pro-card table tbody tr:not(.summary-row)")
     .filter({ has: page.locator("td:first-child", { hasText: /^\s*CUSIP:/ }) })
     .locator("td:last-child");
   const texts = await cells.allTextContents();

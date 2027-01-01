@@ -1,43 +1,44 @@
 /**
- * Tests for the "Back to Portfolios" link behavior on the positions page.
+ * Tests for the positions page header's back link.
  *
- * The positions page (+page.svelte) conditionally renders a "Back to Portfolios"
- * link when `data.portfolioId` is present. Since the full page component has
- * many heavy dependencies (DashboardSideBar, PositionGrid, PositionSelect, etc.),
- * we test the conditional rendering logic using a minimal test harness component
- * that mirrors the relevant template logic.
+ * The positions page (+page.svelte) passes backHref="/data/portfolios" to
+ * ProPageHeader when `data.portfolioId` is present. Since the full page
+ * component has many heavy dependencies (PositionGrid, PositionSelect,
+ * etc.), we test the conditional rendering logic using a minimal test
+ * harness component that mirrors the relevant template logic.
  */
 import { render, screen } from "@testing-library/svelte";
 import { describe, expect, test } from "vitest";
 import BackLinkTestHarness from "./BackLinkTestHarness.svelte";
 
-describe("Positions page - Back to Portfolios link", () => {
-  test('renders "Back to Portfolios" link when portfolioId is present', () => {
+describe("Positions page - back to Portfolios link", () => {
+  test('renders the "← Portfolios" back link when portfolioId is present', () => {
     render(BackLinkTestHarness, {
       props: { portfolioId: "portfolio-123" },
     });
 
-    const backLink = screen.getByText(/Back to Portfolios/);
+    const backLink = screen.getByRole("link", { name: "← Portfolios" });
     expect(backLink).toBeInTheDocument();
-    expect(backLink.closest("a")).toHaveAttribute(
-      "href",
-      "/(authenticated)/data/portfolios"
-    );
+    expect(backLink).toHaveAttribute("href", "/data/portfolios");
   });
 
-  test('does NOT render "Back to Portfolios" link when portfolioId is null', () => {
+  test("does NOT render the back link when portfolioId is null", () => {
     render(BackLinkTestHarness, {
       props: { portfolioId: null },
     });
 
-    expect(screen.queryByText(/Back to Portfolios/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "← Portfolios" })
+    ).not.toBeInTheDocument();
   });
 
-  test('does NOT render "Back to Portfolios" link when portfolioId is undefined', () => {
+  test("does NOT render the back link when portfolioId is undefined", () => {
     render(BackLinkTestHarness, {
       props: {},
     });
 
-    expect(screen.queryByText(/Back to Portfolios/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "← Portfolios" })
+    ).not.toBeInTheDocument();
   });
 });

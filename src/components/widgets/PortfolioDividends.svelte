@@ -6,7 +6,7 @@
 <script lang="ts">
   import ProCard from "../pro/ProCard.svelte";
   import type { Section } from "$lib/securityExtras";
-  import { formatAmount } from "$lib/formatUtils";
+  import { formatAmount, formatQuantity } from "$lib/formatUtils";
   import {
     dividendLines,
     dividendStatus,
@@ -27,35 +27,47 @@
   $: lines = data ? dividendLines(data, portfolioId) : [];
   $: rows = data ? data.rows.filter((r) => r.portfolioId === portfolioId) : [];
   /** One row per dividend line, then each unmatched holding with a known
-   * income to date. A line takes its income from the holding it names. */
-  $: tableRows = [
-    ...lines.map((line) => ({
-      holding: line.security,
-      status: dividendStatus(line),
-      amount: shown(line.amount),
-      income: shown(
-        rows.find((r) => r.security === line.security)?.income ?? null
-      ),
-    })),
-    ...rows
-      .filter(
-        (r) =>
-          r.income !== null && !lines.some((l) => l.security === r.security)
-      )
-      .map((r) => ({
-        holding: r.security,
-        status: "—",
-        amount: "—",
-        income: shown(r.income),
-      })),
-  ];
+   * income to date. A line takes its income from the holding it names; a
+   * holding with several lines shows it on the first only, a dash after. */
+  $: tableRows = (() => {
+    const seen = new Set<string>();
+    return [
+      ...lines.map((line) => {
+        const first = !seen.has(line.security);
+        seen.add(line.security);
+        return {
+          holding: line.security,
+          status: dividendStatus(line),
+          amount: shown(line.amount),
+          income: first
+            ? shown(
+                rows.find((r) => r.security === line.security)?.income ?? null
+              )
+            : "—",
+        };
+      }),
+      ...rows
+        .filter(
+          (r) =>
+            r.income !== null && !lines.some((l) => l.security === r.security)
+        )
+        .map((r) => ({
+          holding: r.security,
+          status: "—",
+          amount: "—",
+          income: shown(r.income),
+        })),
+    ];
+  })();
 </script>
 
 <ProCard
   title="Dividends"
   count={data === null
     ? null
-    : `${lines.length} dividend${lines.length === 1 ? "" : "s"}`}
+    : `${formatQuantity(lines.length)} dividend${
+        lines.length === 1 ? "" : "s"
+      }`}
   headingId="dividends-title"
 >
   {#if data === null}

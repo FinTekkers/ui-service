@@ -3,6 +3,7 @@
   import { goto } from "$app/navigation";
   import Position from "../../../../components/widgets/PositionGrid.svelte";
   import PositionSelect from "../../../../components/widgets/PositionSelect.svelte";
+  import { formatQuantity } from "$lib/formatUtils";
   import ProPageHeader from "../../../../components/pro/ProPageHeader.svelte";
   import ProCard from "../../../../components/pro/ProCard.svelte";
   import {
@@ -250,7 +251,9 @@
       {/each}
       {#if warnings.length > WARNINGS_SHOWN}
         <details>
-          <summary>{warnings.length - WARNINGS_SHOWN} more warnings</summary>
+          <summary
+            >{formatQuantity(warnings.length - WARNINGS_SHOWN)} more warnings</summary
+          >
           {#each warnings.slice(WARNINGS_SHOWN) as warning}
             <p>{warning}</p>
           {/each}
@@ -273,7 +276,8 @@
   {#each strategyGroups as group, i (group.strategy)}
     <ProCard
       title={group.strategy}
-      count="{group.rows.length} position{group.rows.length === 1
+      count="{formatQuantity(group.rows.length)} position{group.rows.length ===
+      1
         ? ''
         : 's'}"
       headingId="strategy-group-{i}"
@@ -298,9 +302,9 @@
 {:else if hasRequestedData}
   <ProCard
     title="Results"
-    count="{displayPositions.length} position{displayPositions.length === 1
-      ? ''
-      : 's'}"
+    count="{formatQuantity(
+      displayPositions.length
+    )} position{displayPositions.length === 1 ? '' : 's'}"
     headingId="positions-results"
     scroll={false}
   >

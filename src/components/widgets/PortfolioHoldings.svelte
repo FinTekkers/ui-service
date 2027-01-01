@@ -33,16 +33,15 @@
     data === null
       ? null
       : more
-      ? `${data.rows.length} of ${data.total} open positions`
-      : `${data.total} open position${data.total === 1 ? "" : "s"}`;
+      ? `${formatQuantity(data.rows.length)} of ${formatQuantity(
+          data.total
+        )} open positions`
+      : `${formatQuantity(data.total)} open position${
+          data.total === 1 ? "" : "s"
+        }`;
 </script>
 
-<ProCard
-  title="Holdings"
-  {count}
-  headingId="holdings-title"
-  showFooter={more}
->
+<ProCard title="Holdings" {count} headingId="holdings-title" showFooter={more}>
   {#if data === null}
     <p class="unavailable" role="alert">Holdings could not be loaded.</p>
     <p class="sub">The rest of the page still shows.</p>
@@ -80,7 +79,9 @@
   {/if}
   <svelte:fragment slot="footer">
     {#if data}
-      <a class="see-all" href={positionsHref}>See all {data.total} positions →</a>
+      <a class="see-all" href={positionsHref}
+        >See all {formatQuantity(data.total)} positions →</a
+      >
     {/if}
   </svelte:fragment>
 </ProCard>

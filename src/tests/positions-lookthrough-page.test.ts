@@ -190,6 +190,12 @@ describe("toggle off: the page as before US-393", () => {
   ])("%s: the positions table matches the snapshot", async (_name, extra) => {
     await renderAt(pageUrl(extra), OFF_ROWS);
     expect(tableMarkup()).toMatchSnapshot();
+    // US-523: the results table takes the card's pro-table type, with no
+    // inner bordered scroll box of its own.
+    const table = screen.getByRole("table");
+    expect(table.classList.contains("pro-table")).toBe(true);
+    expect(table.closest(".pro-results")).not.toBeNull();
+    expect(table.closest(".ft-table-scroll")).toBeNull();
     expect(screen.queryByRole("checkbox", { name: /Combine/ })).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
   });
@@ -244,11 +250,11 @@ describe("the load", () => {
     expect(data.warnings).toEqual([]);
   });
 
-  test("a bare URL with ?lookthrough=1 renders the switch on", async () => {
+  test("a bare URL with ?lookthrough=1 renders the box ticked", async () => {
     await renderAt("/data/positions?lookthrough=1", []);
     expect(
       (
-        screen.getByRole("switch", {
+        screen.getByRole("checkbox", {
           name: "Look through ETFs",
         }) as HTMLInputElement
       ).checked
@@ -256,10 +262,12 @@ describe("the load", () => {
   });
 });
 
-describe("the Look through ETFs switch", () => {
+describe("the Look through ETFs box", () => {
   test("off by default, and turning it on reloads with lookthrough=1", async () => {
     await renderAt(pageUrl({}), OFF_ROWS);
-    const toggle = screen.getByRole("switch", {
+    // US-523: a tick box in the filters' row, not a switch; the handler
+    // is unchanged.
+    const toggle = screen.getByRole("checkbox", {
       name: "Look through ETFs",
     }) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
@@ -276,7 +284,9 @@ describe("the Look through ETFs switch", () => {
 
   test("turning it off drops lookthrough and combine from the URL", async () => {
     await renderAt(onUrl({ combine: "1" }), ON_ROWS);
-    const toggle = screen.getByRole("switch", { name: "Look through ETFs" });
+    const toggle = screen.getByRole("checkbox", {
+      name: "Look through ETFs",
+    });
     expect((toggle as HTMLInputElement).checked).toBe(true);
 
     await fireEvent.click(toggle);

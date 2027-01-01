@@ -10,7 +10,7 @@ export function portfolioNameLink(row: Locator): Locator {
   return row
     .first()
     .getByRole("link")
-    .filter({ hasNotText: /^(Txns|Elections|Delete)$/ })
+    .filter({ hasNotText: /^(Positions|Transactions|Elections)$/ })
     .first();
 }
 

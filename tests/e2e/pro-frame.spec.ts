@@ -53,9 +53,10 @@ const MENU_HREFS = [
 
 // The first heading on four content pages: the frame owns the side
 // spacing, so each one lines up with .content-area, not inside the pages'
-// old 40px of their own.
+// old 40px of their own. US-523: the portfolios header block spans the
+// content width (its h1 only spans its text).
 const FIRST_CONTENT: [string, string][] = [
-  ["/data/portfolios", ".content-area .portfolio_container h2"],
+  ["/data/portfolios", ".content-area .pro-head"],
   ["/data/prices", ".content-area .portfolio_container h2"],
   ["/data/options/expired", ".content-area .expired-options h1"],
   ["/data/securities/new", ".content-area .new-security .page-title"],

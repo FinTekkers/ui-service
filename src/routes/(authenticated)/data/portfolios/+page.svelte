@@ -56,7 +56,7 @@
   }
 </script>
 
-<ProPageHeader group="Portfolios" title="Portfolios" />
+<ProPageHeader group="Holdings" title="Portfolios" />
 
 {#if deleteSuccess}
   <div class="success-banner" role="status">{deleteSuccess}</div>

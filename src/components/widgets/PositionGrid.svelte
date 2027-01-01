@@ -289,15 +289,23 @@
   }
 </script>
 
-<div class={bare ? undefined : "portfolio_container mx-auto shadow px-10 py-7 my-4"}>
+<div
+  class={bare
+    ? undefined
+    : "portfolio_container mx-auto shadow px-10 py-7 my-4"}
+>
   {#if !bare}
     <!-- US-428: the strategy view titles each group's grid with its strategy. -->
     <slot name="heading"
       ><h2 class="text-3xl font-extrabold my-3">Positions</h2></slot
     >
   {/if}
-  <div class="table-wrapper ft-table-scroll scroll">
-    <table class="text-left">
+  <div
+    class={bare
+      ? "table-wrapper scroll pro-results"
+      : "table-wrapper ft-table-scroll scroll"}
+  >
+    <table class={bare ? "pro-table" : "text-left"}>
       <thead class="border-b border-slate-400">
         <tr>
           {#each fields as field, fieldIndex}
@@ -504,7 +512,7 @@
                   <strong>Portfolio Total</strong>
                   {#if pnlTotals && pnlTotals.excluded > 0}
                     <span class="excludes"
-                      >excludes {pnlTotals.excluded} · {pnlTotals.excludedLabels.join(
+                      >excludes {formatQuantity(pnlTotals.excluded)} · {pnlTotals.excludedLabels.join(
                         ", "
                       )}</span
                     >
@@ -585,6 +593,25 @@
 
 <style lang="scss">
   @import "../../styles/grid-table";
+
+  // US-523: inside a Pro card (bare) the card owns the border and radius,
+  // and the table takes the card's pro-table type so headers and cells
+  // line up with the other Pro tables. The old width and slate row lines
+  // are neutralised here; the default keeps every class, so
+  // preview/positions-pnl renders as before.
+  .pro-results {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .pro-results .table-width {
+    width: auto;
+  }
+
+  .pro-results thead,
+  .pro-results tr {
+    border: none;
+  }
 
   // US-521: .ft-table-scroll (src/styles/_pro.scss) owns sideways scroll
   // inside this card; the page never scrolls sideways.

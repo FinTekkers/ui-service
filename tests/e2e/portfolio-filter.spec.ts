@@ -37,7 +37,9 @@ async function resolveFirstPortfolio(
   await page.goto("/data/portfolios");
   // Wait for the table to render before reading rows — page-server
   // streams the search response.
-  await expect(page.getByRole("heading", { name: "Portfolios" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Portfolios" })
+  ).toBeVisible({
     timeout: 15_000,
   });
   const firstRow = page.locator("table tbody tr").first();

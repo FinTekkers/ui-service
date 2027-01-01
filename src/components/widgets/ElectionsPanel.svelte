@@ -58,8 +58,10 @@
 
   // US-487: a never-saved portfolio has no as_of, or a zero one that
   // asOfIso turns into the epoch; either way there is no save date to show.
+  // US-523: any 1970-01-01 counts, not just midnight UTC — a zero as_of in
+  // New York midnight reads 1970-01-01T05:00:00Z ("Last saved 1970-01-01").
   function neverSaved(iso: string): boolean {
-    return iso === "" || iso.startsWith("1970-01-01T00:00:00");
+    return iso === "" || iso.startsWith("1970-01-01");
   }
 
   function focusOnOpen(node: HTMLElement) {
