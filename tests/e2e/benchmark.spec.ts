@@ -99,3 +99,103 @@ test("journey: /free → AI Benchmark → /benchmark, live leaderboard or Result
     page.getByRole("heading", { level: 2, name: `Why ${name} misses` })
   ).toBeVisible();
 });
+
+/**
+ * US-532: one leaderboard table per tab with no version text, at desktop
+ * and phone widths. Holds whatever the live data is: when a tab has no
+ * rows it says so, and the Analyst kits table (if any) is the only second
+ * table allowed. Clicking a model still shows where it loses points.
+ */
+test("one table per tab, unique rows, no version text, at 1440 and 375 px", async ({
+  page,
+}) => {
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+    const response = await page.goto("/benchmark");
+    expect(response?.status()).toBe(200);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Valuation Bench" })
+    ).toBeVisible();
+
+    const unavailable = page.getByText("Results unavailable");
+    if (await unavailable.isVisible()) {
+      console.log(
+        `US-532 e2e branch at ${width}px: Results unavailable (no leaderboard.json)`
+      );
+      await expect(page.getByRole("tablist")).toHaveCount(0);
+      await expect(page.getByRole("table")).toHaveCount(0);
+      continue;
+    }
+
+    for (const tab of ["Closed-book", "Analyst"]) {
+      await page.getByRole("tab", { name: tab }).click();
+      await expect(page.getByRole("tab", { name: tab })).toHaveAttribute(
+        "aria-selected",
+        "true"
+      );
+      const panel = page.getByRole("tabpanel");
+      const tables = panel.getByRole("table");
+      const kitsCount = await panel
+        .getByRole("table", { name: "Analyst scores by kit" })
+        .count();
+      expect(kitsCount).toBeLessThanOrEqual(1);
+      expect(await tables.count()).toBe(1 + kitsCount);
+      const buttons = tables.first().locator("td button");
+      if ((await buttons.count()) === 0) {
+        await expect(
+          panel.getByText("No results on this track.")
+        ).toBeVisible();
+      } else {
+        await expect(buttons.first()).toBeVisible();
+        const names = await buttons.evaluateAll((bs) =>
+          bs.map((b) => (b.textContent ?? "").replace(/\s+/g, " ").trim())
+        );
+        expect(new Set(names).size).toBe(names.length);
+      }
+      const main = await page.locator("main").innerText();
+      expect(main).not.toMatch(/v\d+\.\d+/);
+      expect(main).not.toMatch(/test set v/i);
+    }
+
+    await page.getByRole("tab", { name: "Analyst" }).click();
+    await expect(page.getByRole("tab", { name: "Analyst" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    const rowButtons = page
+      .getByRole("tabpanel")
+      .getByRole("table")
+      .first()
+      .locator("td button");
+    if ((await rowButtons.count()) < 2) {
+      console.log(
+        `US-532 e2e at ${width}px: Analyst has fewer than two rows to choose between`
+      );
+    } else {
+      const second = rowButtons.nth(1);
+      const name = await second.evaluate((b) =>
+        [b.firstChild?.textContent, b.querySelector("span")?.textContent]
+          .map((t) => (t ?? "").replace(/\s+/g, " ").trim())
+          .join(" ")
+      );
+      expect(name).not.toContain("test set");
+      await second.click();
+      await expect(second).toHaveAttribute("aria-pressed", "true");
+      const heading = page.getByRole("heading", {
+        level: 2,
+        name: `Why ${name} misses`,
+      });
+      await expect(heading).toBeVisible();
+      expect(await heading.textContent()).not.toContain("test set");
+    }
+
+    if (width === 375) {
+      const overflow = await page.evaluate(() =>
+        [document.documentElement, document.querySelector(".ft-free")].map(
+          (el) => (el ? el.scrollWidth - el.clientWidth : null)
+        )
+      );
+      expect(overflow).toEqual([0, 0]);
+    }
+  }
+});

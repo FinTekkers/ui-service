@@ -78,6 +78,15 @@ test("1280 px: every paragraph on the page spans its container (max-width none)"
   await shoot(page, testInfo.outputPath("methodology-1280.png"));
 });
 
+test("US-532: no removed wording and no version text", async ({ page }) => {
+  await openMethodology(page);
+  const text = await page.locator("main").innerText();
+  expect(text).not.toContain("Earlier results called this track tool-use");
+  expect(text).not.toContain("latest version's");
+  expect(text).toContain("The practice set is public");
+  expect(text).not.toMatch(/v\d+\.\d+/);
+});
+
 test("375 px: no sideways page scroll; tables scroll inside their cards", async ({
   page,
 }, testInfo) => {

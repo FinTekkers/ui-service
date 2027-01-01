@@ -14,6 +14,10 @@
  *
  * US-498 metric 2: the page shows no difficulty level and no partial
  * credit; a task passes only if every answer in it is right.
+ *
+ * US-532 metrics 2 and 4: the page no longer names the old track, rows
+ * from before kits, or the latest version; it reads "the practice set"
+ * and shows no version text.
  */
 import { render, screen, within } from "@testing-library/svelte";
 import { existsSync } from "node:fs";
@@ -145,12 +149,9 @@ describe("/benchmark/methodology", () => {
 
   test("no private, hidden or test set; no paragraph has a max-width", () => {
     const { container } = render(MethodologyPage);
-    // The md's kits paragraph (US-462) is the one place it says "test set".
     const text = container.textContent ?? "";
     expect(text).toContain(KITS_COMPARED);
-    expect(text.replace(KITS_COMPARED, "")).not.toMatch(
-      /private|hidden|test set/i
-    );
+    expect(text).not.toMatch(/private|hidden|test set/i);
     const paragraphs = [...container.querySelectorAll("p")];
     expect(paragraphs.length).toBeGreaterThan(0);
     for (const p of paragraphs) {
@@ -192,7 +193,7 @@ describe("/benchmark/methodology, synced for kits and Fed P&L (US-462)", () => {
     const link = screen.getByRole("link", { name: MD_SOURCE_COMMIT });
     expect(link).toHaveAttribute("href", MD_URL);
     expect(link.closest("p")).toHaveTextContent(
-      `Text from docs/site/methodology-page.md at commit ${MD_SOURCE_COMMIT}`
+      `Adapted from docs/site/methodology-page.md at commit ${MD_SOURCE_COMMIT}`
     );
   });
 
@@ -256,5 +257,35 @@ describe("/benchmark/methodology without difficulty levels (US-498 metric 2)", (
     const scoring = within(region("How answers are checked and scored"));
     const heading = scoring.getByRole("heading", { name: "Pass or fail" });
     expect(heading).toBeInTheDocument();
+  });
+});
+
+describe("/benchmark/methodology without versions or history (US-532 metrics 2 and 4)", () => {
+  test("none of the removed phrases or latest version's; the practice set is public", () => {
+    const { container } = render(MethodologyPage);
+    const text = container.textContent ?? "";
+    expect(text).not.toContain("Earlier results called this track tool-use");
+    expect(text).not.toContain("rows from before kits existed");
+    expect(text).not.toContain(
+      "Compare kits only between rows with the same test set and task count."
+    );
+    expect(text).not.toContain("latest version's");
+    expect(text).toContain("The practice set is public");
+  });
+
+  test("no version text in text, aria-label or sr-only text", () => {
+    const { container } = render(MethodologyPage);
+    expect(container.textContent ?? "").not.toMatch(/v\d+\.\d+/);
+    expect(container.textContent ?? "").not.toMatch(/test set v/i);
+    const labelled = [...container.querySelectorAll("[aria-label]")]
+      .map((el) => el.getAttribute("aria-label") ?? "")
+      .join("\n");
+    expect(labelled).not.toMatch(/v\d+\.\d+/);
+    expect(labelled).not.toMatch(/test set v/i);
+    const hidden = [...container.querySelectorAll(".visually-hidden")]
+      .map((el) => el.textContent ?? "")
+      .join("\n");
+    expect(hidden).not.toMatch(/v\d+\.\d+/);
+    expect(hidden).not.toMatch(/test set v/i);
   });
 });

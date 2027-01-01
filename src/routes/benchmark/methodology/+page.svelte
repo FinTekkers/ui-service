@@ -39,7 +39,7 @@
     />
     <div class="source container">
       <p>
-        Text from {MD_SOURCE_PATH} at commit
+        Adapted from {MD_SOURCE_PATH} at commit
         <a href={MD_SOURCE_URL}><code>{MD_SOURCE_COMMIT}</code></a>
       </p>
     </div>

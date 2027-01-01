@@ -14,14 +14,13 @@
  * vs ledger-models table shows a gap only for comparable runs. A bad row
  * is left off; a file of only bad rows shows Results unavailable.
  *
- * US-466 metrics 1-4 at render level: with two test sets each tab ranks
- * each set in its own table, headed by its set and task count, largest
- * first; the kits table pairs within a set; a click follows one run, set
- * included; a file with one set renders as today.
- *
  * US-498 metrics 2-3 at render level: the page shows no difficulty level,
  * no level switch and no partial credit; today's published file renders
- * every row, rank and score.
+ * every current-set row, rank and score.
+ *
+ * US-532 metrics 1-3 at render level: each tab shows one table from the
+ * file's current set only, with no version text; when the file's version
+ * moves, the page shows only the new set's rows and task count.
  */
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { readFileSync } from "node:fs";
@@ -34,7 +33,6 @@ import {
   formatScore,
   parseLeaderboard,
   rankRows,
-  testSetsOn,
   trackLabel,
   type LeaderboardView,
 } from "$lib/benchmark/leaderboard";
@@ -288,15 +286,13 @@ describe("/benchmark with results", () => {
     );
   });
 
-  test("header shows the run's test-set version, task count and month", () => {
+  test("header shows the task count and month", () => {
     renderWith();
     expect(
       screen.getByRole("heading", { level: 1, name: "Valuation Bench" })
     ).toBeInTheDocument();
     expect(screen.getByText("AI benchmark")).toBeInTheDocument();
-    expect(
-      screen.getByText("Test set v0.1.0 · 400 tasks · run Dec 2026")
-    ).toBeInTheDocument();
+    expect(screen.getByText("400 tasks · run Dec 2026")).toBeInTheDocument();
   });
 
   test("links: How it works to the repo, Contact us to /contactus; exact nav; no form", () => {
@@ -678,250 +674,75 @@ function setsFixture(): Record<string, unknown> & {
   );
 }
 
-/** A table's body rows as [rank, model, kit, overall] (Analyst, kits on). */
-function setRows(table: HTMLElement): string[][] {
-  return within(table)
-    .getAllByRole("row")
-    .slice(1)
-    .map((tr) => {
-      const cells = within(tr).getAllByRole("cell");
-      const button = within(cells[1]).getByRole("button");
-      return [
-        cells[0].textContent?.trim() ?? "",
-        button.firstChild?.textContent?.trim() ?? "",
-        cells[3].textContent?.trim() ?? "",
-        cells[4].textContent?.trim() ?? "",
-      ];
-    });
+/** The sets fixture with the file's version moved to the second set. */
+function movedFixture(): Record<string, unknown> & {
+  rows: Record<string, unknown>[];
+} {
+  const raw = setsFixture();
+  raw.version = "0.3";
+  return raw;
 }
 
-const V01 = "Test set v0.1 · 403 tasks";
-const V03 = "Test set v0.3 · 6 tasks";
-
-describe("/benchmark with two test sets", () => {
-  test("Analyst shows one ranked table per set, largest first, each ranked from 1", async () => {
-    await openAnalyst(setsFixture());
+describe("/benchmark when the file's version moves (US-532 metric 3)", () => {
+  test("Analyst shows only the new set's rows, with the kit column and kit table", async () => {
+    await openAnalyst(movedFixture());
+    expect(screen.getByText("6 tasks · run Dec 2026")).toBeInTheDocument();
     expect(
-      within(screen.getByRole("tabpanel"))
-        .getAllByRole("heading", { level: 3 })
-        .map((h) => h.textContent)
-    ).toEqual([V01, V03]);
-    expect(setRows(screen.getByRole("table", { name: V01 }))).toEqual([
-      ["1", "Claude Opus 5.5", "Plain", "91.5"],
-      ["2", "Claude Sonnet 5.5", "Plain", "89.1"],
-      ["3", "Claude Haiku 4.5", "Plain", "68.2"],
+      within(screen.getByRole("tabpanel")).queryByRole("heading", { level: 3 })
+    ).toBeNull();
+    expect(screen.getAllByRole("table")).toHaveLength(2);
+    expect(
+      within(rankTable())
+        .getAllByRole("columnheader")
+        .map((th) => th.textContent?.trim())
+    ).toContain("Kit");
+    expect(kitRows()).toEqual([
+      ["Claude Opus 5.5", "Default", "Ledger-models", "100.0"],
+      ["Claude Opus 5.5", "Default", "Plain", "83.3"],
+      ["Claude Sonnet 5.5", "Default", "Ledger-models", "83.3"],
+      ["Claude Sonnet 5.5", "Default", "Plain", "66.7"],
     ]);
-    expect(setRows(screen.getByRole("table", { name: V03 }))).toEqual([
-      ["1", "Claude Opus 5.5", "Ledger-models", "100.0"],
-      ["2", "Claude Opus 5.5", "Plain", "83.3"],
-      ["3", "Claude Sonnet 5.5", "Ledger-models", "83.3"],
-      ["4", "Claude Sonnet 5.5", "Plain", "66.7"],
-    ]);
-    // The header gives the largest set, as with one.
-    expect(screen.getByText(`${V01} · run Dec 2026`)).toBeInTheDocument();
-  });
-
-  test("the kits table covers the 0.3 set only: one row per model, with a gap", async () => {
-    await openAnalyst(setsFixture());
-    const kits = screen.getByRole("table", {
-      name: `Analyst scores by kit, ${V03}`,
-    });
-    expect(
-      screen.getAllByRole("table", { name: /^Analyst scores by kit/ })
-    ).toEqual([kits]);
-    expect(
-      within(kits)
-        .getAllByRole("row")
-        .slice(1)
-        .map((tr) =>
-          [
-            ...within(tr).getAllByRole("rowheader"),
-            ...within(tr).getAllByRole("cell"),
-          ].map((c) => c.textContent?.trim() ?? "")
-        )
-    ).toEqual([
+    expect(kitsTableRows()).toEqual([
       ["Claude Opus 5.5", "Default", "83.3", "100.0", "+16.7"],
       ["Claude Sonnet 5.5", "Default", "66.7", "83.3", "+16.7"],
     ]);
-    // It follows the 0.3 ranked table, not the 0.1 one.
-    const ranked = screen.getByRole("table", { name: V03 });
-    expect(
-      ranked.compareDocumentPosition(kits) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
-    expect(kits.textContent).not.toMatch(/91\.5|89\.1|68\.2/);
   });
 
-  test("clicking a model in one set selects only that run; the errors card shows that run", async () => {
-    await openAnalyst(setsFixture());
-    const old = screen.getByRole("button", {
-      name: "Claude Opus 5.5 (Default, Plain, test set v0.1)",
-    });
-    const plain03 = screen.getByRole("button", {
-      name: "Claude Opus 5.5 (Default, Plain, test set v0.3)",
-    });
-    await fireEvent.click(plain03);
-    expect(screen.getAllByRole("button", { pressed: true })).toEqual(
-      expect.arrayContaining([plain03])
+  test("Closed-book opens on an empty table; Analyst ranks from 1 and a click shows its misses", async () => {
+    const { container } = renderWith(movedFixture());
+    expect(screen.getByRole("tab", { name: "Closed-book" })).toHaveAttribute(
+      "aria-selected",
+      "true"
     );
-    for (const table of screen.getAllByRole("table")) {
-      for (const b of within(table).queryAllByRole("button", {
-        pressed: true,
-      })) {
-        expect(b).toBe(plain03);
-      }
-    }
-    expect(old).toHaveAttribute("aria-pressed", "false");
-    expect(plain03.closest("tr")).toHaveClass("sel");
-    expect(old.closest("tr")).not.toHaveClass("sel");
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(screen.getByRole("tabpanel")).toHaveTextContent(
+      "No results on this track."
+    );
+    expect(
+      screen.getByRole("heading", { name: "Convention errors" })
+    ).toBeInTheDocument();
+    expect(container.textContent).not.toContain("undefined");
+    await fireEvent.click(screen.getByRole("tab", { name: "Analyst" }));
+    const ranks = within(rankTable())
+      .getAllByRole("row")
+      .slice(1)
+      .map((tr) => within(tr).getAllByRole("cell")[0].textContent?.trim());
+    expect(ranks).toEqual(["1", "2", "3", "4"]);
+    const plain = screen.getByRole("button", {
+      name: "Claude Opus 5.5 (Default, Plain)",
+    });
+    await fireEvent.click(plain);
+    expect(plain).toHaveAttribute("aria-pressed", "true");
     expect(
       screen.getByRole("heading", {
-        name: "Why Claude Opus 5.5 (Default, Plain, test set v0.3) misses",
+        name: "Why Claude Opus 5.5 (Default, Plain) misses",
       })
     ).toBeInTheDocument();
     expect(errorItems()).toEqual([["lockout-days", "Bonds", "1"]]);
-
-    await fireEvent.click(old);
-    expect(old).toHaveAttribute("aria-pressed", "true");
-    expect(plain03).toHaveAttribute("aria-pressed", "false");
-    expect(
-      screen.getByRole("heading", {
-        name: "Why Claude Opus 5.5 (Default, Plain, test set v0.1) misses",
-      })
-    ).toBeInTheDocument();
-    expect(errorItems()).toEqual([
-      ["daycount-30-360-us", "Bonds", "6"],
-      ["settle-T+0", "Rates & FX", "3"],
-    ]);
-  });
-
-  test("every row button's name and the heading agree, as the live e2e joins them", async () => {
-    await openAnalyst(setsFixture());
-    const buttons = screen
-      .getAllByRole("table")
-      .flatMap((t) => within(t).queryAllByRole("button"));
-    expect(buttons).toHaveLength(7);
-    for (const button of buttons) {
-      const joined = [
-        button.firstChild?.textContent,
-        button.querySelector("span")?.textContent,
-      ]
-        .map((t) => (t ?? "").replace(/\s+/g, " ").trim())
-        .join(" ");
-      await fireEvent.click(button);
-      expect(
-        screen.getByRole("heading", { level: 2, name: `Why ${joined} misses` })
-      ).toBeInTheDocument();
-    }
-  });
-
-  test("Closed-book with one set looks as it does today; the arrival pick is its top row", () => {
-    renderWith(setsFixture());
-    expect(screen.getAllByRole("table")).toHaveLength(1);
-    expect(
-      within(screen.getByRole("tabpanel")).queryByRole("heading", { level: 3 })
-    ).toBeNull();
-    expect(
-      screen.getByRole("heading", {
-        name: "Why Claude Opus 5.5 (Default) misses",
-      })
-    ).toBeInTheDocument();
-    expect(errorItems()).toEqual([
-      ["clean-vs-dirty", "Bonds", "9"],
-      ["ignore-dividends", "Equities", "4"],
-    ]);
-  });
-
-  test("the arrival pick comes from Closed-book's largest set, not the file's", () => {
-    const raw = setsFixture();
-    // Closed-book holds 0.3 rows only; Analyst still holds 0.1 rows.
-    for (const r of raw.rows) {
-      if (r.track === "closed-book") {
-        Object.assign(r, { benchmark_version: "0.3", tasks: 6 });
-      }
-    }
-    renderWith(raw);
-    expect(
-      screen.getByRole("button", { name: "Claude Opus 5.5 (Default)" })
-    ).toHaveAttribute("aria-pressed", "true");
-    expect(
-      screen.getByRole("heading", {
-        name: "Why Claude Opus 5.5 (Default) misses",
-      })
-    ).toBeInTheDocument();
-  });
-
-  test("Closed-book follows the same rules: a table per set, a set in the errors heading", async () => {
-    const raw = setsFixture();
-    raw.rows.push({
-      model: "claude-cli:haiku",
-      name: "Claude Haiku 4.5",
-      track: "closed-book",
-      reasoning: "default",
-      kit: "plain",
-      set: "test",
-      tasks: 6,
-      benchmark_version: "0.3",
-      score: 99.0,
-      convention_misses: [
-        { area: "options", diagnosis: "vol-annualisation", count: 1 },
-      ],
-    });
-    renderWith(raw);
-    expect(
-      within(screen.getByRole("tabpanel"))
-        .getAllByRole("heading", { level: 3 })
-        .map((h) => h.textContent)
-    ).toEqual([V01, V03]);
-    expect(
-      within(screen.getByRole("table", { name: V03 }))
-        .getAllByRole("row")
-        .slice(1)
-        .map((tr) => within(tr).getAllByRole("cell")[0].textContent?.trim())
-    ).toEqual(["1"]);
-    await fireEvent.click(
-      screen.getByRole("button", {
-        name: "Claude Haiku 4.5 (Default, test set v0.3)",
-      })
-    );
-    expect(
-      screen.getByRole("heading", {
-        name: "Why Claude Haiku 4.5 (Default, test set v0.3) misses",
-      })
-    ).toBeInTheDocument();
-    expect(errorItems()).toEqual([["vol-annualisation", "Options", "1"]]);
-  });
-
-  test("a file with one test set renders the same cells, order, scores and header as today", async () => {
-    const raw = setsFixture();
-    raw.rows = raw.rows.filter((r) => r.benchmark_version === "0.1");
-    renderWith(raw);
-    expect(screen.getByText(`${V01} · run Dec 2026`)).toBeInTheDocument();
-    expect(rows()).toEqual([
-      ["Claude Opus 5.5", "Default", "88.2"],
-      ["Muse Wonder 1.0", "Default", "86.4"],
-      ["Muse Spark 1.3", "Default", "84.9"],
-      ["Muse Ember 1.1", "Default", "80.3"],
-      ["Claude Sonnet 5.5", "Default", "77.6"],
-      ["Claude Haiku 4.5", "Default", "41.7"],
-    ]);
-    await fireEvent.click(screen.getByRole("tab", { name: "Analyst" }));
-    expect(rows()).toEqual([
-      ["Claude Opus 5.5", "Default", "91.5"],
-      ["Claude Sonnet 5.5", "Default", "89.1"],
-      ["Claude Haiku 4.5", "Default", "68.2"],
-    ]);
-    expect(headers()).not.toContain("Kit");
-    expect(
-      within(screen.getByRole("tabpanel")).queryByRole("heading", { level: 3 })
-    ).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Claude Opus 5.5 (Default)" })
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/test set v0\.1\)/)).toBeNull();
   });
 
   test("never shows task_set or the run's other fields", async () => {
-    const { container } = await openAnalyst(setsFixture());
+    const { container } = await openAnalyst(movedFixture());
     const text = container.textContent ?? "";
     expect(text).not.toContain("c".repeat(64));
     expect(text).not.toContain("d".repeat(64));
@@ -970,7 +791,6 @@ function optionsFixture(): Record<string, unknown> & {
   );
 }
 
-const OPTIONS_SET = "Test set v0.4 · 30 tasks";
 const TIER_LABELS = ["Risk of one book", "Prices move", "A book with a life"];
 
 /** A table's column headers and body cells, as text. */
@@ -991,24 +811,24 @@ function tableText(table: HTMLElement) {
 }
 
 /**
- * US-497 metrics 2 and 3: option results are rows like any other. A new
- * test set with an options score is its own set table with an overall
- * score and no tier column; a row that still carries tiers is a normal row.
+ * US-497 metrics 2 and 3: option results are rows like any other. With the
+ * file's version on the options set, its table has an overall score and no
+ * tier column; a row that still carries tiers is a normal row.
  */
 describe("/benchmark with option results", () => {
-  test("a new test set with an options score is its own set table, without tier columns", () => {
-    renderWith(optionsFixture());
-    expect(
-      within(screen.getByRole("tabpanel"))
-        .getAllByRole("heading", { level: 3 })
-        .map((h) => h.textContent?.trim())
-    ).toEqual(["Test set v0.1 · 403 tasks", OPTIONS_SET]);
-    const fed = screen.getByRole("table", {
-      name: "Test set v0.1 · 403 tasks",
-    });
-    const options = screen.getByRole("table", { name: OPTIONS_SET });
-    expect(screen.getAllByRole("table")).toEqual([fed, options]);
-    const { headers, rows } = tableText(options);
+  // The options rows are the 0.4 set, so the file's version moves to 0.4;
+  // only then are they the current set.
+  const options04 = () => {
+    const raw = optionsFixture();
+    raw.version = "0.4";
+    return raw;
+  };
+
+  test("the options set is one table with an overall score, without tier columns", () => {
+    renderWith(options04());
+    expect(screen.getByText("30 tasks · run Dec 2026")).toBeInTheDocument();
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    const { headers, rows } = tableText(screen.getByRole("table"));
     expect(headers).toEqual([
       "#",
       "Model",
@@ -1031,30 +851,26 @@ describe("/benchmark with option results", () => {
     expect(text).not.toMatch(/96\.0|93\.3|12\.5/);
   });
 
-  test("a row that still carries tiers ranks with its set's other rows", async () => {
-    renderWith(optionsFixture());
-    const options = screen.getByRole("table", { name: OPTIONS_SET });
+  test("a row that still carries tiers ranks with the current set's other rows", async () => {
+    renderWith(options04());
+    const options = screen.getByRole("table");
     expect(tableText(options).rows.map((r) => [r[0], r[1], r[3]])).toEqual([
-      ["1", "Claude Haiku 4.5 (Default, test set v0.4) Anthropic", "95.0"],
-      ["2", "Claude Opus 5.5 (Default, test set v0.4) Anthropic", "60.0"],
-    ]);
-    expect(
-      tableText(
-        screen.getByRole("table", { name: "Test set v0.1 · 403 tasks" })
-      ).rows.map((r) => [r[0], r[3]])
-    ).toEqual([
-      ["1", "88.2"],
-      ["2", "77.6"],
+      ["1", "Claude Haiku 4.5 (Default) Anthropic", "95.0"],
+      ["2", "Claude Opus 5.5 (Default) Anthropic", "60.0"],
     ]);
 
-    // The row picks like any other: its misses show.
+    // The rows pick like any other: their misses show.
     const haiku = within(options).getByRole("button", {
       name: /^Claude Haiku 4\.5/,
     });
-    expect(haiku).toHaveAttribute("aria-pressed", "false");
-    await fireEvent.click(haiku);
     expect(haiku).toHaveAttribute("aria-pressed", "true");
     expect(errorItems()).toEqual([["vol-annualisation", "Options", "1"]]);
+    const opus = within(options).getByRole("button", {
+      name: /^Claude Opus 5\.5/,
+    });
+    await fireEvent.click(opus);
+    expect(opus).toHaveAttribute("aria-pressed", "true");
+    expect(haiku).toHaveAttribute("aria-pressed", "false");
   });
 });
 
@@ -1082,7 +898,8 @@ describe("/benchmark without difficulty levels (US-498 metric 2)", () => {
 
 /**
  * US-498 metric 3: today's published results/leaderboard.json, captured as
- * a fixture on 2026-12-27. The page keeps every row, rank and score.
+ * a fixture on 2026-12-27. The page keeps every current-set row, rank and
+ * score (US-532); the four 0.3 rows never render.
  */
 function publishedFixture(): Record<string, unknown> & {
   rows: Record<string, unknown>[];
@@ -1097,56 +914,152 @@ function publishedFixture(): Record<string, unknown> & {
   );
 }
 
-describe("/benchmark from today's published file (US-498 metric 3)", () => {
-  test("keeps every row, rank and score", async () => {
+describe("/benchmark from today's published file (US-498 metric 3, US-532)", () => {
+  test("keeps every current-set row, rank and score, and no other set's score", async () => {
     const raw = publishedFixture();
     const leaderboard = parseLeaderboard(raw) as LeaderboardView;
-    expect(leaderboard.rows).toHaveLength(raw.rows.length);
+    const current = raw.rows.filter((r) => r.benchmark_version === "0.1");
+    expect(current).toHaveLength(9);
+    expect(leaderboard.rows).toHaveLength(9);
     render(BenchmarkPage, { props: { data: { leaderboard } } });
     let shown = 0;
     for (const track of ["closed-book", "analyst"] as const) {
       await fireEvent.click(
         screen.getByRole("tab", { name: trackLabel(track) })
       );
-      const kits = screen.queryAllByRole("table", {
-        name: /^Analyst scores by kit/,
+      expect(
+        screen.queryAllByRole("table", { name: /^Analyst scores by kit/ })
+      ).toHaveLength(0);
+      const ranked = screen.getAllByRole("table");
+      expect(ranked).toHaveLength(1);
+      const table = ranked[0];
+      const head = within(table)
+        .getAllByRole("columnheader")
+        .map((th) => th.textContent?.trim());
+      expect(head.slice(head.indexOf("Overall"))).toEqual([
+        "Overall",
+        "Bonds",
+        "Equities",
+        "Rates & FX",
+        "Options",
+      ]);
+      const want = rankRows(leaderboard, track, ALL);
+      const rows = within(table).getAllByRole("row").slice(1);
+      expect(rows).toHaveLength(want.length);
+      rows.forEach((tr, j) => {
+        const cells = within(tr).getAllByRole("cell");
+        const overallAt = head.indexOf("Overall");
+        const button = within(cells[1]).getByRole("button");
+        expect(button.firstChild?.textContent?.trim()).toBe(want[j].model);
+        expect(cells[0].textContent?.trim()).toBe(String(j + 1));
+        expect(cells[overallAt].textContent?.trim()).toBe(
+          formatScore(want[j].overall)
+        );
+        expect(
+          cells.slice(overallAt + 1).map((c) => c.textContent?.trim())
+        ).toEqual(AREAS.map((a) => formatScore(want[j].byArea[a.id])));
       });
-      const ranked = screen
-        .getAllByRole("table")
-        .filter((t) => !kits.includes(t));
-      const sets = testSetsOn(leaderboard, track);
-      expect(ranked).toHaveLength(sets.length);
-      sets.forEach((set, i) => {
-        const table = ranked[i];
-        const head = within(table)
-          .getAllByRole("columnheader")
-          .map((th) => th.textContent?.trim());
-        expect(head.slice(head.indexOf("Overall"))).toEqual([
-          "Overall",
-          "Bonds",
-          "Equities",
-          "Rates & FX",
-          "Options",
-        ]);
-        const want = rankRows(leaderboard, track, ALL, set.id);
-        const rows = within(table).getAllByRole("row").slice(1);
-        expect(rows).toHaveLength(want.length);
-        rows.forEach((tr, j) => {
-          const cells = within(tr).getAllByRole("cell");
-          const overallAt = head.indexOf("Overall");
-          const button = within(cells[1]).getByRole("button");
-          expect(button.firstChild?.textContent?.trim()).toBe(want[j].model);
-          expect(cells[0].textContent?.trim()).toBe(String(j + 1));
-          expect(cells[overallAt].textContent?.trim()).toBe(
-            formatScore(want[j].overall)
-          );
-          expect(
-            cells.slice(overallAt + 1).map((c) => c.textContent?.trim())
-          ).toEqual(AREAS.map((a) => formatScore(want[j].byArea[a.id])));
-        });
-        shown += want.length;
-      });
+      shown += want.length;
+      // No 0.3 score renders on this tab.
+      const overalls = rows.map((tr) =>
+        within(tr)
+          .getAllByRole("cell")
+          [head.indexOf("Overall")].textContent?.trim()
+      );
+      for (const r of raw.rows.filter((r) => r.benchmark_version !== "0.1")) {
+        expect(overalls).not.toContain(formatScore(r.score as number));
+      }
     }
-    expect(shown).toBe(raw.rows.length);
+    expect(shown).toBe(9);
+  });
+});
+
+/**
+ * US-532 metrics 1-2 and 4: the published results/leaderboard.json,
+ * captured as a fixture on 2027-01-01. Each tab shows one table from the
+ * current set only, with no version text and no removed wording.
+ */
+function currentFixture(): Record<string, unknown> & {
+  rows: Record<string, unknown>[];
+} {
+  return JSON.parse(
+    readFileSync(
+      path.resolve(
+        "src/tests/fixtures/benchmark-leaderboard-published-2027-01-01.json"
+      ),
+      "utf8"
+    )
+  );
+}
+
+/** The row buttons' model names on the shown tab. */
+function shownModels(): string[] {
+  return within(screen.getByRole("table"))
+    .getAllByRole("button")
+    .map((b) => b.firstChild?.textContent?.trim() ?? "");
+}
+
+describe("/benchmark from the current published file (US-532 metrics 1-2)", () => {
+  test("Analyst shows one table with three rows; Closed-book keeps its six", async () => {
+    renderWith(currentFixture());
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(rows()).toEqual([
+      ["Muse Wonder 1.0", "Default", "95.3"],
+      ["Muse Spark 1.3", "Default", "95.3"],
+      ["Claude Opus 5.5", "Default", "95.0"],
+      ["Muse Ember 1.1", "Default", "90.6"],
+      ["Claude Sonnet 5.5", "Default", "78.9"],
+      ["Claude Haiku 4.5", "Default", "26.3"],
+    ]);
+    const closed = shownModels();
+    expect(new Set(closed).size).toBe(closed.length);
+    expect(headers()).not.toContain("Kit");
+
+    await fireEvent.click(screen.getByRole("tab", { name: "Analyst" }));
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(rows()).toEqual([
+      ["Claude Opus 5.5", "Default", "97.3"],
+      ["Claude Sonnet 5.5", "Default", "95.0"],
+      ["Claude Haiku 4.5", "Default", "65.8"],
+    ]);
+    const analyst = shownModels();
+    expect(new Set(analyst).size).toBe(analyst.length);
+    expect(headers()).not.toContain("Kit");
+    expect(
+      screen.queryByRole("table", { name: "Analyst scores by kit" })
+    ).toBeNull();
+  });
+
+  test("no version text on either tab; the header reads 403 tasks · run Dec 2026", async () => {
+    const { container } = renderWith(currentFixture());
+    expect(screen.getByText("403 tasks · run Dec 2026")).toBeInTheDocument();
+    for (const tab of ["Closed-book", "Analyst"]) {
+      await fireEvent.click(screen.getByRole("tab", { name: tab }));
+      expect(container.textContent ?? "").not.toMatch(/v\d+\.\d+/);
+      expect(container.textContent ?? "").not.toMatch(/test set v/i);
+      const labelled = [...container.querySelectorAll("[aria-label]")]
+        .map((el) => el.getAttribute("aria-label") ?? "")
+        .join("\n");
+      expect(labelled).not.toMatch(/v\d+\.\d+/);
+      expect(labelled).not.toMatch(/test set v/i);
+      const hidden = [...container.querySelectorAll(".visually-hidden")]
+        .map((el) => el.textContent ?? "")
+        .join("\n");
+      expect(hidden).not.toMatch(/v\d+\.\d+/);
+      expect(hidden).not.toMatch(/test set v/i);
+    }
+  });
+});
+
+describe("/benchmark without the removed wording (US-532 metric 4)", () => {
+  test("neither the tab line nor How it works keeps the removed phrases", async () => {
+    const { container } = renderWith(currentFixture());
+    for (const tab of ["Closed-book", "Analyst"]) {
+      await fireEvent.click(screen.getByRole("tab", { name: tab }));
+      const text = container.textContent ?? "";
+      expect(text).not.toContain("Earlier results called this track tool-use");
+      expect(text).not.toContain("rows from before kits existed");
+      expect(text).not.toContain("latest version's");
+    }
   });
 });

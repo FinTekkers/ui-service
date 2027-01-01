@@ -17,7 +17,6 @@
     formatMeta,
     rankRows,
     reasoningLevels,
-    testSetsOn,
     type LeaderboardView,
     type RunKey,
     type Track,
@@ -32,15 +31,10 @@
   let reasoning = ALL;
 
   $: view = data.leaderboard;
-  // The top-ranked row of the first tab's largest test set is selected on
-  // arrival.
-  const largest = data.leaderboard
-    ? testSetsOn(data.leaderboard, track)[0]
-    : undefined;
-  let selected: RunKey | null =
-    data.leaderboard && largest
-      ? rankRows(data.leaderboard, track, ALL, largest.id)[0] ?? null
-      : null;
+  // The first tab's top-ranked row is selected on arrival.
+  let selected: RunKey | null = data.leaderboard
+    ? rankRows(data.leaderboard, track, ALL)[0] ?? null
+    : null;
 
   // A tab without the chosen reasoning level shows every level instead of
   // an empty table.
@@ -73,7 +67,6 @@
       {selected}
       row={selectedRow}
       showKit={view.hasKits && track === "analyst"}
-      showTestSet={testSetsOn(view, track).length > 1}
     />
   {:else}
     <section class="card" aria-labelledby="leaderboard-title">
