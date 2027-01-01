@@ -7,6 +7,7 @@
   import type { formError } from "$lib/types";
   import { toast } from "svelte-sonner";
   import { superForm } from "sveltekit-superforms/client";
+  import { track } from "$lib/analytics";
 
   export let form: formError;
   export let data: App.PageData;
@@ -157,6 +158,8 @@
   <div class="google_OAuth">
     <a
       href="/login/google"
+      on:click={() =>
+        track("login_start", { method: "google", transport_type: "beacon" })}
       class="font-bold py-2 px-4 rounded focus:outline-none focus:border-green-500 hover:border-green-500 focus:ring-green-500 focus:ring-1"
     >
       <Icon icon="flat-color-icons:google" style="width: 25px; height: 25px;" />

@@ -90,7 +90,10 @@ describe("login action redirect", () => {
     auth.brokerLogin.mockResolvedValue({ success: false, error: "Nope" });
     await expect(
       loginActions.login(event("/data/portfolios/"))
-    ).resolves.toEqual({ formError: { message: "Nope" } });
+    ).resolves.toEqual({
+      formError: { message: "Nope" },
+      loginFailed: "wrong_details",
+    });
     expect(auth.setApiKeyCookie).not.toHaveBeenCalled();
   });
 
@@ -104,6 +107,43 @@ describe("login action redirect", () => {
     });
     expect(auth.brokerLogin).not.toHaveBeenCalled();
   });
+
+  test("invalid form carries no loginFailed, so it sends no event", async () => {
+    forms.superValidate.mockResolvedValue({
+      valid: false,
+      errors: { email: ["x"] },
+    });
+    const result = (await loginActions.login(event())) as Record<
+      string,
+      unknown
+    >;
+    expect(result).not.toHaveProperty("loginFailed");
+  });
+
+  // US-531: the success handoff cookie. Exact options: a wrong flag fails
+  // silently in production (nothing is ever sent).
+  test("sets ft_auth_event=login.password with exact options on success", async () => {
+    const e = event("/data/portfolios/");
+    await expect(loginActions.login(e)).rejects.toMatchObject({ status: 303 });
+    expect(e.cookies.set).toHaveBeenCalledWith(
+      "ft_auth_event",
+      "login.password",
+      {
+        httpOnly: false,
+        maxAge: 60,
+        path: "/",
+        sameSite: "lax",
+        secure: false,
+      }
+    );
+  });
+
+  test("failed login sets no auth event cookie", async () => {
+    auth.brokerLogin.mockResolvedValue({ success: false, error: "Nope" });
+    const e = event();
+    await loginActions.login(e);
+    expect(e.cookies.set).not.toHaveBeenCalled();
+  });
 });
 
 describe("register action redirect", () => {
@@ -115,6 +155,37 @@ describe("register action redirect", () => {
       status: 303,
       location: expected,
     });
+  });
+
+  // US-531: only the auto-login path signs anyone in, so only it sets the
+  // cookie. The ?registered=true fallback sets nothing.
+  test("auto-login sets ft_auth_event=sign_up.password with exact options", async () => {
+    const e = event("/data/portfolios/");
+    await expect(registerActions.register(e)).rejects.toMatchObject({
+      status: 303,
+      location: "/data/portfolios",
+    });
+    expect(e.cookies.set).toHaveBeenCalledWith(
+      "ft_auth_event",
+      "sign_up.password",
+      {
+        httpOnly: false,
+        maxAge: 60,
+        path: "/",
+        sameSite: "lax",
+        secure: false,
+      }
+    );
+  });
+
+  test("the ?registered=true fallback sets no cookie", async () => {
+    auth.brokerLogin.mockResolvedValue({ success: false });
+    const e = event();
+    await expect(registerActions.register(e)).rejects.toMatchObject({
+      status: 303,
+      location: "/login?registered=true",
+    });
+    expect(e.cookies.set).not.toHaveBeenCalled();
   });
 });
 

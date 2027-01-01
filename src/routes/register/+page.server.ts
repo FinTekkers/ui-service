@@ -4,6 +4,7 @@ import { superValidate } from "sveltekit-superforms/server";
 import { yup } from "sveltekit-superforms/adapters";
 import { brokerRegister, brokerLogin, setApiKeyCookie } from "$lib/grpc-auth";
 import { safeRedirectTarget } from "$lib/redirectTarget";
+import { setAuthEvent } from "$lib/server/authEvent";
 
 const DASHBOARD_ROUTE = "/data/portfolios";
 
@@ -56,6 +57,9 @@ export const actions = {
 
     if (loginResult.success && loginResult.apiKey) {
       setApiKeyCookie(cookies, loginResult.apiKey);
+      // US-531: a new account sends `sign_up` then `login`. The
+      // `?registered=true` fallback below sets nothing: no one got in.
+      setAuthEvent(cookies, "sign_up", "password");
       const redirectTo = safeRedirectTarget(
         url.searchParams.get("redirectTo"),
         DASHBOARD_ROUTE

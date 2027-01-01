@@ -4,9 +4,12 @@
   // internal imports
   import { booleanStore, customBooleanStoreUpdater } from "../../store/store";
   import { booleanKeys } from "$lib/Util";
+  import { track } from "$lib/analytics";
   import type { formError } from "$lib/types";
   export let data: App.PageData;
   export let form: formError;
+  // US-531: fixed sentence for a failed Google sign-in, from the login page.
+  export let googleError: string | null = null;
 
   // Assuming formError is of type FormError
   const displayError = (fieldName: string) => {
@@ -97,12 +100,18 @@
   <div class="google_OAuth">
     <a
       href="/login/google"
+      on:click={() =>
+        track("login_start", { method: "google", transport_type: "beacon" })}
       class="font-bold py-2 px-4 rounded focus:outline-none focus:border-green-500 hover:border-green-500 focus:ring-green-500 focus:ring-1"
     >
       <Icon icon="flat-color-icons:google" style="width: 25px; height: 25px;" />
       Continue with Google
     </a>
   </div>
+
+  {#if googleError}
+    <p class="google_error" role="alert">{googleError}</p>
+  {/if}
 </div>
 
 <style lang="scss">
@@ -205,6 +214,19 @@
         left: 50%;
         transform: translateX(-50%) translateY(0%);
       }
+    }
+
+    // US-531: the Google failure sentence. Last in the DOM, but the
+    // divider and Google button hold fixed rows 6-7, so this auto-placed
+    // row lands between "Sign In" and "OR". Scoped red wins over the
+    // page's grey `!important` rule.
+    .google_error {
+      grid-column: 1 / -1;
+      width: 100%;
+      color: #b91c1c !important;
+      font-size: 0.875rem;
+      line-height: 1.4;
+      margin: 0;
     }
 
     .google_OAuth {
