@@ -3,6 +3,12 @@
   import SignInForm from "../../components/login/SignInForm.svelte";
   import { enhance } from "$app/forms";
   import { page } from "$app/stores";
+  import { onMount } from "svelte";
+  import {
+    googleFailureSentence,
+    track,
+    type LoginFailReason,
+  } from "$lib/analytics";
   export let data: App.PageData;
   export let form: App.Error;
 
@@ -11,6 +17,23 @@
   $: registerHref = redirectTo
     ? `/register?redirectTo=${encodeURIComponent(redirectTo)}`
     : "/register";
+
+  // US-531: a failed Google sign-in lands here with `?error=<reason>`.
+  // Read once, show the fixed sentence, send one event, strip the param.
+  let googleError: string | null = null;
+  onMount(() => {
+    const reason = $page.url.searchParams.get("error");
+    const sentence = googleFailureSentence(reason);
+    if (sentence === null || reason === null) return;
+    googleError = sentence;
+    track("login_failed", {
+      method: "google",
+      reason: reason as LoginFailReason,
+    });
+    const url = new URL(window.location.href);
+    url.searchParams.delete("error");
+    history.replaceState(history.state, "", url);
+  });
 </script>
 
 <div class="loginpage_bgc_overlay h-full flex justify-between">
@@ -26,7 +49,21 @@
         <form
           method="POST"
           action="?/login"
-          use:enhance
+          use:enhance={() => {
+            track("login_start", { method: "password" });
+            return async ({ result, update }) => {
+              if (
+                result.type === "success" &&
+                result.data?.loginFailed === "wrong_details"
+              ) {
+                track("login_failed", {
+                  method: "password",
+                  reason: "wrong_details",
+                });
+              }
+              await update();
+            };
+          }}
           class="form w-full p-3 grid flex justify-center bg-white"
         >
           <div class="form_container">
@@ -39,7 +76,7 @@
             {#if form?.formError}
               <p class="text-red-500 text-sm mb-2">{form.formError.message}</p>
             {/if}
-            <SignInForm {data} {form} />
+            <SignInForm {data} {form} {googleError} />
             <p class="text-sm mt-3">
               Don't have an account? <a
                 href={registerHref}

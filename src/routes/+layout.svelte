@@ -22,6 +22,13 @@
   import phIcons from "@iconify-json/ph/icons.json";
   addCollection(mdiIcons);
   addCollection(phIcons);
+
+  // US-531: after every navigation (including first hydration) consume
+  // the sign-in success cookie, if the server set one, and send the
+  // event once.
+  import { afterNavigate } from "$app/navigation";
+  import { consumeAuthEvent } from "$lib/analytics";
+  afterNavigate(() => consumeAuthEvent());
 </script>
 
 <svelte:head>

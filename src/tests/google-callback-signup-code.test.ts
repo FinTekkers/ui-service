@@ -49,7 +49,11 @@ const event = () => {
   };
   return {
     url,
-    cookies: { get: (name: string) => cookies[name], set: vi.fn() },
+    cookies: {
+      get: (name: string) => cookies[name],
+      set: vi.fn(),
+      delete: vi.fn(),
+    },
   } as any;
 };
 
