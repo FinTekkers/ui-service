@@ -1,7 +1,8 @@
 /**
- * US-417: every product type shares the grid's 7 generic columns, and none
- * of them is blank by design for an equity or a cash row. A missing value
- * (an equity with no first_trade_date) renders "-". Clicking a row opens
+ * US-524: the rebuilt grid's 5 columns — Identifier, Name, Asset class,
+ * Product type (the friendly label, never the code) and Issue date — plus
+ * a quiet Delete. No Product Class column (no EquitySecurity) and no As
+ * Of column. A missing value renders "–". Clicking a row opens
  * /data/securities/<uuid>; Delete does not.
  */
 import { render, screen, fireEvent, within } from "@testing-library/svelte";
@@ -16,12 +17,10 @@ import { us417Row, type Us417Key } from "./helpers/us417Securities";
 
 const COLUMNS = [
   "Identifier",
-  "Issuer Name",
-  "Asset Class",
-  "Product Type",
-  "Product Class",
-  "Issue Date",
-  "As Of",
+  "Name",
+  "Asset class",
+  "Product type",
+  "Issue date",
 ];
 
 function headers(): string[] {
@@ -36,11 +35,11 @@ function cellsOf(identifier: string): Record<string, string> {
   const cells = Array.from(row.querySelectorAll("td")).map((td) =>
     (td.textContent ?? "").trim()
   );
-  const names = headers();
+  const names = [...headers()].filter((h) => h !== "Delete");
   return Object.fromEntries(names.map((h, i) => [h, cells[i]]));
 }
 
-describe("US-417: SecurityGrid generic columns", () => {
+describe("US-524: SecurityGrid columns", () => {
   beforeEach(() => {
     mocks.goto.mockReset();
     render(SecurityGrid, {
@@ -52,8 +51,13 @@ describe("US-417: SecurityGrid generic columns", () => {
     });
   });
 
-  test("shows the 7 headers in order, after Actions", () => {
-    expect(headers()).toEqual(["Actions", ...COLUMNS]);
+  test("shows the 5 headers in order, then Delete", () => {
+    expect(headers()).toEqual([...COLUMNS, "Delete"]);
+  });
+
+  test("no Product Class or As Of column", () => {
+    expect(headers().join(" ")).not.toMatch(/product class|as of/i);
+    expect(document.body.textContent).not.toMatch(/\b\w+Security\b/);
   });
 
   test.each([
@@ -63,15 +67,19 @@ describe("US-417: SecurityGrid generic columns", () => {
     const cells = cellsOf(identifier);
     for (const column of COLUMNS) {
       expect(cells[column], `${identifier} ${column}`).toBeTruthy();
-      expect(cells[column], `${identifier} ${column}`).not.toBe("-");
+      expect(cells[column], `${identifier} ${column}`).not.toBe("–");
     }
   });
 
+  test("COMMON_STOCK reads Common Stock and Name is the issuer", () => {
+    expect(cellsOf("AAPL")["Product type"]).toBe("Common Stock");
+    expect(cellsOf("AAPL")["Name"]).toBe("Apple Inc");
+    expect(cellsOf("USD")["Product type"]).toBe("Currency");
+  });
+
   test("an equity's issue date is its first_trade_date; with none it shows missing", () => {
-    expect(cellsOf("AAPL")["Product Class"]).toBe("EquitySecurity");
-    expect(cellsOf("AAPL")["Issue Date"]).toBe("1980/12/12");
-    expect(cellsOf("MSFT")["Product Class"]).toBe("EquitySecurity");
-    expect(cellsOf("MSFT")["Issue Date"]).toBe("-");
+    expect(cellsOf("AAPL")["Issue date"]).toBe("1980/12/12");
+    expect(cellsOf("MSFT")["Issue date"]).toBe("–");
   });
 
   test("the Identifier cell links to the security's page", () => {
@@ -83,7 +91,7 @@ describe("US-417: SecurityGrid generic columns", () => {
 
   test("clicking a row's cell opens its page", async () => {
     const row = screen.getByRole("link", { name: "USD" }).closest("tr")!;
-    await fireEvent.click(within(row).getByText("CashSecurity"));
+    await fireEvent.click(within(row).getByText("US Government"));
     expect(mocks.goto).toHaveBeenCalledWith(
       `/data/securities/${US417_SECURITIES.cash.uuid}`
     );

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { page } from "$app/stores";
   import { buildFilterUrl } from "$lib/filters/urlState";
   // Browser-safe import (security.ts pulls in @grpc/grpc-js which crashes
   // in the client bundle).
@@ -22,6 +23,12 @@
   // InstrumentTypeFilter primitive surfaces the CASH / DERIVATIVE /
   // REFERENCE_INDEX dimension. No legacy URL shim — clean-slate
   // migration per #256 (Postgres data already wiped in M2).
+  //
+  // US-524: one card. Identifier, Issuer name, Asset class and Product
+  // type first; Instrument type and Issue date under "More filters",
+  // which starts open when one of them is set — from the URL on the
+  // server render too, so it never flashes shut. Ids, labels and the
+  // URL keys are unchanged.
 
   let identifierInput: string = "";
   let identifierType: string = "CUSIP";
@@ -35,6 +42,10 @@
   let issuerNameInput: string = "";
   let productTypeInput: string = "";
   let instrumentTypeInput: string = "";
+
+  $: moreOpen =
+    $page.url.searchParams.has("instrumentType") ||
+    $page.url.searchParams.has("issueDate");
 
   function fetchSecurities() {
     if (typeof window === "undefined") return;
@@ -119,12 +130,13 @@
   });
 </script>
 
-<!-- US-521: no w-full: width 100% plus the mx-10 margins overflowed the
-     page sideways by 40 px. A block's auto width fits between them. -->
-<div class="mt-14 mx-10 gap-2">
-  <div class="security-select-container flex flex-col sm:flex-row gap-2">
-    <div class="identifier-filter-cell">
-      <h4>Identifier:</h4>
+<section
+  class="security-select-container security-filters pro-card pro-card--pad"
+  aria-label="Security filters"
+>
+  <div class="filter-grid">
+    <div class="filter-cell identifier-filter-cell">
+      <h4>Identifier</h4>
       <IdentifierFilter
         bind:identifierType
         bind:identifier={identifierInput}
@@ -133,16 +145,8 @@
         inputId="identifier-input"
       />
     </div>
-    <div>
-      <h4>Asset Class:</h4>
-      <AssetClassFilter
-        bind:value={assetClassInput}
-        selectClass="filter-select text-black"
-        selectId="asset-class-input"
-      />
-    </div>
-    <div>
-      <h4>Issuer Name:</h4>
+    <div class="filter-cell">
+      <h4>Issuer name</h4>
       <input
         type="text"
         id="issuer-name-input"
@@ -151,8 +155,16 @@
         class="filter-input text-black"
       />
     </div>
-    <div>
-      <h4>Product Type:</h4>
+    <div class="filter-cell">
+      <h4>Asset class</h4>
+      <AssetClassFilter
+        bind:value={assetClassInput}
+        selectClass="filter-select text-black"
+        selectId="asset-class-input"
+      />
+    </div>
+    <div class="filter-cell">
+      <h4>Product type</h4>
       <ProductTypeFilter
         bind:value={productTypeInput}
         selectClass="filter-select text-black"
@@ -160,39 +172,118 @@
       />
     </div>
   </div>
-  <div class="security-select-container flex flex-col sm:flex-row gap-2 mt-2">
-    <div>
-      <h4>Instrument Type:</h4>
-      <InstrumentTypeFilter
-        bind:value={instrumentTypeInput}
-        selectClass="filter-select text-black"
-        selectId="instrument-type-select"
-      />
+  <details class="more-filters" open={moreOpen}>
+    <summary>More filters</summary>
+    <div class="more-grid">
+      <div class="filter-cell">
+        <h4>Instrument type</h4>
+        <InstrumentTypeFilter
+          bind:value={instrumentTypeInput}
+          selectClass="filter-select text-black"
+          selectId="instrument-type-select"
+        />
+      </div>
+      <div class="filter-cell issue-date-filter-cell">
+        <h4>Issue date</h4>
+        <DateFilter
+          bind:date={issueDateInput}
+          bind:operator={issueDateOperator}
+          inputClass="filter-input text-black"
+          selectClass="filter-select text-black"
+          inputId="issue-date-input"
+        />
+      </div>
     </div>
-    <div class="issue-date-filter-cell">
-      <h4>Issue Date Filter:</h4>
-      <DateFilter
-        bind:date={issueDateInput}
-        bind:operator={issueDateOperator}
-        inputClass="filter-input text-black"
-        selectClass="filter-select text-black"
-        inputId="issue-date-input"
-      />
-    </div>
-    <div class="flex items-end">
-      <button class="security-button ft-btn" on:click={fetchSecurities}>
-        Fetch Securities
-      </button>
-    </div>
+  </details>
+  <div class="filter-foot">
+    <button class="security-button ft-btn" on:click={fetchSecurities}>
+      Fetch Securities
+    </button>
   </div>
-</div>
+</section>
 
 <style lang="scss">
   @import "../../styles/_shared.scss";
 
+  // US-524: one card (the shared .pro-card--pad shell): the four main
+  // filters, "More filters", and the primary Fetch button along the
+  // bottom.
+  .security-filters {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  // A wrapping row, not a grid: the identifier cell keeps the width its
+  // type dropdown plus the 21-character OSI box need (US-471 pins the fit
+  // at 1280 px), and the rest size from their content.
+  .filter-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px;
+  }
+
+  .filter-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 150px;
+  }
+
+  .identifier-filter-cell {
+    flex: 2 1 300px;
+  }
+
   h4 {
-    margin: 4px 0;
-    font-size: 0.875rem;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .more-filters {
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+  }
+
+  .more-filters summary {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--accent);
+    cursor: pointer;
+    width: fit-content;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+
+  .more-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px;
+    margin-top: 16px;
+  }
+
+  .more-grid .filter-cell {
+    flex: 1 1 220px;
+  }
+
+  .filter-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 12px;
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
   }
 
   // US-521: the blue primary look comes from .ft-btn (ft-form.css).
@@ -231,5 +322,12 @@
     background-color: #f0f0f0;
     color: $grey;
     cursor: not-allowed;
+  }
+
+  @media (max-width: 640px) {
+    .filter-grid .filter-cell,
+    .more-grid .filter-cell {
+      flex-basis: 100%;
+    }
   }
 </style>

@@ -3,8 +3,9 @@
   import TransactionSelect from "../../../../components/widgets/TransactionSelect.svelte";
   import DeleteConfirmModal from "../../../../components/widgets/DeleteConfirmModal.svelte";
   import OptionEventForm from "../../../../components/widgets/OptionEventForm.svelte";
+  import ProPageHeader from "../../../../components/pro/ProPageHeader.svelte";
   import { enhance } from "$app/forms";
-  import { businessDateHeading } from "$lib/filters/businessDate";
+  import { businessDateNote } from "$lib/filters/businessDate";
   export let data: import("./$types").PageData;
   export let form: import("./$types").ActionData;
 
@@ -19,6 +20,14 @@
   $: dryRunUuid = form?.uuidHex;
   // US-473: the option event actions' result, preview or record.
   $: optionEvent = form && "optionEvent" in form ? form.optionEvent : null;
+
+  // US-524: the option event form sits closed behind the header button.
+  // It starts open only when the actions answered (a submit without JS
+  // still shows its result).
+  let optionOpen = false;
+  $: if (optionEvent) optionOpen = true;
+
+  $: lede = `${businessDateNote(data.businessDate)}.`;
 
   $: if (dryRunResult && !dryRunResult.error && dryRunUuid) {
     showModal = true;
@@ -56,11 +65,22 @@
   }
 </script>
 
-<h1 id="transactions-heading" class="page-heading">
-  Transactions <span class="page-heading-scope"
-    >— {businessDateHeading("transactions", data.businessDate)}</span
-  >
-</h1>
+<ProPageHeader
+  group="Holdings"
+  title="Transactions"
+  {lede}
+  headingId="transactions-heading"
+>
+  <svelte:fragment slot="actions">
+    <button
+      type="button"
+      class="ft-btn--secondary"
+      aria-expanded={optionOpen}
+      aria-controls="option-event-panel"
+      on:click={() => (optionOpen = !optionOpen)}>Record an option event</button
+    >
+  </svelte:fragment>
+</ProPageHeader>
 
 <TransactionSelect
   portfolioUniverse={data.portfolioUniverse ?? []}
@@ -73,13 +93,14 @@
   portfolioUniverse={data.portfolioUniverse ?? []}
   initialPortfolioId={data.portfolioId ?? ""}
   result={optionEvent}
+  open={optionOpen}
 />
 
 {#if deleteSuccess}
-  <div class="success-banner">{deleteSuccess}</div>
+  <div class="success-banner" role="status">{deleteSuccess}</div>
 {/if}
 {#if deleteError && !showModal}
-  <div class="error-banner">{deleteError}</div>
+  <div class="error-banner" role="alert">{deleteError}</div>
 {/if}
 
 <Transaction
@@ -118,17 +139,6 @@
 
 <style lang="scss">
   @import "../../../../style";
-  .page-heading {
-    // US-522: the frame owns the side spacing; only the vertical gaps stay.
-    margin: 1.5rem 0 0;
-    font-size: 1.5rem;
-    font-weight: 800;
-    overflow-wrap: anywhere;
-  }
-  .page-heading-scope {
-    font-weight: 400;
-    opacity: 0.85;
-  }
   .hidden-submit {
     display: none;
   }
@@ -136,15 +146,19 @@
     background-color: #f0fdf4;
     border: 1px solid #bbf7d0;
     color: var(--gain);
-    padding: 10px 0;
-    font-size: 0.85rem;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 0 0 24px;
+    font-size: 15px;
     font-weight: 600;
   }
   .error-banner {
     background-color: var(--error-bg);
     color: var(--error);
-    padding: 10px 0;
-    font-size: 0.85rem;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 0 0 24px;
+    font-size: 15px;
     font-weight: 600;
   }
 </style>

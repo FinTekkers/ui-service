@@ -75,7 +75,10 @@
   $: empty = data !== null && !data.dividends.length && !data.splits.length;
 </script>
 
-<section class="ca-section" data-testid="corporate-actions">
+<section
+  class="ca-section pro-card pro-card--pad"
+  data-testid="corporate-actions"
+>
   <h3 class="card-title">Dividends and splits</h3>
   {#if data === null}
     <p class="sub">Stored corporate actions</p>
@@ -159,23 +162,14 @@
 <style lang="scss">
   @import "../../styles/variables";
 
-  .ca-section {
-    // US-522: the frame owns the side spacing; only the vertical gaps stay.
-    margin: 24px 0;
-    padding: 18px 20px;
-    background-color: $bgc-color;
-    border: 1px solid $border-color;
-    border-radius: $bd-radius;
-    color: $white;
-  }
-
+  // US-524: the shell is the shared .pro-card--pad.
   .card-title {
     margin-top: 0;
     font-size: 0.65rem;
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: $grey;
+    color: var(--muted);
     margin-bottom: 4px;
   }
 
@@ -183,7 +177,7 @@
   .note,
   .none {
     font-size: 0.8rem;
-    color: $grey;
+    color: var(--muted);
   }
 
   .sub {
@@ -191,7 +185,7 @@
   }
 
   .unavailable {
-    color: $error;
+    color: var(--error);
     font-weight: 600;
     margin-bottom: 4px;
   }
@@ -225,12 +219,12 @@
   th,
   td {
     padding: 4px 8px 4px 0;
-    border-bottom: 1px solid $border-color;
+    border-bottom: 1px solid var(--line);
     text-align: left;
   }
 
   th {
-    color: $grey;
+    color: var(--muted);
     font-weight: 600;
   }
 
@@ -243,11 +237,6 @@
   // The details' 12px phone margins (SecurityDetail, US-487), and one
   // column with no 240px floor: a wide table scrolls in its .scroll box.
   @media screen and (max-width: $breakingpoint_mobile) {
-    .ca-section {
-      margin: 16px 0;
-      padding: 14px 12px;
-    }
-
     .tables {
       grid-template-columns: minmax(0, 1fr);
     }

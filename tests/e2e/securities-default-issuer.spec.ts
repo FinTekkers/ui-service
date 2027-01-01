@@ -39,9 +39,9 @@ const ROUTE_TITLES: { url: string; expected: string }[] = [
 // the worker that ran the hook.
 test.describe.configure({ mode: "default" });
 
-// US-417: the grid's columns changed (ID Type is gone), so find the
-// Issuer column by its header text, as securities-product-type-leaf does,
-// never by a fixed position.
+// US-524: the grid's columns changed again (Issuer Name is now Name),
+// so find the issuer column by its header text, as
+// securities-product-type-leaf does, never by a fixed position.
 async function issuerCells(page: Page): Promise<string[]> {
   const labels = (await page.locator("thead th").allTextContents()).map((s) =>
     s
@@ -49,13 +49,12 @@ async function issuerCells(page: Page): Promise<string[]> {
       .replace(/[▲▼↕↑↓]\s*$/, "")
       .trim()
   );
-  const index = labels.indexOf("Issuer Name");
-  expect(index, "Issuer Name column present").toBeGreaterThanOrEqual(0);
+  const index = labels.indexOf("Name");
+  expect(index, "Name column present").toBeGreaterThanOrEqual(0);
   // One evaluate reads every row; per-row locators would take minutes.
   // nth-child is 1-indexed.
-  return page.$$eval(
-    `table tbody tr.table-row td:nth-child(${index + 1})`,
-    (cells) => cells.map((c) => (c.textContent ?? "").trim())
+  return page.$$eval(`table tbody tr td:nth-child(${index + 1})`, (cells) =>
+    cells.map((c) => (c.textContent ?? "").trim())
   );
 }
 
@@ -90,6 +89,20 @@ test.describe("/data/securities default issuer filter (#306)", () => {
     ).toBeDefined();
     expect(ledgerStatus!, "no 5xx — load() must not throw").toBeLessThan(500);
 
+    // US-524: the list shows 100 rows at a time, so press "Show 100
+    // more" until 100 distinct issuers fit (or the button runs out).
+    const tableRows = ledgerPage.locator("table tbody tr");
+    const more = ledgerPage.getByRole("button", { name: "Show 100 more" });
+    for (let i = 0; i < 40 && (await more.count()) > 0; i++) {
+      const seen = new Set((await issuerCells(ledgerPage)).filter(Boolean));
+      if (seen.size >= 100 && seen.has("US Government")) break;
+      const before = await tableRows.count();
+      await more.click();
+      await expect
+        .poll(async () => tableRows.count(), { timeout: 10_000 })
+        .toBeGreaterThan(before);
+    }
+
     const issuers = await issuerCells(ledgerPage);
     const distinct = new Set(issuers.filter(Boolean));
     expect(
@@ -119,7 +132,7 @@ test.describe("/data/securities default issuer filter (#306)", () => {
     );
     expect(response!.status()).toBeLessThan(500);
 
-    const rows = page.locator("table tbody tr.table-row");
+    const rows = page.locator("table tbody tr");
     await expect
       .poll(async () => rows.count(), { timeout: 15_000 })
       .toBeGreaterThan(0);

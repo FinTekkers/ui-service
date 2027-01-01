@@ -11,7 +11,8 @@
  *   4. The SSR note equals the hydrated note, with no hydration messages
  *      (guardrail 3).
  *
- * Maturity rows are the rows whose Side cell is a MATURATION type.
+ * Maturity rows are the rows whose Side cell is a MATURATION type (shown
+ * as "Maturation" since US-524 sentence-cased the Side column).
  * ValuationTest holds 4 buys traded before today, their USD cash legs, and
  * 4 maturities dated 2028–2045.
  */
@@ -27,12 +28,12 @@ import {
 const maturityRows = (page: Page) =>
   page
     .locator("table tbody tr")
-    .filter({ has: page.locator("td", { hasText: /^\s*MATURATION/ }) });
+    .filter({ has: page.locator("td", { hasText: /^\s*Maturation/ }) });
 
 const buyRows = (page: Page) =>
   page
     .locator("table tbody tr")
-    .filter({ has: page.locator("td", { hasText: /^\s*BUY\s*$/ }) });
+    .filter({ has: page.locator("td", { hasText: /^\s*Buy\s*$/ }) });
 
 async function open(page: Page, url: string) {
   return withToday(async () => {
@@ -60,8 +61,12 @@ test.describe("/data/transactions Business date (US-291)", () => {
     const value = await c.picker.inputValue();
     expect(todays, "the control shows today's (UTC) date").toContain(value);
     await expect(c.note).toHaveText(`Trades on or before ${formatDate(value)}`);
-    await expect(page.locator("#transactions-heading")).toContainText(
-      `trades on or before ${formatDate(value)}`
+    // US-524: the heading is one title now; the scope line moved to the lede.
+    await expect(page.locator("#transactions-heading")).toHaveText(
+      "Transactions"
+    );
+    await expect(page.locator(".pro-lede")).toContainText(
+      `Trades on or before ${formatDate(value)}`
     );
     await expect(page).not.toHaveURL(/businessDate=/);
 
@@ -101,8 +106,9 @@ test.describe("/data/transactions Business date (US-291)", () => {
     await page.waitForLoadState("networkidle");
     expect(new URL(page.url()).searchParams.get("businessDate")).toBe("all");
     await expect(c.note).toHaveText("No date filter: showing all data");
-    await expect(page.locator("#transactions-heading")).toContainText(
-      "all dates, including future-dated activity"
+    // US-524: the scope line moved from the heading to the lede.
+    await expect(page.locator(".pro-lede")).toContainText(
+      "No date filter: showing all data"
     );
     await expect(maturityRows(page)).toHaveCount(4, { timeout: 15_000 });
   });

@@ -58,7 +58,7 @@ test.describe("/data/securities filter extension", () => {
 
     // The page chooses between two render paths based on result-set size:
     //   - exactly one match → SecurityDetail (no heading, fields laid out)
-    //   - >1 match → SecurityGrid (heading "Security" + table rows)
+    //   - >1 match → SecurityGrid (heading "Results" + table rows)
     // The AAPL seed currently returns one record so we end up on the
     // detail path — but either path renders the AAPL identifier somewhere
     // on the page if the search succeeded. Assert that, which is what the

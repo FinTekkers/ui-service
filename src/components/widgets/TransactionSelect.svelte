@@ -15,6 +15,10 @@
    * buildFilterUrl's inheritKeys; the page-server hydrates the form's
    * initial state from the inbound URL so re-submits preserve scope,
    * matching PositionSelect's PR #146 wiring.
+   *
+   * US-524: one card — Portfolio, the Business date control (with its
+   * Today and All dates buttons) and the primary Filter button. Ids,
+   * buildFilterUrl overrides and the URL shape are unchanged.
    */
   import { buildFilterUrl } from "$lib/filters/urlState";
   import {
@@ -84,19 +88,12 @@
   }
 </script>
 
-<div
-  class="transaction-select-container mt-6 mx-10 flex flex-col sm:flex-row gap-2"
+<section
+  class="transaction-select-container transaction-filters pro-card pro-card--pad"
+  aria-label="Transaction filters"
 >
-  <div class="business-date-cell">
-    <BusinessDateFilter
-      state={businessDate}
-      inputClass="transaction-select-input text-black"
-      inputId="business-date-input"
-      on:change={onBusinessDateChange}
-    />
-  </div>
-  <div class="portfolio-filter-cell">
-    <h4>Portfolio:</h4>
+  <div class="filter-cell portfolio-filter-cell">
+    <h4>Portfolio</h4>
     <PortfolioFilter
       bind:portfolioId={portfolioIdInput}
       bind:portfolioName={portfolioNameInput}
@@ -105,19 +102,73 @@
       inputId="transaction-portfolio-input"
     />
   </div>
-  <div class="flex items-end">
+  <div class="filter-cell business-date-cell">
+    <h4>Business date</h4>
+    <BusinessDateFilter
+      state={businessDate}
+      todaySecondary
+      hideLabel
+      inputClass="transaction-select-input text-black"
+      inputId="business-date-input"
+      on:change={onBusinessDateChange}
+    />
+  </div>
+  <div class="filter-actions">
     <button class="transaction-button ft-btn" on:click={fetchTransactions}>
       Filter
     </button>
   </div>
-</div>
+</section>
 
 <style lang="scss">
   @import "../../styles/_shared.scss";
 
+  // US-524: one card (the shared .pro-card--pad shell): Portfolio, the
+  // Business date control, and the primary Filter button along the
+  // bottom. The date cell takes ~400px so the picker, Today and All
+  // dates sit on one row at 1440px. The cell's own h4 names the control
+  // (as on PositionSelect), so the Portfolio field sits level with the
+  // date; the input keeps its name through aria-label.
+  .transaction-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .portfolio-filter-cell {
+    flex: 2 1 260px;
+  }
+
+  .business-date-cell {
+    flex: 1 1 400px;
+  }
+
+  .filter-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
   h4 {
-    margin: 4px 0;
-    font-size: 0.875rem;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .filter-actions {
+    display: flex;
+    gap: 12px;
+  }
+
+  // US-524: above 640px the labels sit on the top row, so the Filter
+  // button drops by one label row to line up with both inputs.
+  @media (min-width: 641px) {
+    .filter-actions {
+      margin-top: 32px;
+    }
   }
 
   // US-521: the blue primary look comes from .ft-btn (ft-form.css).

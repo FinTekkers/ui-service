@@ -451,9 +451,54 @@ export interface LoggedRequest {
     | "Position/Search"
     | "Security/GetByIds"
     | "Security/Search"
-    | "Portfolio/Search";
+    | "Portfolio/Search"
+    | "Portfolio/GetByIds";
   /** The request message as received. */
   request: any;
+}
+
+/**
+ * US-524: one row of the transactions list the mock serves when
+ * `listTrades` is set (a page-list query has no SECURITY_ID filter;
+ * the option pickers' queries do, so they are unaffected). The mock
+ * honours a PORTFOLIO_ID filter against `portfolioId`.
+ */
+export interface MockOptionListTrade {
+  portfolioId: string;
+  securityId: string;
+  /** YYYY-MM-DD. */
+  tradeDate: string;
+  /** A TransactionTypeProto name, e.g. BUY, SELL or DEPOSIT. */
+  side: string;
+  quantity: string;
+}
+
+/** US-524: the two portfolios the list trades belong to. */
+export const LIST_PORTFOLIO_A = {
+  id: "52400000-0000-4000-8000-0000000000a1",
+  name: "Load Test Portfolio A",
+};
+export const LIST_PORTFOLIO_B = {
+  id: "52400000-0000-4000-8000-0000000000a2",
+  name: "Load Test Portfolio B",
+};
+
+/**
+ * US-524: `count` list trades with distinct trade dates (2025-06-01 on),
+ * alternating the two list portfolios, AMZN stock and USD cash, and
+ * BUY / SELL / DEPOSIT sides, with distinct quantities. Deterministic:
+ * trade i is always the same, so specs assert rows against it.
+ */
+export function us524ListTrades(count: number): MockOptionListTrade[] {
+  const start = Date.UTC(2025, 5, 1);
+  const sides = ["BUY", "SELL", "DEPOSIT"];
+  return Array.from({ length: count }, (_, i) => ({
+    portfolioId: (i % 2 === 0 ? LIST_PORTFOLIO_A : LIST_PORTFOLIO_B).id,
+    securityId: i % 2 === 0 ? AMZN_ID : USD_ID,
+    tradeDate: new Date(start + i * 86_400_000).toISOString().slice(0, 10),
+    side: sides[i % sides.length],
+    quantity: String((i + 1) * 10),
+  }));
 }
 
 export interface MockOptionBroker {
@@ -469,12 +514,23 @@ export interface MockOptionBroker {
   created(): any[];
   /** US-474: options booked since the last reset; the expired query drops them. */
   booked: Set<string>;
+  /** US-524: Delete RPCs received. Must stay 0 (deletes are refused). */
+  deleteCalls(): number;
   /** Clears the log, the refusal, the create error and the booked options. */
   reset(): void;
   close(): Promise<void>;
 }
 
-export async function startMockOptionBroker(): Promise<MockOptionBroker> {
+export interface MockOptionBrokerOptions {
+  /** US-524: the transactions a page-list query returns. */
+  listTrades?: MockOptionListTrade[];
+}
+
+export async function startMockOptionBroker(
+  options: MockOptionBrokerOptions = {}
+): Promise<MockOptionBroker> {
+  let deletes = 0;
+  const listTrades = options.listTrades ?? [];
   const mock: MockOptionBroker = {
     address: "",
     log: [],
@@ -485,6 +541,7 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
         .filter((r) => r.rpc === "CreateOrUpdate")
         .map((r) => r.request.getCreateTransactionInput()),
     booked: new Set<string>(),
+    deleteCalls: () => deletes,
     reset() {
       mock.log.length = 0;
       mock.booked.clear();
@@ -493,6 +550,25 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
     },
     close: async () => undefined,
   };
+  const listPortfolios = [LIST_PORTFOLIO_A, LIST_PORTFOLIO_B];
+
+  function listTradeProto(t: MockOptionListTrade) {
+    return new TransactionProto()
+      .setUuid(UUID.random().toUUIDProto())
+      .setAsOf(ZonedDateTime.now().toProto())
+      .setPortfolio(
+        new PortfolioProto().setIsLink(true).setUuid(uuid(t.portfolioId))
+      )
+      .setSecurity(
+        new SecurityProto().setIsLink(true).setUuid(uuid(t.securityId))
+      )
+      .setTransactionType(TransactionTypeProto[t.side])
+      .setPositionEffect(PositionEffectProto.POSITION_EFFECT_UNSPECIFIED)
+      .setQuantity(decimal(t.quantity))
+      .setPrice(new PriceProto().setPrice(decimal("1")))
+      .setTradeDate(localDate(t.tradeDate))
+      .setSettlementDate(localDate(t.tradeDate));
+  }
   const server = new grpc.Server();
   server.addService(TransactionService, {
     validateCreateOrUpdate(call: any, callback: any) {
@@ -536,16 +612,33 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
         call.request.getSearchTransactionInput()?.getFiltersList() ?? [];
       const portfolios = uuidFilters(filters, FieldProto.PORTFOLIO_ID);
       const securities = uuidFilters(filters, FieldProto.SECURITY_ID);
+      // US-524: a page-list query (no SECURITY_ID filter) gets the list
+      // trades, narrowed to the filtered portfolio when there is one.
+      // The option pickers' queries are unchanged.
       const trades =
         portfolios.includes(PORTFOLIO_ID) && securities.length === 1
           ? (OPTION_TRADES[securities[0]] ?? []).map((t) =>
               tradeProto(securities[0], t)
             )
+          : securities.length === 0
+          ? listTrades
+              .filter(
+                (t) =>
+                  portfolios.length === 0 || portfolios.includes(t.portfolioId)
+              )
+              .map(listTradeProto)
           : [];
       call.write(
         new QueryTransactionResponseProto().setTransactionResponseList(trades)
       );
       call.end();
+    },
+    delete(_call: any, callback: any) {
+      deletes += 1;
+      callback({
+        code: grpc.status.PERMISSION_DENIED,
+        details: "US-524 mock broker: deletes are not allowed",
+      });
     },
   });
   server.addService(PositionService, {
@@ -631,6 +724,32 @@ export async function startMockOptionBroker(): Promise<MockOptionBroker> {
         ])
       );
       call.end();
+    },
+    // US-524: the link resolver's batched lookup for the list trades'
+    // portfolios (and the demo portfolio's, as before).
+    getByIds(call: any, callback: any) {
+      mock.log.push({ rpc: "Portfolio/GetByIds", request: call.request });
+      const ids: string[] = call.request.getUuidsList().map(idOf);
+      const known = [
+        { id: PORTFOLIO_ID, name: PORTFOLIO_NAME },
+        ...listPortfolios,
+      ];
+      callback(
+        null,
+        new QueryPortfolioResponseProto().setPortfolioResponseList(
+          ids.flatMap((id) => {
+            const found = known.find((p) => p.id === id);
+            return found
+              ? [
+                  new PortfolioProto()
+                    .setUuid(uuid(found.id))
+                    .setAsOf(ZonedDateTime.now().toProto())
+                    .setPortfolioName(found.name),
+                ]
+              : [];
+          })
+        )
+      );
     },
   });
 

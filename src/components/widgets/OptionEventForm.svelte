@@ -124,8 +124,10 @@
   let hydrated = false;
   onMount(() => (hydrated = true));
 
-  let tab: "TRADE" | "OPTION" = "TRADE";
-  let tabButtons: HTMLButtonElement[] = [];
+  // US-524: the page's "Record an option event" button owns this. There is
+  // no Trade tab anymore — the trade form it apologised for still has no
+  // design, so the choice is gone with it.
+  export let open = false;
   let kind: Kind = "WRITE";
   let portfolioId = initialPortfolioId;
   let optionSecurityId = "";
@@ -144,7 +146,6 @@
   let findToken = 0;
 
   $: spec = KINDS.find((k) => k.kind === kind) ?? KINDS[0];
-  $: open = tab === "OPTION";
 
   // The picker: the OSI search's options for a write, else the open
   // positions on the side this event closes (long for an exercise, short
@@ -285,73 +286,17 @@
       findOptions();
     }
   }
-
-  function onTabKey(event: KeyboardEvent) {
-    const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
-    if (!keys.includes(event.key)) return;
-    event.preventDefault();
-    tab =
-      event.key === "Home"
-        ? "TRADE"
-        : event.key === "End"
-        ? "OPTION"
-        : tab === "TRADE"
-        ? "OPTION"
-        : "TRADE";
-    tabButtons[tab === "TRADE" ? 0 : 1]?.focus();
-  }
 </script>
 
-<section class="option-events" aria-labelledby="record-transaction-heading">
-  <h2 id="record-transaction-heading" class="card-title">
-    Record a transaction
-  </h2>
-  <div class="tabs" role="tablist" aria-label="Record a transaction">
-    <button
-      type="button"
-      role="tab"
-      id="record-tab-trade"
-      class="tab"
-      aria-selected={tab === "TRADE"}
-      aria-controls="record-trade-panel"
-      tabindex={tab === "TRADE" ? 0 : -1}
-      disabled={!hydrated}
-      bind:this={tabButtons[0]}
-      on:click={() => (tab = "TRADE")}
-      on:keydown={onTabKey}>Trade</button
-    >
-    <button
-      type="button"
-      role="tab"
-      id="record-tab-option"
-      class="tab"
-      aria-selected={tab === "OPTION"}
-      aria-controls="option-event-panel"
-      tabindex={tab === "OPTION" ? 0 : -1}
-      disabled={!hydrated}
-      bind:this={tabButtons[1]}
-      on:click={() => (tab = "OPTION")}
-      on:keydown={onTabKey}>Option event</button
-    >
-  </div>
-
-  {#if !open}
-    <div
-      id="record-trade-panel"
-      class="trade-note"
-      role="tabpanel"
-      aria-labelledby="record-tab-trade"
-    >
-      This page has no trade form yet. Choose Option event to record a write,
-      buy back, exercise, assignment or expiry.
-    </div>
-  {:else}
-    <div
-      id="option-event-panel"
-      class="panel"
-      role="tabpanel"
-      aria-labelledby="record-tab-option"
-    >
+{#if open}
+  <section
+    class="option-events pro-card pro-card--pad"
+    aria-labelledby="record-option-event-heading"
+  >
+    <h2 id="record-option-event-heading" class="card-title">
+      Record an option event
+    </h2>
+    <div id="option-event-panel" class="panel">
       <form
         method="POST"
         action="?/previewOptionEvent"
@@ -564,70 +509,28 @@
         </div>
       </form>
     </div>
-  {/if}
-</section>
+  </section>
+{/if}
 
 <style lang="scss">
   @import "../../styles/variables";
 
+  // US-524: the shared .pro-card--pad shell. Only the shell moved; the
+  // form, both actions, field names and the enhance flow are unchanged.
   .option-events {
-    // US-522: the frame owns the side spacing; only the vertical gaps stay.
-    margin: 1rem 0 0;
-    padding: 1.25rem 1.5rem;
-    border: 1px solid $border-color;
-    border-radius: $bd-radius;
-    background-color: $bgc-color;
-    max-width: 56rem;
-    color: $white;
+    color: var(--body);
   }
 
   .card-title {
-    font-size: 1.1rem;
-    font-weight: 700;
-    margin-bottom: 0.75rem;
-  }
-
-  .tabs {
-    display: flex;
-    border: 1px solid $border-color;
-    border-radius: 4px;
-    overflow: hidden;
-  }
-
-  .tab {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: 8px 12px;
-    border: none;
-    background: transparent;
-    color: $white;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-
-    &[aria-selected="true"] {
-      background-color: $primary-button;
-      color: #ffffff;
-    }
-
-    &:hover:not(:disabled):not([aria-selected="true"]) {
-      background-color: $primary-color;
-    }
-
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-  }
-
-  .trade-note {
-    margin-top: 0.75rem;
-    font-size: 0.85rem;
-    color: $ltgrey;
+    margin: 0 0 4px;
+    font-size: 19px;
+    letter-spacing: -0.01em;
+    color: var(--ink);
   }
 
   .panel {
-    margin-top: 1rem;
+    margin-top: 12px;
+    min-width: 0;
   }
 
   .kinds {
@@ -640,7 +543,7 @@
 
     legend {
       font-size: 0.85rem;
-      color: $ltgrey;
+      color: var(--muted);
       margin-bottom: 0.35rem;
     }
   }
@@ -650,21 +553,25 @@
     align-items: center;
     gap: 0.35rem;
     padding: 6px 12px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--control-line);
     border-radius: 4px;
     font-size: 0.85rem;
     cursor: pointer;
+    color: var(--body);
 
     &.selected {
-      border-color: $primary-button;
-      background-color: $primary-color;
+      border-color: var(--accent);
+      background-color: #e8eefc;
+      color: var(--accent-hover);
+      font-weight: 600;
     }
   }
 
   .form-title {
     font-size: 1.1rem;
     font-weight: 700;
-    margin-bottom: 0.75rem;
+    margin: 0 0 0.75rem;
+    color: var(--ink);
   }
 
   .fields {
@@ -683,11 +590,11 @@
 
     > span,
     > label {
-      color: $ltgrey;
+      color: var(--muted);
     }
 
     .hint {
-      color: $ltgrey;
+      color: var(--muted);
       font-size: 0.75rem;
     }
 
@@ -730,23 +637,24 @@
 
   .picker-note {
     padding: 12px;
-    border: 1px dashed $border-color;
+    border: 1px dashed var(--line);
     border-radius: 4px;
-    color: $ltgrey;
+    color: var(--muted);
     text-align: center;
     overflow-wrap: anywhere;
 
     &.picker-error {
-      border-color: $error;
-      color: $white;
+      border-color: var(--error);
+      border-style: solid;
+      color: var(--error);
     }
   }
 
   .refusal {
-    border: 1px solid $error;
+    border: 1px solid var(--error);
     border-left-width: 4px;
-    background-color: rgba($error, 0.15);
-    color: $white;
+    background-color: var(--error-bg);
+    color: var(--ink);
     padding: 8px 12px;
     border-radius: 4px;
     font-size: 0.85rem;
@@ -763,10 +671,10 @@
   }
 
   .recorded {
-    border: 1px solid $success;
+    border: 1px solid var(--gain);
     border-left-width: 4px;
-    background-color: rgba($success, 0.12);
-    color: $white;
+    background-color: #f0fdf4;
+    color: var(--ink);
     padding: 8px 12px;
     border-radius: 4px;
     font-size: 0.85rem;
@@ -792,12 +700,6 @@
   }
 
   @media (max-width: $breakingpoint_mobile) {
-    .option-events {
-      margin: 1rem 0 0;
-      padding: 1rem;
-      max-width: calc(100vw - 2rem);
-    }
-
     .field.wide {
       grid-column: auto;
     }

@@ -65,7 +65,8 @@ const FIRST_CONTENT: [string, string][] = [
   ["/data/portfolios", ".content-area .pro-head"],
   ["/data/prices", ".content-area .portfolio_container h2"],
   ["/data/options/expired", ".content-area .expired-options h1"],
-  ["/data/securities/new", ".content-area .new-security .page-title"],
+  // US-524: the new-security page uses the shared Pro header now.
+  ["/data/securities/new", ".content-area .pro-head"],
 ];
 
 /** The desktop side menu — the phone panel's nav lives in #pro-phone-menu. */

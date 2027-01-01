@@ -24,14 +24,14 @@
       "name": "securities",
       "path": "/data/securities",
       "login": true,
-      "waitFor": ".portfolio_container table",
+      "waitFor": ".pro-card table",
       "maxHeightPx": 10000
     },
     {
       "name": "transactions",
       "path": "/data/transactions",
       "login": true,
-      "waitFor": ".portfolio_container table"
+      "waitFor": ".pro-card table"
     },
     {
       "name": "profile",

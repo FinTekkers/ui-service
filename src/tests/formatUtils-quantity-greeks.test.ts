@@ -84,7 +84,7 @@ describe("the shared formatters", () => {
 });
 
 describe("the trade grid", () => {
-  test("quantities and their total have separators and no $", () => {
+  test("quantities have separators and no $; no Total row (US-524)", () => {
     const { container } = render(TransactionGrid, {
       props: { rows: [txn("TXN-A", "885"), txn("TXN-B", "1000000")] },
     });
@@ -92,9 +92,9 @@ describe("the trade grid", () => {
     expect(text).toContain("885");
     expect(text).toContain("1,000,000");
     expect(text).not.toContain("$");
-    const total = container.querySelector("tfoot")!.textContent!;
-    expect(total).toContain("1,000,885");
-    expect(total).not.toContain("$");
+    // US-524: the Total added buys, sales and cash together, so it is gone.
+    expect(container.querySelector("tfoot")).toBeNull();
+    expect(container.textContent).not.toMatch(/Total/);
   });
 });
 
