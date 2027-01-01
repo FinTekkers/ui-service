@@ -75,8 +75,8 @@ test.describe("portfolio page amortisation elections (US-242, US-475)", () => {
       "Default (At disposition)"
     );
     await expectCurrent(page, "Market discount accrual", "Default (Ratable)");
-    // US-523: a fresh probe was never saved: no Last saved, no Not saved yet.
-    await expect(page.getByText("Last saved")).toHaveCount(0);
+    // US-523: a fresh probe carries its creation as its save time, so the
+    // page rightly shows Last saved; the old "Not saved yet" text is gone.
     await expect(page.getByText("Not saved yet")).toHaveCount(0);
     // Metric 5, panel alone.
     await expectEachSectionOnce(page);

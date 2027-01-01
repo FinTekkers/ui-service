@@ -79,8 +79,8 @@ test.describe("/data/positions Business date (US-291)", () => {
     const value = await c.picker.inputValue();
     expect(todays, "the control shows today's (UTC) date").toContain(value);
     await expect(c.note).toHaveText(`Trades on or before ${formatDate(value)}`);
-    await expect(page.locator("#positions-heading")).toContainText(
-      `as of the end of ${formatDate(value)}`
+    await expect(page.locator(".pro-head .pro-lede")).toContainText(
+      `As of the end of ${formatDate(value)}`
     );
     await expect(c.today).toBeEnabled();
 
@@ -143,8 +143,8 @@ test.describe("/data/positions Business date (US-291)", () => {
     await expect(c.note).toHaveText(TAX_LOT_NOTE);
     await expect(c.picker).toBeDisabled();
     await expect(c.today).toBeDisabled();
-    await expect(page.locator("#positions-heading")).toContainText(
-      "all dates, including future-dated activity"
+    await expect(page.locator(".pro-head .pro-lede")).toContainText(
+      "All dates, including future-dated activity"
     );
   });
 });
