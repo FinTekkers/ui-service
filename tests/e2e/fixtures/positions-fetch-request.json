@@ -1,5 +1,5 @@
 {
-  "_comment": "US-523: recorded on unchanged main (see /tmp/record-fetch-fixture.mjs, kept out of the repo). The e2e test swaps <portfolioId> for the seed portfolio it resolves. Note: ?view=strategy is NOT carried by Fetch (fetchPositions inherits only lookthrough/combine).",
+  "_comment": "US-523: recorded on unchanged main by opening the positions page with every toggle on, setting the inputs below through the page's own controls, clicking Fetch position, and saving the resulting URL and requestData. The e2e test swaps <portfolioId> for the seed portfolio it resolves. Note: ?view=strategy is NOT carried by Fetch (fetchPositions inherits only lookthrough/combine).",
   "inputs": {
     "portfolioId": "<portfolioId>",
     "businessDate": "2026-12-31",
