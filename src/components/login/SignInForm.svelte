@@ -4,6 +4,7 @@
   // internal imports
   import { booleanStore, customBooleanStoreUpdater } from "../../store/store";
   import { booleanKeys } from "$lib/Util";
+  import { track } from "$lib/analytics";
   import type { formError } from "$lib/types";
   export let data: App.PageData;
   export let form: formError;
@@ -97,6 +98,8 @@
   <div class="google_OAuth">
     <a
       href="/login/google"
+      on:click={() =>
+        track("login_start", { method: "google", transport_type: "beacon" })}
       class="font-bold py-2 px-4 rounded focus:outline-none focus:border-green-500 hover:border-green-500 focus:ring-green-500 focus:ring-1"
     >
       <Icon icon="flat-color-icons:google" style="width: 25px; height: 25px;" />

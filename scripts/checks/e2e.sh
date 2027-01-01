@@ -188,6 +188,9 @@ REGRESSION_SPECS=(
   # US-522: the top-bar profile link — keyboard reachable with visible
   # focus, and readable against the header.
   tests/e2e/sidebar-profile.spec.ts
+  # US-531: sign-in analytics — login_start/login/sign_up/login_failed by
+  # method, the Google failure sentences and retry, no personal data.
+  tests/e2e/sign-in-analytics.spec.ts
 )
 # Tests that fail on the host for lack of data, logged as "known" without
 # failing the check. Any other failure fails it, and so does a listed test

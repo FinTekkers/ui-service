@@ -12,9 +12,16 @@ import {
   setApiKeyCookie,
   setUserInfoCookies,
 } from "$lib/grpc-auth";
+import { googleFailureRedirect, setAuthEvent } from "$lib/server/authEvent";
 
 import type { RequestEvent } from "./$types";
 import type { OAuth2Tokens } from "arctic";
+
+/** US-531: a retry always starts clean, whatever the last outcome was. */
+function deleteOAuthCookies(event: RequestEvent): void {
+  event.cookies.delete("google_oauth_state", { path: "/" });
+  event.cookies.delete("google_code_verifier", { path: "/" });
+}
 
 async function ensureBrokerApiKey(
   event: RequestEvent,
@@ -47,57 +54,39 @@ async function ensureBrokerApiKey(
 export async function GET(event: RequestEvent): Promise<Response> {
   console.log("Callback received from Google");
 
+  // US-531: every failure lands on /login with a fixed reason. Order
+  // matters: Google's own error first, then a missing code or state, then
+  // missing cookies or a state mismatch (an expired attempt).
+  const error = event.url.searchParams.get("error");
+  if (error !== null) {
+    deleteOAuthCookies(event);
+    return googleFailureRedirect(
+      error === "access_denied" ? "cancelled" : "google_error"
+    );
+  }
+
   const storedState = event.cookies.get("google_oauth_state") ?? null;
   const codeVerifier = event.cookies.get("google_code_verifier") ?? null;
   const code = event.url.searchParams.get("code");
   const state = event.url.searchParams.get("state");
 
-  if (storedState === null || codeVerifier === null) {
-    return new Response(
-      `Expected non-null cookies: 
-		storedState=${storedState}
-		codeVerifier=${codeVerifier}
-		`,
-      {
-        status: 400,
-      }
-    );
+  if (code === null || state === null) {
+    deleteOAuthCookies(event);
+    return googleFailureRedirect("google_error");
   }
 
-  if (code === null || state === null) {
-    return new Response(
-      `Missing URL paramaters; 
-			code=${code}
-			state=${state}
-		`,
-      {
-        status: 400,
-      }
-    );
-  }
-  if (storedState !== state) {
-    return new Response(
-      `Stored cookie does not match the callback:
-			google_oauth_state=${storedState}
-			state=${state}
-		`,
-      {
-        status: 400,
-      }
-    );
+  if (storedState === null || codeVerifier === null || storedState !== state) {
+    deleteOAuthCookies(event);
+    return googleFailureRedirect("expired");
   }
 
   let tokens: OAuth2Tokens;
   try {
     tokens = await google.validateAuthorizationCode(code, codeVerifier);
   } catch (e) {
-    return new Response(
-      `Error validating the auth code: message: ${e}
-		`,
-      {
-        status: 400,
-      }
-    );
+    console.error("Error validating the Google auth code:", e);
+    deleteOAuthCookies(event);
+    return googleFailureRedirect("google_error");
   }
 
   const claims = decodeIdToken(tokens.idToken());
@@ -119,6 +108,8 @@ export async function GET(event: RequestEvent): Promise<Response> {
     const sessionToken = generateSessionToken();
     const session = createSession(sessionToken, existingUser.id);
     setSessionTokenCookie(event, sessionToken, session.expiresAt);
+    setAuthEvent(event.cookies, "login", "google");
+    deleteOAuthCookies(event);
     return new Response(null, {
       status: 302,
       headers: {
@@ -131,6 +122,8 @@ export async function GET(event: RequestEvent): Promise<Response> {
   const sessionToken = generateSessionToken();
   const session = createSession(sessionToken, user.id);
   setSessionTokenCookie(event, sessionToken, session.expiresAt);
+  setAuthEvent(event.cookies, "sign_up", "google");
+  deleteOAuthCookies(event);
   console.log(`New user: ${name}`);
   return new Response(null, {
     status: 302,

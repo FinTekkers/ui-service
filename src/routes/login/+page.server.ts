@@ -4,6 +4,7 @@ import { superValidate } from "sveltekit-superforms/server";
 import { yup } from "sveltekit-superforms/adapters";
 import { brokerLogin, setApiKeyCookie } from "$lib/grpc-auth";
 import { safeRedirectTarget } from "$lib/redirectTarget";
+import { setAuthEvent } from "$lib/server/authEvent";
 
 const DASHBOARD_ROUTE = "/data/portfolios";
 
@@ -29,13 +30,19 @@ export const actions = {
     });
 
     if (!result.success) {
-      return { formError: { message: result.error ?? "Login failed" } };
+      // US-531: `loginFailed` tells the page to send one `login_failed`
+      // event. A validation-only error carries none, so it sends nothing.
+      return {
+        formError: { message: result.error ?? "Login failed" },
+        loginFailed: "wrong_details",
+      };
     }
 
     // Store API key in secure httpOnly cookie
     if (result.apiKey) {
       setApiKeyCookie(cookies, result.apiKey);
     }
+    setAuthEvent(cookies, "login", "password");
 
     // Redirect to the page they were trying to access, or dashboard
     const redirectTo = safeRedirectTarget(
