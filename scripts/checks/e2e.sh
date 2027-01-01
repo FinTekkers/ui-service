@@ -182,6 +182,12 @@ REGRESSION_SPECS=(
   # US-521: the relaxed single-page scrollbar — only the page scrolls
   # up and down; sideways in-card scroll is allowed now.
   tests/e2e/single-page-scrollbar.spec.ts
+  # US-522: the Pro frame — the Free-style top bar, the grouped side menu,
+  # the phone menu and the Free footer on every signed-in page.
+  tests/e2e/pro-frame.spec.ts
+  # US-522: the top-bar profile link — keyboard reachable with visible
+  # focus, and readable against the header.
+  tests/e2e/sidebar-profile.spec.ts
 )
 # Tests that fail on the host for lack of data, logged as "known" without
 # failing the check. Any other failure fails it, and so does a listed test

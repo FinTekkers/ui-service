@@ -50,13 +50,14 @@
 
   .back-link {
     display: inline-block;
-    margin: 24px 40px 0;
+    // US-522: the frame owns the side spacing; only the vertical gaps stay.
+    margin: 24px 0 0;
     color: $tealwhite;
     text-decoration: underline;
   }
 
   .unavailable {
-    margin: 24px 40px;
+    margin: 24px 0;
     padding: 20px 24px;
     background-color: $bgc-color;
     border: 1px solid $border-color;
@@ -79,11 +80,11 @@
   // US-487: on a phone, the same 12px side margins as SecurityDetail.
   @media screen and (max-width: $breakingpoint_mobile) {
     .back-link {
-      margin: 16px 12px 0;
+      margin: 16px 0 0;
     }
 
     .unavailable {
-      margin: 16px 12px;
+      margin: 16px 0;
     }
   }
 </style>

@@ -100,14 +100,14 @@
     background-color: #f0fdf4;
     border: 1px solid #bbf7d0;
     color: var(--gain);
-    padding: 10px 40px;
+    padding: 10px 0;
     font-size: 0.85rem;
     font-weight: 600;
   }
   .error-banner {
     background-color: var(--error-bg);
     color: var(--error);
-    padding: 10px 40px;
+    padding: 10px 0;
     font-size: 0.85rem;
     font-weight: 600;
   }

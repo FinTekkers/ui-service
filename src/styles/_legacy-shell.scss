@@ -1,10 +1,11 @@
 // US-521: the pre-redesign teal palette, renamed $legacy-*. Only the
 // surfaces this item must NOT restyle read these: the menu and top bar
-// (Navbar.svelte, DashboardSideBar.svelte, style.scss globals) until item 2
-// restyles them, and /login + /register (login.scss, SignInForm,
-// SignUpForm) until item 6 restyles them — keeping them on the old values
-// is what keeps them readable here. Item 6 deletes this file with its last
-// users. It sits outside metric 3's paths, so the banned-hex grep skips it.
+// (Navbar.svelte, style.scss globals; US-522 restyled the signed-in menu
+// and deleted DashboardSideBar.svelte) and /login + /register
+// (login.scss, SignInForm, SignUpForm) until item 6 restyles them —
+// keeping them on the old values is what keeps them readable here. Item 6
+// deletes this file with its last users. It sits outside metric 3's paths,
+// so the banned-hex grep skips it.
 $legacy-bgc-color: #0c3a46;
 $legacy-primary-color: #1b6f85;
 $legacy-primary-button: #258ea8;

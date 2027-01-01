@@ -9,11 +9,10 @@
  * `node build/index.js` runs on a free port (fixtures/mock-ui-server.ts).
  * Needs a fresh `npm run build`.
  *
- * Desktop: at 1280px each page's box widths and scrollWidth equal those an
- * origin/main build gave with these same fixtures (measured 25 Dec 2026,
- * before the US-487 phone rules; re-measured for US-491 on origin/main
- * a2a1d32 with its fixtures, before its phone rules). Numbers, not
- * screenshots.
+ * Desktop: at 1280px each page's box widths and scrollWidth equal the
+ * US-522 measurements with these same fixtures (the new Pro frame gives
+ * 960px content at 1280px, so the detail boxes grew from main's 880px).
+ * Numbers, not screenshots.
  */
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import {
@@ -63,9 +62,10 @@ const PAGES = [
   { name: "option", uuid: US472_OPTION.uuid, chart: false, dividends: false },
 ];
 
-/** The boxes compared at 1280px. */
+/** The boxes compared at 1280px. US-522: the grouped Pro menu replaces
+ * the old sidebar; at 1280px the frame gives the same 960px content. */
 const BOXES = [
-  ".dashboard-sidebar",
+  'nav[aria-label="Pro sections"]',
   ".content-area",
   ".detail-container",
   ".detail-header",
@@ -80,56 +80,57 @@ const BOXES = [
   "[data-testid=price-history-chart]",
 ];
 
-/** origin/main at 1280px (25 Dec 2026), per page: box → widths in order.
- * US-491: re-measured on a2a1d32 with SPY's dividends, split and closes
- * and the bond's closes. */
-const MAIN_1280: Record<string, Record<string, number[]>> = {
+/** US-522 at 1280px, per page: box → widths in order.
+ * US-522's own measurements with the new Pro frame (208px menu, 960px
+ * content) and the Cashflows / Valuation cards flush with the other
+ * cards. Only .identifier-row keeps its content-driven width. */
+const US522_1280: Record<string, Record<string, number[]>> = {
   "ETF (SPY)": {
     scrollWidth: [1280],
-    ".dashboard-sidebar": [320],
+    'nav[aria-label="Pro sections"]': [208],
     ".content-area": [960],
-    ".detail-container": [880],
-    ".detail-header": [880],
+    ".detail-container": [960],
+    ".detail-header": [960],
     ".identifier-row": [233.73],
-    ".section-grid": [880],
-    ".card": [292.66, 292.67],
+    ".section-grid": [960],
+    ".card": [319.33, 319.33],
     ".option-valuation": [],
-    section: [880, 880],
-    table: [407, 407],
-    ".ca-section": [880],
-    ".ph-section": [880],
-    "[data-testid=price-history-chart]": [838],
+    section: [960, 960],
+    table: [447, 447],
+    ".ca-section": [960],
+    ".ph-section": [960],
+    "[data-testid=price-history-chart]": [918],
   },
   bond: {
     scrollWidth: [1280],
-    ".dashboard-sidebar": [320],
+    'nav[aria-label="Pro sections"]': [208],
     ".content-area": [960],
-    ".detail-container": [880],
-    ".detail-header": [880],
+    ".detail-container": [960],
+    ".detail-header": [960],
     ".identifier-row": [378.27],
-    ".section-grid": [880],
-    ".card": [292.66, 292.67, 292.66, 292.66],
+    ".section-grid": [960],
+    ".card": [319.33, 319.33, 319.33, 319.33],
     ".option-valuation": [],
-    section: [880, 880],
+    section: [960, 960],
     table: [],
     ".ca-section": [],
-    ".ph-section": [880],
-    "[data-testid=price-history-chart]": [838],
+    ".ph-section": [960],
+    "[data-testid=price-history-chart]": [918],
   },
   option: {
     scrollWidth: [1280],
-    ".dashboard-sidebar": [320],
+    'nav[aria-label="Pro sections"]': [208],
     ".content-area": [960],
-    ".detail-container": [880],
-    ".detail-header": [880],
+    ".detail-container": [960],
+    ".detail-header": [960],
     ".identifier-row": [671.28],
-    ".section-grid": [880],
-    ".card": [292.66, 292.67, 292.66],
-    ".option-valuation": [880],
-    section: [880, 880, 880],
-    table: [660],
+    ".section-grid": [960],
+    ".card": [319.33, 319.33, 319.33],
+    ".option-valuation": [960],
+    section: [960, 960, 960],
+    table: [740],
     ".ca-section": [],
-    ".ph-section": [880],
+    ".ph-section": [960],
     "[data-testid=price-history-chart]": [],
   },
 };
@@ -248,10 +249,30 @@ for (const p of PAGES) {
     for (const offset of offsets.flat()) {
       expect(Math.abs(offset)).toBeLessThan(1);
     }
+    // US-522: every card lines up with the details box — the grid cards
+    // plus Cashflows and Valuation, which used to sit 12px in. The grid's
+    // 1px border insets its cards, hence the looser bound.
+    const cardOffsets = await page.evaluate(() => {
+      const details = document
+        .querySelector(".detail-container")!
+        .getBoundingClientRect();
+      return Array.from(
+        document.querySelectorAll(
+          ".section-grid .card, .cashflows, .option-valuation"
+        )
+      ).map((e) => {
+        const box = e.getBoundingClientRect();
+        return [box.left - details.left, details.right - box.right];
+      });
+    });
+    expect(cardOffsets.length).toBeGreaterThanOrEqual(2);
+    for (const offset of cardOffsets.flat()) {
+      expect(Math.abs(offset)).toBeLessThan(2);
+    }
     await page.close();
   });
 
-  test(`${name}: desktop box widths match origin/main at 1280px`, async () => {
+  test(`${name}: desktop box widths at 1280px`, async () => {
     const page = await context.newPage();
     await open(page, p, 1280);
     const widths = await page.evaluate((selectors) => {
@@ -265,7 +286,7 @@ for (const p of PAGES) {
       }
       return out;
     }, BOXES);
-    const expected = MAIN_1280[name];
+    const expected = US522_1280[name];
     for (const key of Object.keys(expected)) {
       expect(widths[key], key).toHaveLength(expected[key].length);
       expected[key].forEach((w, i) =>

@@ -9,6 +9,8 @@
  * (proven with a mock broker, never the live ledger).
  * Guardrail 2: /free, / and the menu/top bar render exactly as before,
  * including after client-side navigation from a signed-in page.
+ * US-522: the menu/top bar pins moved to the new Pro frame (R7), and the
+ * navigation test leaves Pro through its new brand link.
  *
  * Signed in through the config's storageState (auth.setup.ts), except the
  * logged-out fingerprint block and the mock-broker overflow case, which
@@ -1014,9 +1016,9 @@ test.describe("Pro look, guardrail 2 after client-side navigation (R6)", () => {
       ).toBe(1);
     }
     // In-app links only: page.goto always reloads, which would unload the
-    // Pro sheets and prove nothing. The top-bar logo goes home, FreeNav
-    // goes on to /free.
-    await page.locator('.navigation_bar .logo a[href="/"]').click();
+    // Pro sheets and prove nothing. US-522: the old logo bar hides on Pro
+    // pages, so the Pro top bar's brand goes home, FreeNav goes on to /free.
+    await page.locator('header.free-nav a.brand[href="/"]').click();
     await expect(page).toHaveURL(/\/$/);
     await expectNoReload("clicking home must not reload");
     await page
@@ -1055,20 +1057,27 @@ test.describe("Pro look, guardrail 2 after client-side navigation (R6)", () => {
 });
 
 test.describe("Pro look, guardrail 2 shell surfaces (R7)", () => {
-  test("the top bar and sidebar keep their origin/main backgrounds", async ({
+  // US-522 (item 2): the old teal top bar and sidebar are gone from
+  // signed-in pages — the bar hides, the sidebar isn't rendered — and the
+  // Free-style header and grouped menu take their place.
+  test("the old bar hides and the new header and menu carry the frame", async ({
     page,
   }) => {
     await page.goto("/data/portfolios");
     await expect(page.locator(".auth-shell")).toBeVisible({
       timeout: 15_000,
     });
-    // Pinned from origin/main's _variables.scss ($bgc-color, $tealwhite);
-    // item 2 restyles these through _legacy-shell.scss's values.
-    expect(await computed(page, ".navigation_bar", "backgroundColor")).toBe(
-      "rgb(12, 58, 70)"
+    await expect(page.locator(".navigation_bar")).toBeHidden();
+    await expect(page.locator(".dashboard-sidebar")).toHaveCount(0);
+    expect(await computed(page, "header.free-nav", "backgroundColor")).toBe(
+      "rgb(255, 255, 255)"
     );
-    expect(await computed(page, ".dashboard-sidebar", "backgroundColor")).toBe(
-      "rgb(237, 251, 253)"
-    );
+    expect(
+      await computed(
+        page,
+        'nav[aria-label="Pro sections"] [aria-current="page"]',
+        "backgroundColor"
+      )
+    ).toBe("rgb(232, 238, 252)");
   });
 });

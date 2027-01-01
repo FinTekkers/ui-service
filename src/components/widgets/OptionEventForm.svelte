@@ -571,7 +571,8 @@
   @import "../../styles/variables";
 
   .option-events {
-    margin: 1rem 2.5rem 0;
+    // US-522: the frame owns the side spacing; only the vertical gaps stay.
+    margin: 1rem 0 0;
     padding: 1.25rem 1.5rem;
     border: 1px solid $border-color;
     border-radius: $bd-radius;
@@ -792,7 +793,7 @@
 
   @media (max-width: $breakingpoint_mobile) {
     .option-events {
-      margin: 1rem 1rem 0;
+      margin: 1rem 0 0;
       padding: 1rem;
       max-width: calc(100vw - 2rem);
     }

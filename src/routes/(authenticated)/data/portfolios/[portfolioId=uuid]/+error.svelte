@@ -21,7 +21,8 @@
   }
 
   .not-found {
-    margin: 24px 40px;
+    // US-522: the frame owns the side spacing; only the vertical gaps stay.
+    margin: 24px 0;
     padding: 20px 24px;
     background-color: $bgc-color;
     border: 1px solid $border-color;
@@ -38,7 +39,7 @@
 
   @media screen and (max-width: 640px) {
     .not-found {
-      margin: 12px;
+      margin: 12px 0;
     }
   }
 </style>

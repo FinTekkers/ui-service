@@ -28,7 +28,9 @@ const allNodes = groups.map((g) => g.node);
 const allProductTypes = groups.flatMap((g) => g.productTypes);
 
 function renderPage() {
-  return render(CatalogPage, { props: { data: { user: null } } });
+  return render(CatalogPage, {
+    props: { data: { user: null, navName: null } },
+  });
 }
 
 async function openByProductType() {

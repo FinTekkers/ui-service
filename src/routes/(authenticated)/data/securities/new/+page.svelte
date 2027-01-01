@@ -278,13 +278,14 @@
 
   .back-link {
     display: inline-block;
-    margin: 24px 40px 0;
+    // US-522: the frame owns the side spacing; only the vertical gaps stay.
+    margin: 24px 0 0;
     color: $tealwhite;
     text-decoration: underline;
   }
 
   .new-security {
-    margin: 16px 40px 24px;
+    margin: 16px 0 24px;
     color: $white;
     max-width: 960px;
   }
@@ -455,11 +456,11 @@
 
   @media (max-width: $breakingpoint_mobile) {
     .back-link {
-      margin: 16px 16px 0;
+      margin: 16px 0 0;
     }
 
     .new-security {
-      margin: 12px 16px 24px;
+      margin: 12px 0 24px;
     }
   }
 </style>

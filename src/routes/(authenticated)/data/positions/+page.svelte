@@ -305,7 +305,8 @@
   @import "../../../../style";
 
   .page-heading {
-    margin: 1.5rem 2.5rem 0;
+    // US-522: the frame owns the side spacing; only the vertical gaps stay.
+    margin: 1.5rem 0 0;
     font-size: 1.5rem;
     font-weight: 800;
     overflow-wrap: anywhere;
@@ -371,7 +372,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem 1.25rem;
-    margin: 0.5rem 2.5rem 0;
+    margin: 0.5rem 0 0;
     font-size: 0.9rem;
   }
 

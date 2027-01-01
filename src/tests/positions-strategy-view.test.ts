@@ -121,7 +121,9 @@ async function renderAt(path: string) {
     locals: { user: { apiKey: "key" } },
     request: { url: `http://localhost${path}` },
   } as any);
-  render(PositionsPage, { props: { data } });
+  // US-522: SvelteKit merges the layout load ({ user, navName })
+  // into page data at runtime; the hand-rolled load() above omits it.
+  render(PositionsPage, { props: { data: { ...data, navName: null } } });
   return data;
 }
 

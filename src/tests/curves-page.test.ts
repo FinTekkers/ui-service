@@ -64,6 +64,8 @@ const FIXTURE_2026_03_19 = {
     email: "test@example.com",
     apiKey: "ftk_live_test",
   },
+  // US-522: the layout load's name flows into every page's data.
+  navName: null,
 };
 
 describe("/data/curves component", () => {
