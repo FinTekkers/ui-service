@@ -158,7 +158,7 @@ test.describe("/data/positions IdentifierFilter (#227)", () => {
     // Setting the date navigates at once, and Fetch drops ?view (only
     // lookthrough and combine are inherited), so the date and the
     // Strategy switch go first, before anything else is set.
-    await page.getByLabel("Business date").fill("2026-12-31");
+    await page.getByLabel("Business date", { exact: true }).fill("2026-12-31");
     await page.keyboard.press("Tab");
     await page.waitForURL(/businessDate=2026-12-31/, { timeout: 15_000 });
     await page.waitForLoadState("networkidle");

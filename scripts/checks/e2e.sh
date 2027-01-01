@@ -112,6 +112,8 @@ REGRESSION_SPECS=(
   # server, never 8085.
   tests/e2e/securities-option-valuation.spec.ts
   tests/e2e/positions-option-measures.spec.ts
+  # US-523: Fetch position sends the recorded request with every toggle on.
+  tests/e2e/positions-identifier-filter.spec.ts
   # US-487: an ETF, a bond and an option security page have no sideways
   # scroll at 375 px, and box widths at 1280 px match origin/main. Its own
   # mock broker and server, never 8085.
