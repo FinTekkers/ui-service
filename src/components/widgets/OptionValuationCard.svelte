@@ -14,7 +14,10 @@
     valuation?.state === "ok" && valuation.dividends.some((d) => d.projected);
 </script>
 
-<section class="option-valuation" aria-labelledby="option-valuation-title">
+<section
+  class="option-valuation pro-card pro-card--pad"
+  aria-labelledby="option-valuation-title"
+>
   <h2 id="option-valuation-title" class="card-title">Valuation</h2>
 
   {#if valuation === null}
@@ -136,35 +139,24 @@
 <style lang="scss">
   @import "../../styles/variables";
 
-  // The Cashflows card's frame (US-419), with the approved US-472 canvas's
-  // figure tiles: 4 + 3 on desktop, two across on a phone.
-  .option-valuation {
-    margin: 0 0 24px;
-    padding: 18px 20px;
-    background-color: $bgc-color;
-    border: 1px solid $border-color;
-    // US-524: the shared card shell (12px, like .pro-card).
-    border-radius: 12px;
-    color: $white;
-    min-width: 0;
-  }
-
+  // US-524: the shell is the shared .pro-card--pad. The figure tiles
+  // (the approved US-472 canvas): 4 + 3 on desktop, two across on a phone.
   .card-title {
     margin-top: 0;
     font-size: 0.65rem;
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: $grey;
+    color: var(--muted);
     margin-bottom: 8px;
     padding-bottom: 8px;
-    border-bottom: 1px solid $border-color;
+    border-bottom: 1px solid var(--line);
   }
 
   .as-of {
     font-family: monospace;
     font-size: 0.75rem;
-    color: $grey;
+    color: var(--muted);
     margin: 0 0 12px;
     overflow-wrap: anywhere;
   }
@@ -175,16 +167,16 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    border-top: 1px solid $border-color;
-    border-left: 1px solid $border-color;
+    border-top: 1px solid var(--line);
+    border-left: 1px solid var(--line);
   }
 
   .tile {
     min-width: 0;
     min-height: 96px;
     padding: 12px 14px;
-    border-right: 1px solid $border-color;
-    border-bottom: 1px solid $border-color;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
     overflow-wrap: anywhere;
 
     p {
@@ -194,7 +186,7 @@
 
   .label {
     font-size: 0.8rem;
-    color: $grey;
+    color: var(--muted);
   }
 
   .value {
@@ -212,7 +204,7 @@
   .no-reason {
     font-size: 0.85rem;
     font-style: italic;
-    color: $grey;
+    color: var(--muted);
     margin-top: 6px;
   }
 
@@ -220,14 +212,14 @@
     display: block;
     font-family: monospace;
     font-size: 0.7rem;
-    color: $grey;
+    color: var(--muted);
     overflow-wrap: anywhere;
   }
 
   .unit {
     font-family: monospace;
     font-size: 0.7rem;
-    color: $grey;
+    color: var(--muted);
     margin-top: 4px !important;
   }
 
@@ -235,7 +227,7 @@
     margin: 12px 0 0;
     padding-left: 18px;
     font-size: 0.85rem;
-    color: $grey;
+    color: var(--muted);
     overflow-wrap: anywhere;
   }
 
@@ -253,7 +245,7 @@
     font-size: 0.85rem;
 
     dt {
-      color: $grey;
+      color: var(--muted);
     }
 
     dd {
@@ -263,13 +255,12 @@
     }
   }
 
+  // US-524: the table sits in the card with no second border.
   .table-scroll {
     overflow-x: auto;
-    border: 1px solid $border-color;
-    border-radius: 3px;
 
     &:focus-visible {
-      outline: 2px solid $success;
+      outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
   }
@@ -283,13 +274,13 @@
     text-align: left;
     font-size: 0.75rem;
     font-weight: 600;
-    color: $grey;
-    border-bottom: 1px solid $border-color;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line);
     padding: 6px 8px;
   }
 
   td {
-    border-bottom: 1px solid $border-color;
+    border-bottom: 1px solid var(--line);
     padding: 6px 8px;
   }
 
@@ -319,17 +310,17 @@
   }
 
   .finding {
-    border-left: 3px solid $success;
+    border-left: 3px solid var(--gain);
     padding: 8px 12px;
     margin: 14px 0 0;
     font-size: 0.85rem;
   }
 
   .note {
-    border: 1px dashed $border-color;
+    border: 1px dashed var(--line);
     border-radius: 3px;
     padding: 14px 16px;
-    color: $grey;
+    color: var(--muted);
     font-size: 0.85rem;
   }
 
@@ -352,11 +343,6 @@
   }
 
   @media (max-width: $breakingpoint_mobile) {
-    .option-valuation {
-      margin: 0 0 24px;
-      padding: 14px;
-    }
-
     .tiles {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

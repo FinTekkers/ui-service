@@ -26,8 +26,8 @@
   export let inputClass: string = "";
   export let inputId: string = "business-date-input";
   // US-523: on /data/positions Fetch position is the one blue button, so
-  // the Today button takes the white secondary look there. /data/transactions
-  // keeps the blue Today (its own redesign item owns that page).
+  // the Today button takes the white secondary look there. US-524: same
+  // on /data/transactions, where Filter is the one blue button.
   export let todaySecondary: boolean = false;
   // US-523: on /data/positions the cell's own h4 names the control, so the
   // label inside would double it (and sit 4px off the other headings). It

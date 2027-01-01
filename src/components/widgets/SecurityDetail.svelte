@@ -33,6 +33,10 @@
   };
 
   export let security: SecurityData;
+  // US-524: on /data/securities/<uuid> the page header already shows the
+  // identifier and issuer, so the card keeps only the tags and Delete.
+  // The list page's single-result branch keeps the full header.
+  export let hideHeading = false;
 
   const dispatch = createEventDispatcher();
 
@@ -90,12 +94,14 @@
   }
 </script>
 
-<div class="detail-container">
+<div class="detail-container pro-card">
   <!-- Header -->
   <div class="detail-header">
     <div class="header-left">
       <div class="identifier-row">
-        <span class="identifier-value">{security.identifier}</span>
+        {#if !hideHeading}
+          <span class="identifier-value">{security.identifier}</span>
+        {/if}
         <span class="id-type-tag">{security.identifierType}</span>
         {#if security.productType}
           <span class="badge {productTypeBadgeClass}"
@@ -103,19 +109,21 @@
           >
         {/if}
       </div>
-      <div class="issuer-name">{security.issuerName}</div>
-      <div class="sub-meta">
-        {#if security.assetClass}<span>{security.assetClass}</span>{/if}
-        {#if security.productType}<span class="sep">·</span><span
-            >{security.productType}</span
-          >{/if}
-        {#if security.productClass}<span class="sep">·</span><span
-            >{security.productClass}</span
-          >{/if}
-        {#if security.tenor}<span class="sep">·</span><span class="tenor"
-            >{security.tenor}</span
-          >{/if}
-      </div>
+      {#if !hideHeading}
+        <div class="issuer-name">{security.issuerName}</div>
+        <div class="sub-meta">
+          {#if security.assetClass}<span>{security.assetClass}</span>{/if}
+          {#if security.productType}<span class="sep">·</span><span
+              >{security.productType}</span
+            >{/if}
+          {#if security.productClass}<span class="sep">·</span><span
+              >{security.productClass}</span
+            >{/if}
+          {#if security.tenor}<span class="sep">·</span><span class="tenor"
+              >{security.tenor}</span
+            >{/if}
+        </div>
+      {/if}
     </div>
     <div class="header-right">
       {#if security.uuidHex}
@@ -267,35 +275,36 @@
 <style lang="scss">
   @import "../../styles/variables";
 
-  .detail-container {
-    // US-522: the frame owns the side spacing; only the vertical gaps stay.
-    margin: 24px 0;
-  }
-
+  // US-524: the shell is the shared .pro-card (white, 12px, hidden
+  // overflow); the header and the sections sit square inside it, split
+  // by hairlines, so no inner rounded corner shows as a notch.
   /* ── Header ── */
   .detail-header {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    padding: 20px 24px;
-    background-color: $bgc-color;
-    // US-524: the shared card shell (12px, like .pro-card).
-    border-radius: 12px 12px 0 0;
-    border: 1px solid $border-color;
-    border-bottom: none;
+    gap: 12px;
+    padding: 20px;
+    border-bottom: 1px solid var(--line);
   }
 
   .identifier-row {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 10px;
     margin-bottom: 6px;
+  }
+
+  // hideHeading: the tags row is the whole header, so no trailing gap.
+  .header-left > .identifier-row:last-child {
+    margin-bottom: 0;
   }
 
   .identifier-value {
     font-size: 1.8rem;
     font-weight: 800;
-    color: $tealwhite;
+    color: var(--ink);
     letter-spacing: 0.02em;
     // US-471: an OSI symbol pads its root with spaces; show each one.
     white-space: pre-wrap;
@@ -304,9 +313,9 @@
   .id-type-tag {
     font-size: 0.7rem;
     font-weight: 700;
-    color: $grey;
+    color: var(--muted);
     background-color: #f2f4f7;
-    border: 1px solid $border-color;
+    border: 1px solid var(--line);
     border-radius: 3px;
     padding: 2px 7px;
     letter-spacing: 0.05em;
@@ -317,13 +326,14 @@
   .issuer-name {
     font-size: 1.05rem;
     font-weight: 600;
-    color: $white;
+    color: var(--body);
     margin-bottom: 6px;
+    overflow-wrap: anywhere;
   }
 
   .sub-meta {
     font-size: 0.8rem;
-    color: $grey;
+    color: var(--muted);
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -331,11 +341,11 @@
   }
 
   .sep {
-    color: $border-color;
+    color: var(--line);
   }
 
   .tenor {
-    color: $success;
+    color: var(--gain);
     font-weight: 600;
   }
 
@@ -350,50 +360,47 @@
     align-self: center;
   }
 
+  // US-524: light badges for the white card: a pale tint with dark text.
   .badge-bond {
-    background-color: #1e4d7b;
-    color: #93c5fd;
-    border: 1px solid #2563eb44;
+    background-color: #e8eefc;
+    color: #1e3a8a;
+    border: 1px solid #b9cdf3;
   }
   .badge-tips {
-    background-color: #3b2f00;
-    color: #fcd34d;
-    border: 1px solid #d9770044;
+    background-color: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f5cf6b;
   }
   .badge-frn {
-    background-color: #1e3a2f;
-    color: #6ee7b7;
-    border: 1px solid #05966444;
+    background-color: #d1fae5;
+    color: #065f46;
+    border: 1px solid #6fd3a7;
   }
   .badge-cash {
-    background-color: #1e3a1e;
-    color: #86efac;
-    border: 1px solid #16a34a44;
+    background-color: #dcfce7;
+    color: #166534;
+    border: 1px solid #86d6a0;
   }
   .badge-equity {
-    background-color: #3b1e3a;
-    color: #e879f9;
-    border: 1px solid #a21caf44;
+    background-color: #fae8ff;
+    color: #86198f;
+    border: 1px solid #e8a8f0;
   }
   .badge-index {
-    background-color: #2a1e3a;
-    color: #c4b5fd;
-    border: 1px solid #7c3aed44;
+    background-color: #ede9fe;
+    color: #5b21b6;
+    border: 1px solid #c0aef5;
   }
 
   /* ── Cards ── */
   .section-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    border: 1px solid $border-color;
-    border-radius: 0 0 12px 12px;
-    overflow: hidden;
   }
 
   .card {
-    background-color: $bgc-color;
     padding: 18px 20px;
-    border-right: 1px solid $border-color;
+    border-right: 1px solid var(--line);
 
     &:last-child {
       border-right: none;
@@ -406,10 +413,10 @@
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: $grey;
+    color: var(--muted);
     margin-bottom: 12px;
     padding-bottom: 8px;
-    border-bottom: 1px solid $border-color;
+    border-bottom: 1px solid var(--line);
   }
 
   /* ── Fields ── */
@@ -428,7 +435,7 @@
 
   .field-label {
     font-size: 0.75rem;
-    color: $grey;
+    color: var(--muted);
     white-space: nowrap;
     flex-shrink: 0;
   }
@@ -436,19 +443,19 @@
   .field-value {
     font-size: 0.85rem;
     font-weight: 600;
-    color: $white;
+    color: var(--ink);
     text-align: right;
     overflow-wrap: anywhere;
 
     &.highlight {
-      color: $success;
+      color: var(--gain);
     }
   }
 
   .uuid-row .field-value {
     font-family: monospace;
     font-size: 0.75rem;
-    color: $grey;
+    color: var(--muted);
   }
 
   // US-521: the quiet look comes from .ft-btn--quiet (ft-form.css); the
@@ -462,10 +469,6 @@
   // sidebar: long values wrap and the cards stack, so the page never
   // scrolls sideways. Desktop rules above are unchanged.
   @media screen and (max-width: $breakingpoint_mobile) {
-    .detail-container {
-      margin: 16px 0;
-    }
-
     .detail-header {
       flex-wrap: wrap;
       gap: 12px;
@@ -474,10 +477,6 @@
 
     .header-left {
       min-width: 0;
-    }
-
-    .identifier-row {
-      flex-wrap: wrap;
     }
 
     .identifier-value {

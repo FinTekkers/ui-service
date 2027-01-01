@@ -89,7 +89,7 @@
 </script>
 
 <section
-  class="transaction-select-container transaction-filters"
+  class="transaction-select-container transaction-filters pro-card pro-card--pad"
   aria-label="Transaction filters"
 >
   <div class="filter-cell portfolio-filter-cell">
@@ -103,8 +103,11 @@
     />
   </div>
   <div class="filter-cell business-date-cell">
+    <h4>Business date</h4>
     <BusinessDateFilter
       state={businessDate}
+      todaySecondary
+      hideLabel
       inputClass="transaction-select-input text-black"
       inputId="business-date-input"
       on:change={onBusinessDateChange}
@@ -120,15 +123,13 @@
 <style lang="scss">
   @import "../../styles/_shared.scss";
 
-  // US-524: one white card: Portfolio, the Business date control, and
-  // the primary Filter button along the bottom.
+  // US-524: one card (the shared .pro-card--pad shell): Portfolio, the
+  // Business date control, and the primary Filter button along the
+  // bottom. The date cell takes ~400px so the picker, Today and All
+  // dates sit on one row at 1440px. The cell's own h4 names the control
+  // (as on PositionSelect), so the Portfolio field sits level with the
+  // date; the input keeps its name through aria-label.
   .transaction-filters {
-    background: #ffffff;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 20px;
-    margin: 0 0 24px;
-    min-width: 0;
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -140,7 +141,7 @@
   }
 
   .business-date-cell {
-    flex: 1 1 160px;
+    flex: 1 1 400px;
   }
 
   .filter-cell {
@@ -167,28 +168,17 @@
     white-space: nowrap;
   }
 
-  // US-524: on this page Filter is the one blue button, so the Business
-  // date control's Today button takes the white secondary look. The rule
-  // reaches into BusinessDateFilter.svelte's markup (its .business-date
-  // row and .business-date-button): a change there must keep this
-  // selector matching. All dates already carries .ft-btn--secondary, and
-  // the pressed and disabled states stay the control's own.
-  :global(
-      .transaction-select-container
-        .business-date
-        .business-date-button:not(.ft-btn--secondary):not(:disabled)
-    ) {
-    background: #ffffff;
-    border: 1px solid #c9cfd8;
-    color: var(--ink);
-  }
-
-  :global(
-      .transaction-select-container
-        .business-date
-        .business-date-button:not(.ft-btn--secondary):not(:disabled):hover
-    ) {
-    border-color: var(--ink);
+  // US-524: on a phone the picker takes the full row, so Today, All
+  // dates and the (i) explainer share the next row and the (i) never
+  // sits alone. The rule reaches into BusinessDateFilter.svelte's
+  // markup (its .business-date row and .business-date-input): a change
+  // there must keep this selector matching.
+  @media (max-width: 640px) {
+    :global(
+        .transaction-select-container .business-date-row .business-date-input
+      ) {
+      flex: 1 1 100%;
+    }
   }
 
   // .transaction-select-input is passed via inputClass into

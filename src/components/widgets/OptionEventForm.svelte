@@ -289,7 +289,10 @@
 </script>
 
 {#if open}
-  <section class="option-events" aria-labelledby="record-option-event-heading">
+  <section
+    class="option-events pro-card pro-card--pad"
+    aria-labelledby="record-option-event-heading"
+  >
     <h2 id="record-option-event-heading" class="card-title">
       Record an option event
     </h2>
@@ -512,16 +515,10 @@
 <style lang="scss">
   @import "../../styles/variables";
 
-  // US-524: the shared white card. Only the shell moved; the form, both
-  // actions, field names and the enhance flow are unchanged.
+  // US-524: the shared .pro-card--pad shell. Only the shell moved; the
+  // form, both actions, field names and the enhance flow are unchanged.
   .option-events {
-    margin: 0 0 24px;
-    padding: 20px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background-color: #ffffff;
     color: var(--body);
-    min-width: 0;
   }
 
   .card-title {
@@ -556,7 +553,7 @@
     align-items: center;
     gap: 0.35rem;
     padding: 6px 12px;
-    border: 1px solid #c9cfd8;
+    border: 1px solid var(--control-line);
     border-radius: 4px;
     font-size: 0.85rem;
     cursor: pointer;
@@ -703,11 +700,6 @@
   }
 
   @media (max-width: $breakingpoint_mobile) {
-    .option-events {
-      margin: 0 0 24px;
-      padding: 1rem;
-    }
-
     .field.wide {
       grid-column: auto;
     }

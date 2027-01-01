@@ -224,6 +224,22 @@
   padding: 12px 16px 20px;
 }
 
+// US-524: the padded content card: the .pro-card shell with breathing room
+// for filters and forms (TransactionSelect, SecuritySelect, the option
+// event form, the new-security form, the security sections). Overflow
+// stays visible so absolutely-positioned dropdowns and explainers — the
+// portfolio suggestions, the business-date explainer — are never clipped.
+.auth-shell .content-area .pro-card--pad {
+  padding: 20px;
+  overflow: visible;
+}
+
+@media (max-width: 640px) {
+  .auth-shell .content-area .pro-card--pad {
+    padding: 16px;
+  }
+}
+
 // The card table: 12px mono uppercase heads, 13px/16px cells, a hairline
 // between rows but none after the last. Cells never wrap: a table wider
 // than the screen scrolls inside the card's .scroll div.

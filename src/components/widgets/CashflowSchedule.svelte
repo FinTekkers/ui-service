@@ -19,7 +19,10 @@
 </script>
 
 {#if schedule.state !== "not-applicable"}
-  <section class="cashflows" aria-labelledby="cashflows-title">
+  <section
+    class="cashflows pro-card pro-card--pad"
+    aria-labelledby="cashflows-title"
+  >
     <h2 id="cashflows-title" class="card-title">Cashflows</h2>
     {#if price}
       <p class="as-of">
@@ -79,45 +82,35 @@
 <style lang="scss">
   @import "../../styles/variables";
 
-  .cashflows {
-    margin: 0 0 24px;
-    padding: 18px 20px;
-    background-color: $bgc-color;
-    border: 1px solid $border-color;
-    // US-524: the shared card shell (12px, like .pro-card).
-    border-radius: 12px;
-  }
-
+  // US-524: the shell is the shared .pro-card--pad; the table sits in
+  // it with no second border. No capped height either — the page is the
+  // only thing that scrolls up and down, so a long schedule extends the
+  // page instead of scrolling in its own box. Sideways scroll stays.
   .card-title {
     margin-top: 0;
     font-size: 0.65rem;
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: $grey;
+    color: var(--muted);
     margin-bottom: 8px;
     padding-bottom: 8px;
-    border-bottom: 1px solid $border-color;
+    border-bottom: 1px solid var(--line);
   }
 
   .as-of {
     font-family: monospace;
     font-size: 0.75rem;
-    color: $grey;
+    color: var(--muted);
     margin: 0 0 12px;
     overflow-wrap: anywhere;
   }
 
-  // US-524: no capped height — the page is the only thing that scrolls
-  // up and down, so a long schedule extends the page instead of scrolling
-  // in its own box. Sideways scroll stays in the card.
   .table-scroll {
     overflow-x: auto;
-    border: 1px solid $border-color;
-    border-radius: 3px;
 
     &:focus-visible {
-      outline: 2px solid $success;
+      outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
   }
@@ -129,20 +122,18 @@
   }
 
   th {
-    position: sticky;
-    top: 0;
     text-align: left;
     font-size: 0.75rem;
     font-weight: 600;
-    color: $grey;
-    background-color: $bgc-color;
-    border-bottom: 1px solid $border-color;
+    color: var(--muted);
+    background-color: #ffffff;
+    border-bottom: 1px solid var(--line);
     padding: 6px 8px;
   }
 
   td {
-    color: $white;
-    border-bottom: 1px solid $border-color;
+    color: var(--body);
+    border-bottom: 1px solid var(--line);
     padding: 6px 8px;
   }
 
@@ -162,18 +153,18 @@
   }
 
   .none {
-    color: $grey;
+    color: var(--muted);
   }
 
   .unavailable {
-    border: 1px dashed $border-color;
+    border: 1px dashed var(--line);
     border-radius: 3px;
     padding: 14px 16px;
-    color: $grey;
+    color: var(--muted);
     font-size: 0.85rem;
 
     strong {
-      color: $white;
+      color: var(--ink);
       font-weight: 600;
     }
   }
@@ -188,11 +179,6 @@
   }
 
   @media (max-width: $breakingpoint_mobile) {
-    .cashflows {
-      margin: 0 0 24px;
-      padding: 14px;
-    }
-
     th,
     td {
       padding: 6px 5px;

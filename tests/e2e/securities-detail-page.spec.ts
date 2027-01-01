@@ -33,6 +33,7 @@ import {
   US417_SECURITIES,
   type Us417Fixture,
 } from "../../src/tests/fixtures/securities-us417";
+import { expectNoVerticalScrollers } from "./fixtures/no-vertical-scrollers";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: "serial" });
@@ -139,8 +140,10 @@ function gridRow(page: Page, f: Us417Fixture) {
 }
 
 async function expectCards(page: Page, f: Us417Fixture, fixedIncome: boolean) {
+  // US-524: the identifier moved to the page header; the card keeps the
+  // tags and Delete.
   await expect(
-    page.locator(".identifier-value", { hasText: f.identifier })
+    page.getByRole("heading", { level: 1, name: f.identifier })
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Security" })).toBeVisible();
   if (fixedIncome) {
@@ -392,12 +395,12 @@ test.describe("/data/securities pro list (US-524)", () => {
   test("COMMON_STOCK reads Common Stock and no class name shows anywhere in main", async () => {
     const page = await listContext.newPage();
     await openList(page, "/data/securities", 1440);
-    // ledger-models' labelOf returns Title Case ("Common Stock"); the
-    // outcome's lowercase is prose. The raw code must be gone either way.
     await expect(listRows(page).nth(0).locator("td").nth(3)).toHaveText(
-      /common stock/i
+      "Common Stock"
     );
-    const main = await page.locator("main").textContent();
+    // #page-content: the page holds two <main> elements (the shell's and
+    // the content's), so a bare main locator is ambiguous.
+    const main = await page.locator("#page-content").textContent();
     expect(main).not.toContain("COMMON_STOCK");
     expect(main).not.toMatch(/\b\w+Security\b/);
     await page.close();
@@ -438,32 +441,7 @@ test.describe("/data/securities pro list (US-524)", () => {
     const page = await listContext.newPage();
     for (const width of [1440, 375]) {
       await openList(page, "/data/securities", width);
-      const rogueScrollers = await page.evaluate(() => {
-        const shell = document.querySelector(".auth-shell");
-        if (!shell) return [".auth-shell missing"];
-        const offenders: string[] = [];
-        const all = shell.querySelectorAll<HTMLElement>("*");
-        for (const el of all) {
-          if (el.closest('.suggestions, [class*="suggestion"]')) continue;
-          const cs = getComputedStyle(el);
-          const hasOverflowY =
-            cs.overflowY === "auto" ||
-            cs.overflowY === "scroll" ||
-            cs.overflow === "auto" ||
-            cs.overflow === "scroll";
-          if (!hasOverflowY) continue;
-          if (el.scrollHeight - el.clientHeight > 1) {
-            offenders.push(
-              `${el.tagName}.${el.className}: scrollH=${el.scrollHeight} clientH=${el.clientHeight}`
-            );
-          }
-        }
-        return offenders;
-      });
-      expect(
-        rogueScrollers,
-        `/data/securities @${width}px: only the page may scroll vertically`
-      ).toEqual([]);
+      await expectNoVerticalScrollers(page, `/data/securities @${width}px`);
     }
     await page.close();
   });

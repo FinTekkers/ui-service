@@ -31,6 +31,7 @@
 
   <SecurityDetail
     security={data.security}
+    hideHeading
     on:requestDelete={(e) => deleteFlow.request(e.detail)}
   />
   <!-- US-472: an option's Valuation card, streamed after the page. -->

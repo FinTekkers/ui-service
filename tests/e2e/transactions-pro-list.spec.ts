@@ -28,6 +28,7 @@ import {
   type MockUiServer,
 } from "./fixtures/mock-ui-server";
 import { formatDate } from "./fixtures/business-date";
+import { expectNoVerticalScrollers } from "./fixtures/no-vertical-scrollers";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: "serial" });
@@ -67,36 +68,6 @@ async function openList(page: Page, url: string, width: number) {
   await page.goto(`${ui.baseURL}${url}`);
   await expect(rows(page)).toHaveCount(100, { timeout: 30_000 });
   await page.waitForLoadState("networkidle");
-}
-
-/** The rogue-vertical-scroller check from single-page-scrollbar.spec.ts. */
-async function expectNoVerticalScrollers(page: Page, label: string) {
-  const rogueScrollers = await page.evaluate(() => {
-    const shell = document.querySelector(".auth-shell");
-    if (!shell) return [".auth-shell missing"];
-    const offenders: string[] = [];
-    const all = shell.querySelectorAll<HTMLElement>("*");
-    for (const el of all) {
-      if (el.closest('.suggestions, [class*="suggestion"]')) continue;
-      const cs = getComputedStyle(el);
-      const hasOverflowY =
-        cs.overflowY === "auto" ||
-        cs.overflowY === "scroll" ||
-        cs.overflow === "auto" ||
-        cs.overflow === "scroll";
-      if (!hasOverflowY) continue;
-      if (el.scrollHeight - el.clientHeight > 1) {
-        offenders.push(
-          `${el.tagName}.${el.className}: scrollH=${el.scrollHeight} clientH=${el.clientHeight}`
-        );
-      }
-    }
-    return offenders;
-  });
-  expect(
-    rogueScrollers,
-    `${label}: only the page may scroll vertically`
-  ).toEqual([]);
 }
 
 test.describe("/data/transactions pro list (US-524)", () => {

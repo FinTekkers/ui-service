@@ -20,7 +20,7 @@
       : "";
 </script>
 
-<section class="ph-section" data-testid="price-history">
+<section class="ph-section pro-card pro-card--pad" data-testid="price-history">
   <h3 class="card-title">Price history</h3>
   {#if closes === null}
     <p class="sub">Stored price series</p>
@@ -36,48 +36,25 @@
 </section>
 
 <style lang="scss">
-  @import "../../styles/variables";
-
-  .ph-section {
-    // US-522: the frame owns the side spacing; only the vertical gaps stay.
-    margin: 24px 0;
-    padding: 18px 20px;
-    background-color: $bgc-color;
-    border: 1px solid $border-color;
-    // US-524: the shared card shell (12px, like .pro-card).
-    border-radius: 12px;
-    color: $white;
-  }
-
+  // US-524: the shell is the shared .pro-card--pad.
   .card-title {
     margin-top: 0;
     font-size: 0.65rem;
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: $grey;
+    color: var(--muted);
     margin-bottom: 4px;
   }
 
   .sub {
     font-size: 0.8rem;
-    color: $grey;
+    color: var(--muted);
     margin-bottom: 12px;
   }
 
   .unavailable {
-    color: $error;
+    color: var(--error);
     font-weight: 600;
-  }
-
-  /* ── Phone (US-491) ── */
-  // The details' 12px phone margins (SecurityDetail, US-487); the chart
-  // fills the box that is left.
-  @media screen and (max-width: $breakingpoint_mobile) {
-    .ph-section {
-      margin: 16px 0;
-      padding: 14px 12px;
-      min-width: 0;
-    }
   }
 </style>

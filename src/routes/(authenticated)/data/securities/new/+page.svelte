@@ -99,7 +99,7 @@
   <form
     method="POST"
     action="?/create"
-    class="card"
+    class="card pro-card pro-card--pad"
     use:enhance={() => {
       submitting = true;
       return async ({ update }) => {
@@ -288,15 +288,8 @@
     min-width: 0;
   }
 
-  .card {
-    padding: 20px;
-    background-color: #ffffff;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    margin: 0 0 24px;
-    min-width: 0;
-  }
-
+  // The form's shell is the shared .pro-card--pad; only its content
+  // rules stay here.
   .fields {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));

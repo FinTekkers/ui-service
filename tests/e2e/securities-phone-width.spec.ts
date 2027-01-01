@@ -34,6 +34,7 @@ import {
   US472_OPTION,
 } from "../../src/tests/fixtures/options-us472";
 import { buildDividends } from "../../src/tests/fixtures/income-us453";
+import { expectNoVerticalScrollers } from "./fixtures/no-vertical-scrollers";
 
 /** An ETF, as GetByIds returns it. Fixture values, not market data. */
 const SPY: Us417Fixture & { firstTradeDate: string } = {
@@ -63,37 +64,6 @@ const PAGES = [
   },
   { name: "option", uuid: US472_OPTION.uuid, chart: false, dividends: false },
 ];
-
-/** US-524: the rogue-vertical-scroller check from
- * single-page-scrollbar.spec.ts: only the page may scroll up and down. */
-async function expectNoVerticalScrollers(page: Page, label: string) {
-  const rogueScrollers = await page.evaluate(() => {
-    const shell = document.querySelector(".auth-shell");
-    if (!shell) return [".auth-shell missing"];
-    const offenders: string[] = [];
-    const all = shell.querySelectorAll<HTMLElement>("*");
-    for (const el of all) {
-      if (el.closest('.suggestions, [class*="suggestion"]')) continue;
-      const cs = getComputedStyle(el);
-      const hasOverflowY =
-        cs.overflowY === "auto" ||
-        cs.overflowY === "scroll" ||
-        cs.overflow === "auto" ||
-        cs.overflow === "scroll";
-      if (!hasOverflowY) continue;
-      if (el.scrollHeight - el.clientHeight > 1) {
-        offenders.push(
-          `${el.tagName}.${el.className}: scrollH=${el.scrollHeight} clientH=${el.clientHeight}`
-        );
-      }
-    }
-    return offenders;
-  });
-  expect(
-    rogueScrollers,
-    `${label}: only the page may scroll vertically`
-  ).toEqual([]);
-}
 
 test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: "serial" });

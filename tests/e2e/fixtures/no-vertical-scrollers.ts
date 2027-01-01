@@ -1,0 +1,39 @@
+/**
+ * US-524: the "only the page scrolls up and down" check, shared by the
+ * transactions and securities specs (from single-page-scrollbar.spec.ts).
+ * Fails with the offending elements when anything inside .auth-shell but
+ * outside the page itself can scroll vertically and does.
+ */
+import { expect, type Page } from "@playwright/test";
+
+export async function expectNoVerticalScrollers(
+  page: Page,
+  label: string
+): Promise<void> {
+  const rogueScrollers = await page.evaluate(() => {
+    const shell = document.querySelector(".auth-shell");
+    if (!shell) return [".auth-shell missing"];
+    const offenders: string[] = [];
+    const all = shell.querySelectorAll<HTMLElement>("*");
+    for (const el of all) {
+      if (el.closest('.suggestions, [class*="suggestion"]')) continue;
+      const cs = getComputedStyle(el);
+      const hasOverflowY =
+        cs.overflowY === "auto" ||
+        cs.overflowY === "scroll" ||
+        cs.overflow === "auto" ||
+        cs.overflow === "scroll";
+      if (!hasOverflowY) continue;
+      if (el.scrollHeight - el.clientHeight > 1) {
+        offenders.push(
+          `${el.tagName}.${el.className}: scrollH=${el.scrollHeight} clientH=${el.clientHeight}`
+        );
+      }
+    }
+    return offenders;
+  });
+  expect(
+    rogueScrollers,
+    `${label}: only the page may scroll vertically`
+  ).toEqual([]);
+}

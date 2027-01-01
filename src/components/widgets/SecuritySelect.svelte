@@ -131,7 +131,7 @@
 </script>
 
 <section
-  class="security-select-container security-filters"
+  class="security-select-container security-filters pro-card pro-card--pad"
   aria-label="Security filters"
 >
   <div class="filter-grid">
@@ -205,15 +205,10 @@
 <style lang="scss">
   @import "../../styles/_shared.scss";
 
-  // US-524: one white card: the four main filters, "More filters", and
-  // the primary Fetch button along the bottom.
+  // US-524: one card (the shared .pro-card--pad shell): the four main
+  // filters, "More filters", and the primary Fetch button along the
+  // bottom.
   .security-filters {
-    background: #ffffff;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 20px;
-    margin: 0 0 24px;
-    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 16px;
