@@ -9,7 +9,7 @@ describe("homeLinkFor", () => {
   test("signed in links to the portfolios", () => {
     expect(homeLinkFor(true)).toEqual({
       href: "/data/portfolios",
-      label: "Go to your portfolios",
+      label: "Back to portfolios",
     });
   });
 

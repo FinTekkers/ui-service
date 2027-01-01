@@ -9,6 +9,6 @@ export function homeLinkFor(signedIn: boolean): {
   label: string;
 } {
   return signedIn
-    ? { href: "/data/portfolios", label: "Go to your portfolios" }
+    ? { href: "/data/portfolios", label: "Back to portfolios" }
     : { href: "/free", label: "Go to the Free data explorer" };
 }

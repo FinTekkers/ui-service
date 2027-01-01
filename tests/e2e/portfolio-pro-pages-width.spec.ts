@@ -97,7 +97,7 @@ for (const width of [1440, 375]) {
     // contentinfo landmark in the browser.
     await expect(page.locator(".free-footer")).toBeVisible();
     await expect(page.getByText("This page doesn't exist.")).toBeVisible();
-    const link = page.getByRole("link", { name: "Go to your portfolios" });
+    const link = page.getByRole("link", { name: "Back to portfolios" });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("href", "/data/portfolios");
     await expectFitsAndSingleScroll(page, `signed-in 404 at ${width}px`);
