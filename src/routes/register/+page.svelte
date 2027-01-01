@@ -1,7 +1,13 @@
+<!-- US-526: sign-up in the Free shell, as on /contactus: PublicShell
+     around one white card. The POST action, messages and login link are
+     exactly as before. The headline is back in normal flow, so "Already
+     have an account?" no longer overlaps "Sign Up". -->
 <script lang="ts">
-  import LoginBrandPage from "../../components/login/LoginBrandPage.svelte";
+  import PublicShell from "../../components/free/PublicShell.svelte";
+  import PrehydrateCapture from "../../components/login/PrehydrateCapture.svelte";
   import SignUpForm from "../../components/login/SignUpForm.svelte";
   import { page } from "$app/stores";
+  import "$lib/styles/ft-form.css";
   export let data: App.PageData;
   export let form: App.Error;
 
@@ -11,56 +17,42 @@
     : "/login";
 </script>
 
-<div class="loginpage_bgc_overlay h-full flex justify-between">
-  <form method="POST" action="?/register">
-    <div
-      class="login-container-parent w-screen h-screen flex justify-center items-center"
-    >
-      <div class="login_container grid grid-cols-2 rounded relative">
-        <LoginBrandPage />
-        <div
-          class="branding branding-form p-2 rounded-xl flex justify-center items-center"
-        >
-          <div class="form w-full p-3 grid flex justify-center bg-white">
-            <div class="form_container">
-              <h1 class="form_headline">Sign Up</h1>
-              {#if form?.formError}
-                <p class="text-red-500 text-sm mb-2">
-                  {form.formError.message ?? form.formError}
-                </p>
-              {/if}
-
-              <SignUpForm {data} {form} />
-              <p class="text-sm mt-3">
-                Already have an account? <a
-                  href={loginHref}
-                  class="text-blue-600 underline">Sign in</a
-                >
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </form>
-</div>
+<PublicShell current="home">
+  <PrehydrateCapture />
+  <div class="signup ft-form">
+    <section class="card form-card" aria-labelledby="signup-title">
+      <h1 id="signup-title" class="section-title">Sign Up</h1>
+      {#if form?.formError}
+        <p class="form-error" role="alert">
+          {form.formError.message ?? form.formError}
+        </p>
+      {/if}
+      <form method="POST" action="?/register">
+        <SignUpForm {data} {form} />
+      </form>
+      <p class="switch">
+        Already have an account?
+        <a href={loginHref}>Sign in</a>
+      </p>
+    </section>
+  </div>
+</PublicShell>
 
 <style>
-  @import "../../styles/_shared.scss";
-  @import "../../login.scss";
-
-  .form_container {
-    position: relative;
+  /* One narrow card under the nav, as on /contactus. */
+  .signup {
+    max-width: 560px;
+    padding-top: 48px;
   }
 
-  .form_headline {
-    position: absolute;
-    top: 20%;
+  .switch {
+    margin: 0;
+    font-size: 15px;
+    color: var(--muted);
   }
 
-  @media screen and (max-width: 600px) {
-    .form_headline {
-      top: -5%;
-    }
+  .switch a {
+    color: var(--accent);
+    font-weight: 600;
   }
 </style>

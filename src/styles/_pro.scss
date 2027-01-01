@@ -323,6 +323,73 @@
   overflow-wrap: anywhere;
 }
 
+// US-526: the Pro tabs (the calculators' Bond/TIPS/FRN bar and the
+// catalog's Measures/Fields bar): plain buttons over a hairline, the
+// chosen one with a 2px accent underline. Tabs are buttons with
+// role="tab" and aria-selected; the bar carries role="tablist".
+.auth-shell .content-area .pro-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 24px;
+}
+
+.auth-shell .content-area .pro-tab {
+  padding: 10px 16px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.auth-shell .content-area .pro-tab:hover {
+  color: var(--ink);
+}
+
+.auth-shell .content-area .pro-tab[aria-selected="true"] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 700;
+}
+
+.auth-shell .content-area .pro-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+// US-526: the calculator cards: inputs and results stack on narrow
+// screens and sit side by side from 1100px. One shared grid — the three
+// calculator widgets reuse it instead of copying the media query.
+.auth-shell .content-area .pro-calc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  margin: 24px 0 0;
+  align-items: start;
+}
+
+@media (min-width: 1100px) {
+  .auth-shell .content-area .pro-calc-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+// US-526: the card title inside a padded card used without the ProCard
+// component (the calculator inputs and results cards).
+.auth-shell .content-area .pro-card--pad > h2 {
+  margin: 0 0 16px;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
 // US-525: the pro market-data pages (/data/prices, /data/treasury_curve,
 // /data/curves, /data/cpi_index). Values from the settled design, on the
 // tokens above: the choices card's fields, the segmented control (the

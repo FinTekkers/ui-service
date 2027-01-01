@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import ProPageHeader from "../../../../components/pro/ProPageHeader.svelte";
   import BondCalculator from "../../../../components/widgets/BondCalculator.svelte";
   import TipsCalculator from "../../../../components/widgets/TipsCalculator.svelte";
   import FrnCalculator from "../../../../components/widgets/FrnCalculator.svelte";
@@ -40,12 +41,19 @@
   }
 </script>
 
+<ProPageHeader
+  group="Tools"
+  title="Calculators"
+  lede="Price a bond, TIPS or floating-rate note, by CUSIP or by hand."
+/>
+
 <!-- Tab bar -->
-<div class="tab-bar px-10 pt-6">
+<div class="pro-tabs" role="tablist" aria-label="Calculators">
   {#each tabs as tab}
     <button
-      class="tab-btn"
-      class:active={activeTab === tab}
+      class="pro-tab"
+      role="tab"
+      aria-selected={activeTab === tab}
       on:click={() => (activeTab = tab)}
     >
       {tab}
@@ -65,39 +73,3 @@
 {:else if activeTab === "FRN Pricer"}
   <FrnCalculator result={data.frnResult} securities={frnSecurities} />
 {/if}
-
-<style lang="scss">
-  @import "../../../../style";
-
-  .tab-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-    border-bottom: 2px solid $border-color;
-  }
-
-  .tab-btn {
-    padding: 8px 20px;
-    background: none;
-    border: none;
-    border-bottom: 3px solid transparent;
-    margin-bottom: -2px;
-    font-size: 0.9rem;
-    font-weight: 500;
-    color: $tealwhite;
-    cursor: pointer;
-    transition: all 0.15s;
-    opacity: 0.7;
-
-    &:hover {
-      opacity: 1;
-    }
-
-    &.active {
-      color: $success;
-      border-bottom-color: $success;
-      font-weight: 700;
-      opacity: 1;
-    }
-  }
-</style>

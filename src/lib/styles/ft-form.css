@@ -87,9 +87,13 @@
   min-width: 0;
 }
 
+/* US-526: password joins the shared controls for /login and /register
+   (/free/request and /contactus have no password input, so they render
+   as before). */
 .ft-form input[type="text"],
 .ft-form input[type="url"],
 .ft-form input[type="email"],
+.ft-form input[type="password"],
 .ft-form textarea,
 .ft-form select,
 .auth-shell .content-area input:not([type]),
@@ -137,6 +141,7 @@
 .ft-form input[type="text"],
 .ft-form input[type="url"],
 .ft-form input[type="email"],
+.ft-form input[type="password"],
 .ft-form textarea,
 .ft-form select {
   width: 100%;

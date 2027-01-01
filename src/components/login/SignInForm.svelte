@@ -1,20 +1,26 @@
 <script lang="ts">
-  // external imports
+  // US-526: the sign-in fields in the Free form look (ft-form.css), as on
+  // /contactus. Every name, button label, error text, the password toggle
+  // and the Google button keep their meaning; only the styling moved.
   import Icon from "@iconify/svelte";
-  // internal imports
+  import { onMount } from "svelte";
   import { booleanStore, customBooleanStoreUpdater } from "../../store/store";
   import { booleanKeys } from "$lib/Util";
   import { track } from "$lib/analytics";
+  import { restorePrehydratedValues } from "$lib/prehydrate";
   import type { formError } from "$lib/types";
   export let data: App.PageData;
   export let form: formError;
   // US-531: fixed sentence for a failed Google sign-in, from the login page.
   export let googleError: string | null = null;
 
+  // Text typed before hydration is restored here (see $lib/prehydrate).
+  let root: HTMLElement;
+  onMount(() => restorePrehydratedValues(root));
+
   // Assuming formError is of type FormError
   const displayError = (fieldName: string) => {
     if (form?.formError) {
-      console.log("there is an error", form);
       const errors: string[] =
         (form.formError as unknown as Record<string, string[]>)[fieldName] ||
         [];
@@ -24,236 +30,149 @@
   };
 </script>
 
-<div class="sign_in_fields">
-  <label for="email">
-    <span class="email_span_text">Email address:</span>
+<div class="signin-fields" bind:this={root}>
+  <div class="field">
+    <label for="login-email">Email address</label>
     <input
-      class="rounded-md {'border-red-900'} text-slate-400 block bg-white w-full py-2 focus:outline-none focus:border-cyan-900 focus:ring-cyan-900 focus:ring-1 sm:text-sm"
+      id="login-email"
       type="text"
       name="email"
+      autocomplete="email"
       value={form?.email ?? ""}
+      aria-invalid={displayError("email") ? "true" : undefined}
+      aria-describedby={displayError("email")
+        ? "login-email-error"
+        : undefined}
     />
     {#if displayError("email")}
-      <div class="error_message">
-        <p class="form_error">⚠️ Enter email</p>
-      </div>
+      <p class="error" id="login-email-error">⚠️ Enter email</p>
     {/if}
-  </label>
+  </div>
 
-  <label for="password" class="passwordField">
-    <span class="password_span_text">Password:</span>
-    <input
-      class="rounded-md {'border-red-900'} text-slate-400 block bg-white w-full py-2 focus:outline-none focus:border-cyan-900 focus:ring-cyan-900 focus:ring-1 sm:text-sm"
-      type={$booleanStore.IS_PASSWORD_VISIBLE ? "text" : "password"}
-      name="password"
-      value={form?.password ?? ""}
-    />
-
-    {#if $booleanStore.IS_PASSWORD_VISIBLE}
-      <span
-        class="togglePasswordDisplayIcon"
-        on:keydown={() => "x"}
+  <div class="field">
+    <label for="login-password">Password</label>
+    <div class="password-wrap">
+      <input
+        id="login-password"
+        type={$booleanStore.IS_PASSWORD_VISIBLE ? "text" : "password"}
+        name="password"
+        autocomplete="current-password"
+        value={form?.password ?? ""}
+        aria-invalid={displayError("password") ? "true" : undefined}
+        aria-describedby={displayError("password")
+          ? "login-password-error"
+          : undefined}
+      />
+      <button
+        type="button"
+        class="toggle"
+        aria-label={$booleanStore.IS_PASSWORD_VISIBLE
+          ? "Hide password"
+          : "Show password"}
         on:click={() =>
           customBooleanStoreUpdater(booleanKeys.IS_PASSWORD_VISIBLE)}
       >
-        <Icon icon="solar:eye-linear" style="width: 25px; height: 25px;" />
-      </span>
-    {:else}
-      <span
-        class="togglePasswordDisplayIcon"
-        on:keydown={() => "x"}
-        on:click={() =>
-          customBooleanStoreUpdater(booleanKeys.IS_PASSWORD_VISIBLE)}
-      >
-        <Icon icon="clarity:eye-hide-line" style="width: 25px; height: 25px;" />
-      </span>
-    {/if}
-    <div class="error_message">
-      {#if displayError("password")}
-        <div class="error_message">
-          <p class="form_error">⚠️ Enter password</p>
-        </div>
-      {/if}
+        {#if $booleanStore.IS_PASSWORD_VISIBLE}
+          <Icon icon="solar:eye-linear" style="width: 25px; height: 25px;" />
+        {:else}
+          <Icon
+            icon="clarity:eye-hide-line"
+            style="width: 25px; height: 25px;"
+          />
+        {/if}
+      </button>
     </div>
-  </label>
-
-  {#if $booleanStore.IS_SIGN_IN_OR_SIGN_UP}
-    <button
-      type="submit"
-      class="form_btn text-white font-bold py-2 px-4 rounded"
-      >Sign Up →
-    </button>
-  {:else}
-    <button
-      type="submit"
-      class="form_btn text-white font-bold py-2 px-4 rounded"
-      >Sign In →
-    </button>
-  {/if}
-
-  <div class="divider">
-    <div class="one border-t border-gray-500" />
-    <span>OR</span>
-    <div class="two border-t border-gray-500" />
+    {#if displayError("password")}
+      <p class="error" id="login-password-error">⚠️ Enter password</p>
+    {/if}
   </div>
 
-  <div class="google_OAuth">
-    <a
-      href="/login/google"
-      on:click={() =>
-        track("login_start", { method: "google", transport_type: "beacon" })}
-      class="font-bold py-2 px-4 rounded focus:outline-none focus:border-green-500 hover:border-green-500 focus:ring-green-500 focus:ring-1"
-    >
-      <Icon icon="flat-color-icons:google" style="width: 25px; height: 25px;" />
-      Continue with Google
-    </a>
+  <div class="actions">
+    {#if $booleanStore.IS_SIGN_IN_OR_SIGN_UP}
+      <button type="submit" class="button primary">Sign Up →</button>
+    {:else}
+      <button type="submit" class="button primary">Sign In →</button>
+    {/if}
   </div>
+
+  <div class="divider" aria-hidden="true"><span>OR</span></div>
+
+  <a
+    href="/login/google"
+    on:click={() =>
+      track("login_start", { method: "google", transport_type: "beacon" })}
+    class="button secondary google"
+  >
+    <Icon icon="flat-color-icons:google" style="width: 25px; height: 25px;" />
+    Continue with Google
+  </a>
 
   {#if googleError}
-    <p class="google_error" role="alert">{googleError}</p>
+    <p class="error google-error" role="alert">{googleError}</p>
   {/if}
 </div>
 
-<style lang="scss">
-  @import "../../styles/_shared.scss";
+<style>
+  .signin-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
 
-  .sign_in_fields {
-    display: grid;
-    grid-template-columns: 1fr;
-    grid-template-rows: auto;
-    grid-area: 2/1/6/-1;
-    gap: 1em;
+  .password-wrap {
+    position: relative;
+  }
 
-    label:nth-child(n) {
-      grid-column: 1/-1;
-      color: $legacy-grey;
+  /* The toggle sits inside the password box, clear of the typed text. */
+  .password-wrap input {
+    padding-right: 52px;
+  }
 
-      :is(button) {
-        width: 100%;
-      }
+  .toggle {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 6px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+  }
 
-      .error_message {
-        color: $legacy-error;
-        font-size: 0.8rem;
-        position: absolute;
-        right: 0;
-        width: 100%;
-        @include flex(row, flex-end, null, 0);
-      }
-    }
+  .toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-radius: 4px;
+  }
 
-    .passwordField {
-      position: relative;
-    }
+  .signin-fields .button {
+    width: 100%;
+  }
 
-    :is(label) {
-      height: max-content;
-      position: relative;
-      margin-bottom: 1em;
-      margin-top: 1em;
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 14px;
+  }
 
-      :is(input) {
-        width: 100%;
-        height: 3em;
-        color: $legacy-grey;
-        padding-left: 1em;
-        font-size: 1rem;
-        background-color: none;
-        border: solid 1px $legacy-grey;
-      }
+  .divider::before,
+  .divider::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--line);
+  }
 
-      .email_span_text,
-      .password_span_text {
-        position: absolute;
-        left: 5%;
-        top: -25%;
-        background-color: white;
-        border-radius: $bd-radius;
-        padding: 0 0.3em;
-        font-size: 0.8rem;
-      }
-    }
+  .google {
+    gap: 12px;
+  }
 
-    .form_btn {
-      background-color: $legacy-primary-color;
-      height: 6vh;
-    }
-
-    .togglePasswordDisplayIcon {
-      position: absolute;
-      top: 50%;
-      transform: translateY(-50%);
-      right: 5%;
-      transition: all 0.5s ease-in-out;
-      cursor: pointer;
-      color: $legacy-grey;
-    }
-
-    .divider {
-      grid-area: 6/1/6/-1;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      grid-template-rows: repeat(2, 10px);
-      position: relative;
-      justify-content: center;
-      align-items: center;
-      color: $legacy-grey;
-
-      .one {
-        grid-column: 1/1;
-      }
-
-      .two {
-        grid-column: 3/3;
-      }
-
-      :is(span) {
-        grid-column: 2/2;
-        position: absolute;
-        top: -50%;
-        left: 50%;
-        transform: translateX(-50%) translateY(0%);
-      }
-    }
-
-    // US-531: the Google failure sentence. Last in the DOM, but the
-    // divider and Google button hold fixed rows 6-7, so this auto-placed
-    // row lands between "Sign In" and "OR". Scoped red wins over the
-    // page's grey `!important` rule.
-    .google_error {
-      grid-column: 1 / -1;
-      width: 100%;
-      color: #b91c1c !important;
-      font-size: 0.875rem;
-      line-height: 1.4;
-      margin: 0;
-    }
-
-    .google_OAuth {
-      grid-area: 7/1/7/-1;
-
-      :is(a) {
-        border: solid 2px $legacy-primary-color;
-        background-color: $legacy-white;
-        color: $legacy-primary-color;
-        text-decoration: none;
-        display: flex;
-        flex-direction: row;
-        justify-content: center;
-        align-items: center;
-        gap: 1em;
-        height: 6vh;
-        width: 100%;
-        transition: all 0.5s ease;
-        border-radius: 4px;
-        font-weight: bold;
-
-        &:hover {
-          color: $legacy-white;
-          background-color: $legacy-primary-color;
-          border: solid 1px $legacy-white;
-        }
-      }
-    }
+  .google-error {
+    margin: 0;
   }
 </style>

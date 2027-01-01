@@ -1,7 +1,12 @@
 <!-- Free data explorer footer, from the DataExplorer.dc.html artboard. -->
+<script lang="ts">
+  // US-526: the footer shows the current year, not a pinned one.
+  const year = new Date().getFullYear();
+</script>
+
 <footer class="free-footer">
   <div class="container footer">
-    <span>© 2026 Fintekkers</span>
+    <span>© {year} Fintekkers</span>
     <nav aria-label="Footer">
       <a href="/">Home</a>
       <a href="https://github.com/FinTekkers/ledger-models">GitHub</a>

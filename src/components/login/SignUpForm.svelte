@@ -1,16 +1,21 @@
 <script lang="ts">
-  // external imports
+  // US-526: the sign-up fields in the Free form look (ft-form.css), as on
+  // /contactus. Every name, button label, error text, the password toggle
+  // and the Google button keep their meaning; only the styling moved.
   import Icon from "@iconify/svelte";
-  // internal imports
+  import { onMount } from "svelte";
   import { customBooleanStoreUpdater, booleanStore } from "../../store/store";
   import { booleanKeys } from "$lib/Util";
   import type { formError } from "$lib/types";
-  import { toast } from "svelte-sonner";
-  import { superForm } from "sveltekit-superforms/client";
   import { track } from "$lib/analytics";
+  import { restorePrehydratedValues } from "$lib/prehydrate";
 
   export let form: formError;
   export let data: App.PageData;
+
+  // Text typed before hydration is restored here (see $lib/prehydrate).
+  let root: HTMLElement;
+  onMount(() => restorePrehydratedValues(root));
 
   $: isPasswordVisible = $booleanStore[booleanKeys.IS_PASSWORD_VISIBLE];
 
@@ -23,273 +28,219 @@
   };
 </script>
 
-<div class="sign_up_fields">
-  <label for="name">
-    <span class="label_span_text">first name:</span>
-    <input
-      class="rounded-md sign_up_name"
-      type="text"
-      name="firstname"
-      id="firstname"
-      value={form?.firstname ?? ""}
-    />
-    {#if displayError("firstname")}
-      <div class="error_message">
-        <p class="form_error">⚠️ Enter firstname</p>
-      </div>
-    {/if}
-  </label>
+<div class="signup-fields" bind:this={root}>
+  <div class="names">
+    <div class="field">
+      <label for="firstname">First name</label>
+      <input
+        id="firstname"
+        type="text"
+        name="firstname"
+        autocomplete="given-name"
+        value={form?.firstname ?? ""}
+        aria-invalid={displayError("firstname") ? "true" : undefined}
+        aria-describedby={displayError("firstname")
+          ? "firstname-error"
+          : undefined}
+      />
+      {#if displayError("firstname")}
+        <p class="error" id="firstname-error">⚠️ Enter firstname</p>
+      {/if}
+    </div>
 
-  <label for="surname">
-    <span class="label_span_text">last name:</span>
-    <input
-      class="rounded-md sign_up_surname"
-      type="text"
-      name="lastname"
-      id="lastname"
-      value={form?.lastname ?? ""}
-    />
-    {#if displayError("lastname")}
-      <div class="error_message">
-        <p class="form_error">⚠️ Enter lastname</p>
-      </div>
-    {/if}
-  </label>
+    <div class="field">
+      <label for="lastname">Last name</label>
+      <input
+        id="lastname"
+        type="text"
+        name="lastname"
+        autocomplete="family-name"
+        value={form?.lastname ?? ""}
+        aria-invalid={displayError("lastname") ? "true" : undefined}
+        aria-describedby={displayError("lastname")
+          ? "lastname-error"
+          : undefined}
+      />
+      {#if displayError("lastname")}
+        <p class="error" id="lastname-error">⚠️ Enter lastname</p>
+      {/if}
+    </div>
+  </div>
 
-  <label for="email">
-    <span class="label_span_text">email:</span>
+  <div class="field">
+    <label for="email">Email</label>
     <input
-      class="rounded-md sign_up_email"
+      id="email"
       type="email"
       name="email"
-      id="email"
+      autocomplete="email"
       value={form?.email ?? ""}
+      aria-invalid={displayError("email") ? "true" : undefined}
+      aria-describedby={displayError("email") ? "email-error" : undefined}
     />
     {#if displayError("email")}
-      <div class="error_message">
-        <p class="form_error">⚠️ Enter email</p>
-      </div>
+      <p class="error" id="email-error">⚠️ Enter email</p>
     {/if}
-  </label>
+  </div>
 
-  <label for="password">
-    <span class="label_span_text">password:</span>
-    <input
-      class="rounded-md sign_up_password"
-      type={isPasswordVisible ? "text" : "password"}
-      name="password"
-      id="password"
-      value={form?.password ?? ""}
-    />
-
-    {#if isPasswordVisible}
-      <span
-        class="togglePasswordDisplayIcon_signUp"
-        on:keydown={() => "x"}
+  <div class="field">
+    <label for="password">Password</label>
+    <div class="password-wrap">
+      <input
+        id="password"
+        type={isPasswordVisible ? "text" : "password"}
+        name="password"
+        autocomplete="new-password"
+        value={form?.password ?? ""}
+        aria-invalid={displayError("password") ? "true" : undefined}
+        aria-describedby={displayError("password")
+          ? "password-error"
+          : undefined}
+      />
+      <button
+        type="button"
+        class="toggle"
+        aria-label={isPasswordVisible ? "Hide password" : "Show password"}
         on:click={() =>
           customBooleanStoreUpdater(booleanKeys.IS_PASSWORD_VISIBLE)}
       >
-        <Icon icon="solar:eye-linear" style="width: 25px; height: 25px;" />
-      </span>
-    {:else}
-      <span
-        class="togglePasswordDisplayIcon_signUp"
-        on:keydown={() => "x"}
-        on:click={() =>
-          customBooleanStoreUpdater(booleanKeys.IS_PASSWORD_VISIBLE)}
-      >
-        <Icon icon="clarity:eye-hide-line" style="width: 25px; height: 25px;" />
-      </span>
-    {/if}
+        {#if isPasswordVisible}
+          <Icon icon="solar:eye-linear" style="width: 25px; height: 25px;" />
+        {:else}
+          <Icon
+            icon="clarity:eye-hide-line"
+            style="width: 25px; height: 25px;"
+          />
+        {/if}
+      </button>
+    </div>
     {#if displayError("password")}
-      <div class="error_message">
-        <p class="form_error">⚠️ Enter password</p>
-      </div>
+      <p class="error" id="password-error">⚠️ Enter password</p>
     {/if}
-  </label>
+  </div>
 
-  <label for="confirmpassword">
-    <span class="label_span_text">confirm password:</span>
+  <div class="field">
+    <label for="confirmpassword">Confirm password</label>
     <input
-      class="rounded-md sign_up_confirm_password"
+      id="confirmpassword"
       type={isPasswordVisible ? "text" : "password"}
       name="confirmpassword"
-      id="confirmpassword"
+      autocomplete="new-password"
       value={form?.confirmpassword ?? ""}
+      aria-invalid={displayError("confirmpassword") ? "true" : undefined}
+      aria-describedby={displayError("confirmpassword")
+        ? "confirmpassword-error"
+        : undefined}
     />
     {#if displayError("confirmpassword")}
-      <div class="error_message">
-        <p class="form_error">⚠️ Password must match</p>
-      </div>
+      <p class="error" id="confirmpassword-error">⚠️ Password must match</p>
     {/if}
-  </label>
+  </div>
 
-  <label for="signupcode">
-    <span class="label_span_text">sign-up code:</span>
+  <div class="field">
+    <label for="signupcode">Sign-up code</label>
     <input
-      class="rounded-md sign_up_code"
+      id="signupcode"
       type="text"
       name="signupcode"
-      id="signupcode"
       placeholder="Enter your sign-up code"
       value=""
+      aria-invalid={displayError("signupcode") ? "true" : undefined}
+      aria-describedby={displayError("signupcode")
+        ? "signupcode-error"
+        : undefined}
     />
     {#if displayError("signupcode")}
-      <div class="error_message">
-        <p class="form_error">Sign-up code is required</p>
-      </div>
+      <p class="error" id="signupcode-error">Sign-up code is required</p>
     {/if}
-  </label>
-
-  <label for="submit">
-    <button
-      type="submit"
-      class="form_btn text-white font-bold py-2 px-4 rounded"
-      >Sign Up →
-    </button>
-  </label>
-
-  <div class="divider">
-    <div class="one border-t border-gray-500" />
-    <span>OR</span>
-    <div class="two border-t border-gray-500" />
   </div>
 
-  <div class="google_OAuth">
-    <a
-      href="/login/google"
-      on:click={() =>
-        track("login_start", { method: "google", transport_type: "beacon" })}
-      class="font-bold py-2 px-4 rounded focus:outline-none focus:border-green-500 hover:border-green-500 focus:ring-green-500 focus:ring-1"
-    >
-      <Icon icon="flat-color-icons:google" style="width: 25px; height: 25px;" />
-      Continue with Google
-    </a>
+  <div class="actions">
+    <button type="submit" class="button primary">Sign Up →</button>
   </div>
+
+  <div class="divider" aria-hidden="true"><span>OR</span></div>
+
+  <a
+    href="/login/google"
+    on:click={() =>
+      track("login_start", { method: "google", transport_type: "beacon" })}
+    class="button secondary google"
+  >
+    <Icon icon="flat-color-icons:google" style="width: 25px; height: 25px;" />
+    Continue with Google
+  </a>
 </div>
 
-<style lang="scss">
-  @import "../../styles/_shared.scss";
+<style>
+  .signup-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
 
-  .sign_up_fields {
+  .names {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto;
-    grid-area: 2/1/6/-1;
-    gap: 1em;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
 
-    :is(label) {
-      height: max-content;
-      position: relative;
-      margin-bottom: 0.5em;
-
-      .label_span_text {
-        position: absolute;
-        left: 5%;
-        top: -25%;
-        background-color: $legacy-brightwhite;
-        padding: 0 0.5em;
-        border-radius: $bd-radius;
-        color: $legacy-grey;
-        font-size: 0.8rem;
-      }
-
-      :is(input) {
-        width: 100%;
-        height: 2.5em;
-        color: $legacy-grey;
-        padding-left: 1em;
-      }
-
-      .error_message {
-        color: $legacy-error;
-        position: absolute;
-        right: 0;
-        font-size: 0.8rem;
-      }
+  @media (max-width: 560px) {
+    .names {
+      grid-template-columns: minmax(0, 1fr);
     }
+  }
 
-    label:nth-child(n) {
-      grid-column: 1/-1;
+  .password-wrap {
+    position: relative;
+  }
 
-      :is(button) {
-        width: 100%;
-      }
-    }
+  /* The toggle sits inside the password box, clear of the typed text. */
+  .password-wrap input {
+    padding-right: 52px;
+  }
 
-    label:nth-child(1) {
-      grid-column: 1/2;
-    }
-    label:nth-child(2) {
-      grid-column: 2/-1;
-    }
+  .toggle {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 6px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+  }
 
-    .form_btn {
-      background-color: $legacy-primary-color;
-      height: 6vh;
-    }
+  .toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-radius: 4px;
+  }
 
-    .togglePasswordDisplayIcon_signUp {
-      position: absolute;
-      top: 15%;
-      right: 5%;
-      transition: all 0.5s ease-in-out;
-      cursor: pointer;
-      color: $legacy-grey;
-    }
+  .signup-fields .button {
+    width: 100%;
+  }
 
-    .divider {
-      grid-area: 6/1/6/-1;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      grid-template-rows: repeat(2, 10px);
-      position: relative;
-      justify-content: center;
-      align-items: center;
-      color: $legacy-grey;
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 14px;
+  }
 
-      .one {
-        grid-column: 1/1;
-      }
+  .divider::before,
+  .divider::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--line);
+  }
 
-      .two {
-        grid-column: 3/3;
-      }
-
-      :is(span) {
-        grid-column: 2/2;
-        position: absolute;
-        top: -50%;
-        left: 50%;
-        transform: translateX(-50%) translateY(0%);
-      }
-    }
-
-    .google_OAuth {
-      grid-area: 7/1/7/-1;
-
-      :is(a) {
-        border: solid 2px $legacy-primary-color;
-        background-color: $legacy-white;
-        color: $legacy-primary-color;
-        text-decoration: none;
-        display: flex;
-        flex-direction: row;
-        justify-content: center;
-        align-items: center;
-        gap: 1em;
-        height: 6vh;
-        width: 100%;
-        transition: all 0.5s ease;
-        border-radius: 4px;
-        font-weight: bold;
-
-        &:hover {
-          color: $legacy-white;
-          background-color: $legacy-primary-color;
-          border: solid 1px $legacy-white;
-        }
-      }
-    }
+  .google {
+    gap: 12px;
   }
 </style>

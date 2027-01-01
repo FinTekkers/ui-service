@@ -251,3 +251,60 @@ test.describe("campaign statement and strategy view (US-428)", () => {
     await context.close();
   });
 });
+
+test.describe("campaign statement width and scroll (US-526)", () => {
+  for (const [name, tradeName, loaded] of [
+    ["loaded", CAMPAIGN_TRADE_NAME, true],
+    ["empty", EMPTY_TRADE_NAME, false],
+  ] as const) {
+    for (const width of [1440, 375]) {
+      test(`the ${name} statement at ${width}px fits the viewport and only it scrolls vertically`, async ({
+        browser,
+      }) => {
+        const context = await fixtureContext(browser);
+        const page = await context.newPage();
+        await page.setViewportSize({ width, height: 900 });
+        // The mock serves both states, so no data skip can hide this.
+        await page.goto(statementPath(tradeName));
+        if (loaded) {
+          await expect(page.getByRole("table")).toBeVisible({
+            timeout: 30_000,
+          });
+        } else {
+          await expect(
+            page.getByText("No flows booked for this campaign yet.")
+          ).toBeVisible({ timeout: 30_000 });
+        }
+        await expect
+          .poll(
+            () =>
+              page.evaluate(
+                () => document.documentElement.scrollWidth <= window.innerWidth
+              ),
+            { timeout: 10_000 }
+          )
+          .toBe(true);
+        const offenders = await page.evaluate(() => {
+          const bad: string[] = [];
+          for (const el of document.querySelectorAll<HTMLElement>("body *")) {
+            const cs = getComputedStyle(el);
+            if (cs.overflowY !== "auto" && cs.overflowY !== "scroll") continue;
+            if (el.scrollHeight - el.clientHeight > 1) {
+              const cls =
+                typeof el.className === "string"
+                  ? `.${el.className.split(" ")[0]}`
+                  : "";
+              bad.push(`${el.tagName.toLowerCase()}${cls}`);
+            }
+          }
+          return bad;
+        });
+        expect(
+          offenders,
+          "only the page may scroll vertically"
+        ).toEqual([]);
+        await context.close();
+      });
+    }
+  }
+});

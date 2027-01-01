@@ -17,7 +17,15 @@ export const securityDeleteActions: Actions = {
           error: "Missing UUID",
         },
       };
-    const result = await deleteSecurity(uuidHex, true);
+    // US-526: the dry run authenticates like the confirm below. Without
+    // the key the broker answers UNAUTHENTICATED ("API key required") and
+    // the confirmation never opens.
+    const result = await deleteSecurity(
+      uuidHex,
+      true,
+      false,
+      locals.user?.apiKey
+    );
     return { deleteResult: result, uuidHex };
   },
 

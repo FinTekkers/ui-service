@@ -10,7 +10,9 @@
   import PlexHead from "$lib/styles/PlexHead.svelte";
   import "$lib/styles/ft-theme.css";
 
-  export let current: "free" | "contact" | "benchmark" = "free";
+  // US-526: "home" (no section highlighted) for /login, /register,
+  // /investors and the not-found page. FreeNav already accepts it.
+  export let current: "free" | "contact" | "benchmark" | "home" = "free";
 </script>
 
 <svelte:head>

@@ -68,7 +68,8 @@ async function gotoCalculatorTab(
 ) {
   await page.goto("/data/calculators");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: tab }).click();
+  // US-526: the tabs carry role="tab" now.
+  await page.getByRole("tab", { name: tab }).click();
   // Wait for tab content to render its Calculate button.
   await expect(page.getByRole("button", { name: /Calculate/ })).toBeVisible({
     timeout: 10_000,
@@ -361,3 +362,141 @@ test.describe("/data/calculators — FRN Pricer (smoke only)", () => {
     await expect(page.getByRole("button", { name: /Calculate/ })).toBeEnabled();
   });
 });
+
+// -----------------------------------------------------------------------------
+// FRN Pricer result (US-526)
+// -----------------------------------------------------------------------------
+//
+// Manual entry still fails on the backend — and the redesign must show the
+// same answer as before. Recorded on main: the valuation answers "Missing
+// required field: curve", shown in the results card.
+
+test.describe("/data/calculators — FRN Pricer result (US-526)", () => {
+  test("tab found by role with aria-selected; Calculate shows the recorded error", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.goto("/data/calculators");
+    await page.waitForLoadState("networkidle");
+
+    const frn = page.getByRole("tab", { name: "FRN Pricer" });
+    await frn.click();
+    await expect(frn).toHaveAttribute("aria-selected", "true");
+    await expect(
+      page.getByRole("tab", { name: "Bond Pricer" })
+    ).toHaveAttribute("aria-selected", "false");
+    await expect(
+      page.getByRole("tab", { name: "TIPS Pricer" })
+    ).toHaveAttribute("aria-selected", "false");
+    await expect(page.locator("#frnFaceValue")).toBeVisible();
+
+    await clickManualEntry(page);
+    await page.locator("#frnFaceValue").fill("100");
+    await page.locator("#frnCouponFrequency").selectOption("QUARTERLY");
+    await page.locator("#frnMaturityDate").fill("2030-01-15");
+    await page.locator("#referenceRateIndex").selectOption("SOFR");
+    await page.locator("#referenceRate").fill("4.00");
+    await page.locator("#frnSpread").fill("50");
+    await page.locator("#frnPrice").fill("99.75");
+    await page.getByRole("button", { name: /Calculate/ }).click();
+
+    // A full reload with ?tab=frn: the FRN tab stays active and the
+    // backend's answer shows in the results card.
+    await expect(
+      page.getByRole("tab", { name: "FRN Pricer" })
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(".results-panel .error-msg")).toContainText(
+      "Missing required field: curve",
+      { timeout: 30_000 }
+    );
+  });
+});
+
+// -----------------------------------------------------------------------------
+// Card layout at 1440 and 375 px (US-526)
+// -----------------------------------------------------------------------------
+
+test.describe("/data/calculators — card layout at 1440 and 375 px (US-526)", () => {
+  for (const tab of ["Bond Pricer", "TIPS Pricer", "FRN Pricer"] as const) {
+    for (const width of [1440, 375]) {
+      test(`${tab} at ${width}px: fits the viewport, cards ${
+        width === 1440 ? "side by side" : "stacked"
+      }, page the only vertical scroller`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await gotoCalculatorTab(page, tab);
+
+        // Found by heading, not by class.
+        const inputs = page.locator("section", {
+          has: page.getByRole("heading", { name: "Inputs" }),
+        });
+        const results = page.locator("section", {
+          has: page.getByRole("heading", { name: "Results" }),
+        });
+        await expect(inputs).toBeVisible({ timeout: 10_000 });
+        await expect(results).toBeVisible({ timeout: 10_000 });
+        await expect
+          .poll(
+            () =>
+              page.evaluate(
+                () => document.documentElement.scrollWidth <= window.innerWidth
+              ),
+            { timeout: 10_000 }
+          )
+          .toBe(true);
+
+        const inBox = await inputs.boundingBox();
+        const reBox = await results.boundingBox();
+        expect(inBox, "inputs card box").toBeTruthy();
+        expect(reBox, "results card box").toBeTruthy();
+        if (!inBox || !reBox) return;
+        if (width === 1440) {
+          expect(
+            reBox.x,
+            "results card sits at or past the inputs card's right edge"
+          ).toBeGreaterThanOrEqual(inBox.x + inBox.width - 1);
+          expect(
+            Math.abs(reBox.y - inBox.y),
+            "cards start at the same height"
+          ).toBeLessThanOrEqual(2);
+        } else {
+          expect(
+            reBox.y,
+            "results card sits at or below the inputs card's bottom"
+          ).toBeGreaterThanOrEqual(inBox.y + inBox.height - 1);
+        }
+
+        await expectNoInnerVerticalScroll(page, `${tab} at ${width}px`);
+      });
+    }
+  }
+});
+
+/**
+ * US-526: only the page scrolls up and down — no element has
+ * overflow-y auto|scroll with content overflowing it. The CUSIP
+ * suggestion popup is excluded while closed (it renders nothing then).
+ */
+async function expectNoInnerVerticalScroll(
+  page: Page,
+  where: string
+): Promise<void> {
+  const offenders = await page.evaluate(() => {
+    const bad: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>("body *")) {
+      if (el.closest(".suggestions")) continue;
+      const cs = getComputedStyle(el);
+      if (cs.overflowY !== "auto" && cs.overflowY !== "scroll") continue;
+      if (el.scrollHeight - el.clientHeight > 1) {
+        const cls =
+          typeof el.className === "string" ? `.${el.className.split(" ")[0]}` : "";
+        bad.push(
+          `${el.tagName.toLowerCase()}${cls}: scrollH=${el.scrollHeight} clientH=${el.clientHeight}`
+        );
+      }
+    }
+    return bad;
+  });
+  expect(offenders, `${where}: only the page may scroll vertically`).toEqual(
+    []
+  );
+}

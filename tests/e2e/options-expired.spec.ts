@@ -308,3 +308,46 @@ test.describe("expired options awaiting exercise (US-474)", () => {
     await context.close();
   });
 });
+
+test.describe("expired options width and scroll (US-526)", () => {
+  for (const width of [1440, 375]) {
+    test(`at ${width}px the page fits the viewport and only it scrolls vertically`, async ({
+      browser,
+    }) => {
+      const context = await fixtureContext(browser);
+      const page = await context.newPage();
+      await page.setViewportSize({ width, height: 900 });
+      // The mock always lists three rows, so no data skip can hide this.
+      await open(page);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () => document.documentElement.scrollWidth <= window.innerWidth
+            ),
+          { timeout: 10_000 }
+        )
+        .toBe(true);
+      const offenders = await page.evaluate(() => {
+        const bad: string[] = [];
+        for (const el of document.querySelectorAll<HTMLElement>("body *")) {
+          const cs = getComputedStyle(el);
+          if (cs.overflowY !== "auto" && cs.overflowY !== "scroll") continue;
+          if (el.scrollHeight - el.clientHeight > 1) {
+            const cls =
+              typeof el.className === "string"
+                ? `.${el.className.split(" ")[0]}`
+                : "";
+            bad.push(`${el.tagName.toLowerCase()}${cls}`);
+          }
+        }
+        return bad;
+      });
+      expect(
+        offenders,
+        "only the page may scroll vertically"
+      ).toEqual([]);
+      await context.close();
+    });
+  }
+});

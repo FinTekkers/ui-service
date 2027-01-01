@@ -64,7 +64,8 @@ const MENU_HREFS = [
 const FIRST_CONTENT: [string, string][] = [
   ["/data/portfolios", ".content-area .pro-head"],
   ["/data/prices", ".content-area .pro-head"],
-  ["/data/options/expired", ".content-area .expired-options h1"],
+  // US-526: the expired options page uses the shared Pro header now.
+  ["/data/options/expired", ".content-area .pro-head"],
   // US-524: the new-security page uses the shared Pro header now.
   ["/data/securities/new", ".content-area .pro-head"],
 ];
@@ -499,7 +500,9 @@ test.describe("US-523: every menu page fits a phone", () => {
         ).toBeVisible({ timeout: 15_000 });
         await expect(
           page
-            .locator(".expired-options table tbody tr, .expired-options .empty")
+            .locator(
+              ".content-area .pro-card table tbody tr, .content-area .empty"
+            )
             .first()
         ).toBeVisible({ timeout: 15_000 });
       },

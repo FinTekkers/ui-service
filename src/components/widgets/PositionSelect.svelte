@@ -224,8 +224,12 @@
 <!-- US-523: one card: the eight filters in a four-column grid (two on a
      tablet, one on a phone), then the tick boxes and the page's toggles in
      one row with Fetch position on the right. Every bind:, id and handler
-     is as before; only markup and styles moved. -->
-<section class="position-filters" aria-label="Position filters">
+     is as before; only markup and styles moved. US-526: the shell is the
+     shared .pro-card--pad, not a local copy. -->
+<section
+  class="position-filters pro-card pro-card--pad"
+  aria-label="Position filters"
+>
   <div class="position-select-container filter-grid">
     <div class="filter-cell portfolio-filter-cell">
       <h4>Portfolio</h4>
@@ -348,20 +352,14 @@
 <style lang="scss">
   @import "../../styles/_shared.scss";
 
-  // US-523: one white card. The svelte-multiselect boxes theme through
-  // their --sms-* vars, which inherit from here; the selected chips take
-  // the design's pale blue.
+  // US-523: one white card (the .pro-card--pad shell). The
+  // svelte-multiselect boxes theme through their --sms-* vars, which
+  // inherit from here; the selected chips take the design's pale blue.
   .position-filters {
-    background: #ffffff;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 20px;
-    margin: 0 0 24px;
-    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 18px;
-    --sms-border: 1px solid #c9cfd8;
+    --sms-border: 1px solid var(--control-line);
     --sms-border-radius: 8px;
     --sms-min-height: 44px;
     --sms-font-size: 15px;
@@ -500,10 +498,6 @@
   @media (max-width: 640px) {
     .filter-grid {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    .position-filters {
-      padding: 16px;
     }
   }
 </style>

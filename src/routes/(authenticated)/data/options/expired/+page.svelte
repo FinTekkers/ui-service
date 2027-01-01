@@ -9,6 +9,8 @@
   import { applyAction, enhance } from "$app/forms";
   import { goto, invalidateAll } from "$app/navigation";
   import BusinessDateFilter from "../../../../../components/filters/BusinessDateFilter.svelte";
+  import ProCard from "../../../../../components/pro/ProCard.svelte";
+  import ProPageHeader from "../../../../../components/pro/ProPageHeader.svelte";
   import OptionEventPreview, {
     type PreviewRow,
   } from "../../../../../components/widgets/OptionEventPreview.svelte";
@@ -145,26 +147,26 @@
     };
 </script>
 
-<section class="expired-options" aria-labelledby="expired-options-heading">
-  <h1 id="expired-options-heading" class="title">
-    Expired options awaiting exercise
-  </h1>
-  <p class="lede">
-    These options have expired and need a decision. Confirm an exercise or an
-    assignment, or record the expiry. Nothing is booked until you click Book.
-  </p>
+<ProPageHeader
+  group="Holdings"
+  title="Expired options awaiting exercise"
+  lede="These options have expired and need a decision. Confirm an exercise or an assignment, or record the expiry. Nothing is booked until you click Book."
+/>
 
-  <div class="date-control">
-    <BusinessDateFilter
-      state={data.businessDate}
-      inputClass="expired-options-date text-black"
-      inputId="expired-options-business-date"
-      on:change={onBusinessDateChange}
-    />
-  </div>
+<section
+  class="pro-card pro-card--pad expired-choices"
+  aria-label="Business date"
+>
+  <BusinessDateFilter
+    state={data.businessDate}
+    inputClass="expired-options-date text-black"
+    inputId="expired-options-business-date"
+    on:change={onBusinessDateChange}
+  />
   <p class="as-of">
     Positions {businessDateHeading("positions", data.businessDate)}
   </p>
+</section>
 
   {#if data.error}
     <div class="message error" role="alert">
@@ -205,7 +207,7 @@
         </p>
       </div>
     {:else}
-      <div class="table-scroll">
+      <ProCard title="Expired options" headingId="expired-options-title">
         <table class="expired-table">
           <thead>
             <tr>
@@ -344,63 +346,35 @@
             {/each}
           </tbody>
         </table>
-      </div>
+      </ProCard>
     {/if}
   {/if}
-</section>
 
 <style lang="scss">
   @import "../../../../../styles/variables";
 
-  .expired-options {
-    // US-522: the frame owns the side spacing; only the vertical gaps stay.
-    margin: 0 0 1.5rem;
-    color: $white;
-    max-width: 72rem;
-  }
-
-  .title {
-    font-size: 1.5rem;
-    font-weight: 800;
-    margin: 1rem 0 0.5rem;
+  // US-526: the header is the shared ProPageHeader now; the date
+  // control sits in a padded card, and the table scrolls inside its own
+  // ProCard on a phone.
+  .expired-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
 
   .nowrap {
     white-space: nowrap;
   }
 
-  .lede {
-    max-width: 44rem;
-    margin-bottom: 0.75rem;
-  }
-
-  .date-control {
-    margin-bottom: 0.5rem;
-  }
-
-  :global(.expired-options .expired-options-date) {
-    padding: 4px 10px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-  }
-
   .as-of {
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-family: var(--mono);
     font-size: 0.8rem;
-    color: $ltgrey;
-    margin-bottom: 1rem;
+    color: var(--muted);
+    margin: 0;
   }
 
   .mono {
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
-  }
-
-  .table-scroll {
-    overflow-x: auto;
-    max-width: 100%;
-    border: 1px solid $border-color;
-    border-radius: $bd-radius;
-    background-color: $bgc-color;
+    font-family: var(--mono);
   }
 
   .expired-table {
@@ -411,13 +385,13 @@
     th,
     td {
       padding: 8px 12px;
-      border-bottom: 1px solid $border-color;
+      border-bottom: 1px solid var(--line);
       text-align: left;
       vertical-align: middle;
     }
 
     thead th {
-      color: $ltgrey;
+      color: var(--muted);
       font-weight: 600;
       text-transform: uppercase;
       font-size: 0.75rem;
@@ -463,7 +437,7 @@
 
   .review {
     padding: 0.75rem 1rem;
-    border: 1px solid $border-color;
+    border: 1px solid var(--line);
     border-radius: 4px;
   }
 
@@ -475,7 +449,7 @@
   }
 
   .review-note {
-    color: $ltgrey;
+    color: var(--muted);
   }
 
   .review-actions {
@@ -488,19 +462,20 @@
   .message {
     padding: 8px 12px;
     border-radius: 4px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--line);
     border-left-width: 4px;
     margin-bottom: 0.75rem;
     overflow-wrap: anywhere;
+    background-color: #ffffff;
 
     &.error {
-      border-color: $error;
+      border-color: var(--error);
       background-color: var(--error-bg);
     }
 
     &.notice,
     &.warning {
-      border-color: $primary-button;
+      border-color: var(--accent);
     }
   }
 
@@ -514,17 +489,17 @@
 
   .message-source {
     font-size: 0.75rem;
-    color: $ltgrey;
+    color: var(--muted);
     margin-top: 0.25rem;
   }
 
   .close-missing {
     font-size: 0.85rem;
-    color: $ltgrey;
+    color: var(--muted);
     margin-bottom: 0.75rem;
 
     a {
-      color: $tealwhite;
+      color: var(--accent);
       text-decoration: underline;
     }
   }
@@ -532,9 +507,9 @@
   .empty {
     padding: 2rem 1rem;
     text-align: center;
-    border: 1px solid $border-color;
+    border: 1px solid var(--line);
     border-radius: $bd-radius;
-    background-color: $bgc-color;
+    background-color: #ffffff;
   }
 
   .empty-title {
@@ -563,8 +538,8 @@
   }
 
   @media (max-width: $breakingpoint_mobile) {
-    .expired-options {
-      margin: 0 0 1rem;
+    .expired-choices {
+      gap: 6px;
     }
   }
 </style>
