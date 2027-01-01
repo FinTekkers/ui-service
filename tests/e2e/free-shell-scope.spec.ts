@@ -132,8 +132,8 @@ test("one failed /login attempt with a made-up address shows the error and stays
   page,
 }) => {
   // Never the test account, one attempt, no retry: a login rotates the
-  // shared e2e key (e2e.sh). The message comes from the broker, so the
-  // test asserts it shows — without pinning its wording.
+  // shared e2e key (e2e.sh). The broker's message for an unknown address
+  // is "Invalid email or password" (src/tests/auth-e2e.test.ts).
   await page.goto("/login");
   await page.waitForLoadState("networkidle");
   await page
@@ -142,9 +142,9 @@ test("one failed /login attempt with a made-up address shows the error and stays
   await page.locator('input[name="password"]').fill("wrong-password-1");
   await page.getByRole("button", { name: "Sign In" }).click();
   await expect(page).toHaveURL(/\/login/);
-  const error = page.getByRole("alert");
-  await expect(error).toBeVisible({ timeout: 15_000 });
-  expect(((await error.textContent()) ?? "").trim().length).toBeGreaterThan(0);
+  await expect(page.getByRole("alert")).toHaveText("Invalid email or password", {
+    timeout: 15_000,
+  });
   const google = page.getByRole("link", { name: "Continue with Google" });
   await expect(google).toBeVisible();
   await expect(google).toHaveAttribute("href", "/login/google");
