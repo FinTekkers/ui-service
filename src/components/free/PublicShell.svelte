@@ -10,7 +10,9 @@
   import PlexHead from "$lib/styles/PlexHead.svelte";
   import "$lib/styles/ft-theme.css";
 
-  export let current: "free" | "contact" | "benchmark" = "free";
+  // US-526: "home" (no section highlighted) for /login, /register,
+  // /investors and the not-found page. FreeNav already accepts it.
+  export let current: "free" | "contact" | "benchmark" | "home" = "free";
 </script>
 
 <svelte:head>
@@ -33,15 +35,6 @@
     font-family: var(--sans);
     color: var(--ink);
     background: var(--bg);
-  }
-
-  /* The public site has its own nav (FreeNav). Hide the app shell's Navbar
-     (.navigation_bar, src/components/Navbar.svelte) and SidebarNav
-     (.mobile-nav, src/components/SidebarNav.svelte) under this shell only,
-     since src/routes/+layout.svelte renders them on every route. */
-  :global(body:has(.ft-free) .navigation_bar),
-  :global(body:has(.ft-free) .mobile-nav) {
-    display: none;
   }
 
   /* Shared by the components in src/components/free/. */

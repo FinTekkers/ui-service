@@ -32,13 +32,3 @@
     {/if}
   </svelte:fragment>
 </PublicShell>
-
-<style>
-  /* The shell (PublicShell) hides the app's Navbar and SidebarNav; this
-     copy of its rule stays because src/tests/free-shell.test.ts reads it
-     from this file. */
-  :global(body:has(.ft-free) .navigation_bar),
-  :global(body:has(.ft-free) .mobile-nav) {
-    display: none;
-  }
-</style>

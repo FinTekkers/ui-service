@@ -243,8 +243,10 @@ describe("guardrail: List view and Fields tab unchanged", () => {
       "aria-pressed",
       "true"
     );
+    // US-526: the Measures/Fields switch is a tablist now, as on the
+    // calculators page.
     expect(
-      screen.getByRole("button", { name: `Measures (${MEASURES.length})` })
+      screen.getByRole("tab", { name: `Measures (${MEASURES.length})` })
     ).toBeInTheDocument();
     expect(container.querySelector("button[data-node]")).toBeNull();
   });
@@ -260,7 +262,7 @@ describe("guardrail: List view and Fields tab unchanged", () => {
 
   test("the Fields tab lists the fields.json rows", async () => {
     renderPage();
-    await fireEvent.click(screen.getByRole("button", { name: /^Fields/ }));
+    await fireEvent.click(screen.getByRole("tab", { name: /^Fields/ }));
     for (const f of fieldsData.fields.filter(
       (x) => x.category !== "sentinel"
     )) {

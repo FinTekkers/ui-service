@@ -87,9 +87,13 @@
   min-width: 0;
 }
 
+/* US-526: password joins the shared controls for /login and /register
+   (/free/request and /contactus have no password input, so they render
+   as before). */
 .ft-form input[type="text"],
 .ft-form input[type="url"],
 .ft-form input[type="email"],
+.ft-form input[type="password"],
 .ft-form textarea,
 .ft-form select,
 .auth-shell .content-area input:not([type]),
@@ -137,6 +141,7 @@
 .ft-form input[type="text"],
 .ft-form input[type="url"],
 .ft-form input[type="email"],
+.ft-form input[type="password"],
 .ft-form textarea,
 .ft-form select {
   width: 100%;
@@ -249,4 +254,70 @@
 
 .auth-shell .content-area .ft-btn--quiet:hover {
   text-decoration: underline;
+}
+
+/* US-526: the sign-in and sign-up fields (SignInForm, SignUpForm), shared
+   here instead of copied: the stacked fields, the password box with its
+   eye toggle inside, the full-width buttons, the OR divider and the
+   Google button row. The toggle sits under .password-wrap so it never
+   meets /free/request's own .toggle radio group. */
+.ft-form .signin-fields,
+.ft-form .signup-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ft-form .password-wrap {
+  position: relative;
+}
+
+/* The toggle sits inside the password box, clear of the typed text. */
+.ft-form .password-wrap input {
+  padding-right: 52px;
+}
+
+.ft-form .password-wrap .toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.ft-form .password-wrap .toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+.ft-form .signin-fields .button,
+.ft-form .signup-fields .button {
+  width: 100%;
+}
+
+.ft-form .divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.ft-form .divider::before,
+.ft-form .divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+
+.ft-form .google {
+  gap: 12px;
 }

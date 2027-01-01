@@ -124,7 +124,7 @@ for (const route of ["/treasuries", "/treasuries2", "/treasuries3"]) {
     expect(response?.status(), route).toBe(404);
     await expect(page, route).toHaveURL(new RegExp(`${route}$`));
     await expect(
-      page.getByRole("heading", { name: "404 - Page Not Found" }),
+      page.getByRole("heading", { name: "Page not found" }),
       route
     ).toBeVisible();
     await expect(page.getByRole("table"), route).toHaveCount(0);

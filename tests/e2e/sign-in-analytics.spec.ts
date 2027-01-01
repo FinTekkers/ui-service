@@ -495,13 +495,10 @@ test.describe("Analytics blocked", () => {
     );
     await page.getByRole("button", { name: "Sign In" }).click();
     await posted;
-    // A message paragraph appears above the "Don't have an account?" line.
     // Retryable: `enhance` renders it just after the response lands.
-    await expect(page.locator("form p").first()).not.toContainText(
-      "Don't have an account?"
-    );
-    const firstParagraph = await page.locator("form p").first().innerText();
-    expect(firstParagraph.trim().length).toBeGreaterThan(0);
+    const message = page.getByRole("alert");
+    await expect(message).toBeVisible();
+    expect((await message.innerText()).trim().length).toBeGreaterThan(0);
     await expect(page.getByRole("button", { name: "Sign In" })).toBeEnabled();
   });
 

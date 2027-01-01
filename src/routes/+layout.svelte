@@ -7,8 +7,8 @@
   // external imports
   import { AppShell } from "@skeletonlabs/skeleton";
   // internal imports
-  import Navbar from "../components/Navbar.svelte";
-  import SidebarNav from "../components/SidebarNav.svelte";
+  // US-526: the old Navbar and SidebarNav are deleted; every route renders
+  // its own nav now (FreeNav on the public site and the Pro frame).
   import "../style.scss"; // Global styles
 
   // form data
@@ -36,9 +36,6 @@
 </svelte:head>
 
 <AppShell>
-  <SidebarNav />
-  <Navbar />
-
   <slot />
 </AppShell>
 

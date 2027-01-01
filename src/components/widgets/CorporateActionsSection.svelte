@@ -223,6 +223,12 @@
     text-align: left;
   }
 
+  // US-526: ex-dates and "not known yet" stay on one line, on a phone
+  // too; a wide dividends table scrolls in its .scroll box instead.
+  .scroll td {
+    white-space: nowrap;
+  }
+
   th {
     color: var(--muted);
     font-weight: 600;

@@ -1,16 +1,10 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-
   // internal imports
   import { dashboardMenuList } from "../lib/Util";
-  import { selectedDashboardMenu, booleanStore } from "../store/store";
+  import { booleanStore } from "../store/store";
   import ObrLanding from "./onboarding/OBRLanding.svelte";
   import PortfolioGrid from "./widgets/PortfolioGrid.svelte";
   export let data: App.PageData;
-
-  onMount(() => {
-    console.log($selectedDashboardMenu);
-  });
 </script>
 
 <div class="p-5 h-full w-screen dashboard-container">
@@ -19,7 +13,6 @@
   {:else}
     <p>In Construction</p>
   {/if}
-  <p>{$selectedDashboardMenu}</p>
 </div>
 
 <style lang="scss">

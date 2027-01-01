@@ -9,6 +9,8 @@
   import { applyAction, enhance } from "$app/forms";
   import { goto, invalidateAll } from "$app/navigation";
   import BusinessDateFilter from "../../../../../components/filters/BusinessDateFilter.svelte";
+  import ProCard from "../../../../../components/pro/ProCard.svelte";
+  import ProPageHeader from "../../../../../components/pro/ProPageHeader.svelte";
   import OptionEventPreview, {
     type PreviewRow,
   } from "../../../../../components/widgets/OptionEventPreview.svelte";
@@ -145,289 +147,232 @@
     };
 </script>
 
-<section class="expired-options" aria-labelledby="expired-options-heading">
-  <h1 id="expired-options-heading" class="title">
-    Expired options awaiting exercise
-  </h1>
-  <p class="lede">
-    These options have expired and need a decision. Confirm an exercise or an
-    assignment, or record the expiry. Nothing is booked until you click Book.
-  </p>
+<ProPageHeader
+  group="Holdings"
+  title="Expired options awaiting exercise"
+  lede="These options have expired and need a decision. Confirm an exercise or an assignment, or record the expiry. Nothing is booked until you click Book."
+/>
 
-  <div class="date-control">
-    <BusinessDateFilter
-      state={data.businessDate}
-      inputClass="expired-options-date text-black"
-      inputId="expired-options-business-date"
-      on:change={onBusinessDateChange}
-    />
-  </div>
+<section
+  class="pro-card pro-card--pad expired-choices"
+  aria-label="Business date"
+>
+  <BusinessDateFilter
+    state={data.businessDate}
+    inputClass="expired-options-date text-black"
+    inputId="expired-options-business-date"
+    on:change={onBusinessDateChange}
+  />
   <p class="as-of">
     Positions {businessDateHeading("positions", data.businessDate)}
   </p>
+</section>
 
-  {#if data.error}
-    <div class="message error" role="alert">
-      <p>
-        Positions could not be loaded, so nothing is shown. Reload the page to
-        try again.
+{#if data.error}
+  <div class="message error" role="alert">
+    <p>
+      Positions could not be loaded, so nothing is shown. Reload the page to try
+      again.
+    </p>
+    <p class="message-source">{data.error}</p>
+  </div>
+{:else}
+  {#each data.warnings ?? [] as warning}
+    <p class="message warning" role="status">{warning}</p>
+  {/each}
+
+  {#if pageNotice}
+    <p class="message notice" role="status">{pageNotice.text}</p>
+  {/if}
+
+  {#if data.closeMissing > 0}
+    <p class="close-missing">
+      {data.closeMissing}
+      {data.closeMissing === 1 ? "expired option has" : "expired options have"}
+      no underlier close, so
+      {data.closeMissing === 1 ? "it is" : "they are"} not listed here. Record
+      {data.closeMissing === 1 ? "its" : "their"} expiry on
+      <a href="/data/transactions">Transactions</a>.
+    </p>
+  {/if}
+
+  {#if rows.length === 0}
+    <ProCard
+      title="Expired options"
+      headingId="expired-options-empty"
+      scroll={false}
+    >
+      <p class="empty" role="status">
+        <strong>No expired options are waiting.</strong>
+        Every expired option has been exercised, assigned or recorded as expired.
       </p>
-      <p class="message-source">{data.error}</p>
-    </div>
+    </ProCard>
   {:else}
-    {#each data.warnings ?? [] as warning}
-      <p class="message warning" role="status">{warning}</p>
-    {/each}
-
-    {#if pageNotice}
-      <p class="message notice" role="status">{pageNotice.text}</p>
-    {/if}
-
-    {#if data.closeMissing > 0}
-      <p class="close-missing">
-        {data.closeMissing}
-        {data.closeMissing === 1
-          ? "expired option has"
-          : "expired options have"}
-        no underlier close, so
-        {data.closeMissing === 1 ? "it is" : "they are"} not listed here. Record
-        {data.closeMissing === 1 ? "its" : "their"} expiry on
-        <a href="/data/transactions">Transactions</a>.
-      </p>
-    {/if}
-
-    {#if rows.length === 0}
-      <div class="empty" role="status">
-        <p class="empty-title">No expired options are waiting.</p>
-        <p>
-          Every expired option has been exercised, assigned or recorded as
-          expired.
-        </p>
-      </div>
-    {:else}
-      <div class="table-scroll">
-        <table class="expired-table">
-          <thead>
-            <tr>
-              <th scope="col">Option</th>
-              <th scope="col">Portfolio</th>
-              <th scope="col">Side</th>
-              <th scope="col" class="num">Quantity</th>
-              <th scope="col" class="num">Strike</th>
-              <th scope="col">Expiry</th>
-              <th scope="col">Status</th>
-              <th scope="col"><span class="sr-only">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each rows as row (row.positionKey)}
-              {@const isOpen = open?.positionKey === row.positionKey}
-              {@const notice =
-                state.notice?.positionKey === row.positionKey
-                  ? state.notice
-                  : null}
-              <tr
-                class:open-row={isOpen}
-                class:refused-row={notice}
-                data-position-key={row.positionKey}
+    <ProCard title="Expired options" headingId="expired-options-title">
+      <table class="pro-table">
+        <thead>
+          <tr>
+            <th scope="col">Option</th>
+            <th scope="col">Portfolio</th>
+            <th scope="col">Side</th>
+            <th scope="col" class="num">Quantity</th>
+            <th scope="col" class="num">Strike</th>
+            <th scope="col">Expiry</th>
+            <th scope="col">Status</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each rows as row (row.positionKey)}
+            {@const isOpen = open?.positionKey === row.positionKey}
+            {@const notice =
+              state.notice?.positionKey === row.positionKey
+                ? state.notice
+                : null}
+            <tr
+              class:open-row={isOpen}
+              class:refused-row={notice}
+              data-position-key={row.positionKey}
+            >
+              <th scope="row" class="option-cell mono">{optionLabel(row)}</th>
+              <td>{row.portfolioName || row.portfolioId}</td>
+              <td>{row.side === "LONG" ? "Long" : "Short"}</td>
+              <td class="num mono">{row.quantity}</td>
+              <td class="num mono">{row.strike || "—"}</td>
+              <td class="mono nowrap"
+                >{formatBusinessDate(row.expiry) || "—"}</td
               >
-                <th scope="row" class="option-cell mono">{optionLabel(row)}</th>
-                <td>{row.portfolioName || row.portfolioId}</td>
-                <td>{row.side === "LONG" ? "Long" : "Short"}</td>
-                <td class="num mono">{row.quantity}</td>
-                <td class="num mono">{row.strike || "—"}</td>
-                <td class="mono nowrap"
-                  >{formatBusinessDate(row.expiry) || "—"}</td
-                >
-                <td class="status-cell">{row.status}</td>
-                <td class="actions-cell">
-                  {#each allowedKinds(row.side) as kind (kind)}
-                    <button
-                      type="button"
-                      class="btn-secondary ft-btn--secondary"
-                      aria-label="{BUTTON[kind]}: {optionLabel(row)}"
-                      aria-expanded={isOpen && open?.kind === kind}
-                      disabled={!canBook(state)}
-                      on:click={() => openReview(row, kind)}
-                      >{BUTTON[kind]}</button
+              <td class="status-cell">{row.status}</td>
+              <td class="actions-cell">
+                {#each allowedKinds(row.side) as kind (kind)}
+                  <button
+                    type="button"
+                    class="btn-secondary ft-btn--secondary"
+                    aria-label="{BUTTON[kind]}: {optionLabel(row)}"
+                    aria-expanded={isOpen && open?.kind === kind}
+                    disabled={!canBook(state)}
+                    on:click={() => openReview(row, kind)}
+                    >{BUTTON[kind]}</button
+                  >
+                {/each}
+              </td>
+            </tr>
+            {#if notice}
+              <tr class="refused-row">
+                <td colspan="8">
+                  <div class="message error" role="alert">
+                    <p class="message-head">Not booked.</p>
+                    <p
+                      class="message-text"
+                      data-testid="expired-option-refusal"
                     >
-                  {/each}
+                      {notice.text}
+                    </p>
+                    {#if notice.source === "server"}
+                      <p class="message-source">Message from broker-service</p>
+                    {/if}
+                  </div>
                 </td>
               </tr>
-              {#if notice}
-                <tr class="refused-row">
-                  <td colspan="8">
-                    <div class="message error" role="alert">
-                      <p class="message-head">Not booked.</p>
-                      <p
-                        class="message-text"
-                        data-testid="expired-option-refusal"
-                      >
-                        {notice.text}
+            {/if}
+            {#if isOpen && open}
+              {@const kind = open.kind}
+              <tr class="review-row">
+                <td colspan="8">
+                  <section
+                    class="review"
+                    aria-label="{TITLE[kind]} of {row.contracts} {optionLabel(
+                      row
+                    )}"
+                  >
+                    <h2 class="review-title">
+                      {TITLE[kind]} of {row.contracts}
+                      {row.contracts === "1" ? "contract" : "contracts"},
+                      {optionLabel(row)}
+                    </h2>
+                    {#if review.status === "loading"}
+                      <p class="review-note" role="status">
+                        Building the transaction…
                       </p>
-                      {#if notice.source === "server"}
-                        <p class="message-source">
-                          Message from broker-service
-                        </p>
-                      {/if}
-                    </div>
-                  </td>
-                </tr>
-              {/if}
-              {#if isOpen && open}
-                {@const kind = open.kind}
-                <tr class="review-row">
-                  <td colspan="8">
-                    <section
-                      class="review"
-                      aria-label="{TITLE[kind]} of {row.contracts} {optionLabel(
-                        row
-                      )}"
+                    {:else if review.status === "error"}
+                      <p class="message error" role="alert">
+                        {review.error}
+                      </p>
+                    {:else}
+                      <OptionEventPreview rows={review.rows} />
+                    {/if}
+                    <form
+                      method="POST"
+                      action="?/book"
+                      class="review-actions"
+                      use:enhance={submitBook(row.positionKey)}
                     >
-                      <h2 class="review-title">
-                        {TITLE[kind]} of {row.contracts}
-                        {row.contracts === "1" ? "contract" : "contracts"},
-                        {optionLabel(row)}
-                      </h2>
-                      {#if review.status === "loading"}
-                        <p class="review-note" role="status">
-                          Building the transaction…
-                        </p>
-                      {:else if review.status === "error"}
-                        <p class="message error" role="alert">
-                          {review.error}
-                        </p>
-                      {:else}
-                        <OptionEventPreview rows={review.rows} />
-                      {/if}
-                      <form
-                        method="POST"
-                        action="?/book"
-                        class="review-actions"
-                        use:enhance={submitBook(row.positionKey)}
+                      <input
+                        type="hidden"
+                        name="portfolioId"
+                        value={row.portfolioId}
+                      />
+                      <input
+                        type="hidden"
+                        name="securityId"
+                        value={row.securityId}
+                      />
+                      <input type="hidden" name="kind" value={kind} />
+                      <input
+                        type="hidden"
+                        name="businessDate"
+                        value={businessDateValue}
+                      />
+                      <button
+                        type="submit"
+                        class="btn-primary ft-btn"
+                        disabled={!canBook(state) || review.status !== "ready"}
                       >
-                        <input
-                          type="hidden"
-                          name="portfolioId"
-                          value={row.portfolioId}
-                        />
-                        <input
-                          type="hidden"
-                          name="securityId"
-                          value={row.securityId}
-                        />
-                        <input type="hidden" name="kind" value={kind} />
-                        <input
-                          type="hidden"
-                          name="businessDate"
-                          value={businessDateValue}
-                        />
-                        <button
-                          type="submit"
-                          class="btn-primary ft-btn"
-                          disabled={!canBook(state) ||
-                            review.status !== "ready"}
-                        >
-                          {state.booking ? "Booking…" : `Book ${kind}`}
-                        </button>
-                        <button
-                          type="button"
-                          class="btn-secondary ft-btn--secondary"
-                          disabled={state.booking}
-                          on:click={closeReview}>Cancel</button
-                        >
-                      </form>
-                    </section>
-                  </td>
-                </tr>
-              {/if}
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    {/if}
+                        {state.booking ? "Booking…" : `Book ${kind}`}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-secondary ft-btn--secondary"
+                        disabled={state.booking}
+                        on:click={closeReview}>Cancel</button
+                      >
+                    </form>
+                  </section>
+                </td>
+              </tr>
+            {/if}
+          {/each}
+        </tbody>
+      </table>
+    </ProCard>
   {/if}
-</section>
+{/if}
 
 <style lang="scss">
   @import "../../../../../styles/variables";
 
-  .expired-options {
-    // US-522: the frame owns the side spacing; only the vertical gaps stay.
-    margin: 0 0 1.5rem;
-    color: $white;
-    max-width: 72rem;
-  }
-
-  .title {
-    font-size: 1.5rem;
-    font-weight: 800;
-    margin: 1rem 0 0.5rem;
+  // US-526: the header is the shared ProPageHeader now; the date
+  // control sits in a padded card, and the table scrolls inside its own
+  // ProCard on a phone.
+  .expired-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
 
   .nowrap {
     white-space: nowrap;
   }
 
-  .lede {
-    max-width: 44rem;
-    margin-bottom: 0.75rem;
-  }
-
-  .date-control {
-    margin-bottom: 0.5rem;
-  }
-
-  :global(.expired-options .expired-options-date) {
-    padding: 4px 10px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-  }
-
   .as-of {
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-family: var(--mono);
     font-size: 0.8rem;
-    color: $ltgrey;
-    margin-bottom: 1rem;
+    color: var(--muted);
+    margin: 0;
   }
 
   .mono {
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
-  }
-
-  .table-scroll {
-    overflow-x: auto;
-    max-width: 100%;
-    border: 1px solid $border-color;
-    border-radius: $bd-radius;
-    background-color: $bgc-color;
-  }
-
-  .expired-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.85rem;
-
-    th,
-    td {
-      padding: 8px 12px;
-      border-bottom: 1px solid $border-color;
-      text-align: left;
-      vertical-align: middle;
-    }
-
-    thead th {
-      color: $ltgrey;
-      font-weight: 600;
-      text-transform: uppercase;
-      font-size: 0.75rem;
-      white-space: nowrap;
-    }
-
-    .num {
-      text-align: right;
-      white-space: nowrap;
-    }
+    font-family: var(--mono);
   }
 
   .option-cell {
@@ -463,7 +408,7 @@
 
   .review {
     padding: 0.75rem 1rem;
-    border: 1px solid $border-color;
+    border: 1px solid var(--line);
     border-radius: 4px;
   }
 
@@ -475,7 +420,7 @@
   }
 
   .review-note {
-    color: $ltgrey;
+    color: var(--muted);
   }
 
   .review-actions {
@@ -488,19 +433,20 @@
   .message {
     padding: 8px 12px;
     border-radius: 4px;
-    border: 1px solid $border-color;
+    border: 1px solid var(--line);
     border-left-width: 4px;
     margin-bottom: 0.75rem;
     overflow-wrap: anywhere;
+    background-color: #ffffff;
 
     &.error {
-      border-color: $error;
+      border-color: var(--error);
       background-color: var(--error-bg);
     }
 
     &.notice,
     &.warning {
-      border-color: $primary-button;
+      border-color: var(--accent);
     }
   }
 
@@ -514,32 +460,26 @@
 
   .message-source {
     font-size: 0.75rem;
-    color: $ltgrey;
+    color: var(--muted);
     margin-top: 0.25rem;
   }
 
   .close-missing {
     font-size: 0.85rem;
-    color: $ltgrey;
+    color: var(--muted);
     margin-bottom: 0.75rem;
 
     a {
-      color: $tealwhite;
+      color: var(--accent);
       text-decoration: underline;
     }
   }
 
   .empty {
-    padding: 2rem 1rem;
-    text-align: center;
-    border: 1px solid $border-color;
-    border-radius: $bd-radius;
-    background-color: $bgc-color;
-  }
-
-  .empty-title {
-    font-weight: 700;
-    margin-bottom: 0.25rem;
+    padding: 4px 16px 20px;
+    margin: 0;
+    color: var(--muted);
+    overflow-wrap: anywhere;
   }
 
   // US-521: the blue primary and white secondary looks come from .ft-btn
@@ -563,8 +503,8 @@
   }
 
   @media (max-width: $breakingpoint_mobile) {
-    .expired-options {
-      margin: 0 0 1rem;
+    .expired-choices {
+      gap: 6px;
     }
   }
 </style>

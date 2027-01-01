@@ -1,14 +1,14 @@
 /**
  * US-251: every /free/* page renders the Free data explorer shell
  * (src/routes/free/+layout.svelte): the artboard nav, header and footer,
- * with site-relative links, inside a .ft-free root that hides the app's
- * own Navbar and SidebarNav. US-352: the footer and a "Missing a chart or
+ * with site-relative links, inside a .ft-free root. US-352: the footer
+ * and a "Missing a chart or
  * dataset?" band above it link to /free/request; the band is on every free
  * page but that one. US-386: the nav adds exactly one link, AI Benchmark.
+ * US-526: the old app Navbar and SidebarNav are deleted, so no hiding
+ * rule remains.
  */
 import { render, screen, within } from "@testing-library/svelte";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import type { Writable } from "svelte/store";
 import { page as appPage } from "$app/stores";
@@ -102,21 +102,5 @@ describe("Free data explorer shell", () => {
     expect(
       within(root as HTMLElement).getByRole("heading", { level: 1 })
     ).toHaveTextContent("Free data explorer");
-  });
-
-  test("the layout CSS hides Navbar and SidebarNav only under .ft-free", () => {
-    // Read from disk (not ?raw) and match whitespace-tolerantly, so a
-    // Prettier reformat of the layout doesn't break the test.
-    const source = readFileSync(
-      path.resolve("src/routes/free/+layout.svelte"),
-      "utf8"
-    );
-    const style = source.slice(source.indexOf("<style"));
-    expect(style).toMatch(
-      /:global\(\s*body:has\(\s*\.ft-free\s*\)\s+\.navigation_bar\s*\)/
-    );
-    expect(style).toMatch(
-      /:global\(\s*body:has\(\s*\.ft-free\s*\)\s+\.mobile-nav\s*\)\s*\{\s*display:\s*none;?\s*\}/
-    );
   });
 });

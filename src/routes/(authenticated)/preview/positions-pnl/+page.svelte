@@ -4,6 +4,8 @@
    * only: this route has no load, and nothing here calls a service.
    */
   import PositionGrid from "../../../../components/widgets/PositionGrid.svelte";
+  import ProCard from "../../../../components/pro/ProCard.svelte";
+  import ProPageHeader from "../../../../components/pro/ProPageHeader.svelte";
   import {
     AS_OF,
     gridShape,
@@ -52,82 +54,69 @@
   <title>Preview · Positions with P&L</title>
 </svelte:head>
 
-<div class="preview-page">
-  <div role="note" class="preview-banner">Preview · sample data, not live</div>
-  <p class="banner-sub">
-    Hard-coded fixtures. Nothing on this page comes from the ledger.
-  </p>
+<div role="note" class="preview-banner">Preview · sample data, not live</div>
+<p class="banner-sub">
+  Hard-coded fixtures. Nothing on this page comes from the ledger.
+</p>
 
-  <p class="eyebrow">Preview</p>
-  <h1>Preview · Positions with P&amp;L</h1>
-  <p class="lede">
-    Positions with unrealized and realized P&amp;L, the price each value used,
-    and the warnings behind any gap. Fixture data built with the ledger-models
-    P&amp;L types.
-  </p>
+<ProPageHeader
+  group="Preview"
+  title="Preview · Positions with P&L"
+  lede="Positions with unrealized and realized P&L, the price each value used, and the warnings behind any gap. Fixture data built with the ledger-models P&L types."
+/>
 
-  <div class="controls">
-    <span class="as-of">As of {AS_OF} · Sample portfolio</span>
-    <div class="toggle" role="group" aria-label="Position view">
-      {#each VIEWS as name}
-        <button
-          type="button"
-          aria-pressed={view === name}
-          on:click={() => (view = name)}>{name}</button
-        >
-      {/each}
-    </div>
-  </div>
-
-  {#key view}
-    <PositionGrid
-      positions={current.rows}
-      requestData={current.requestData}
-      metadata={current.metadata}
-      showPrice
-      absentAsDash
-      warningsByPosition={current.warnings}
-      pnlTotals={current.totals}
-    />
-  {/key}
-
-  <section class="warnings" aria-label="Warnings">
-    <h2 class="section-title">
-      Warnings <span class="meta"
-        >{current.panel.length} · from errors_or_warnings</span
+<div class="controls">
+  <span class="as-of">As of {AS_OF} · Sample portfolio</span>
+  <div class="pro-seg" role="group" aria-label="Position view">
+    {#each VIEWS as name}
+      <button
+        type="button"
+        aria-pressed={view === name}
+        on:click={() => (view = name)}>{name}</button
       >
-    </h2>
-    {#if current.panel.length === 0}
-      <p class="empty">No warnings in this view.</p>
-    {:else}
-      <ul>
-        {#each current.panel as warning}
-          <li id={warning.anchor}>
-            <span class="badge" data-code={warning.code}>{warning.code}</span>
-            <span>
-              <span class="where">{warning.label}</span>
-              <span class="measure">{warning.measures.join(", ")}</span>
-            </span>
-            <span class="msg">{warning.message}</span>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </section>
+    {/each}
+  </div>
 </div>
 
-<style lang="scss">
-  // Tokens from src/lib/styles/ft-theme.css and the approved US-392 canvas.
-  // The canvas's light page (--bg, --ink), so the tokens below keep their
-  // contrast on the signed-in shell's teal content area.
-  .preview-page {
-    margin: 1rem;
-    padding: 1.5rem;
-    border-radius: 6px;
-    background: #f5f6f8;
-    color: #0d1b2a;
-  }
+{#key view}
+  <PositionGrid
+    positions={current.rows}
+    requestData={current.requestData}
+    metadata={current.metadata}
+    showPrice
+    absentAsDash
+    warningsByPosition={current.warnings}
+    pnlTotals={current.totals}
+  />
+{/key}
 
+<ProCard
+  title="Warnings"
+  count="{current.panel.length} · from errors_or_warnings"
+  headingId="preview-warnings"
+  scroll={false}
+>
+  {#if current.panel.length === 0}
+    <p class="empty">No warnings in this view.</p>
+  {:else}
+    <ul class="warning-list">
+      {#each current.panel as warning}
+        <li id={warning.anchor}>
+          <span class="badge" data-code={warning.code}>{warning.code}</span>
+          <span>
+            <span class="where">{warning.label}</span>
+            <span class="measure">{warning.measures.join(", ")}</span>
+          </span>
+          <span class="msg">{warning.message}</span>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</ProCard>
+
+<style lang="scss">
+  // US-526: the header, switch and warnings card are shared now; only the
+  // sample-data banner, the controls row and the warning rows keep rules.
   .preview-banner {
     background: #fff7e6;
     border: 1px solid #f0c36d;
@@ -135,34 +124,13 @@
     padding: 10px 14px;
     border-radius: 4px;
     font-weight: 600;
+    margin-bottom: 4px;
   }
 
   .banner-sub {
     color: #7a4b00;
-    margin: 4px 0 20px;
+    margin: 0 0 20px;
     font-size: 0.875rem;
-  }
-
-  .eyebrow {
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    font-size: 12px;
-    color: #1d4ed8;
-    margin: 0 0 6px;
-  }
-
-  h1 {
-    font-size: 28px;
-    line-height: 1.2;
-    margin: 0 0 8px;
-    font-weight: 600;
-  }
-
-  .lede {
-    color: #4a5565;
-    max-width: 760px;
-    margin: 0 0 18px;
   }
 
   .controls {
@@ -171,90 +139,44 @@
     justify-content: space-between;
     gap: 16px;
     flex-wrap: wrap;
+    margin-bottom: 16px;
   }
 
   .as-of,
-  .meta,
   .measure {
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-family: var(--mono);
     font-size: 12px;
-    color: #4a5565;
+    color: var(--muted);
   }
 
-  .toggle {
-    display: inline-flex;
-    border: 1px solid #dde1e7;
-    border-radius: 4px;
-    overflow: hidden;
-    background: #fff;
+  .warning-list {
+    list-style: none;
+    margin: 0;
+    padding: 4px 16px 20px;
+  }
 
-    button {
-      font-family: "IBM Plex Mono", ui-monospace, monospace;
-      font-size: 12px;
-      letter-spacing: 0.04em;
-      background: #fff;
-      color: #4a5565;
-      padding: 7px 14px;
+  .warning-list li {
+    display: grid;
+    grid-template-columns: 190px 1fr;
+    gap: 4px 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    overflow-wrap: anywhere;
 
-      & + button {
-        border-left: 1px solid #dde1e7;
-      }
-
-      &[aria-pressed="true"] {
-        background: #1d4ed8;
-        color: #fff;
-      }
-
-      &:focus-visible {
-        outline: 2px solid #1e3a8a;
-        outline-offset: -2px;
-      }
+    &:last-child {
+      border-bottom: 0;
     }
   }
 
-  .warnings {
-    background: #fff;
-    border: 1px solid #dde1e7;
-    border-radius: 4px;
-    margin-top: 16px;
-
-    .section-title {
-      font-size: 16px;
-      font-weight: 600;
-      margin: 0;
-      padding: 12px 16px;
-      border-bottom: 1px solid #dde1e7;
-    }
-
-    ul {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-
-    li {
-      display: grid;
-      grid-template-columns: 190px 1fr;
-      gap: 4px 16px;
-      padding: 10px 16px;
-      border-bottom: 1px solid #dde1e7;
-      overflow-wrap: anywhere;
-
-      &:last-child {
-        border-bottom: 0;
-      }
-    }
-
-    .empty {
-      padding: 10px 16px;
-      margin: 0;
-      color: #4a5565;
-    }
+  .empty {
+    padding: 4px 16px 20px;
+    margin: 0;
+    color: var(--muted);
   }
 
   .badge {
     justify-self: start;
-    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-family: var(--mono);
     font-size: 11px;
     padding: 1px 6px;
     border-radius: 3px;
@@ -272,16 +194,7 @@
   }
 
   @media (max-width: 640px) {
-    .preview-page {
-      margin: 0.5rem;
-      padding: 1rem;
-    }
-
-    h1 {
-      font-size: 22px;
-    }
-
-    .warnings li {
+    .warning-list li {
       grid-template-columns: 1fr;
     }
 

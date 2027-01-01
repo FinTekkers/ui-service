@@ -43,6 +43,7 @@ import {
   startMockOptionBroker,
   type MockOptionBroker,
 } from "./fixtures/mock-option-broker";
+import { expectNoVerticalScrollers } from "./fixtures/no-vertical-scrollers";
 
 const require = createRequire(import.meta.url);
 const LM = "@fintekkers/ledger-models/node";
@@ -307,4 +308,29 @@ test.describe("expired options awaiting exercise (US-474)", () => {
     expect(transactionRpcs()).toEqual(["CreateOrUpdate"]);
     await context.close();
   });
+});
+
+test.describe("expired options width and scroll (US-526)", () => {
+  for (const width of [1440, 375]) {
+    test(`at ${width}px the page fits the viewport and only it scrolls vertically`, async ({
+      browser,
+    }) => {
+      const context = await fixtureContext(browser);
+      const page = await context.newPage();
+      await page.setViewportSize({ width, height: 900 });
+      // The mock always lists three rows, so no data skip can hide this.
+      await open(page);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () => document.documentElement.scrollWidth <= window.innerWidth
+            ),
+          { timeout: 10_000 }
+        )
+        .toBe(true);
+      await expectNoVerticalScrollers(page, `expired options at ${width}px`);
+      await context.close();
+    });
+  }
 });

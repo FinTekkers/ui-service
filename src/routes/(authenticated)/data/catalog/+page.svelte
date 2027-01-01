@@ -5,6 +5,8 @@
     MEASURES,
     measureByName,
   } from "$lib/measureCatalog";
+  import ProCard from "../../../../components/pro/ProCard.svelte";
+  import ProPageHeader from "../../../../components/pro/ProPageHeader.svelte";
   import MeasureProductMatrix from "../../../../components/catalog/MeasureProductMatrix.svelte";
   import MeasureDetailPanel from "../../../../components/catalog/MeasureDetailPanel.svelte";
 
@@ -103,36 +105,50 @@
   }
 </script>
 
-<div class="portfolio_container px-10 py-7">
-  <h2 class="text-3xl font-extrabold my-3">Data Catalog</h2>
+<ProPageHeader
+  group="Reference"
+  title="Data Catalog"
+  lede="Every measure and field the data pages can show."
+/>
 
-  <!-- Tab bar — same pattern as calculators page -->
-  <div class="tab-bar">
-    <button
-      class="tab-btn"
-      class:active={activeTab === "measures"}
-      on:click={() => switchTab("measures")}
-    >
-      Measures ({MEASURES.length})
-    </button>
-    <button
-      class="tab-btn"
-      class:active={activeTab === "fields"}
-      on:click={() => switchTab("fields")}
-    >
-      Fields ({fieldsData.fields.length - 1})
-    </button>
-  </div>
+<!-- Tab bar — the shared Pro tabs, as on the calculators page -->
+<div class="pro-tabs" role="tablist" aria-label="Catalog">
+  <button
+    class="pro-tab"
+    role="tab"
+    aria-selected={activeTab === "measures"}
+    on:click={() => switchTab("measures")}
+  >
+    Measures ({MEASURES.length})
+  </button>
+  <button
+    class="pro-tab"
+    role="tab"
+    aria-selected={activeTab === "fields"}
+    on:click={() => switchTab("fields")}
+  >
+    Fields ({fieldsData.fields.length - 1})
+  </button>
+</div>
 
-  <!-- Filters row -->
+<!-- Filters row -->
+<section
+  class="pro-card pro-card--pad catalog-choices"
+  aria-label="Catalog filters"
+>
   <div class="filter-row">
     <input
       type="text"
       class="filter-input"
       placeholder="Search {activeTab}..."
       bind:value={searchQuery}
+      aria-label="Search {activeTab}"
     />
-    <select class="filter-input filter-select" bind:value={selectedCategory}>
+    <select
+      class="filter-input filter-select"
+      bind:value={selectedCategory}
+      aria-label="Category"
+    >
       <option value="">All Categories</option>
       {#each categories as cat}
         <option value={cat}>{formatCategory(cat)}</option>
@@ -141,80 +157,85 @@
   </div>
 
   {#if activeTab === "measures"}
-    <div class="view-toggle" role="group" aria-label="Measures view">
+    <div class="pro-seg" role="group" aria-label="Measures view">
       <button
         type="button"
-        class="view-btn"
         aria-pressed={measureView === "list"}
         on:click={() => (measureView = "list")}>List</button
       >
       <button
         type="button"
-        class="view-btn"
         aria-pressed={measureView === "product"}
         on:click={() => (measureView = "product")}>By product type</button
       >
     </div>
   {/if}
+</section>
 
-  <!-- US-297: By product type view -->
-  {#if activeTab === "measures" && measureView === "product"}
-    <div class="product-view">
-      <div class="matrix-pane">
-        {#if filteredMeasures.length > 0}
+<!-- US-297: By product type view -->
+{#if activeTab === "measures" && measureView === "product"}
+  <div class="product-view">
+    <div class="matrix-pane">
+      {#if filteredMeasures.length > 0}
+        <ProCard
+          title="Measures by product type"
+          headingId="catalog-matrix"
+          scroll={false}
+        >
           <MeasureProductMatrix
             measures={filteredMeasures}
             selected={selectedMeasure}
             initiallyExpanded={[DEFAULT_EXPANDED_NODE]}
             on:select={(e) => (selectedMeasure = e.detail.name)}
           />
-        {:else}
-          <p class="empty-msg">No measures match your search.</p>
-        {/if}
-      </div>
-      <MeasureDetailPanel
-        measure={selectedDetail}
-        on:select={(e) => (selectedMeasure = e.detail.name)}
-      />
+        </ProCard>
+      {:else}
+        <p class="empty-msg">No measures match your search.</p>
+      {/if}
     </div>
-  {/if}
+    <MeasureDetailPanel
+      measure={selectedDetail}
+      on:select={(e) => (selectedMeasure = e.detail.name)}
+    />
+  </div>
+{/if}
 
-  <!-- Measures view -->
-  {#if activeTab === "measures" && measureView === "list"}
-    {#each Object.entries(groupedMeasures) as [category, measures]}
-      <h3 class="group-label">{formatCategory(category)}</h3>
+<!-- Measures view -->
+{#if activeTab === "measures" && measureView === "list"}
+  {#each Object.entries(groupedMeasures) as [category, measures]}
+    <ProCard
+      title={formatCategory(category)}
+      headingId="catalog-measure-{category}"
+    >
       <div class="table-wrapper">
-        <table class="text-left">
-          <thead class="border-b border-slate-400">
+        <table class="pro-table">
+          <thead>
             <tr>
-              <th class="text-semibold px-4 py-2">Measure</th>
-              <th class="text-semibold px-4 py-2">Applies To</th>
-              <th class="text-semibold px-4 py-2">Units</th>
-              <th class="text-semibold px-4 py-2">Description</th>
+              <th>Measure</th>
+              <th>Applies To</th>
+              <th>Units</th>
+              <th>Description</th>
             </tr>
           </thead>
           <tbody>
             {#each measures as m}
               <tr
-                class="table-row border-b border-slate-400 clickable-row"
+                class="table-row clickable-row"
                 on:click={() => toggleMeasure(m.name)}
               >
-                <td class="table-cell px-4 py-2 name-cell">
+                <td class="name-cell">
                   <strong>{m.display_name}</strong>
                   {#if !m.implemented}<span class="badge-planned">Planned</span
                     >{/if}
                   <br /><span class="mono-sub">{m.name}</span>
                 </td>
-                <td class="table-cell px-4 py-2"
-                  >{formatAppliesTo(m.applies_to)}</td
-                >
-                <td class="table-cell px-4 py-2 units-cell">{m.units ?? "—"}</td
-                >
-                <td class="table-cell px-4 py-2">{m.description}</td>
+                <td>{formatAppliesTo(m.applies_to)}</td>
+                <td class="units-cell">{m.units ?? "—"}</td>
+                <td>{m.description}</td>
               </tr>
               {#if expandedMeasure === m.name}
                 <tr class="detail-row">
-                  <td class="table-cell px-4 py-2" colspan="4">
+                  <td colspan="4">
                     {#if m.formula}
                       <div class="detail-block">
                         <span class="detail-label">Formula:</span>
@@ -238,79 +259,70 @@
           </tbody>
         </table>
       </div>
-    {/each}
+    </ProCard>
+  {/each}
 
-    {#if filteredMeasures.length === 0}
-      <p class="empty-msg">No measures match your search.</p>
-    {/if}
+  {#if filteredMeasures.length === 0}
+    <p class="empty-msg">No measures match your search.</p>
   {/if}
+{/if}
 
-  <!-- Fields view -->
-  {#if activeTab === "fields"}
-    {#each Object.entries(groupedFields) as [category, fields]}
-      <h3 class="group-label">{formatCategory(category)}</h3>
+<!-- Fields view -->
+{#if activeTab === "fields"}
+  {#each Object.entries(groupedFields) as [category, fields]}
+    <ProCard
+      title={formatCategory(category)}
+      headingId="catalog-field-{category}"
+    >
       <div class="table-wrapper">
-        <table class="text-left">
-          <thead class="border-b border-slate-400">
+        <table class="pro-table">
+          <thead>
             <tr>
-              <th class="text-semibold px-4 py-2">Field</th>
-              <th class="text-semibold px-4 py-2">Data Type</th>
-              <th class="text-semibold px-4 py-2">Applies To</th>
-              <th class="text-semibold px-4 py-2">Description</th>
+              <th>Field</th>
+              <th>Data Type</th>
+              <th>Applies To</th>
+              <th>Description</th>
             </tr>
           </thead>
           <tbody>
             {#each fields as f}
-              <tr class="table-row border-b border-slate-400">
-                <td class="table-cell px-4 py-2 name-cell">
+              <tr class="table-row">
+                <td class="name-cell">
                   <strong>{f.display_name}</strong>
                   <br /><span class="mono-sub">{f.name}</span>
                 </td>
-                <td class="table-cell px-4 py-2">{f.data_type ?? "—"}</td>
-                <td class="table-cell px-4 py-2">{f.applies_to.join(", ")}</td>
-                <td class="table-cell px-4 py-2">{f.description}</td>
+                <td>{f.data_type ?? "—"}</td>
+                <td>{f.applies_to.join(", ")}</td>
+                <td>{f.description}</td>
               </tr>
             {/each}
           </tbody>
         </table>
       </div>
-    {/each}
+    </ProCard>
+  {/each}
 
-    {#if filteredFields.length === 0}
-      <p class="empty-msg">No fields match your search.</p>
-    {/if}
+  {#if filteredFields.length === 0}
+    <p class="empty-msg">No fields match your search.</p>
   {/if}
-</div>
+{/if}
 
 <style lang="scss">
   @import "../../../../styles/grid-table";
 
-  /* Tab bar — matches calculators page exactly */
-  .tab-bar {
+  // US-526: the tabs are the shared .pro-tabs now. The choices card holds
+  // the filters and, on the Measures tab, the List / By product type
+  // switch (the shared .pro-seg).
+  .catalog-choices {
     display: flex;
-    gap: 0.25rem;
-    border-bottom: 2px solid var(--line);
-    margin-bottom: 16px;
+    flex-direction: column;
+    gap: 16px;
   }
 
-  .tab-btn {
-    padding: 8px 20px;
-    background: none;
-    border: none;
-    border-bottom: 3px solid transparent;
-    margin-bottom: -2px;
-    font-size: 0.9rem;
-    font-weight: 500;
-    // US-521: muted ink, no opacity wash (opacity 0.7 read 4.23:1).
-    color: var(--muted);
-    cursor: pointer;
-    transition: all 0.15s;
-
-    &.active {
-      color: var(--accent);
-      border-bottom-color: var(--accent);
-      font-weight: 700;
-    }
+  // The List / By product type switch keeps its own width instead of
+  // stretching across the choices card.
+  .catalog-choices .pro-seg {
+    width: fit-content;
   }
 
   /* Filter row */
@@ -318,7 +330,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
-    margin-bottom: 16px;
   }
 
   // US-521: control fill, border, height and text come from ft-form.css.
@@ -340,30 +351,20 @@
     max-width: 320px;
   }
 
-  /* Category group heading */
-  .group-label {
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: var(--accent);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin: 20px 0 4px 0;
-  }
-
-  /* Table wrapper — matches SecurityGrid. No overflow-x: page-level
-     wrapper owns scrolling (second-brain#223). */
+  /* Table wrapper — the card's .scroll div owns sideways scrolling
+     on desktop; on a phone the rows stack (see below). */
   .table-wrapper {
     width: 100%;
-    margin-bottom: 8px;
   }
 
-  /* Use _pro.scss's th/td styles as-is. Only add minor overrides: */
-  td {
+  /* Padding and heads come from pro-table; unlike other Pro tables the
+     catalog text wraps, except the name column, which keeps one line. */
+  .table-wrapper table.pro-table td {
     vertical-align: top;
     white-space: normal;
   }
 
-  .name-cell {
+  .table-wrapper table.pro-table td.name-cell {
     min-width: 160px;
     white-space: nowrap;
   }
@@ -439,36 +440,6 @@
     }
   }
 
-  /* US-297: List / By product type toggle */
-  .view-toggle {
-    display: inline-flex;
-    border: 1px solid var(--control-line);
-    border-radius: 8px;
-    overflow: hidden;
-    margin-bottom: 12px;
-    background-color: #ffffff;
-  }
-
-  .view-btn {
-    padding: 6px 14px;
-    background: none;
-    border: none;
-    font-size: 0.85rem;
-    color: var(--body);
-    cursor: pointer;
-
-    &[aria-pressed="true"] {
-      background-color: var(--accent);
-      color: #ffffff;
-      font-weight: 700;
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: -2px;
-    }
-  }
-
   .product-view {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
@@ -520,7 +491,7 @@
       border-bottom: 1px solid var(--line);
     }
 
-    .table-wrapper td {
+    .table-wrapper table.pro-table td {
       display: block;
       min-width: 0;
       border: none;
@@ -529,7 +500,7 @@
       overflow-wrap: anywhere;
     }
 
-    .table-wrapper .name-cell {
+    .table-wrapper table.pro-table td.name-cell {
       white-space: normal;
       min-width: 0;
     }

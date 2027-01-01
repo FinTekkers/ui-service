@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import ProCard from "../pro/ProCard.svelte";
   import type { CashflowEntry } from "$lib/valuation";
 
   export let result: import("$lib/valuation").FrnValuationResult | null = null;
@@ -136,30 +137,34 @@
   }
 </script>
 
-<div class="portfolio_container px-10 py-7">
-  <h2 class="text-3xl font-extrabold my-3">FRN Pricer</h2>
-
-  <!-- Mode toggle -->
-  <div class="mode-toggle mb-6">
+<!-- US-526: the tab names the pricer, so the widget starts at the mode
+     toggle; inputs and results are Pro cards sharing .pro-calc-layout. -->
+<div>
+  <!-- Mode toggle: the shared segmented control -->
+  <div class="pro-seg" role="group" aria-label="Entry mode">
     <button
-      class="mode-btn"
-      class:active={mode === "cusip"}
+      type="button"
+      aria-pressed={mode === "cusip"}
       on:click={() => (mode = "cusip")}
     >
       CUSIP Lookup
     </button>
     <button
-      class="mode-btn"
-      class:active={mode === "manual"}
+      type="button"
+      aria-pressed={mode === "manual"}
       on:click={() => (mode = "manual")}
     >
       Manual Entry
     </button>
   </div>
 
-  <div class="calculator-layout">
+  <div class="pro-calc-layout">
     <!-- Inputs -->
-    <div class="inputs-panel">
+    <section
+      class="pro-card pro-card--pad inputs-panel"
+      aria-labelledby="frn-inputs"
+    >
+      <h2 id="frn-inputs">Inputs</h2>
       {#if mode === "cusip"}
         <div class="field-group autocomplete-wrapper">
           <label for="frnCusip">CUSIP</label>
@@ -268,11 +273,14 @@
       <button class="calc-button ft-btn mt-4" on:click={calculate}>
         Calculate
       </button>
-    </div>
+    </section>
 
     <!-- Results -->
-    <div class="results-panel">
-      <h3 class="text-xl font-bold mb-4">Results</h3>
+    <section
+      class="pro-card pro-card--pad results-panel"
+      aria-labelledby="frn-results"
+    >
+      <h2 id="frn-results">Results</h2>
 
       {#if result?.error}
         <p class="error-msg">{result.error}</p>
@@ -298,41 +306,40 @@
           Enter inputs and click Calculate to see FRN valuation results.
         </p>
       {/if}
-    </div>
+    </section>
   </div>
 
   {#if result?.cashflows && result.cashflows.length > 0}
-    <div class="cashflow-section mt-6">
-      <h3 class="text-xl font-bold mb-4">Cashflow Schedule</h3>
-      <table class="cashflow-table">
+    <ProCard title="Cashflow Schedule" headingId="frn-cashflow">
+      <table class="pro-table">
         <thead>
           <tr>
             <th>Date</th>
-            <th class="numeric">Coupon Rate</th>
-            <th class="numeric">Future Value</th>
-            <th class="numeric">Present Value</th>
+            <th class="num">Coupon Rate</th>
+            <th class="num">Future Value</th>
+            <th class="num">Present Value</th>
           </tr>
         </thead>
         <tbody>
           {#each result.cashflows as cf}
             <tr>
               <td>{cf.date}</td>
-              <td class="numeric">{formatCouponRate(cf.couponRate)}</td>
-              <td class="numeric">{formatPrice(cf.fvAmount)}</td>
-              <td class="numeric">{formatPrice(cf.pvAmount)}</td>
+              <td class="num">{formatCouponRate(cf.couponRate)}</td>
+              <td class="num">{formatPrice(cf.fvAmount)}</td>
+              <td class="num">{formatPrice(cf.pvAmount)}</td>
             </tr>
           {/each}
-          <tr class="total-row">
+          <tr>
             <td>Total</td>
-            <td class="numeric" />
-            <td class="numeric"
+            <td class="num" />
+            <td class="num"
               >{formatPrice(
                 result.cashflows
                   .reduce((s, cf) => s + parseFloat(cf.fvAmount), 0)
                   .toString()
               )}</td
             >
-            <td class="numeric"
+            <td class="num"
               >{formatPrice(
                 result.cashflows
                   .reduce((s, cf) => s + parseFloat(cf.pvAmount), 0)
@@ -342,74 +349,20 @@
           </tr>
         </tbody>
       </table>
-    </div>
+    </ProCard>
   {/if}
 </div>
 
 <style lang="scss">
   @import "../../styles/grid-table";
 
-  // Sticky inputs+results so the user keeps parameters visible while
-  // scrolling a long cashflow schedule (#223 calc-page amendment). See
-  // BondCalculator.svelte for full rationale.
-  .calculator-layout {
-    display: flex;
-    gap: 2rem;
-    flex-wrap: wrap;
-    margin-top: 1.5rem;
-  }
-
+  // US-526: the cards share .pro-calc-layout (_pro.scss): stacked
+  // below 1100px, side by side from there. The old flex row's
+  // min-width: 260px widened the page on a phone, so it is gone.
   .inputs-panel {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
-    min-width: 260px;
-    flex: 1;
-  }
-
-  .results-panel {
-    flex: 1;
-    min-width: 260px;
-    background-color: $bgc-color;
-    border: 1px solid var(--line);
-    border-radius: $bd-radius;
-    padding: 1.5rem;
-    color: $white;
-  }
-
-  .mode-toggle {
-    display: flex;
-    gap: 0;
-    border: 1px solid $border-color;
-    border-radius: $bd-radius;
-    width: fit-content;
-    margin-bottom: 1.5rem;
-  }
-
-  .mode-btn {
-    padding: 6px 20px;
-    background: transparent;
-    border: none;
-    font-size: 0.875rem;
-    cursor: pointer;
-    color: $white;
-    transition: background 0.15s;
-
-    &:first-child {
-      border-radius: $bd-radius 0 0 $bd-radius;
-    }
-    &:last-child {
-      border-radius: 0 $bd-radius $bd-radius 0;
-    }
-
-    &.active {
-      background: var(--accent);
-      color: #ffffff;
-      font-weight: bold;
-    }
-    &:not(.active):hover {
-      background: #f8f9fb;
-    }
   }
 
   .field-group {
@@ -420,7 +373,7 @@
     label {
       font-size: 0.8rem;
       font-weight: 600;
-      color: $white;
+      color: var(--ink);
     }
 
     // US-521: control fill, border, height and text come from ft-form.css.
@@ -429,7 +382,7 @@
       box-sizing: border-box;
 
       &::placeholder {
-        color: $grey;
+        color: var(--muted);
       }
     }
   }
@@ -445,7 +398,7 @@
     right: 0;
     z-index: 10;
     background: white;
-    border: 1px solid $border-color;
+    border: 1px solid var(--line);
     border-radius: 0 0 4px 4px;
     max-height: 220px;
     overflow-y: auto;
@@ -461,7 +414,7 @@
       justify-content: space-between;
       align-items: center;
       font-size: 0.8rem;
-      color: $black;
+      color: var(--ink);
 
       &:hover,
       &.selected {
@@ -474,7 +427,7 @@
     }
 
     .suggestion-detail {
-      color: $grey;
+      color: var(--muted);
       font-size: 0.75rem;
     }
   }
@@ -490,7 +443,7 @@
     border-collapse: collapse;
 
     tr {
-      border-bottom: 1px solid $border-color;
+      border-bottom: 1px solid var(--line);
     }
 
     td {
@@ -499,73 +452,24 @@
     }
 
     .label {
-      color: $ltgrey;
+      color: var(--muted);
       width: 55%;
     }
 
     .value {
       font-weight: 600;
       text-align: right;
-      color: $tealwhite;
+      color: var(--ink);
     }
   }
 
   .error-msg {
-    color: $error;
+    color: var(--error);
     font-size: 0.9rem;
   }
 
   .placeholder-msg {
-    color: $ltgrey;
+    color: var(--muted);
     font-size: 0.875rem;
-  }
-
-  .cashflow-section {
-    background-color: $bgc-color;
-    border: 1px solid var(--line);
-    border-radius: $bd-radius;
-    padding: 1.5rem;
-    color: $white;
-  }
-
-  .cashflow-table {
-    width: 100%;
-    border-collapse: collapse;
-
-    th,
-    td {
-      padding: 8px 10px;
-      font-size: 0.85rem;
-    }
-
-    th {
-      color: $ltgrey;
-      font-weight: 600;
-      border-bottom: 2px solid $border-color;
-      text-align: left;
-
-      &.numeric {
-        text-align: right;
-      }
-    }
-
-    td {
-      border-bottom: 1px solid $border-color;
-      color: $tealwhite;
-
-      &.numeric {
-        text-align: right;
-        font-variant-numeric: tabular-nums;
-      }
-    }
-
-    .total-row {
-      td {
-        font-weight: 700;
-        border-top: 2px solid $border-color;
-        border-bottom: none;
-        padding-top: 10px;
-      }
-    }
   }
 </style>

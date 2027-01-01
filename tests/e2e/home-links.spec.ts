@@ -22,8 +22,8 @@ test("every same-site link on / returns 200 without sending to /login", async ({
   const origin = new URL(page.url()).origin;
   const hrefs = await page.locator("a[href]").evaluateAll((links) =>
     links
-      // Rendered links only: the app shell's Navbar and SidebarNav stay in
-      // the DOM on / but are display: none (the page has its own nav).
+      // Rendered links only: a hidden link has no box (US-526 deleted
+      // the app shell's Navbar and SidebarNav; the page has its own nav).
       .filter((link) => link.getClientRects().length > 0)
       .map((link) => (link as HTMLAnchorElement).href)
   );

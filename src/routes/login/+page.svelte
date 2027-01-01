@@ -1,5 +1,10 @@
+<!-- US-526: sign-in in the Free shell, as on /contactus: PublicShell
+     around one white card. The POST action, messages, register link,
+     Google button and US-531 analytics are exactly as before. The card
+     stacks in normal flow, so "Don't have an account?" no longer sits
+     squeezed beside the heading. -->
 <script lang="ts">
-  import LoginBrandPage from "../../components/login/LoginBrandPage.svelte";
+  import PublicShell from "../../components/free/PublicShell.svelte";
   import SignInForm from "../../components/login/SignInForm.svelte";
   import { enhance } from "$app/forms";
   import { page } from "$app/stores";
@@ -9,6 +14,7 @@
     track,
     type LoginFailReason,
   } from "$lib/analytics";
+  import "$lib/styles/ft-form.css";
   export let data: App.PageData;
   export let form: App.Error;
 
@@ -36,61 +42,72 @@
   });
 </script>
 
-<div class="loginpage_bgc_overlay h-full flex justify-between">
-  <div
-    class="login-container-parent w-screen h-screen flex justify-center items-center"
-  >
-    <div class="login_container grid grid-cols-2 rounded relative">
-      <LoginBrandPage />
-
-      <div
-        class="branding branding-form p-2 rounded-xl flex justify-center items-center"
+<PublicShell current="home">
+  <div class="signin ft-form">
+    <section class="card form-card" aria-labelledby="signin-title">
+      <h1 id="signin-title" class="section-title">Sign In</h1>
+      {#if registered}
+        <p class="registered" role="status">
+          Account created successfully! Please sign in.
+        </p>
+      {/if}
+      {#if form?.formError}
+        <p class="form-error" role="alert">{form.formError.message}</p>
+      {/if}
+      <form
+        method="POST"
+        action="?/login"
+        use:enhance={() => {
+          track("login_start", { method: "password" });
+          return async ({ result, update }) => {
+            if (
+              result.type === "success" &&
+              result.data?.loginFailed === "wrong_details"
+            ) {
+              track("login_failed", {
+                method: "password",
+                reason: "wrong_details",
+              });
+            }
+            await update();
+          };
+        }}
       >
-        <form
-          method="POST"
-          action="?/login"
-          use:enhance={() => {
-            track("login_start", { method: "password" });
-            return async ({ result, update }) => {
-              if (
-                result.type === "success" &&
-                result.data?.loginFailed === "wrong_details"
-              ) {
-                track("login_failed", {
-                  method: "password",
-                  reason: "wrong_details",
-                });
-              }
-              await update();
-            };
-          }}
-          class="form w-full p-3 grid flex justify-center bg-white"
-        >
-          <div class="form_container">
-            <h1 class="form_headline">Sign In</h1>
-            {#if registered}
-              <p class="text-green-600 text-sm mb-2">
-                Account created successfully! Please sign in.
-              </p>
-            {/if}
-            {#if form?.formError}
-              <p class="text-red-500 text-sm mb-2">{form.formError.message}</p>
-            {/if}
-            <SignInForm {data} {form} {googleError} />
-            <p class="text-sm mt-3">
-              Don't have an account? <a
-                href={registerHref}
-                class="text-blue-600 underline">Sign up</a
-              >
-            </p>
-          </div>
-        </form>
-      </div>
-    </div>
+        <SignInForm {data} {form} {googleError} />
+      </form>
+      <p class="switch">
+        Don't have an account?
+        <a href={registerHref}>Sign up</a>
+      </p>
+    </section>
   </div>
-</div>
+</PublicShell>
 
 <style>
-  @import "../../styles/_shared.scss";
-  @import "../../login.scss";
+  /* One narrow card under the nav, as on /contactus. */
+  .signin {
+    max-width: 560px;
+    padding-top: 48px;
+  }
+
+  .registered {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: #f0fdf4;
+    color: var(--gain);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .switch {
+    margin: 0;
+    font-size: 15px;
+    color: var(--muted);
+  }
+
+  .switch a {
+    color: var(--accent);
+    font-weight: 600;
+  }
 </style>
