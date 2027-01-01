@@ -71,6 +71,7 @@ test.describe("login_start", () => {
     page,
   }) => {
     await page.goto("/login");
+    await page.waitForLoadState("networkidle");
     const clicked = page.waitForRequest("**/login/google");
     await page.getByRole("link", GOOGLE_LINK).click();
     // The button still starts a sign-in: the request left the page.
@@ -88,6 +89,7 @@ test.describe("login_start", () => {
     page,
   }) => {
     await page.goto("/register");
+    await page.waitForLoadState("networkidle");
     const clicked = page.waitForRequest("**/login/google");
     await page.getByRole("link", GOOGLE_LINK).click();
     await clicked;
@@ -105,6 +107,7 @@ test.describe("login_start", () => {
   }) => {
     recorder.banned.push("e2e-wrong@example.invalid");
     await page.goto("/login");
+    await page.waitForLoadState("networkidle");
     await page.locator('input[name="email"]').fill("e2e-wrong@example.invalid");
     await page.locator('input[name="password"]').fill("wrong-password-1");
     await page.getByRole("button", { name: "Sign In" }).click();
@@ -121,6 +124,7 @@ test.describe("login_start", () => {
     page,
   }) => {
     await page.goto("/register");
+    await page.waitForLoadState("networkidle");
     await page.locator('input[name="firstname"]').fill("E2E");
     await page.locator('input[name="lastname"]').fill("Wrong");
     await page
@@ -158,9 +162,9 @@ test.describe("signed-in success handoff", () => {
     expectNoPersonalData(recorder);
   });
 
-  const primaryNavPrices = (page: Page) =>
+  const proSectionsPrices = (page: Page) =>
     page
-      .getByRole("navigation", { name: "Primary" })
+      .getByRole("navigation", { name: "Pro sections" })
       .getByRole("link", { name: "Prices", exact: true });
 
   test("password success records one login on /data/portfolios, then none", async ({
@@ -171,15 +175,6 @@ test.describe("signed-in success handoff", () => {
     // The server half (Set-Cookie) is proven in Vitest; Chromium does not
     // reliably apply Set-Cookie inside route.fulfill, so the cookie is
     // planted and only the action result is stubbed.
-    const host = new URL(baseURL ?? "http://127.0.0.1").hostname;
-    await page.context().addCookies([
-      {
-        name: "ft_auth_event",
-        value: "login.password",
-        domain: host,
-        path: "/",
-      },
-    ]);
     await page.route(
       (url) => url.pathname === "/login" && url.searchParams.has("/login"),
       (route) =>
@@ -198,6 +193,18 @@ test.describe("signed-in success handoff", () => {
           : route.fallback()
     );
     await page.goto("/login");
+    await page.waitForLoadState("networkidle");
+    // Plant after /login has loaded: planting before would let /login
+    // itself consume the cookie and send the event on the wrong page.
+    const host = new URL(baseURL ?? "http://127.0.0.1").hostname;
+    await page.context().addCookies([
+      {
+        name: "ft_auth_event",
+        value: "login.password",
+        domain: host,
+        path: "/",
+      },
+    ]);
     await page
       .locator('input[name="email"]')
       .fill("e2e-stubbed@example.invalid");
@@ -218,11 +225,11 @@ test.describe("signed-in success handoff", () => {
     );
 
     await page.reload();
-    await expect(primaryNavPrices(page)).toBeVisible({ timeout: 30_000 });
+    await expect(proSectionsPrices(page)).toBeVisible({ timeout: 30_000 });
     await page.waitForLoadState("networkidle");
     expect(recorder.calls).toHaveLength(2);
 
-    await primaryNavPrices(page).click();
+    await proSectionsPrices(page).click();
     await page.waitForURL("**/data/prices", { timeout: 30_000 });
     expect(recorder.calls).toHaveLength(2);
   });
@@ -265,7 +272,7 @@ test.describe("signed-in success handoff", () => {
       );
 
       await page.reload();
-      await expect(primaryNavPrices(page)).toBeVisible({ timeout: 30_000 });
+      await expect(proSectionsPrices(page)).toBeVisible({ timeout: 30_000 });
       await page.waitForLoadState("networkidle");
       expect(recorder.calls).toHaveLength(expected.length);
     });
@@ -385,11 +392,47 @@ test.describe("Google failure landings", () => {
     });
   }
 
+  test("the failure sentence overlaps neither the email box nor the Google button at 1440 and 375px", async ({
+    page,
+  }) => {
+    recorder.banned.push("overlap-state-1");
+    const overlaps = (
+      a: { x: number; y: number; width: number; height: number },
+      b: { x: number; y: number; width: number; height: number }
+    ) =>
+      a.x < b.x + b.width &&
+      b.x < a.x + a.width &&
+      a.y < b.y + b.height &&
+      b.y < a.y + a.height;
+    for (const width of [1440, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(
+        "/login/google/callback?error=access_denied&state=overlap-state-1"
+      );
+      await expect(page.getByRole("alert")).toHaveText(CANCELLED_SENTENCE);
+      const alert = await page.getByRole("alert").boundingBox();
+      const email = await page.locator('input[name="email"]').boundingBox();
+      const google = await page.getByRole("link", GOOGLE_LINK).boundingBox();
+      expect(alert, `alert box at ${width}px`).not.toBeNull();
+      expect(email, `email box at ${width}px`).not.toBeNull();
+      expect(google, `Google button box at ${width}px`).not.toBeNull();
+      expect(
+        overlaps(alert!, email!),
+        `sentence overlaps the email box at ${width}px`
+      ).toBe(false);
+      expect(
+        overlaps(alert!, google!),
+        `sentence overlaps the Google button at ${width}px`
+      ).toBe(false);
+    }
+  });
+
   test("a wrong password records one login_failed with wrong_details", async ({
     page,
   }) => {
     recorder.banned.push("e2e-wrong@example.invalid");
     await page.goto("/login");
+    await page.waitForLoadState("networkidle");
     await page.locator('input[name="email"]').fill("e2e-wrong@example.invalid");
     await page.locator('input[name="password"]').fill("wrong-password-1");
     await page.getByRole("button", { name: "Sign In" }).click();
@@ -442,6 +485,7 @@ test.describe("Analytics blocked", () => {
     page,
   }) => {
     await page.goto("/login");
+    await page.waitForLoadState("networkidle");
     await page.locator('input[name="email"]').fill("e2e-wrong@example.invalid");
     await page.locator('input[name="password"]').fill("wrong-password-1");
     const posted = page.waitForResponse(
@@ -452,8 +496,11 @@ test.describe("Analytics blocked", () => {
     await page.getByRole("button", { name: "Sign In" }).click();
     await posted;
     // A message paragraph appears above the "Don't have an account?" line.
+    // Retryable: `enhance` renders it just after the response lands.
+    await expect(page.locator("form p").first()).not.toContainText(
+      "Don't have an account?"
+    );
     const firstParagraph = await page.locator("form p").first().innerText();
-    expect(firstParagraph).not.toContain("Don't have an account");
     expect(firstParagraph.trim().length).toBeGreaterThan(0);
     await expect(page.getByRole("button", { name: "Sign In" })).toBeEnabled();
   });

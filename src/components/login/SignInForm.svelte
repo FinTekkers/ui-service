@@ -8,6 +8,8 @@
   import type { formError } from "$lib/types";
   export let data: App.PageData;
   export let form: formError;
+  // US-531: fixed sentence for a failed Google sign-in, from the login page.
+  export let googleError: string | null = null;
 
   // Assuming formError is of type FormError
   const displayError = (fieldName: string) => {
@@ -106,6 +108,10 @@
       Continue with Google
     </a>
   </div>
+
+  {#if googleError}
+    <p class="google_error" role="alert">{googleError}</p>
+  {/if}
 </div>
 
 <style lang="scss">
@@ -208,6 +214,19 @@
         left: 50%;
         transform: translateX(-50%) translateY(0%);
       }
+    }
+
+    // US-531: the Google failure sentence. Last in the DOM, but the
+    // divider and Google button hold fixed rows 6-7, so this auto-placed
+    // row lands between "Sign In" and "OR". Scoped red wins over the
+    // page's grey `!important` rule.
+    .google_error {
+      grid-column: 1 / -1;
+      width: 100%;
+      color: #b91c1c !important;
+      font-size: 0.875rem;
+      line-height: 1.4;
+      margin: 0;
     }
 
     .google_OAuth {

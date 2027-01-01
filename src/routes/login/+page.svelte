@@ -76,12 +76,7 @@
             {#if form?.formError}
               <p class="text-red-500 text-sm mb-2">{form.formError.message}</p>
             {/if}
-            {#if googleError}
-              <p class="text-red-500 text-sm mb-2" role="alert">
-                {googleError}
-              </p>
-            {/if}
-            <SignInForm {data} {form} />
+            <SignInForm {data} {form} {googleError} />
             <p class="text-sm mt-3">
               Don't have an account? <a
                 href={registerHref}
