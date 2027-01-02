@@ -113,6 +113,7 @@ test("one table per tab, unique rows, no version text, at 1440 and 375 px", asyn
     await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
     const response = await page.goto("/benchmark");
     expect(response?.status()).toBe(200);
+    await page.waitForLoadState("networkidle");
     await expect(
       page.getByRole("heading", { level: 1, name: "Valuation Bench" })
     ).toBeVisible();

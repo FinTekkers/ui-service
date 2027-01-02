@@ -902,6 +902,7 @@ test.describe("curves forward term keeps its URL", () => {
     const { context, page } = await openAsOf(browser, 1440);
     try {
       await page.goto("/data/curves?asof=2026-12-24");
+      await chartReady(page, "curves-plot");
       const group = page.getByRole("group", { name: "Forward term" });
       await expect(group.getByRole("button", { name: "10Y" })).toHaveAttribute(
         "aria-pressed",
