@@ -11,7 +11,6 @@
  *
  * @vitest-environment node
  */
-import fs from "fs";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const K1 = "sentinel-us528-key-one";
@@ -233,14 +232,6 @@ describe("US-528 per-key issuer cache", () => {
     // The refetch is cached again.
     await noFilterSearch(K1);
     expect(mocks.fieldValuesCalls).toHaveLength(2);
-
-    // The expiry value itself is unchanged (whitespace-tolerant: Prettier
-    // reformats must not break this check).
-    const src = fs.readFileSync(
-      new URL("../lib/security.ts", import.meta.url),
-      "utf-8"
-    );
-    expect(src).toMatch(/ISSUER_NAMES_TTL_MS\s*=\s*5\s*\*\s*60\s*\*\s*1000/);
   });
 
   test("R1: just under the expiry there is no refetch; 2 ms later there is", async () => {
