@@ -696,20 +696,23 @@ const UNIVERSE_ASSET_CLASSES: readonly string[] = [
  * per-issuer search to side-step the 4 MB broker ceiling that an
  * unfiltered or asset-class-only query would hit.
  *
- * Cached for the lifetime of the worker — issuers are added rarely and
- * the cost of a slightly-stale cache (a brand-new issuer missing from
- * the no-params landing for a few minutes) is much lower than the per-
- * request gRPC round-trip.
+ * Cached per API key for 5 minutes (ISSUER_NAMES_TTL_MS) — issuers
+ * are added rarely and the cost of a slightly-stale cache (a brand-new
+ * issuer missing from the no-params landing for a few minutes) is much
+ * lower than the per-request gRPC round-trip. A miss for one key never
+ * reads another key's entry.
  */
 const ISSUER_NAMES_TTL_MS = 5 * 60 * 1000; // 5 min
-let issuerNamesCache: { value: string[]; fetchedAt: number } | null = null;
+const issuerNamesCache = new Map<
+  string,
+  { value: string[]; fetchedAt: number }
+>();
 
 async function fetchDistinctIssuerNames(apiKey?: string): Promise<string[]> {
-  if (
-    issuerNamesCache &&
-    Date.now() - issuerNamesCache.fetchedAt < ISSUER_NAMES_TTL_MS
-  ) {
-    return issuerNamesCache.value;
+  const cacheKey = apiKey ?? "__no_key__";
+  const cached = issuerNamesCache.get(cacheKey);
+  if (cached && Date.now() - cached.fetchedAt < ISSUER_NAMES_TTL_MS) {
+    return cached.value;
   }
   try {
     const conn = getServiceConnection(apiKey);
@@ -743,7 +746,7 @@ async function fetchDistinctIssuerNames(apiKey?: string): Promise<string[]> {
       });
     });
 
-    issuerNamesCache = { value: issuers, fetchedAt: Date.now() };
+    issuerNamesCache.set(cacheKey, { value: issuers, fetchedAt: Date.now() });
     return issuers;
   } catch (e: any) {
     console.warn(
