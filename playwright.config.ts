@@ -32,9 +32,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  // Single worker locally — the dev server is shared and tests mutate
-  // session state (login). Bump if/when the auth fixture is per-worker.
-  workers: 1,
+  // Two workers: measured 703 s vs ~1,150 s on the Horizon box with no flakes (US-540).
+  workers: 2,
 
   reporter: process.env.CI ? "github" : "list",
 
